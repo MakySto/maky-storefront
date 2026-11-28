@@ -1,6 +1,5 @@
 import { categorySegment, mappedCategoryFor } from "@/config/category-routes";
 import { catalogLanguageForMarket } from "./language";
-import { isBorrowedCatalogPath } from "./borrowed-routes";
 import { catalogRedirectTarget } from "./redirects";
 
 /**
@@ -11,9 +10,13 @@ import { catalogRedirectTarget } from "./redirects";
  *   `/cz/stresne-nosice/skoda/octavia`   the Slovak root, which every link used to build
  *   `/cz/stresni-nosice/skoda/octavia`   the Czech root CFM publishes the page under
  *
- * The first is answered with a 301 to the second — except for the pages the Czech catalogue
- * itself still publishes under the Slovak root (`borrowed-routes.json`), which are real there.
- * For those the reverse holds, and the Czech spelling is what gets redirected.
+ * The first is answered with a 301 to the second, for every path. That includes a page the Czech
+ * catalogue itself publishes under the Slovak root (a vehicle page that has no Czech text yet): the
+ * route finds it under the Czech spelling too (`resolveVehiclePath`), so the market's address is the
+ * one that answers. Until 2026-11-28 three such pages (`borrowed-routes.json`, RELEASE-4) kept the
+ * Slovak address abroad and pulled the Czech spelling over to it: Legacy Kombi BH ended on
+ * `/it/stresne-nosice/subaru/legacy-kombi/bh` in Italy, next to 754 pages of the same kind served
+ * at `/it/barre-portatutto/…`.
  *
  * `rest` is the normalized path after the market, split into segments. The result is
  * market-relative. A target that is itself a retired page is resolved through the redirect
@@ -34,17 +37,16 @@ export function categoryAliasTarget(market: string, rest: readonly string[]): st
 	if (!segment || segment === category.baseSlug) return null;
 
 	const tail = rest.slice(1);
-	const basePath = "/" + [category.baseSlug, ...tail].join("/");
 	const localizedPath = "/" + [segment, ...tail].join("/");
 
-	if (first === category.baseSlug) {
-		if (isBorrowedCatalogPath(market, basePath)) return null;
-		return catalogRedirectTarget(market, localizedPath) ?? localizedPath;
-	}
-
-	// The market's own spelling. Canonical, unless this exact page is one the catalogue
-	// still publishes under the Slovak root.
-	return tail.length > 0 && isBorrowedCatalogPath(market, basePath) ? basePath : null;
+	if (first !== category.baseSlug) return null; // the market's own spelling is canonical
+	const retired = catalogRedirectTarget(market, localizedPath);
+	if (!retired) return localizedPath;
+	// The table writes a replacement as the artifact does, under the Slovak root for a page with no text in
+	// this language (TQ → `/stresne-nosice/hyundai/h-1-van/a1` abroad): spelled the market's way here too.
+	// One level only: a target is never itself retired (`redirects.ts`).
+	const [targetFirst, ...targetTail] = retired.split("/").filter(Boolean);
+	return targetFirst === category.baseSlug ? "/" + [segment, ...targetTail].join("/") : retired;
 }
 
 /**

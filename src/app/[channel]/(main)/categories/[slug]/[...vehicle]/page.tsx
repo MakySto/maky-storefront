@@ -114,7 +114,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 	const { view, node, page, market } = resolved;
 	// The market's spelling of the path, not the artifact's: a page CFM publishes abroad under the Slovak root
 	// (`/stresne-nosice/…` in the Italian catalogue) is served at `/it/barre-portatutto/…`, and the Slovak
-	// spelling is a 301 there. Unchanged for the borrowed pages and for every page under the market's root.
+	// spelling is a 301 there. Unchanged for every page under the market's root.
 	const canonical = buildCanonicalUrl(market, canonicalCatalogPath(market, page.urlPath));
 	const indexable = indexabilityOf(page).indexable;
 
@@ -143,8 +143,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 /**
  * The same vehicle's page in every LIVE market that can serve it indexably, joined on
- * `vehicleId` — never on the URL, which is localized (`/stresni-nosice/…`) or, for the three
- * borrowed RELEASE-4 pages, Slovak. A market whose artifact has no text for the vehicle, or
+ * `vehicleId` — never on the URL, which is localized (`/stresni-nosice/…`) or, for a page that has
+ * no text in that language yet, the artifact's Slovak path. A market whose artifact has no text for the vehicle, or
  * holds the page back, is simply not a counterpart.
  */
 async function vehicleCounterparts(vehicleId: string): Promise<MarketCounterpart[]> {
@@ -401,9 +401,9 @@ async function VehiclePage({ params, searchParams }: Params) {
 	// An unpublished ancestor keeps its place in the trail and loses its link: dropping it would
 	// misdescribe where this page sits.
 	const crumbs: BreadcrumbItem[] = [
-		// The market's canonical root, not the segment this URL happened to use: a borrowed Slovak
-		// page abroad (`/cz/stresne-nosice/subaru/legacy-kombi/bh`) sits in the Czech tree, whose
-		// root is `/cz/stresni-nosice`.
+		// The market's canonical root, not the segment the artifact spells the page with: a page the
+		// Czech catalogue publishes under the Slovak root (`/stresne-nosice/subaru/legacy-kombi/bh`)
+		// sits in the Czech tree, whose root is `/cz/stresni-nosice`.
 		{ label: t("nav.roofRacks"), href: marketHref(channel, categoryUrlFor(channel, slug)) },
 		...vehicleTrailSteps(view.tree, node, {
 			hrefOf: (step) => vehiclePageAddress(channel, step),
