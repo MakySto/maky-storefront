@@ -26,10 +26,23 @@ describe("canonicalCatalogPath", () => {
 		expect(canonicalCatalogPath("de", "/stresne-boxy")).toBe("/stresne-boxy");
 	});
 
-	it("leaves a page the market still publishes under the Slovak root where it is", () => {
-		// borrowed-routes.json: CFM's Czech catalogue keeps this one under /stresne-nosice.
+	it("spells the replacement of a retired page the market's way", () => {
+		expect(canonicalCatalogPath("it", "/stresne-nosice/hyundai/h-1-van/tq")).toBe(
+			"/barre-portatutto/hyundai/h-1-van/a1",
+		);
+		expect(canonicalCatalogPath("de", "/de/stresne-nosice/subaru/legacy-kombi/bp")).toBe(
+			"/de/dachtraeger/subaru/legacy-kombi/bh",
+		);
+	});
+
+	it("spells a page the market still publishes under the Slovak root the market's way too", () => {
+		// CFM's Czech catalogue holds Legacy Kombi BH under /stresne-nosice (no Czech text yet); the route
+		// serves it at the Czech spelling, so links point there (until 2026-11-28 a hand-made list kept it Slovak).
 		expect(canonicalCatalogPath("cz", "/stresne-nosice/subaru/legacy-kombi/bh")).toBe(
-			"/stresne-nosice/subaru/legacy-kombi/bh",
+			"/stresni-nosice/subaru/legacy-kombi/bh",
+		);
+		expect(canonicalCatalogPath("it", "/it/stresne-nosice/hyundai/h-1-van/a1")).toBe(
+			"/it/barre-portatutto/hyundai/h-1-van/a1",
 		);
 	});
 });

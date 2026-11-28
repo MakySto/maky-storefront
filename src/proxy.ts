@@ -28,7 +28,7 @@ import {
 	isLocalizedRootSegment,
 	renamedCategoryTarget,
 } from "./config/category-routes";
-import { categoryAliasTarget } from "./lib/catalog-content/category-aliases";
+import { canonicalCatalogPath, categoryAliasTarget } from "./lib/catalog-content/category-aliases";
 import { isVehiclePageGateEnabled, preflightVehiclePage } from "./lib/catalog-content/vehicle-page-preflight";
 import { keepLiveCategoriesFresh } from "./lib/live-categories";
 import { PUBLIC_ASSET_PATHS, METADATA_ROUTE_PATHS } from "./lib/routing.generated";
@@ -464,7 +464,9 @@ async function route(request: NextRequest) {
 		const target = catalogRedirectTarget(first, "/" + rest.join("/"));
 		if (target) {
 			const url = request.nextUrl.clone();
-			url.pathname = "/" + first + target;
+			// The table spells a replacement as the artifact does, the Slovak root included for a page that
+			// has no text in this language yet (Legacy Kombi BH abroad); the market's spelling, in one hop.
+			url.pathname = "/" + first + canonicalCatalogPath(first, target);
 			return NextResponse.redirect(url, 301);
 		}
 	}
@@ -473,10 +475,9 @@ async function route(request: NextRequest) {
 	//
 	// A foreign market's canonical root is localized (`/cz/stresni-nosice`, COMMERCE-2 M1) and
 	// every link the storefront built before that pointed at the Slovak one. Those keep working
-	// through this redirect, one hop, query kept. The exception is the handful of pages the
-	// catalogue itself still publishes under the Slovak root abroad — see
-	// `lib/catalog-content/category-aliases.ts` — which answer where they are and pull the
-	// localized spelling over to them instead.
+	// through this redirect, one hop, query kept — also for a page the catalogue itself still
+	// publishes under the Slovak root abroad, which the route serves at the market's spelling
+	// (`lib/catalog-content/category-aliases.ts`, `resolveVehiclePath`).
 	//
 	// After the retired-page redirect on purpose: a retired path spelled either way is sent to
 	// its replacement directly rather than through the alias first. Same PPR reason as above
