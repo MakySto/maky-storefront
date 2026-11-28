@@ -19,6 +19,7 @@ import { indexableMarkets } from "@/lib/market-state";
 import { marketHasRoute, ROUTE_POLICY } from "@/lib/route-policy";
 import { cmsRouteAvailable } from "@/lib/cms/availability";
 import { indexabilityOf } from "@/lib/catalog-content/publication";
+import { canonicalCatalogPath } from "@/lib/catalog-content/category-aliases";
 import { catalogRedirectTarget } from "@/lib/catalog-content/redirects";
 import { catalogLanguageForMarket, loadCatalogView } from "@/lib/catalog-content/resolve";
 import { executePublicGraphQL } from "@/lib/graphql";
@@ -173,8 +174,9 @@ async function catalogEntriesFor(market: string): Promise<MetadataRoute.Sitemap>
 		// redirects to BH); listing the path would advertise an address that answers with a redirect.
 		if (catalogRedirectTarget(market, node.page.urlPath)) continue;
 		entries.push({
-			// `urlPath` is language-agnostic and already absolute: `/stresne-nosice/bmw`.
-			url: `${base}/${market}${node.page.urlPath}`,
+			// `urlPath` is language-agnostic and already absolute: `/stresne-nosice/bmw`, spelled as the market
+			// serves it (a page abroad under the Slovak root is served under the market's root).
+			url: `${base}/${market}${canonicalCatalogPath(market, node.page.urlPath)}`,
 			// No `lastModified`: the snapshot carries one timestamp for the whole export,
 			// so using it would mark all 1 474 as changed together every time CFM
 			// re-exports anything. Same reasoning as the category entries above.

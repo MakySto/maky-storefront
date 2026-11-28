@@ -135,6 +135,37 @@ describe("the page's own answer", () => {
 	});
 });
 
+describe("a page a foreign catalogue publishes under the Slovak root", () => {
+	// Audi Q7 4M in `it`, 2026-11-28: the Italian artifact holds the page at `/stresne-nosice/…`, every link
+	// to it says `/it/barre-portatutto/…`, and the proxy answered that address 404.
+	const italian = {
+		...snapshot,
+		language: "it",
+		pages: [
+			page("mk", "/barre-portatutto/volkswagen", "vehicle_make"),
+			page("md-p", "/barre-portatutto/volkswagen/passat", "vehicle_model"),
+			page("g-b8", "/stresne-nosice/volkswagen/passat/b8", "vehicle_generation"),
+		],
+	} as unknown as CatalogContentSnapshot;
+
+	it("is found under the market's own root", async () => {
+		loadCatalogView.mockResolvedValue({ ready: true, tree: buildCatalogTree(italian, dataset), status: {} });
+		expect(await vehiclePageOutcome("it-eur", "barre-portatutto", ["volkswagen", "passat", "b8"])).toEqual({
+			status: "found",
+		});
+		expect(await vehiclePageOutcome("it-eur", "barre-portatutto", ["volkswagen", "passat"])).toEqual({
+			status: "found",
+		});
+	});
+
+	it("a vehicle with no page in that language stays absent", async () => {
+		loadCatalogView.mockResolvedValue({ ready: true, tree: buildCatalogTree(italian, dataset), status: {} });
+		expect(
+			await vehiclePageOutcome("it-eur", "barre-portatutto", ["volkswagen", "transporter", "t7"]),
+		).toEqual({ status: "absent", reason: "no-page" });
+	});
+});
+
 describe("what is not an absence", () => {
 	it("a catalogue that could not be read is undetermined — an outage never becomes a 404", async () => {
 		loadCatalogView.mockResolvedValue({ ready: false, reason: "no snapshot", status: {} });

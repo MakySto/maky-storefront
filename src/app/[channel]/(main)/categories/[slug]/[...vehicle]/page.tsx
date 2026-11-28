@@ -17,6 +17,7 @@ import {
 	isPubliclyVisible,
 	visibilityOf,
 } from "@/lib/catalog-content/publication";
+import { canonicalCatalogPath } from "@/lib/catalog-content/category-aliases";
 import { catalogRedirectTarget } from "@/lib/catalog-content/redirects";
 import {
 	catalogLanguageForChannel,
@@ -82,7 +83,7 @@ async function resolve(channel: string, categorySlug: string, vehicle: string[])
 	const market = REVERSE_MAP[channel] ?? channel;
 	const view = await loadCatalogView(language, market);
 	if (!view.ready) return null;
-	const node = resolveVehiclePath(view.tree, categorySlug, vehicle);
+	const node = resolveVehiclePath(view.tree, categorySlug, vehicle, channel);
 	if (!node?.page) return null;
 
 	const visibility = visibilityOf(node.page);
@@ -113,7 +114,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 	if (!resolved) return { robots: { index: false, follow: false } };
 
 	const { view, node, page, market } = resolved;
-	const canonical = buildCanonicalUrl(market, page.urlPath);
+	// The market's spelling of the path, not the artifact's: a page CFM publishes abroad under the Slovak root
+	// (`/stresne-nosice/…` in the Italian catalogue) is served at `/it/barre-portatutto/…`, and the Slovak
+	// spelling is a 301 there. Unchanged for the borrowed pages and for every page under the market's root.
+	const canonical = buildCanonicalUrl(market, canonicalCatalogPath(market, page.urlPath));
 	const indexable = indexabilityOf(page).indexable;
 
 	return {
@@ -153,7 +157,8 @@ async function vehicleCounterparts(vehicleId: string): Promise<MarketCounterpart
 		const view = await loadCatalogView(language, market);
 		if (!view.ready) continue;
 		const page = view.tree.byVehicleId.get(vehicleId)?.page;
-		if (page && indexabilityOf(page).indexable) counterparts.push({ market, path: page.urlPath });
+		if (page && indexabilityOf(page).indexable)
+			counterparts.push({ market, path: canonicalCatalogPath(market, page.urlPath) });
 	}
 	return counterparts;
 }

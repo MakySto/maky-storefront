@@ -57,7 +57,7 @@ export async function vehiclePageOutcome(
 	const view = await loadCatalogView(language, REVERSE_MAP[channel] ?? channel);
 	if (!view.ready) return { status: "undetermined" };
 
-	const node = resolveVehiclePath(view.tree, categorySlug, segments);
+	const node = resolveVehiclePath(view.tree, categorySlug, segments, channel);
 	if (node?.page) {
 		// The same two tests the page applies: published, or an explicit server-side preview.
 		if (visibilityOf(node.page).visible || isCatalogPreviewEnabled()) return { status: "found" };

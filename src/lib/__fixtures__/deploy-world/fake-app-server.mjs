@@ -1,8 +1,8 @@
 // A small web server that behaves like a healthy storefront build to the deploy script's gate:
 // pages that reference the stylesheet and script chunks of the build in --cwd, those chunks, the
 // files under public/, a sitemap index with three shards, 404 for junk, text/x-component for RSC.
-// Every sitemap request is written to <world>/sitemap-requests.log as `<port> <path>`, so a case can see which
-// process read which shard. At boot it prints its Saleor queue as src/instrumentation.ts does, from
+// Every sitemap request is written to <world>/sitemap-requests.log as `<epoch seconds> <port> <path>` when it arrives, so
+// a case can see which process read which shard, and when. At boot it prints its Saleor queue as src/instrumentation.ts does, from
 // SALEOR_MAX_CONCURRENT_REQUESTS in the environment it was started with (6 when there is none, as in src/lib/graphql.ts).
 // What it serves comes from the tree it was started in, so a build moved to another directory
 // is judged where it now lives. Behaviour switches are read from <cwd>/.next/FAKE_BEHAVIOR:
@@ -17,6 +17,8 @@
 //   statuslagin=<app|build>, statusafterms=N  what /api/catalog/status serves, below
 //   shard500in=<app|build>                     /sitemaps/cz-products-1.xml answers 500 in that tree: a shard only a
 //                                              reading of every shard finds broken
+//   shardslowin=<app|build>, shardslowms=N     /sitemaps/cz-products-1.xml answers after N ms in that tree: a market
+//                                              whose catalogue walk the live process has not finished yet
 // `--title <t>` is the process title (a next-server of another version: maky-smtp-app, Next 15).
 // And one property of how the process was started, `--hostname <h>` (what `-H <h>` gives next start): an explicit
 // loopback address reproduces what Next 16.3.6 did on the box when the bridge was started with -H 127.0.0.1
@@ -167,7 +169,7 @@ const server = http.createServer((req, res) => {
 	}
 	if (p === "/sitemap.xml" || p in SHARDS) {
 		try {
-			fs.appendFileSync(path.join(world, "sitemap-requests.log"), `${port} ${p}\n`);
+			fs.appendFileSync(path.join(world, "sitemap-requests.log"), `${Date.now() / 1000} ${port} ${p}\n`);
 		} catch {
 			// the log is for the cases; the answer does not depend on it
 		}
@@ -187,11 +189,16 @@ const server = http.createServer((req, res) => {
 	}
 	if (p in SHARDS) {
 		const urls = SHARDS[p].map((loc) => `<url><loc>https://maky.store${loc}</loc></url>`).join("");
-		return send(
-			200,
-			"application/xml",
-			`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`,
-		);
+		const answer = () =>
+			send(
+				200,
+				"application/xml",
+				`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`,
+			);
+		if (p === "/sitemaps/cz-products-1.xml" && b.shardslowin && path.basename(cwd) === b.shardslowin) {
+			return void setTimeout(answer, Number(b.shardslowms ?? 0));
+		}
+		return answer();
 	}
 	const publicFile = path.join(cwd, "public", p);
 	if (p !== "/" && fs.existsSync(publicFile) && fs.statSync(publicFile).isFile()) {

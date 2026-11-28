@@ -99,26 +99,40 @@ CATALOG_PARITY_POLL_S="${CATALOG_PARITY_POLL_S:-3}"
 # 1.21 on 4 cores), Saleor was. Two processes with a queue of 6 slots each put up to 12 queries on it at once, and the
 # bridge's own sitemap warm-up walked the catalogue of all twelve markets for 684 s while customers were still on the live
 # process: 59 product-presence deadlines on the live site in that window, 25 of them starved in the queue, and 19 answers
-# 503 to crawlers while the bridge warmed its categories. So the bridge is started lighter than the live process:
+# 503 to crawlers while the bridge warmed its categories. So the bridge does not walk the catalogue:
 #
-#   BRIDGE_SALEOR_MAX_CONCURRENT   its Saleor queue (SALEOR_MAX_CONCURRENT_REQUESTS). 3 by default: 3 + 6 instead of
-#                                  6 + 6 at the boot warm-ups, and enough for the ~12 minutes customers are on it
-#                                  (the live queue does not fill when the site is quiet). Empty: what .env says.
 #   BRIDGE_SITEMAP_PREWARM         MAKY_SITEMAP_PREWARM for the bridge. 0 by default: no twelve catalogue walks on the
 #                                  bridge. A crawler that asks the bridge for a product shard walks that one market on
 #                                  demand, as a request on any process does. Empty: what .env says.
 #   BRIDGE_SITEMAP_GATE            what the gate on the bridge reads of the sitemap. `index` by default: the index and
 #                                  one shard (the product shard of the smoke market, which the representative PDP is
-#                                  taken from anyway). Every shard and the floor MIN_SITEMAP_URLS are still read, on the
-#                                  live process after the swap, before the commit point: a sitemap that is short or
-#                                  broken there rolls back as before. `full`: every shard on the bridge too (the old way).
+#                                  taken from anyway). Every shard and the floor MIN_SITEMAP_URLS are still read on the
+#                                  live process before the commit point (LIVE_FULL_SITEMAP): a sitemap that is short or
+#                                  broken there rolls back as before. `full`: every shard on the bridge too.
+#   BRIDGE_SALEOR_MAX_CONCURRENT   its Saleor queue (SALEOR_MAX_CONCURRENT_REQUESTS). Empty by default: what .env says,
+#                                  as the live process. 3 (PR 164) and 4 (the deploy of PR 165) starved the customers on
+#                                  the bridge: 281 and 288 product-presence deadlines in the queue, and 213 answers 503
+#                                  to crawlers with 4. A number gives the bridge that queue for one run.
 #
-# Both values are given to the bridge in the environment it is registered with (pm2_clean), where they win over .env,
+# Where the customers are while the live process reads every shard (LIVE_FULL_SITEMAP):
+#
+#   after-handback   the default. On the live process after the swap the gate reads the index and one shard, as on the
+#                    bridge, and customers go back to it as soon as that passed and it serves the bridge's catalogue
+#                    release. Then every shard and the floor are read on it, with customers on it and the bridge
+#                    standing by: still before the commit point, so a sitemap that fails there puts customers on the
+#                    bridge again, restores the old build and brings them back to it. Reading every shard waits for the
+#                    live process's own catalogue walk (902 s on the deploy of PR 164); with customers held on the
+#                    bridge for it they were there 18 to 19.5 minutes (PR 164 and 165), where the swap and the page
+#                    gate take a few.
+#   behind-bridge    the order of PR 164: every shard is read on the live process while customers are still on the bridge.
+#
+# BRIDGE_* values are given to the bridge in the environment it is registered with (pm2_clean), where they win over .env,
 # because Next does not overwrite a variable that is already set. The live process is registered without them and
 # runs with what .env says.
-BRIDGE_SALEOR_MAX_CONCURRENT="${BRIDGE_SALEOR_MAX_CONCURRENT-3}"
+BRIDGE_SALEOR_MAX_CONCURRENT="${BRIDGE_SALEOR_MAX_CONCURRENT-}"
 BRIDGE_SITEMAP_PREWARM="${BRIDGE_SITEMAP_PREWARM-0}"
 BRIDGE_SITEMAP_GATE="${BRIDGE_SITEMAP_GATE:-index}"
+LIVE_FULL_SITEMAP="${LIVE_FULL_SITEMAP:-after-handback}"
 
 DRY_RUN=0
 REHEARSE=0
@@ -163,6 +177,9 @@ BRIDGE_OUT_LOG=""       # where the bridge writes its stdout and stderr: files o
 BRIDGE_ERR_LOG=""       # so nothing older is in them, and kept after it so that a failure can be read
 UPSTREAM_TOUCHED=0      # 1 once this run has asked nginx to switch, so it knows to look before it leaves
 RELEASE_FAILED=0        # 1 once nginx would not take customers back: the exit handler does not ask a second time
+HANDED_BACK=0           # 1 while customers are back on $PM2_APP before the commit point, the bridge standing by
+BRIDGE_FROM=0           # when customers were sent to the bridge
+BRIDGE_WINDOW_S=""      # how long they were on it, once they are back
 NEW_NEXT=""             # the finished build waiting to be installed into $APP_DIR/.next
 PROBE_PID=""
 PROBE_FILE=""
@@ -319,10 +336,31 @@ restore_canonical() {
 	return 1
 }
 
-# The failure handler: the live process back on its old build, then customers back on it, then the
-# bridge and the scratch tree gone. In that order, so nothing is taken away from under a request.
+# Customers were already back on $PM2_APP when the gate failed (LIVE_FULL_SITEMAP=after-handback: every sitemap shard is
+# read with them on it, before the commit point). Before the old build is put back under them they go onto the bridge
+# again, which is still up and serves the new build, and the live port empties. If nginx will not take them there the
+# restore goes ahead with them on $PM2_APP: they meet the seconds it takes to start, as in a restart, rather than a build
+# that failed its gate staying live.
+cover_with_bridge() {
+	(( HANDED_BACK == 1 )) || return 0
+	HANDED_BACK=0
+	step "customers → bridge again, while the previous build is put back"
+	if (( BRIDGE_UP == 1 )) && set_upstream bridge-primary; then
+		BRIDGE_FROM=$(date +%s)
+		drain_port "${CANONICAL_ADDR##*:}"
+		info "customers are on the bridge again"
+		return 0
+	fi
+	err "nginx would not put customers on the bridge: they meet the gap of the restore on $PM2_APP (the seconds it takes to start)"
+	return 0
+}
+
+# The failure handler: customers off the live process (cover_with_bridge, when they were back on it), the live process
+# back on its old build, then customers back on it, then the bridge and the scratch tree gone. In that order, so nothing
+# is taken away from under a request.
 restore() {
 	local rc=0
+	cover_with_bridge
 	restore_canonical || rc=1
 	if (( rc == 0 )); then
 		release_bridge || rc=1
@@ -781,6 +819,10 @@ check_bridge_settings() {
 		index|full) ;;
 		*) die "BRIDGE_SITEMAP_GATE must be index or full; got '$BRIDGE_SITEMAP_GATE'" ;;
 	esac
+	case "$LIVE_FULL_SITEMAP" in
+		after-handback|behind-bridge) ;;
+		*) die "LIVE_FULL_SITEMAP must be after-handback or behind-bridge; got '$LIVE_FULL_SITEMAP'" ;;
+	esac
 }
 
 # Registers $PM2_APP afresh: `npm start -- -p <port>` in $APP_DIR, started on the spot. $1 and $2 are the stdout and
@@ -1153,11 +1195,12 @@ gate_artifact() {
 
 # The commit point: from here the new build stays, and nothing rolls back.
 commit_point() {
-	DOWNTIME=$(( $(date +%s) - DOWN_FROM ))
 	COMMITTED=1
 	if [[ "$FLOW" == "bridge" ]]; then
+		# DOWNTIME was taken when the gate on the live process passed with customers on the bridge (run_bridge).
 		info "local gate passed — $PM2_APP was swapped in ${DOWNTIME}s behind the bridge. From here the new build stays."
 	else
+		DOWNTIME=$(( $(date +%s) - DOWN_FROM ))
 		info "local gate passed — downtime ${DOWNTIME}s. From here the new build stays."
 	fi
 }
@@ -1300,9 +1343,11 @@ PY
 	[[ "$result" =~ ^([0-9]+)\ (/[^ ]+)\ ([0-9]+)$ ]] || die "/sitemap.xml could not be read: $result"
 	info "sitemap: the index names ${BASH_REMATCH[1]} shards; ${BASH_REMATCH[2]} parsed, ${BASH_REMATCH[3]} <loc> elements"
 	if [[ "$FLOW" == "rehearse" ]]; then
-		info "sitemap: a rehearsal reads no other shard; a deploy reads every shard and the floor of $MIN_SITEMAP_URLS URLs on $PM2_APP after the swap (BRIDGE_SITEMAP_GATE=index)"
+		info "sitemap: a rehearsal reads no other shard; a deploy reads every shard and the floor of $MIN_SITEMAP_URLS URLs on $PM2_APP before the commit point"
+	elif [[ "$LIVE_FULL_SITEMAP" == "after-handback" ]]; then
+		info "sitemap: every shard and the floor of $MIN_SITEMAP_URLS URLs are read on $PM2_APP once customers are back on it, before the commit point (LIVE_FULL_SITEMAP=after-handback)"
 	else
-		info "sitemap: every shard and the floor of $MIN_SITEMAP_URLS URLs are read on $PM2_APP after the swap, before the commit point (BRIDGE_SITEMAP_GATE=index)"
+		info "sitemap: every shard and the floor of $MIN_SITEMAP_URLS URLs are read on $PM2_APP after the swap, before the commit point (LIVE_FULL_SITEMAP=behind-bridge)"
 	fi
 }
 
@@ -1470,6 +1515,11 @@ write_deploy_log() {
 		echo "took:     ${SECONDS}s from the start of the run to this record"
 		if [[ "$FLOW" == "bridge" ]]; then
 			echo "bridge:   $(bridge_plan)"
+			if [[ -n "$BRIDGE_WINDOW_S" ]]; then
+				echo "window:   customers were on the bridge for ${BRIDGE_WINDOW_S}s (LIVE_FULL_SITEMAP=$LIVE_FULL_SITEMAP)"
+			else
+				echo "window:   customers are still on the bridge (LIVE_FULL_SITEMAP=$LIVE_FULL_SITEMAP)"
+			fi
 			echo "downtime: 0s for customers ($PM2_APP itself was swapped in ${DOWNTIME}s, behind the bridge)"
 		else
 			echo "downtime: ${DOWNTIME}s"
@@ -1608,6 +1658,7 @@ release_bridge() {
 				err "  then:  pm2 delete $BRIDGE_APP   and   sudo rm -rf $BUILD_DIR"
 				return 1
 			fi
+			customers_back
 		fi
 	fi
 	if (( BRIDGE_UP == 1 )); then
@@ -1972,11 +2023,10 @@ start_bridge() {
 }
 
 # What the bridge says its Saleor queue is, read from its own boot line (`[saleor-queue] max_concurrent=N`, printed by
-# src/instrumentation.ts), not from what it was given: the number it runs with is the one that reaches Saleor. Warns,
-# never fails: a bridge on the queue .env gives is what every deploy before this one ran.
+# src/instrumentation.ts), not from what it was given: the number it runs with is the one that reaches Saleor, and the
+# one a measurement of the deploy has to name. Warns, never fails: a bridge on the queue .env gives is the default.
 report_bridge_queue() {
 	local line seen="" waited=0
-	[[ -n "$BRIDGE_SALEOR_MAX_CONCURRENT" ]] || return 0
 	# The line comes at boot, before the port answers; a moment's grace for a log file that is written late.
 	while (( waited <= 5 )); do
 		line=$(bridge_log_text | grep -E '^\[saleor-queue\] max_concurrent=' | tail -n 1 || true)
@@ -1990,7 +2040,9 @@ report_bridge_queue() {
 	fi
 	seen="${line#*max_concurrent=}"
 	seen="${seen%% *}"
-	if [[ "$seen" == "$BRIDGE_SALEOR_MAX_CONCURRENT" ]]; then
+	if [[ -z "$BRIDGE_SALEOR_MAX_CONCURRENT" ]]; then
+		info "the bridge's Saleor queue: $seen slots (its own boot line; BRIDGE_SALEOR_MAX_CONCURRENT is empty, so what .env says)"
+	elif [[ "$seen" == "$BRIDGE_SALEOR_MAX_CONCURRENT" ]]; then
 		info "the bridge's Saleor queue: $seen slots (its own boot line)"
 	else
 		warn "the bridge's Saleor queue is $seen slots, not the $BRIDGE_SALEOR_MAX_CONCURRENT it was given (its own boot line: $line)"
@@ -2241,10 +2293,50 @@ flip_to_bridge() {
 	step "customers → bridge"
 	UPSTREAM_TOUCHED=1
 	set_upstream bridge-primary || die "nginx would not switch to the bridge — $PM2_APP was not touched"
+	BRIDGE_FROM=$(date +%s)
 	# The public path as well (TLS, Host, headers). The next step stops the live process, so this is a
 	# hard check: customers must be on the bridge before anything is taken away from them.
 	fetch_ok "${PUBLIC_URL}${SMOKE_PATH}" --resolve "${PUBLIC_HOST}:443:${NGINX_LOCAL_IP}" \
 		|| die "${PUBLIC_URL}${SMOKE_PATH} through nginx → ${LAST_FETCH_DETAIL:-unreachable} — $PM2_APP was not touched"
+}
+
+# How long customers were on the bridge, said when they leave it. The window the deploy is judged by on a busy day: the
+# bridge serves them with its own queue and caches while the live process boots and is gated.
+customers_back() {
+	(( BRIDGE_FROM > 0 )) || return 0
+	BRIDGE_WINDOW_S=$(( $(date +%s) - BRIDGE_FROM ))
+	BRIDGE_FROM=0
+	info "customers are back on $PM2_APP: they were on the bridge for ${BRIDGE_WINDOW_S}s"
+}
+
+# Customers back on $PM2_APP before the commit point (LIVE_FULL_SITEMAP=after-handback), once its pages, the sitemap index
+# and one shard passed the gate. The bridge stays up and idle: if the rest of the gate fails, customers go onto it again
+# while the old build is put back (cover_with_bridge). If nginx will not take them back, nothing is lost: they stay on the
+# bridge, which serves the same build, the rest of the gate runs behind it as in the order of PR 164, and the hand-back is
+# tried again after the commit point (release_bridge), where a refusal is exit 75 as before.
+hand_back() {
+	step "customers → $PM2_APP (the bridge stands by until the commit point)"
+	UPSTREAM_TOUCHED=1
+	if set_upstream canonical-only; then
+		HANDED_BACK=1
+		customers_back
+		return 0
+	fi
+	warn "nginx would not take customers back to $PM2_APP yet: they stay on the bridge, which serves the same build, while every sitemap shard is read"
+	return 0
+}
+
+# Every shard the index names and the floor, on the live process. The last part of the rollback gate in the bridge flow: it
+# waits for the live process's own catalogue walk (the sitemap warm-up of .env, 902 s on the deploy of PR 164).
+gate_live_sitemap() {
+	local body started=$SECONDS
+	step "gate — every sitemap shard on $PM2_APP, $1"
+	GATE_URL="$LOCAL_URL"
+	GATE_DIR="$APP_DIR"
+	new_tmp; body=$TMP_PATH
+	curl -fsS --max-time 25 "$GATE_URL/sitemap.xml" -o "$body" || die "/sitemap.xml did not respond"
+	gate_sitemap_full "$body"
+	info "sitemap: every shard read on $PM2_APP in $(( SECONDS - started ))s"
 }
 
 # --- what customers experience while it happens --------------------------------------------
@@ -2356,13 +2448,37 @@ run_bridge() {
 	swap_in_new_build
 	GATE_URL="$LOCAL_URL"
 	GATE_DIR="$APP_DIR"
-	gate_artifact "the live process on the new build, customers still on the bridge"
-	commit_point
-	soft "generated GraphQL types" refresh_generated_types
-	# Customers stay on the bridge until the live process serves the catalogue release the bridge serves,
-	# for as long as CATALOG_PARITY_WAIT_S allows. After the commit point this can only delay and warn.
-	soft "catalogue release on $PM2_APP" check_catalog_parity "$LOCAL_URL" "$BRIDGE_URL" warn "$PM2_APP on the new build" "the bridge" market_log_since_boot
-	soft "customers back on $PM2_APP, bridge stopped" release_bridge
+	if [[ "$LIVE_FULL_SITEMAP" == "behind-bridge" ]]; then
+		gate_artifact "the live process on the new build, customers still on the bridge"
+		DOWNTIME=$(( $(date +%s) - DOWN_FROM ))
+		commit_point
+		soft "generated GraphQL types" refresh_generated_types
+		# Customers stay on the bridge until the live process serves the catalogue release the bridge serves,
+		# for as long as CATALOG_PARITY_WAIT_S allows. After the commit point this can only delay and warn.
+		soft "catalogue release on $PM2_APP" check_catalog_parity "$LOCAL_URL" "$BRIDGE_URL" warn "$PM2_APP on the new build" "the bridge" market_log_since_boot
+		soft "customers back on $PM2_APP, bridge stopped" release_bridge
+	else
+		# Of the sitemap, the index and one shard here, as on the bridge: every shard waits for the live process's
+		# catalogue walk, and customers do not wait on the bridge for it.
+		SITEMAP_GATE="index"
+		gate_artifact "the live process on the new build, customers still on the bridge"
+		SITEMAP_GATE="full"
+		DOWNTIME=$(( $(date +%s) - DOWN_FROM ))
+		# Customers stay on the bridge until the live process serves the catalogue release the bridge serves, for as long
+		# as CATALOG_PARITY_WAIT_S allows; then they go back anyway, as they did after the commit point before.
+		check_catalog_parity "$LOCAL_URL" "$BRIDGE_URL" warn "$PM2_APP on the new build" "the bridge" market_log_since_boot \
+			|| warn "the catalogue release of $PM2_APP could not be compared with the bridge's — going on"
+		hand_back
+		if (( HANDED_BACK == 1 )); then
+			gate_live_sitemap "customers back on it, the bridge standing by"
+		else
+			gate_live_sitemap "customers still on the bridge"
+		fi
+		commit_point
+		HANDED_BACK=0
+		soft "generated GraphQL types" refresh_generated_types
+		soft "customers back on $PM2_APP, bridge stopped" release_bridge
+	fi
 	probe_report
 	post_commit_steps
 }
@@ -2446,15 +2562,32 @@ print_plan() {
 			  wait for the requests $PM2_APP holds to finish, then pm2 stop $PM2_APP
 			  sudo mv -T $APP_DIR/.next $(snapshot_name)
 			  mv the clean copy into $APP_DIR/.next, register $PM2_APP afresh from a clean environment
-			  (pm2 delete, then pm2 start npm ...; the record it had is not reused), run the whole gate on it   <- the commit point
-			  hand the GraphQL types the build generated to $APP_DIR/src (the next preflight imports them)
-			  keep customers on the bridge until $PM2_APP serves the bridge's catalogue release (up to ${CATALOG_PARITY_WAIT_S}s, warn only)
-			  $NGINX_TOOL set canonical-only                     <- customers move back
-			  stop the bridge, remove $BUILD_DIR
+			  (pm2 delete, then pm2 start npm ...; the record it had is not reused)
+			EOF
+			if [[ "$LIVE_FULL_SITEMAP" == "after-handback" ]]; then
+				cat <<-EOF
+				  run the gate on it, of the sitemap the index and one shard
+				  keep customers on the bridge until $PM2_APP serves the bridge's catalogue release (up to ${CATALOG_PARITY_WAIT_S}s, warn only)
+				  $NGINX_TOOL set canonical-only                     <- customers move back; the bridge stands by
+				  read every sitemap shard and the floor of $MIN_SITEMAP_URLS URLs on $PM2_APP   <- the commit point
+				  hand the GraphQL types the build generated to $APP_DIR/src (the next preflight imports them)
+				  stop the bridge, remove $BUILD_DIR
+				EOF
+			else
+				cat <<-EOF
+				  run the whole gate on it, every sitemap shard included   <- the commit point
+				  hand the GraphQL types the build generated to $APP_DIR/src (the next preflight imports them)
+				  keep customers on the bridge until $PM2_APP serves the bridge's catalogue release (up to ${CATALOG_PARITY_WAIT_S}s, warn only)
+				  $NGINX_TOOL set canonical-only                     <- customers move back
+				  stop the bridge, remove $BUILD_DIR
+				EOF
+			fi
+			cat <<-EOF
 			  verify (warn only), slim the snapshot (scripts/ops/slim-next-dir.mjs), append to $DEPLOY_LOG, prune snapshots
 			A probe request every ${PROBE_INTERVAL_S}s through nginx counts what customers saw.
 			Until nginx points at the bridge a failure changes nothing. After it, a failure restores the snapshot, starts
-			$PM2_APP on its old build, and only then moves customers back. After the commit point nothing rolls back.
+			$PM2_APP on its old build, and only then moves customers back; customers who are back on $PM2_APP already
+			go onto the bridge first. After the commit point nothing rolls back.
 			EOF
 			;;
 		rehearse)
@@ -2477,7 +2610,7 @@ bridge_plan() {
 	local overrides
 	overrides=$(bridge_env | paste -sd' ' -)
 	printf '%s; sitemap gate %s' "${overrides:-nothing over .env}" \
-		"$([[ "$BRIDGE_SITEMAP_GATE" == "index" ]] && echo "index and one shard (every shard on $PM2_APP after the swap)" || echo "every shard")"
+		"$([[ "$BRIDGE_SITEMAP_GATE" == "index" ]] && echo "index and one shard" || echo "every shard"); every shard on $PM2_APP $([[ "$LIVE_FULL_SITEMAP" == "after-handback" ]] && echo "once customers are back on it" || echo "with customers on the bridge")"
 }
 
 # --- main ----------------------------------------------------------------------------

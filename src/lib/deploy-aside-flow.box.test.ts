@@ -850,6 +850,11 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 			expect(run.out).toContain("customers back on maky-storefront, bridge stopped");
 			expect(run.out).toContain("customers are still on the bridge");
 			expect(count(run.out.split("\n"), /customers are still on the bridge/)).toBe(1);
+			// It was asked first before the commit point, with every shard still to read: they stayed on the bridge for that too.
+			expect(plain(run.out)).toContain("nginx would not take customers back to maky-storefront yet");
+			expect(plain(run.out)).toContain(
+				"=== gate — every sitemap shard on maky-storefront, customers still on the bridge ===",
+			);
 			expect(run.customers.failures, JSON.stringify(run.customers.failures)).toEqual([]);
 
 			// The new build is live and verified on the live process; the bridge, which serves the same build, stays in front.
@@ -950,7 +955,7 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 	);
 });
 
-describe("deploy-production.sh, bridge: lighter on Saleor than the live process", () => {
+describe("deploy-production.sh, bridge: no catalogue walk on it, and customers back on the live process before every shard is read", () => {
 	/** What the box's .env holds on production: the queue of the live process, and the sitemap warm-up on. */
 	const productionLikeDotenv = (w: World) =>
 		appendFileSync(join(w.app, ".env"), "SALEOR_MAX_CONCURRENT_REQUESTS=6\nMAKY_SITEMAP_PREWARM=1\n");
@@ -959,69 +964,117 @@ describe("deploy-production.sh, bridge: lighter on Saleor than the live process"
 		"/sitemaps/sk-products-1.xml",
 		"/sitemaps/cz-products-1.xml",
 	];
+	const SLOW_SHARD = "/sitemaps/cz-products-1.xml";
 	const askedBy = (w: World, port: number) =>
 		w
 			.sitemapRequests()
 			.filter((request) => request.port === port)
 			.map((request) => request.path);
+	/** When the n-th nginx reload of this run was asked for (epoch seconds): 1 sends customers to the bridge, 2 back. */
+	const reloadAt = (w: World, run: Run, n: number) =>
+		w
+			.events()
+			.slice(run.mark)
+			.filter((event) => NGINX_RELOAD.test(event.text))[n - 1]?.t ?? Number.NaN;
+	const eventAt = (w: World, run: Run, pattern: RegExp) =>
+		w
+			.events()
+			.slice(run.mark)
+			.find((event) => pattern.test(event.text))?.t ?? Number.NaN;
+	/** When the live process was asked for the slow shard (epoch seconds), and which process answered customers meanwhile. */
+	function whileTheSlowShardWasRead(w: World, run: Run) {
+		const asked = w.sitemapRequests().find((r) => r.port === w.ports.canonical && r.path === SLOW_SHARD);
+		expect(asked, "the live process read the shard of the market it walks last").toBeTruthy();
+		const from = (asked?.t ?? 0) * 1000 + 500;
+		const to = (asked?.t ?? 0) * 1000 + 2500;
+		const served = run.customers.requests.filter((r) => r.at >= from && r.at <= to);
+		expect(served.length, "customers kept asking while it was read").toBeGreaterThan(5);
+		return { askedAt: asked?.t ?? Number.NaN, upstreams: new Set(served.map((r) => r.upstream)) };
+	}
 
 	it(
-		"starts the bridge with 3 Saleor slots and no sitemap warm-up, gates it on the index and one shard, and reads every shard on the live process",
+		"walks no catalogue on the bridge, gives it the queue of .env, and brings customers back before the live process reads every shard",
 		async () => {
 			const w = await bridgeWorld();
 			productionLikeDotenv(w);
-			const run = await deployUnderLoad(w, ["-m", "lighter bridge"]);
+			// The live process on the new build takes 3 s for the shard of one market: its own catalogue walk, which took
+			// 902 s on the box (PR 164) while customers waited on the bridge for it.
+			w.setCtl("next-behavior", "shardslowin=app\nshardslowms=3000\n");
+			const run = await deployUnderLoad(w, ["-m", "handback"]);
 
 			expect(run.code, run.out).toBe(0);
 			expect(run.customers.failures, JSON.stringify(run.customers.failures)).toEqual([]);
 			const out = plain(run.out);
 
-			// The bridge got both settings, over the values .env holds, and that is not reported as .env being shadowed.
-			expect(out).toContain(
-				"==> the bridge is given, on purpose and over .env: SALEOR_MAX_CONCURRENT_REQUESTS=3 MAKY_SITEMAP_PREWARM=0",
-			);
+			// The bridge gets one setting over .env, the warm-up, and is not reported as shadowing .env. Its queue is what
+			// .env says, read back from what it printed at boot.
+			expect(out).toContain("==> the bridge is given, on purpose and over .env: MAKY_SITEMAP_PREWARM=0");
+			expect(out).not.toContain("SALEOR_MAX_CONCURRENT_REQUESTS=3");
 			expect(out).toMatch(CLEAN_ENVIRONMENT_REPORT("the bridge"));
 			expect(out).not.toMatch(/warn: environment of the bridge/);
-			// What it runs with is read from what it printed at boot, not assumed from what it was given.
-			expect(out).toContain("==> the bridge's Saleor queue: 3 slots (its own boot line)");
-			expect(read(`${w.env.BUILD_LOG}.bridge-out`)).toContain("[saleor-queue] max_concurrent=3 ");
-
-			// The live process is registered without them: it runs with what .env says, and nothing is said to be on purpose.
+			// The fixture's app has no .env reader: with nothing in its environment it prints the default of src/lib/graphql.ts.
+			expect(out).toContain(
+				"==> the bridge's Saleor queue: 6 slots (its own boot line; BRIDGE_SALEOR_MAX_CONCURRENT is empty, so what .env says)",
+			);
+			expect(read(`${w.env.BUILD_LOG}.bridge-out`)).toContain("[saleor-queue] max_concurrent=6 ");
 			const live = w.processEnvNames(LIVE_APP);
 			expect(live).not.toContain("SALEOR_MAX_CONCURRENT_REQUESTS");
 			expect(live).not.toContain("MAKY_SITEMAP_PREWARM");
-			expect(out).not.toMatch(/maky-storefront is given, on purpose/);
-			expect(out).toMatch(CLEAN_ENVIRONMENT_REPORT(LIVE_APP));
 
-			// The bridge read the index and the one product shard of the smoke market, nothing else of the sitemap;
-			// the live process on the new build, after the swap, read every shard the index names.
+			// The bridge read the index and the one product shard of the smoke market, nothing else of the sitemap.
 			expect(new Set(askedBy(w, w.ports.bridge))).toEqual(
 				new Set(["/sitemap.xml", "/sitemaps/sk-products-1.xml"]),
 			);
-			expect(out).toContain(
-				"sitemap: the index names 3 shards; /sitemaps/sk-products-1.xml parsed, 8 <loc> elements",
+			// The live process: the same two with customers on the bridge, every shard once they were back on it.
+			const back = reloadAt(w, run, 2);
+			const liveRequests = w.sitemapRequests().filter((r) => r.port === w.ports.canonical);
+			expect(new Set(liveRequests.filter((r) => r.t < back).map((r) => r.path))).toEqual(
+				new Set(["/sitemap.xml", "/sitemaps/sk-products-1.xml"]),
 			);
-			const liveAsked = askedBy(w, w.ports.canonical);
-			for (const shard of ALL_SHARDS) expect(liveAsked).toContain(shard);
+			const after = liveRequests.filter((r) => r.t > back).map((r) => r.path);
+			for (const shard of ALL_SHARDS) expect(after).toContain(shard);
 			expect(out).toContain("sitemap: parsed as XML, 15 <loc> elements");
-			// In that order: the whole sitemap is read on the live process, the bridge's reads all came before.
-			const requests = w.sitemapRequests();
-			expect(requests.findLastIndex((r) => r.port === w.ports.bridge)).toBeLessThan(
-				requests.findIndex((r) => r.port === w.ports.canonical),
+
+			// While the live process read the slow shard, customers were on it and not on the bridge; the bridge stood by
+			// until the commit point, and only then went.
+			const { askedAt, upstreams } = whileTheSlowShardWasRead(w, run);
+			expect([...upstreams]).toEqual([`127.0.0.1:${w.ports.canonical}`]);
+			expect(eventAt(w, run, PM2_DELETE_BRIDGE)).toBeGreaterThan(askedAt + 2.5);
+			expect(count(run.lines, NGINX_RELOAD)).toBe(2);
+			inOrder(
+				out.split("\n"),
+				/^=== gate — the live process on the new build, customers still on the bridge ===$/,
+				/^==> sitemap: every shard and the floor of \d+ URLs are read on maky-storefront once customers are back on it/,
+				/^=== customers → maky-storefront \(the bridge stands by until the commit point\) ===$/,
+				/^==> customers are back on maky-storefront: they were on the bridge for \d+s$/,
+				/^=== gate — every sitemap shard on maky-storefront, customers back on it, the bridge standing by ===$/,
+				/^==> sitemap: every shard read on maky-storefront in \d+s$/,
+				/^==> local gate passed — maky-storefront was swapped in \d+s behind the bridge/,
+				/^==> bridge stopped$/,
 			);
 
-			// The deployment log says how the bridge ran and how long the run took, for the next measurement.
+			// The deployment log says how the bridge ran, how long customers were on it, and how long the run took.
 			const log = read(w.env.DEPLOY_LOG!);
 			expect(log).toContain(
-				"bridge:   SALEOR_MAX_CONCURRENT_REQUESTS=3 MAKY_SITEMAP_PREWARM=0; sitemap gate index and one shard",
+				"bridge:   MAKY_SITEMAP_PREWARM=0; sitemap gate index and one shard; every shard on maky-storefront once customers are back on it",
+			);
+			const window = Number(
+				/^window:   customers were on the bridge for (\d+)s \(LIVE_FULL_SITEMAP=after-handback\)$/m.exec(
+					log,
+				)?.[1],
+			);
+			expect(window).toBeGreaterThanOrEqual(0);
+			expect(window, "the window ends before the slow shard is read").toBeLessThanOrEqual(
+				Math.ceil(askedAt - reloadAt(w, run, 1)),
 			);
 			expect(log).toMatch(/took:     \d+s from the start of the run to this record/);
+			expect(log).toContain("downtime: 0s for customers");
 		},
 		SLOW,
 	);
 
 	it(
-		"rolls back, before the commit point, a sitemap that is broken in a shard the bridge did not read",
+		"puts customers on the bridge again and rolls back, before the commit point, a shard that fails once they are back",
 		async () => {
 			const w = await bridgeWorld();
 			const before = liveTree(w);
@@ -1030,30 +1083,112 @@ describe("deploy-production.sh, bridge: lighter on Saleor than the live process"
 			const run = await deployUnderLoad(w, ["-m", "x"]);
 
 			expect(run.code, run.out).toBe(1);
-			expect(plain(run.out)).toContain("/sitemap.xml or one of its shards is broken");
-			expect(run.out).toContain("deploy failed before the commit point");
-			expect(run.out).toContain("previous build is back up");
+			const out = plain(run.out);
+			expect(out).toContain("/sitemap.xml or one of its shards is broken");
+			expect(out).toContain("deploy failed before the commit point");
+			expect(out).toContain("=== customers → bridge again, while the previous build is put back ===");
+			expect(out).toContain("customers are on the bridge again");
+			expect(out).toContain("previous build is back up");
 			expect(run.customers.failures, JSON.stringify(run.customers.failures)).toEqual([]);
-			expect(askedBy(w, w.ports.bridge)).not.toContain("/sitemaps/cz-products-1.xml");
+			expect(askedBy(w, w.ports.bridge)).not.toContain(SLOW_SHARD);
+
+			// Back to the live process, the broken shard, onto the bridge, the old build put back, customers back on it.
+			inOrder(
+				run.lines,
+				PM2_START_BRIDGE,
+				NGINX_RELOAD, // customers to the bridge
+				PM2_START_LIVE, // the new build
+				NGINX_RELOAD, // customers back on it
+				NGINX_RELOAD, // customers onto the bridge again
+				PM2_STOP_LIVE,
+				PM2_START_LIVE, // the old build
+				NGINX_RELOAD, // customers back on it
+				PM2_DELETE_BRIDGE,
+			);
+			expect(count(run.lines, NGINX_RELOAD)).toBe(4);
+			const broken = w.sitemapRequests().find((r) => r.port === w.ports.canonical && r.path === SLOW_SHARD);
+			expect(broken?.t).toBeGreaterThan(reloadAt(w, run, 2));
+			expect(broken?.t).toBeLessThan(reloadAt(w, run, 3));
+
 			expect(liveBuildId(w)).toBe("old-build");
 			expect(liveTree(w)).toBe(before);
+			expect(snapshots(w)).toEqual([]);
+			expect(w.pm2(LIVE_APP)).toBe("online");
 			expect(w.pm2(BRIDGE_APP)).toBe("absent");
+			expect(existsSync(w.build)).toBe(false);
 			expect(upstreamState(w)).toBe("canonical-only");
 		},
 		SLOW,
 	);
 
 	it(
-		"says so when the bridge runs another queue than it was given",
+		"still rolls back, with the gap of a restart, when nginx will not put customers on the bridge again",
 		async () => {
 			const w = await bridgeWorld();
-			// Something between the deploy and the process sets the queue again (here a daemon whose environment
-			// reaches what it starts): the number the bridge prints is the one that counts.
-			w.setCtl("pm2-leak-env", "SALEOR_MAX_CONCURRENT_REQUESTS=5\n");
-			const run = await deployUnderLoad(w, ["-m", "x"]);
+			const before = liveTree(w);
+			w.setCtl("next-behavior", "shard500in=app\nshardslowin=app\nshardslowms=2500\n");
+			const mark = w.events().length;
+			const load = w.startLoad(w.customerUrl());
+			await sleep(300);
+			const running = w.run(["-m", "x"]);
+			// Once customers are back on the live process, nginx stops taking the bridge.
+			const deadline = Date.now() + 90_000;
+			while (
+				w
+					.events()
+					.slice(mark)
+					.filter((event) => NGINX_RELOAD.test(event.text)).length < 2 &&
+				Date.now() < deadline
+			) {
+				await sleep(50);
+			}
+			w.setCtl("nginx-t-fail-when-bridge-primary");
+			const result = await running;
+			await sleep(300);
+			const customers = await load.stop();
 
-			expect(run.code, run.out).toBe(0);
-			expect(plain(run.out)).toContain(
+			expect(result.code, result.out).toBe(1);
+			const out = plain(result.out);
+			expect(out).toContain(
+				"nginx would not put customers on the bridge: they meet the gap of the restore on maky-storefront",
+			);
+			expect(out).toContain("previous build is back up");
+			expect(liveBuildId(w)).toBe("old-build");
+			expect(liveTree(w)).toBe(before);
+			expect(w.pm2(LIVE_APP)).toBe("online");
+			expect(w.pm2(BRIDGE_APP)).toBe("absent");
+			expect(existsSync(w.build)).toBe(false);
+			expect(upstreamState(w)).toBe("canonical-only");
+			// Whatever customers met came after the broken shard, in the restore, and not before.
+			const broken = w.sitemapRequests().find((r) => r.port === w.ports.canonical && r.path === SLOW_SHARD);
+			for (const failure of customers.failures) expect(failure.at).toBeGreaterThan((broken?.t ?? 0) * 1000);
+			expect((await fetch(w.customerUrl())).status).toBe(200);
+		},
+		SLOW,
+	);
+
+	it(
+		"gives the bridge the queue it is asked to, and says so when it runs another",
+		async () => {
+			const w = await bridgeWorld();
+			productionLikeDotenv(w);
+			const given = await deployUnderLoad(w, ["-m", "x"], { BRIDGE_SALEOR_MAX_CONCURRENT: "3" });
+			expect(given.code, given.out).toBe(0);
+			expect(plain(given.out)).toContain(
+				"==> the bridge is given, on purpose and over .env: SALEOR_MAX_CONCURRENT_REQUESTS=3 MAKY_SITEMAP_PREWARM=0",
+			);
+			expect(plain(given.out)).toContain("==> the bridge's Saleor queue: 3 slots (its own boot line)");
+			expect(read(w.env.DEPLOY_LOG!)).toContain(
+				"bridge:   SALEOR_MAX_CONCURRENT_REQUESTS=3 MAKY_SITEMAP_PREWARM=0; sitemap gate index and one shard",
+			);
+			expect(w.processEnvNames(LIVE_APP)).not.toContain("SALEOR_MAX_CONCURRENT_REQUESTS");
+
+			// Something between the deploy and the process sets the queue again (here a daemon whose environment reaches
+			// what it starts): the number the bridge prints is the one that counts.
+			w.setCtl("pm2-leak-env", "SALEOR_MAX_CONCURRENT_REQUESTS=5\n");
+			const leaked = await deployUnderLoad(w, ["-m", "y"], { BRIDGE_SALEOR_MAX_CONCURRENT: "3" });
+			expect(leaked.code, leaked.out).toBe(0);
+			expect(plain(leaked.out)).toContain(
 				"warn: the bridge's Saleor queue is 5 slots, not the 3 it was given (its own boot line: [saleor-queue] max_concurrent=5 min_delay_ms=0)",
 			);
 		},
@@ -1061,31 +1196,46 @@ describe("deploy-production.sh, bridge: lighter on Saleor than the live process"
 	);
 
 	it(
-		"runs the bridge as before when asked to: the queue and warm-up of .env, and every shard on the bridge too",
+		"keeps customers on the bridge while every shard is read, when asked to: the order of PR 164, and before it",
 		async () => {
 			const w = await bridgeWorld();
 			productionLikeDotenv(w);
+			w.setCtl("next-behavior", "shardslowin=app\nshardslowms=3000\n");
 			const run = await deployUnderLoad(w, ["-m", "x"], {
-				BRIDGE_SALEOR_MAX_CONCURRENT: "",
 				BRIDGE_SITEMAP_PREWARM: "",
 				BRIDGE_SITEMAP_GATE: "full",
+				LIVE_FULL_SITEMAP: "behind-bridge",
 			});
 
 			expect(run.code, run.out).toBe(0);
+			expect(run.customers.failures, JSON.stringify(run.customers.failures)).toEqual([]);
 			const out = plain(run.out);
 			expect(out).not.toContain("on purpose and over .env");
-			expect(out).not.toContain("the bridge's Saleor queue");
-			// The fixture's app has no .env reader: with nothing in its environment it prints the default of src/lib/graphql.ts.
-			expect(read(`${w.env.BUILD_LOG}.bridge-out`)).toContain("[saleor-queue] max_concurrent=6 ");
 			const bridgeAsked = askedBy(w, w.ports.bridge);
 			for (const shard of ALL_SHARDS) expect(bridgeAsked).toContain(shard);
-			expect(read(w.env.DEPLOY_LOG!)).toContain("bridge:   nothing over .env; sitemap gate every shard");
+
+			// Every shard was read on the live process before customers went back to it, and they waited on the bridge.
+			const back = reloadAt(w, run, 2);
+			const liveAsked = w.sitemapRequests().filter((r) => r.port === w.ports.canonical);
+			for (const shard of ALL_SHARDS)
+				expect(liveAsked.filter((r) => r.t < back).map((r) => r.path)).toContain(shard);
+			const { upstreams } = whileTheSlowShardWasRead(w, run);
+			expect([...upstreams]).toEqual([`127.0.0.1:${w.ports.bridge}`]);
+			expect(out).not.toContain("the bridge stands by");
+
+			const log = read(w.env.DEPLOY_LOG!);
+			expect(log).toContain(
+				"bridge:   nothing over .env; sitemap gate every shard; every shard on maky-storefront with customers on the bridge",
+			);
+			expect(log).toMatch(
+				/^window:   customers were on the bridge for \d+s \(LIVE_FULL_SITEMAP=behind-bridge\)$/m,
+			);
 		},
 		SLOW,
 	);
 
 	it(
-		"rehearses with the same lighter bridge, and says that a rehearsal reads one shard",
+		"rehearses with the same bridge, and says that a rehearsal reads one shard",
 		async () => {
 			const w = await bridgeWorld();
 			const before = liveTree(w);
@@ -1093,9 +1243,7 @@ describe("deploy-production.sh, bridge: lighter on Saleor than the live process"
 
 			expect(run.code, run.out).toBe(0);
 			const out = plain(run.out);
-			expect(out).toContain(
-				"the bridge is given, on purpose and over .env: SALEOR_MAX_CONCURRENT_REQUESTS=3 MAKY_SITEMAP_PREWARM=0",
-			);
+			expect(out).toContain("the bridge is given, on purpose and over .env: MAKY_SITEMAP_PREWARM=0");
 			expect(out).toContain("sitemap: a rehearsal reads no other shard");
 			expect(new Set(askedBy(w, w.ports.bridge))).toEqual(
 				new Set(["/sitemap.xml", "/sitemaps/sk-products-1.xml"]),
@@ -1107,13 +1255,28 @@ describe("deploy-production.sh, bridge: lighter on Saleor than the live process"
 	);
 
 	it(
-		"shows the bridge's settings in the plan, and refuses one that would not do what it says before anything starts",
+		"shows the order and the bridge's settings in the plan, and refuses a setting that would not do what it says before anything starts",
 		async () => {
 			const w = await bridgeWorld();
 			const plan = await deployUnderLoad(w, ["--dry-run"]);
 			expect(plan.code, plan.out).toBe(0);
-			expect(plain(plan.out)).toContain(
-				`the bridge, lighter on Saleor than ${LIVE_APP}: SALEOR_MAX_CONCURRENT_REQUESTS=3 MAKY_SITEMAP_PREWARM=0; sitemap gate index and one shard (every shard on ${LIVE_APP} after the swap)`,
+			const said = plain(plan.out);
+			expect(said).toContain(
+				`the bridge, lighter on Saleor than ${LIVE_APP}: MAKY_SITEMAP_PREWARM=0; sitemap gate index and one shard; every shard on ${LIVE_APP} once customers are back on it`,
+			);
+			inOrder(
+				said.split("\n"),
+				/run the gate on it, of the sitemap the index and one shard$/,
+				/set canonical-only +<- customers move back; the bridge stands by$/,
+				/read every sitemap shard and the floor of \d+ URLs on maky-storefront +<- the commit point$/,
+				/stop the bridge, remove /,
+			);
+			const old = await deployUnderLoad(w, ["--dry-run"], { LIVE_FULL_SITEMAP: "behind-bridge" });
+			expect(old.code, old.out).toBe(0);
+			inOrder(
+				plain(old.out).split("\n"),
+				/run the whole gate on it, every sitemap shard included +<- the commit point$/,
+				/set canonical-only +<- customers move back$/,
 			);
 
 			const before = liveTree(w);
@@ -1122,6 +1285,7 @@ describe("deploy-production.sh, bridge: lighter on Saleor than the live process"
 				["BRIDGE_SALEOR_MAX_CONCURRENT", "three"],
 				["BRIDGE_SITEMAP_PREWARM", "off"],
 				["BRIDGE_SITEMAP_GATE", "none"],
+				["LIVE_FULL_SITEMAP", "later"],
 			] as const) {
 				const run = await deployUnderLoad(w, ["-m", "x"], { [name]: value });
 				expect(run.code, run.out).toBe(1);
@@ -1389,7 +1553,7 @@ describe("deploy-production.sh, bridge: what the new process must show before cu
 				CATALOG_PARITY_POLL_S: "1",
 			});
 
-			// After the commit point this can only delay and warn: the build is live and customers go back to it.
+			// This can only delay and warn: the build passed its gate and customers go back to it.
 			expect(run.code, run.out).toBe(0);
 			expect(run.out).toContain(
 				"sk-SK: maky-storefront on the new build serves release 1, the bridge serves release 2",

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import { mappedCategoryFor } from "@/config/category-routes";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
 import { type CatalogContentStatus, loadCatalogContent } from "./snapshot";
 import { type CatalogNode, type CatalogTree, buildCatalogTree } from "./tree";
@@ -73,14 +74,46 @@ export interface ResolvedCatalogPage {
  * `urlPath` is localized per language — `/stresni-nosice/bmw` in `cs`, `/roof-racks/bmw` in
  * `en` — and the proxy carries the segment the visitor used onto this route unchanged, so
  * `categorySlug` here is `stresni-nosice` for `/cz/stresni-nosice/bmw` and `stresne-nosice` for
- * the three pages a foreign artifact still publishes under the Slovak root. The lookup is
- * literal on purpose; mapping a segment to a category is `config/category-routes.ts`'s job.
+ * the pages a foreign artifact still publishes under the Slovak root. The lookup is literal first;
+ * given the channel, a page published under the Slovak root also answers to the market's own spelling
+ * (`slovakRootPage`), which is the address every link to it carries.
  */
 export function resolveVehiclePath(
 	tree: CatalogTree,
 	categorySlug: string,
 	segments: readonly string[],
+	channel?: string,
 ): CatalogNode | null {
 	if (segments.length === 0 || segments.length > 3) return null;
-	return tree.byUrlPath.get(vehiclePathFromSegments(categorySlug, segments)) ?? null;
+	const literal = tree.byUrlPath.get(vehiclePathFromSegments(categorySlug, segments));
+	if (literal || !channel) return literal ?? null;
+	return slovakRootPage(tree, categorySlug, segments, channel);
+}
+
+/**
+ * A page this market's catalogue publishes under the SLOVAK root, asked for in the market's own spelling:
+ * `/it/barre-portatutto/audi/q7/4m` for the Italian artifact's `/stresne-nosice/audi/q7/4m`.
+ *
+ * CFM writes a new vehicle page in Slovak first and publishes it in every foreign artifact at the Slovak
+ * path until it has a translation. Every link the shop builds spells such a page with the market's root
+ * (`canonicalCatalogPath`), and the proxy sends the Slovak spelling there with a 301 — except for the
+ * pages listed in `borrowed-routes.json`, a list taken by hand from the 2026-09-15 release that held three.
+ * By 2026-11-28 the foreign artifacts held 754 such pages, every one of them a 404 under both spellings
+ * while its breadcrumb, its "Určené pre" box and its model's tiles linked to it (Audi Q7 4M in `it`).
+ *
+ * So the market's spelling serves the page whatever the list says, and the next release needs no new
+ * list. Only a page the artifact really holds at that path is accepted: a vehicle with no page in this
+ * language also sits in the tree under the Slovak path (the fitment dataset's), and it stays a 404.
+ */
+function slovakRootPage(
+	tree: CatalogTree,
+	categorySlug: string,
+	segments: readonly string[],
+	channel: string,
+): CatalogNode | null {
+	const category = mappedCategoryFor(channel, categorySlug);
+	if (!category || category.baseSlug === categorySlug) return null;
+	const basePath = vehiclePathFromSegments(category.baseSlug, segments);
+	const node = tree.byUrlPath.get(basePath);
+	return node?.page && node.page.urlPath === basePath ? node : null;
 }
