@@ -74,6 +74,8 @@ interface LoadResult {
 	total: number;
 	failures: { status: number | string; at: number }[];
 	upstreams: Record<string, number>;
+	/** Every request, in the order they were answered: when (ms since the epoch), how, and by which process. */
+	requests: { status: number | string; at: number; upstream: string }[];
 }
 
 interface Load {
@@ -109,8 +111,8 @@ export interface World {
 	processEnvNames(name: string): string[];
 	/** The pid PM2 holds for `name`, or 0. */
 	pid(name: string): number;
-	/** Every sitemap request any process of the box answered, in order: which port asked for which path. */
-	sitemapRequests(): { port: number; path: string }[];
+	/** Every sitemap request any process of the box was asked, in order: when it arrived (epoch seconds), on which port, for which path. */
+	sitemapRequests(): { t: number; port: number; path: string }[];
 	/**
 	 * A second next-server on the box, registered as maky-smtp-app is (Next 15, its own directory, a credential-looking
 	 * variable of its own): it must never be mistaken for the live process. Returns its pid.
@@ -440,8 +442,8 @@ export async function createWorld(): Promise<World> {
 				.split("\n")
 				.filter(Boolean)
 				.map((line) => {
-					const [port, path] = line.split(" ");
-					return { port: Number(port), path: path ?? "" };
+					const [t, port, path] = line.split(" ");
+					return { t: Number(t), port: Number(port), path: path ?? "" };
 				});
 		},
 		processEnvNames(name) {
@@ -522,6 +524,7 @@ export async function createWorld(): Promise<World> {
 						total: results.length,
 						failures: results.filter((r) => r.status !== 200).map((r) => ({ status: r.status, at: r.at })),
 						upstreams,
+						requests: results,
 					};
 				},
 			};

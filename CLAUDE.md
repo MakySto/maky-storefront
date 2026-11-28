@@ -468,9 +468,9 @@ metadata    write .next/MAKY_DEPLOY_META (git sha, build id, timestamp); keep a 
 bridge      the same build on 127.0.0.1:3100 as a second PM2 app, maky-storefront-bridge, started
             like the live process (`next start -p 3100`, no `-H`, see §13.2.1) in a clean
             environment, logging to files of this run (/tmp/maky-deploy-<UTC>.log.bridge-out
-            and .bridge-err, which stay); lighter on Saleor than the live process (3 queue slots,
-            no sitemap warm-up, see below); the whole gate runs on it while nobody is sent there,
-            except that of the sitemap it reads the index and one shard
+            and .bridge-err, which stay); no sitemap warm-up on it, its Saleor queue what .env says
+            (see below); the whole gate runs on it while nobody is sent there, except that of the
+            sitemap it reads the index and one shard
 show        what the gate cannot see, read from the bridge before anyone is sent to it: the category
             list it read from Saleor (`[live-categories] … loaded=yes`, when the build has the
             module) and the catalogue release it took from CFM (`/api/catalog/status` shows what
@@ -481,15 +481,18 @@ swap        wait for the requests the live process holds, pm2 stop maky-storefro
             sudo mv -T .next → rollbacks/.next.rollback-<prev-sha>-<prev-BUILD_ID>-<UTC>,
             the clean copy → .next, register maky-storefront afresh (pm2 delete, then pm2 start from
             a clean environment, see §13.2.1), wait for the port to answer, say what it was started with
-─────────── the commit point ────────────────────────────────────────────────────
-gate        127.0.0.1:3000 — the same gate as on the bridge, now on the live process, and every
-            sitemap shard with the floor `MIN_SITEMAP_URLS`
-types       the GraphQL types the build generated go into /opt/storefront/src, where the next
-            preflight imports them from (build output, ignored by git)
+gate        127.0.0.1:3000 — the same gate as on the bridge, now on the live process: of the sitemap
+            the index and one shard
 release     customers stay on the bridge until the live process serves the catalogue release the
             bridge serves, up to CATALOG_PARITY_WAIT_S — warn only
-back        nginx-upstream.sh set canonical-only, wait for the bridge's requests, pm2 delete the
-            bridge, remove the scratch tree
+back        nginx-upstream.sh set canonical-only: customers back on the live process, the bridge up
+            and idle until the commit point
+sitemap     every sitemap shard and the floor `MIN_SITEMAP_URLS`, read on the live process with
+            customers on it; a failure puts them on the bridge again before the old build goes back
+─────────── the commit point ────────────────────────────────────────────────────
+types       the GraphQL types the build generated go into /opt/storefront/src, where the next
+            preflight imports them from (build output, ignored by git)
+bridge off  wait for the bridge's requests, pm2 delete the bridge, remove the scratch tree
 verify      nginx via --resolve, then the public URL — retried, warn only; the live process's own
             category read-back
 slim        take what the old server wrote while it ran out of the snapshot just made (§13.3.1)
@@ -539,34 +542,44 @@ connections and the headers of one more request: the first `--rehearse` on the b
 within 120s" and nothing else, and the cause was a redirect to itself. `--rehearse` runs both. The live process's
 own category read-back is a post-commit step like the market-state read-back (exit `75` names it).
 
-**The bridge is lighter on Saleor than the live process.** Both processes read the same Saleor, and
-while the bridge boots and is gated every customer is still on the live process. Measured on the deploy of
-PR 160 + 161 (2026-11-27, about 29 minutes): the box's CPU was not the limit (load at most 1.21 on 4 cores),
-Saleor was. Two queues of 6 slots put up to 12 queries on it at once, and the bridge's sitemap warm-up walked
-the catalogue of all twelve markets for 684 s: 59 product-presence deadlines on the live site in that window,
-25 of them starved in the queue, and 19 answers 503 to crawlers while the bridge warmed its categories. So the
-deploy registers the bridge with two settings over `.env` (in the clean environment, where they win, because
-Next does not overwrite a variable that is already set) and the live process without them:
+**The bridge does not walk the catalogue, and customers do not wait on it for the live process's walk.**
+Both processes read the same Saleor, and while the bridge boots and is gated every customer is still on the
+live process. Measured on the deploy of PR 160 + 161 (2026-11-27, about 29 minutes): the box's CPU was not the
+limit (load at most 1.21 on 4 cores), Saleor was. Two queues of 6 slots put up to 12 queries on it at once, and
+the bridge's sitemap warm-up walked the catalogue of all twelve markets for 684 s: 59 product-presence deadlines
+on the live site in that window, 25 of them starved in the queue, and 19 answers 503 to crawlers while the bridge
+warmed its categories. So the deploy registers the bridge with `MAKY_SITEMAP_PREWARM=0` over `.env`
+(`BRIDGE_SITEMAP_PREWARM`; in the clean environment, where it wins, because Next does not overwrite a variable
+that is already set) and the live process without it. A crawler that asks the bridge for a product shard walks
+that market on demand, as on any process.
 
-- `SALEOR_MAX_CONCURRENT_REQUESTS=3` (`BRIDGE_SALEOR_MAX_CONCURRENT`, empty for what `.env` says): 3 + 6 at
-  the boot warm-ups instead of 6 + 6. Customers are on the bridge for the length of the live gate; the live
-  queue does not fill when the site is quiet, a crawler surge on the bridge would. The deploy reads the
-  number back from the bridge's own `[saleor-queue] max_concurrent=N` boot line and warns when it differs.
-- `MAKY_SITEMAP_PREWARM=0` (`BRIDGE_SITEMAP_PREWARM`): no twelve catalogue walks on the bridge. A crawler
-  that asks it for a product shard walks that market on demand, as on any process.
+The bridge's Saleor queue is what `.env` says, as the live process's (`BRIDGE_SALEOR_MAX_CONCURRENT` empty). PR 164
+gave it 3 slots and the deploy of PR 165 ran it with 4 (2026-11-28): customers on the bridge met 281 and 288
+product-presence deadlines starved in its queue, and with 4 crawlers got 213 answers 503. A number in
+`BRIDGE_SALEOR_MAX_CONCURRENT` gives the bridge that queue for one run. The deploy reads the queue back from the
+bridge's own `[saleor-queue] max_concurrent=N` boot line, says it, and warns when it differs from a number given.
 
-The gate on the bridge reads the sitemap index and one shard, the product shard of the smoke market that
-the representative PDP is taken from anyway (`BRIDGE_SITEMAP_GATE=index`; `full` is the old way). Every
-shard and the floor are read on the live process after the swap, before the commit point, so a sitemap
-that is short or broken there rolls back as before. A rehearsal therefore reads one shard. The output
-says what the bridge was given, and `/opt/DEPLOYMENTS.log` carries a `bridge:` line and `took:`, the
-seconds from the start of the run, for the next measurement.
+The gate on the bridge reads the sitemap index and one shard, the product shard of the smoke market that the
+representative PDP is taken from anyway (`BRIDGE_SITEMAP_GATE=index`; `full` reads every shard there too), and so
+does the gate on the live process after the swap. Every shard and the floor wait for the live process's own
+catalogue walk (902 s on the deploy of PR 164), and with customers held on the bridge for it they were there 18 to
+19.5 minutes (PR 164 and PR 165) where the swap and the page gate take a few. So customers go back to the live
+process once its pages, the index and one shard have passed and it serves the bridge's catalogue release; then
+every shard and the floor are read on it, with customers on it and the bridge standing by, still before the commit
+point (`LIVE_FULL_SITEMAP=after-handback`; `behind-bridge` is the order of PR 164). A sitemap that is short or
+broken there still rolls back: customers go onto the bridge again (it serves the new build and is still up), the
+old build is put back and they return to it. If nginx will not put them on the bridge, the restore goes ahead with
+the gap of a restart. If nginx will not take them back at the hand-back, they stay on the bridge while the sitemap
+is read, and the hand-back is tried again after the commit point (exit `75` if it still refuses). A rehearsal reads
+one shard. The output says what the bridge was given and the queue it runs, and `/opt/DEPLOYMENTS.log` carries
+`bridge:`, `window:` (how long customers were on the bridge) and `took:` (seconds from the start of the run).
 
 **Everything before the gate rolls back on failure. Nothing after it does.** Until nginx points at
 the bridge a failure changes nothing a customer can see: the bridge and the scratch tree are removed
 and the live process was never touched. After it, a failure puts the snapshot back, starts the live
 process on its old build and only then moves customers back — in that order, so nobody is moved onto
-a process that is not up. If the live process cannot be brought back, customers stay on the verified
+a process that is not up. Customers who are already back on the live process (while every sitemap shard is
+read) go onto the bridge first. If the live process cannot be brought back, customers stay on the verified
 bridge and the message says so and what to run (§13.2.1). Once the artifact is serving correctly on
 `127.0.0.1:3000` it stays: a failed log write, a pruning error, a network blip on the public check or
 nginx refusing to take customers back from the bridge is a post-deploy problem, not a reason to
@@ -742,7 +755,7 @@ What differs from a plain restart, and is accepted:
 ### 13.2.2 Changing the deploy scripts
 
 `deploy-production.sh` and `nginx-upstream.sh` have a regression suite that runs them for real:
-`pnpm test:deploy-box`, about eight minutes (101 cases). It is not part of `pnpm vitest run`, which the deploy
+`pnpm test:deploy-box`, about nine minutes (102 cases). It is not part of `pnpm vitest run`, which the deploy
 preflight runs on the live box before every deploy.
 
 The suite builds a whole box in a temporary directory (`src/lib/__fixtures__/deploy-world`): a git
@@ -768,12 +781,17 @@ registration see them go (in the bridge, restart and classic flows), the log pat
 daemon whose own environment leaks into what it starts, a `maky-smtp-app` with a `next-server` of its own, and PM2
 refusing to delete the old record.
 
-The lighter bridge has its own cases: the bridge is given its queue and no sitemap warm-up over an `.env` that
-holds production's values, the live process is not, the queue is read back from the bridge's boot line (and a
-daemon that changes it is reported), the bridge reads the index and one shard while the live process reads
-every shard after the swap (the fixture's app logs which port asked for which shard), a shard broken only on
-the live tree rolls the deploy back before the commit point, the old way is one setting away, a rehearsal
-reads one shard, and a setting that would not do what it says is refused before anything starts.
+The bridge without a catalogue walk and the hand-back have their own cases: the bridge is given no sitemap warm-up
+over an `.env` that holds production's values and runs the queue `.env` gives (read back from its boot line), the
+live process is given neither, a queue given for one run is read back (and a daemon that changes it is reported),
+the bridge reads the index and one shard, the live process the same two with customers on the bridge and every shard
+once they are back on it (the fixture's app logs when which port asked for which shard, and a slow shard shows
+which process customers were on while it was read), the bridge is removed only after the commit point, a shard
+broken only on the live tree puts customers on the bridge again and rolls the deploy back before the commit point,
+the rollback still happens with the gap of a restart when nginx will not take the bridge again, nginx refusing the
+hand-back leaves customers on the bridge for the sitemap read and ends in exit `75`, the order of PR 164 is one
+setting away, a rehearsal reads one shard, the plan shows the order, and a setting that would not do what it says
+is refused before anything starts.
 
 What it cannot show is how the real nginx and PM2 behave; that is what `--rehearse` and the first deploy
 on the box are for. A new failure path gets a case here. To see that a case really guards its behaviour,
