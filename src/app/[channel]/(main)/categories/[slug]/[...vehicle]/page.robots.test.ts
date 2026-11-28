@@ -100,4 +100,19 @@ describe("vehicle page robots", () => {
 		page.indexable = false;
 		expect((await metadataFor()).robots).toEqual({ index: false, follow: true });
 	});
+
+	it("abroad, a page published under the Slovak root names the market's own address as canonical", async () => {
+		// The Slovak spelling abroad is a 301 to the market's root (`category-aliases.ts`); a canonical must
+		// not point at a redirect. Audi Q7 4M in `it`, 2026-11-28, said `/it/stresne-nosice/audi/q7/4m`.
+		page.hasEditorialText = false;
+		const { generateMetadata } = await import("./page");
+		const meta = await generateMetadata({
+			params: Promise.resolve({
+				channel: "it-eur",
+				slug: "stresne-nosice",
+				vehicle: ["skoda", "octavia-combi", "nx"],
+			}),
+		});
+		expect(meta.alternates?.canonical).toBe("https://maky.store/it/barre-portatutto/skoda/octavia-combi/nx");
+	});
 });
