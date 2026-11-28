@@ -825,7 +825,9 @@ const DELIVERY: readonly FixturePage[] = [
 
 describe("the vehicle pages", () => {
 	const vehicleUrls = (entries: Awaited<ReturnType<typeof sitemap>>) =>
-		entries.map((e) => e.url).filter((u) => u.includes("/stresne-nosice/"));
+		// A page the English artifact publishes under the Slovak root is listed at the market's own root
+		// (`/us/roof-racks/…`), the address that serves it; `/us/stresne-nosice/…` is a 301 there.
+		entries.map((e) => e.url).filter((u) => /\/(stresne-nosice|roof-racks)\//.test(u));
 
 	/**
 	 * 2026-10-01: CFM's Thule data brought the Subaru Legacy BP generation back into the fitment
@@ -924,6 +926,8 @@ describe("the vehicle pages", () => {
 		const urls = vehicleUrls(await sitemap());
 		expect(urls.some((u) => u.startsWith(`${BASE}/us/`))).toBe(true);
 		expect(urls.some((u) => u.startsWith(`${BASE}/ca/`))).toBe(true);
+		expect(urls).toContain(`${BASE}/us/roof-racks/bmw`);
+		expect(urls.some((u) => u.includes("/stresne-nosice/"))).toBe(false);
 		expect(new Set(loadCatalogView.mock.calls.map((c: unknown[]) => c[0]))).toEqual(new Set(["en"]));
 	});
 
