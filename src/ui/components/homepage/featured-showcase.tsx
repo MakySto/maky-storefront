@@ -4,33 +4,31 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { ProductGrid } from "@/ui/components/plp/product-grid";
 import type { ProductCardData } from "@/ui/components/plp/product-card";
+import type { FeaturedTab } from "@/lib/homepage/featured-groups";
 
 /**
  * The featured products with a tab per category among them (second pass, 2026-09-24).
  *
- * The tabs are the categories of the products the collection holds — nothing else: no
- * "Najobľúbenejšie", which no sales data backs, and no category that would open onto an empty
- * row. With fewer than two categories there is nothing to choose and no tab row at all.
+ * The page decides what the tabs are (`lib/homepage/featured.ts`): the categories of the owner's
+ * collection, or this market's own shelves — nothing else: no "Najobľúbenejšie", which no sales
+ * data backs, and no category that would open onto an empty row. With fewer than two tabs there is
+ * nothing to choose and no tab row at all.
  */
 export function FeaturedShowcase({
-	products,
+	all,
+	tabs,
 	allLabel,
 	tabsLabel,
 }: {
-	products: ProductCardData[];
+	/** What the "all" tab shows — and the only row when there are no tabs. */
+	all: ProductCardData[];
+	tabs: readonly FeaturedTab<ProductCardData>[];
 	allLabel: string;
 	tabsLabel: string;
 }) {
 	const [active, setActive] = useState<string | null>(null);
 
-	const categories: { id: string; name: string }[] = [];
-	for (const product of products) {
-		const category = product.category;
-		if (category && !categories.some((c) => c.id === category.id)) {
-			categories.push({ id: category.id, name: category.name });
-		}
-	}
-	const shown = active ? products.filter((product) => product.category?.id === active) : products;
+	const shown = (active && tabs.find((tab) => tab.id === active)?.products) || all;
 	const tab = (id: string | null, label: string) => (
 		<button
 			key={id ?? "all"}
@@ -51,18 +49,18 @@ export function FeaturedShowcase({
 
 	return (
 		<>
-			{categories.length > 1 && (
+			{tabs.length > 1 && (
 				<div
 					role="tablist"
 					aria-label={tabsLabel}
 					className="-mx-4 mt-5 flex gap-1 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0"
 				>
 					{tab(null, allLabel)}
-					{categories.map((category) => tab(category.id, category.name))}
+					{tabs.map((t) => tab(t.id, t.name))}
 				</div>
 			)}
 			<div className="mt-6">
-				<ProductGrid columns="home" products={shown} />
+				<ProductGrid columns="home" products={[...shown]} />
 			</div>
 		</>
 	);
