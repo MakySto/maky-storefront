@@ -1,0 +1,18 @@
+# One shelf of the homepage's featured products (`src/lib/homepage/featured.ts`). No `totalCount`
+# and no `pageInfo`: the homepage shows a few cards and pages through nothing, and the count under
+# a stock and maker filter was a third of the query's time on Saleor (measured 2026-11-29).
+query HomepageShelf(
+	$first: Int!
+	$channel: String!
+	$lang: LanguageCodeEnum!
+	$sortBy: ProductOrder
+	$filter: ProductFilterInput
+) {
+	products(first: $first, channel: $channel, sortBy: $sortBy, filter: $filter) {
+		edges {
+			node {
+				...ProductListItem
+			}
+		}
+	}
+}

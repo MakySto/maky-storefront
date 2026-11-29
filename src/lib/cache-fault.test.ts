@@ -6,7 +6,16 @@ import { MIN_PRERENDERABLE_EXPIRE, MIN_SHELL_STALE } from "next/dist/server/use-
 const cacheLife = vi.fn();
 vi.mock("next/cache", () => ({ cacheLife: (...args: unknown[]) => cacheLife(...args) }));
 
-import { FAULT_CACHE_LIFE, answered, faulted, rememberBriefly, settle, valueOrThrow } from "./cache-fault";
+import {
+	DECORATION_FAULT_CACHE_LIFE,
+	FAULT_CACHE_LIFE,
+	answered,
+	faulted,
+	faultedDecoration,
+	rememberBriefly,
+	settle,
+	valueOrThrow,
+} from "./cache-fault";
 
 beforeEach(() => {
 	cacheLife.mockReset();
@@ -52,6 +61,17 @@ describe("faulted", () => {
 		});
 		expect(cacheLife).toHaveBeenCalledTimes(1);
 		expect(cacheLife).toHaveBeenCalledWith(FAULT_CACHE_LIFE);
+	});
+});
+
+describe("faultedDecoration", () => {
+	it("remembers the fault of a decorative read for minutes, with the floors a static shell needs", () => {
+		expect(faultedDecoration("shelf unavailable")).toEqual({ ok: false, message: "shelf unavailable" });
+		expect(cacheLife).toHaveBeenCalledWith(DECORATION_FAULT_CACHE_LIFE);
+		expect(DECORATION_FAULT_CACHE_LIFE.revalidate).toBeGreaterThanOrEqual(60);
+		expect(DECORATION_FAULT_CACHE_LIFE.stale).toBeGreaterThanOrEqual(MIN_SHELL_STALE);
+		expect(DECORATION_FAULT_CACHE_LIFE.expire).toBeGreaterThanOrEqual(MIN_PRERENDERABLE_EXPIRE);
+		expect(DECORATION_FAULT_CACHE_LIFE.revalidate).toBeLessThanOrEqual(DECORATION_FAULT_CACHE_LIFE.expire);
 	});
 });
 
