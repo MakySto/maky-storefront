@@ -1,18 +1,10 @@
 import { Suspense } from "react";
 import { type Metadata } from "next";
-import {
-	ProductListByCollectionDocument,
-	type ProductListByCollectionQuery,
-	ProductOrderField,
-	OrderDirection,
-} from "@/gql/graphql";
 import { buildAlternatesMetadata } from "@/lib/seo/hreflang";
 import { marketOpenGraph } from "@/lib/seo/metadata";
 import { formatPageTitle } from "@/config/brand";
 import { categoriesFor } from "@/config/categories";
 import { getMarketAssortment, offersCategory, offersFullRange } from "@/lib/market-assortment";
-import { executePublicGraphQL } from "@/lib/graphql";
-import { CACHE_PROFILES, applyCacheProfile } from "@/lib/cache-manifest";
 import { transformToProductCard } from "@/ui/components/plp";
 import { FeaturedShowcase } from "@/ui/components/homepage/featured-showcase";
 import {
@@ -34,52 +26,10 @@ import { marketHref } from "@/lib/channel-map";
 import { getSceneryOrNone } from "@/lib/homepage/scenery";
 import { HERO_SCENERY } from "@/config/storefront-imagery";
 import { getTranslations } from "next-intl/server";
-import { getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
-import { resolveExactLocaleCollection, resolveExactLocaleProducts } from "@/lib/saleor/exact-locale";
-import { lookupBySlug } from "@/lib/saleor/slug-lookup";
-
-/**
- * How many featured products the homepage shows: two rows of five on a wide desktop. Eight or
- * twelve work as well; the grid does not need a full last row, and nothing is ever duplicated to
- * fill one.
- */
-const FEATURED_PRODUCTS_LIMIT = 10;
-
-async function getFeaturedProducts(channel: string) {
-	"use cache";
-	const locale = getLocaleFromChannel(channel);
-	const lang = getLocaleConfigByLocale(locale).graphqlLanguageCode;
-	applyCacheProfile(CACHE_PROFILES.collections, { channel, locale, slug: "featured-products" });
-
-	const result = await lookupBySlug(
-		locale,
-		(data: ProductListByCollectionQuery) => data.collection,
-		(slugLang) =>
-			executePublicGraphQL(ProductListByCollectionDocument, {
-				variables: {
-					slug: "featured-products",
-					channel,
-					lang,
-					slugLang,
-					first: FEATURED_PRODUCTS_LIMIT,
-					sortBy: { field: ProductOrderField.Collection, direction: OrderDirection.Asc },
-				},
-				revalidate: 300,
-			}),
-	);
-
-	if (!result.ok) {
-		console.warn(`[Homepage] Failed to fetch featured products for ${channel}:`, result.error.message);
-		return [];
-	}
-
-	const collection = resolveExactLocaleCollection(result.data.collection, locale);
-	if (!collection?.products) return [];
-	return resolveExactLocaleProducts(
-		collection.products.edges.map(({ node }) => node),
-		locale,
-	).products;
-}
+import { getLocaleFromChannel } from "@/config/locale";
+import { FEATURED_PRODUCTS_LIMIT, getFeaturedSelection } from "@/lib/homepage/featured";
+import { groupByCategory, interleave, type FeaturedTab } from "@/lib/homepage/featured-groups";
+import { type ProductCardData } from "@/ui/components/plp/product-card";
 
 export async function generateMetadata(props: { params: Promise<{ channel: string }> }): Promise<Metadata> {
 	const { channel } = await props.params;
@@ -160,10 +110,10 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 				<HomeVehicleBlock params={props.params} />
 			</Suspense>
 
-			{/* Featured Products — the whole section (heading included) renders only when the
-			    featured-products collection is non-empty; otherwise it is hidden entirely. */}
+			{/* Featured Products — the owner's collection, or this market's own shelves where it holds
+			    nothing the market sells (`lib/homepage/featured.ts`). With neither, no section at all. */}
 			<Suspense fallback={<FeaturedProductsSkeleton />}>
-				<FeaturedProducts params={props.params} />
+				<FeaturedProducts params={props.params} offered={offered} />
 			</Suspense>
 
 			<BrandsStrip channel={channel} />
@@ -174,20 +124,49 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 	);
 }
 
-async function FeaturedProducts({ params: paramsPromise }: { params: Promise<{ channel: string }> }) {
+async function FeaturedProducts({
+	params: paramsPromise,
+	offered,
+}: {
+	params: Promise<{ channel: string }>;
+	offered: readonly string[];
+}) {
 	const { channel } = await paramsPromise;
-	const products = await getFeaturedProducts(channel);
+	const selection = await getFeaturedSelection(channel, offered);
 
-	// No featured products yet → hide the whole section (no heading, no English placeholder).
-	if (products.length === 0) {
-		return null;
-	}
+	// Nothing to recommend here → hide the whole section (no heading, no English placeholder).
+	if (!selection) return null;
 
 	const locale = getLocaleFromChannel(channel);
-	const t = await getTranslations({ locale, namespace: "home" });
+	const [t, tNav] = await Promise.all([
+		getTranslations({ locale, namespace: "home" }),
+		getTranslations({ locale, namespace: "nav" }),
+	]);
+	const card = (product: Parameters<typeof transformToProductCard>[0]) =>
+		transformToProductCard(product, channel, locale);
 
 	// The same card as a category page — one product card across the shop — in the homepage's
-	// five-column rows, with a tab per category the collection holds.
+	// five-column rows. The owner's collection keeps his order and gets a tab per category among
+	// its products; the shelves get a tab each, named as in the menu, and "all" takes turns
+	// between them.
+	let all: ProductCardData[];
+	let tabs: FeaturedTab<ProductCardData>[];
+	if (selection.source === "collection") {
+		all = selection.products.map(card);
+		tabs = groupByCategory(all);
+	} else {
+		const keys = new Map(categoriesFor("home").map((category) => [category.slug, category.key]));
+		tabs = selection.shelves.map((shelf) => ({
+			id: shelf.slug,
+			name: tNav(keys.get(shelf.slug) ?? shelf.slug),
+			products: shelf.products.map(card),
+		}));
+		all = interleave(
+			tabs.map((tab) => tab.products),
+			FEATURED_PRODUCTS_LIMIT,
+		);
+	}
+
 	return (
 		<section className="max-w-page mx-auto px-4 pt-10 pb-6 sm:px-6 sm:pt-14 lg:px-8">
 			<div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
@@ -206,11 +185,7 @@ async function FeaturedProducts({ params: paramsPromise }: { params: Promise<{ c
 					/>
 				</Link>
 			</div>
-			<FeaturedShowcase
-				products={products.map((product) => transformToProductCard(product, channel, locale))}
-				allLabel={t("featuredTabAll")}
-				tabsLabel={t("featuredTitle")}
-			/>
+			<FeaturedShowcase all={all} tabs={tabs} allLabel={t("featuredTabAll")} tabsLabel={t("featuredTitle")} />
 		</section>
 	);
 }
