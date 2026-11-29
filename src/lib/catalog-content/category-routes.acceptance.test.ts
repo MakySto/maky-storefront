@@ -5,8 +5,7 @@ import { isCategorySlug } from "@/config/categories";
 import { categorySegment, isLocalizedRootSegment } from "@/config/category-routes";
 import { CHANNEL_MAP } from "@/lib/channel-map";
 import { type FitmentDataset } from "@/lib/fitment/contract";
-import { BORROWED_ROUTES } from "./borrowed-routes";
-import { categoryAliasTarget } from "./category-aliases";
+import { canonicalCatalogPath, categoryAliasTarget } from "./category-aliases";
 import { parseContentSnapshot } from "./contract";
 import { catalogLanguageForMarket } from "./language";
 import { isPubliclyVisible } from "./publication";
@@ -14,12 +13,13 @@ import { catalogRedirectTarget } from "./redirects";
 import { buildCatalogTree } from "./tree";
 
 /**
- * The localized-root map and the borrowed-page list, checked against the delivery (COMMERCE-2 M1).
+ * The localized-root map, checked against the delivery (COMMERCE-2 M1).
  *
  * `category-routes.test.ts` and `proxy.test.ts` prove the routing agrees with the map. Only the
  * artifacts can prove the map agrees with the catalogue: that each language publishes its pages
- * under the root this storefront routes, that the only exceptions are the ones listed, and that
- * every page stays reachable — under its own URL, and from the Slovak spelling in one hop.
+ * under the root this storefront routes or under the Slovak root (a page with no text in that
+ * language yet, served at the market's spelling by `resolveVehiclePath`), and that every page stays
+ * reachable — at its market address, and from the other spelling in one hop.
  *
  * Same inputs as the other acceptance tests, skipped without them:
  *
@@ -69,33 +69,16 @@ function renders(language: string, path: string): boolean {
 }
 
 describe.skipIf(!available)("localized category roots, against the delivered catalogue", () => {
-	it("publishes each language under the root the map names, apart from the listed borrowed pages", () => {
+	it("publishes each language under the root the map names or under the Slovak root", () => {
 		const strays: string[] = [];
 		for (const [language, market] of MARKET_FOR) {
 			const segment = categorySegment(market, ROOT);
-			const borrowed = new Set(BORROWED_ROUTES.paths[language] ?? []);
 			for (const page of view(language).snapshot.pages) {
 				const first = page.urlPath.split("/")[1];
-				if (first === segment) continue;
-				if (first === ROOT && borrowed.has(page.urlPath)) continue;
-				strays.push(`${language}: ${page.urlPath}`);
+				if (first !== segment && first !== ROOT) strays.push(`${language}: ${page.urlPath}`);
 			}
 		}
 		expect(strays).toEqual([]);
-	});
-
-	it("lists exactly the pages a foreign catalogue still publishes under the Slovak root", () => {
-		for (const [language] of MARKET_FOR) {
-			if (language === "sk") continue;
-			const actual = view(language)
-				.snapshot.pages.map((page) => page.urlPath)
-				.filter((path) => path.startsWith(`/${ROOT}/`))
-				.sort();
-			expect(BORROWED_ROUTES.paths[language] ?? [], language).toEqual(actual);
-		}
-		expect(Object.keys(BORROWED_ROUTES.paths).sort()).toEqual(
-			[...MARKET_FOR.keys()].filter((language) => language !== "sk").sort(),
-		);
 	});
 
 	it("routes every page that renders — the proxy recognises its first segment in its market", () => {
@@ -112,19 +95,20 @@ describe.skipIf(!available)("localized category roots, against the delivered cat
 		expect(unrouted).toEqual([]);
 	});
 
-	it("never aliases a page that renders at its own URL", () => {
+	it("never aliases the address of a page that renders", () => {
 		const aliased: string[] = [];
 		for (const [language, market] of MARKET_FOR) {
 			for (const path of view(language).tree.byUrlPath.keys()) {
 				if (!renders(language, path)) continue;
-				const target = categoryAliasTarget(market, path.split("/").filter(Boolean));
-				if (target) aliased.push(`${language}: ${path} -> ${target}`);
+				const address = canonicalCatalogPath(market, path);
+				const target = categoryAliasTarget(market, address.split("/").filter(Boolean));
+				if (target) aliased.push(`${language}: ${address} -> ${target}`);
 			}
 		}
 		expect(aliased).toEqual([]);
 	});
 
-	it("takes the other spelling of every page that renders to that page, in one hop", () => {
+	it("takes the other spelling of every page that renders to its address, in one hop", () => {
 		const broken: string[] = [];
 		let checked = 0;
 		for (const [language, market] of MARKET_FOR) {
@@ -132,11 +116,16 @@ describe.skipIf(!available)("localized category roots, against the delivered cat
 			const segment = categorySegment(market, ROOT);
 			for (const path of view(language).tree.byUrlPath.keys()) {
 				if (!renders(language, path)) continue;
-				const [first, ...tail] = path.split("/").filter(Boolean);
-				const other = first === ROOT ? [segment, ...tail] : [ROOT, ...tail];
-				const target = categoryAliasTarget(market, other);
+				const tail = path.split("/").filter(Boolean).slice(1);
+				const address = `/${[segment, ...tail].join("/")}`;
+				const target = categoryAliasTarget(market, [ROOT, ...tail]);
 				checked += 1;
-				if (target !== path) broken.push(`${language}: /${other.join("/")} -> ${target} (want ${path})`);
+				if (canonicalCatalogPath(market, path) !== address)
+					broken.push(
+						`${language}: ${path} is addressed ${canonicalCatalogPath(market, path)} (want ${address})`,
+					);
+				else if (target !== address)
+					broken.push(`${language}: /${ROOT}/${tail.join("/")} -> ${target} (want ${address})`);
 				else if (catalogRedirectTarget(market, target))
 					broken.push(`${language}: ${target} is itself retired`);
 			}

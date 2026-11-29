@@ -96,13 +96,12 @@ export function resolveVehiclePath(
  *
  * CFM writes a new vehicle page in Slovak first and publishes it in every foreign artifact at the Slovak
  * path until it has a translation. Every link the shop builds spells such a page with the market's root
- * (`canonicalCatalogPath`), and the proxy sends the Slovak spelling there with a 301 — except for the
- * pages listed in `borrowed-routes.json`, a list taken by hand from the 2026-09-15 release that held three.
- * By 2026-11-28 the foreign artifacts held 754 such pages, every one of them a 404 under both spellings
+ * (`canonicalCatalogPath`), and the proxy sends the Slovak spelling there with a 301. Before 2026-11-28 the
+ * three pages of a hand-made list from the 2026-09-15 release (`borrowed-routes.json`) kept the Slovak
+ * address instead and every other one had none. By 2026-11-28 the foreign artifacts held 754 such pages, every one of them a 404 under both spellings
  * while its breadcrumb, its "Určené pre" box and its model's tiles linked to it (Audi Q7 4M in `it`).
  *
- * So the market's spelling serves the page whatever the list says, and the next release needs no new
- * list. Only a page the artifact really holds at that path is accepted: a vehicle with no page in this
+ * So the market's spelling serves every such page, and no release needs a list. Only a page the artifact really holds at that path is accepted: a vehicle with no page in this
  * language also sits in the tree under the Slovak path (the fitment dataset's), and it stays a 404.
  */
 function slovakRootPage(

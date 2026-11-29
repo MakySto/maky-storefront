@@ -121,9 +121,10 @@ export { KARGO_BASE_SLUG, KARGO_CATEGORY_SLUGS, KARGO_PREVIOUS_SLUG } from "./ka
  *
  * ## What this does NOT move
  *
- * Product slugs, model and generation slugs, and the three RELEASE-4 pages each foreign
- * artifact still publishes under the Slovak root (`borrowed-routes.json`) keep their URLs.
- * Every other category keeps its base slug in every market until it gets a row here.
+ * Product slugs and model and generation slugs keep their URLs. A vehicle page a foreign artifact
+ * still publishes under the Slovak root is served under the market's root like every other one
+ * (`resolveVehiclePath`). Every other category keeps its base slug in every market until it gets a
+ * row here.
  */
 
 /** The languages CFM publishes a catalogue in — what a market reads, not what it is called. */
@@ -531,9 +532,9 @@ export function baseSlugForCategoryId(id: string | null | undefined): string | n
 /**
  * The base slug a URL segment names in this market, or `null` when it names no mapped category.
  *
- * Accepts the market's own localized segment AND the base slug — the base slug is how the
- * three borrowed Slovak pages are addressed abroad, and it is what Saleor hands back for a
- * category it has no translated slug for.
+ * Accepts the market's own localized segment AND the base slug — the base slug is how CFM spells a
+ * page abroad that has no translation yet, and it is what Saleor hands back for a category it has
+ * no translated slug for.
  */
 export function mappedCategoryFor(marketOrChannel: string, segment: string): LocalizedCategory | null {
 	const market = marketOf(marketOrChannel);

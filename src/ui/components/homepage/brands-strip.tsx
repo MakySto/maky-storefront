@@ -5,6 +5,10 @@ import { getLocaleFromChannel } from "@/config/locale";
 import { HOMEPAGE_BRAND_SLUGS, getBrands } from "@/lib/brands/catalog";
 import { marketHref } from "@/lib/channel-map";
 import { BrandMark } from "@/ui/components/brands/brand-mark";
+import { cn } from "@/lib/utils";
+
+/** From this many names on, they are spread over the whole desktop row. */
+const FILLS_ROW = 6;
 
 /**
  * Homepage brand strip: the approved makers (CLAUDE.md §6) that this market actually sells, each
@@ -56,7 +60,15 @@ export async function BrandsStrip({ channel }: { channel: string }) {
 				{/* Three to a row on a phone, and a wordmark is then about 105 px wide: "GREEN VALLEY" in one
 				    line ran into "SNOWDRIVE" beside it (2026-11-27). There a name of two words takes two
 				    lines and the type is a size smaller; from `sm` up it is one line as before. */}
-				<ul className="mt-6 grid grid-cols-3 items-center gap-x-2 gap-y-6 sm:grid-cols-5 sm:gap-x-4 lg:flex lg:justify-between lg:gap-x-6">
+				{/* Spread over the row on a desktop when there are enough names to fill it; a market with
+				    a few (two in the US, 2026-11-28) keeps them together at the left instead of two
+				    names at the far ends of an empty band. */}
+				<ul
+					className={cn(
+						"mt-6 grid grid-cols-3 items-center gap-x-2 gap-y-6 sm:grid-cols-5 sm:gap-x-4 lg:flex lg:gap-x-6",
+						brands.length >= FILLS_ROW ? "lg:justify-between" : "lg:justify-start lg:gap-x-16",
+					)}
+				>
 					{brands.map((brand) => (
 						<li key={brand.slug} className="flex min-w-0 justify-center">
 							<Link

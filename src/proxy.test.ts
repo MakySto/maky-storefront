@@ -7,8 +7,8 @@ import {
 } from "./lib/legal/uncovered-market.testkit";
 import { CHANNEL_MAP, cartSegment, marketHref } from "./lib/channel-map";
 import { catalogLanguageForMarket } from "./lib/catalog-content/language";
+import { canonicalCatalogPath } from "./lib/catalog-content/category-aliases";
 import { CATALOG_REDIRECTS } from "./lib/catalog-content/redirects";
-import { BORROWED_ROUTES } from "./lib/catalog-content/borrowed-routes";
 import { CATEGORY_SLUGS, LIVE_CATEGORY_SLUGS_KEY } from "./config/categories";
 import { categoryRouteTable } from "./config/category-routes";
 import { liveCategoriesStats, resetLiveCategoriesForTests } from "./lib/live-categories";
@@ -714,8 +714,18 @@ describe("retired vehicle pages", () => {
 		for (const { market, from, to } of entries) {
 			const res = await proxy(req(`/${market}${from}`));
 			expect(res.status, `/${market}${from}`).toBe(301);
-			expect(targetOf(res)?.pathname, `/${market}${from}`).toBe(`/${market}${to}`);
+			// The replacement in the market's spelling: the table writes BH and A1 under the Slovak root abroad,
+			// as the artifacts publish them, and the market's root is where they answer.
+			expect(targetOf(res)?.pathname, `/${market}${from}`).toBe(
+				`/${market}${canonicalCatalogPath(market, to)}`,
+			);
 		}
+	});
+
+	it("sends a retired page abroad to the replacement under the market's root, not the Slovak one", async () => {
+		const res = await proxy(req("/it/barre-portatutto/subaru/legacy-kombi/bp"));
+		expect(res.status).toBe(301);
+		expect(targetOf(res)?.pathname).toBe("/it/barre-portatutto/subaru/legacy-kombi/bh");
 	});
 
 	it("sends the client router's .rsc request to the plain page", async () => {
@@ -767,8 +777,9 @@ describe("retired vehicle pages", () => {
  * COMMERCE-2 M1: a foreign market's category root is localized (`/cz/stresni-nosice`), and
  * Slovakia keeps `/sk/stresne-nosice`. Driven from the route table, so every market is walked:
  * the root, a make, a model and a generation under it, the old Slovak spelling as a one-hop
- * alias, the RELEASE-4 pages each foreign catalogue still publishes under the Slovak root, and
- * the retired BP/TQ pages spelled either way.
+ * alias, the RELEASE-4 pages each foreign catalogue still publishes under the Slovak root (served
+ * at the market's spelling since 2026-11-28, like every other such page), and the retired BP/TQ
+ * pages spelled either way.
  */
 describe("localized category roots (COMMERCE-2 M1)", () => {
 	const roots = categoryRouteTable().filter((row) => row.baseSlug === "stresne-nosice");
@@ -819,28 +830,42 @@ describe("localized category roots (COMMERCE-2 M1)", () => {
 		expect(location(res)?.pathname).toBe("/at/dachtraeger/bmw");
 	});
 
-	it("serves the borrowed RELEASE-4 pages where the foreign catalogue publishes them", async () => {
+	/**
+	 * Golf Variant BA5, H-1 Van A1 and Legacy Kombi BH: pages CFM publishes in every foreign artifact under
+	 * the Slovak root because they have no text of their own. Until 2026-11-28 a hand-made list kept them
+	 * at the Slovak address abroad (`/it/stresne-nosice/subaru/legacy-kombi/bh`, linked so from the Legacy
+	 * Kombi page), while 754 pages of the same kind were served at the market's spelling. The route finds
+	 * such a page under either root (`resolveVehiclePath`), so the market's spelling is the address.
+	 */
+	const RELEASE_4 = [
+		"/hyundai/h-1-van/a1",
+		"/subaru/legacy-kombi/bh",
+		"/volkswagen/golf-variant/ba5",
+	] as const;
+
+	it("serves the RELEASE-4 pages at the market's own spelling", async () => {
 		let checked = 0;
 		for (const row of foreign) {
-			const language = row.language;
-			for (const path of BORROWED_ROUTES.paths[language] ?? []) {
-				const url = `/${row.market}${path}`;
+			for (const tail of RELEASE_4) {
+				const url = `/${row.market}/${row.segment}${tail}`;
 				const res = await proxy(req(url));
 				expect(res.status, url).not.toBe(301);
-				expect(res.headers.get("x-middleware-rewrite"), url).toContain(`/${row.channel}/categories${path}`);
+				expect(res.headers.get("location"), url).toBeNull();
+				expect(res.headers.get("x-middleware-rewrite"), url).toContain(
+					`/${row.channel}/categories/${row.segment}${tail}`,
+				);
 				checked += 1;
 			}
 		}
 		expect(checked).toBe(11 * 3);
 	});
 
-	it("pulls the localized spelling of a borrowed page over to the Slovak root", async () => {
+	it("sends the Slovak spelling of a RELEASE-4 page to the market's spelling in one hop", async () => {
 		for (const row of foreign) {
-			for (const path of BORROWED_ROUTES.paths[row.language] ?? []) {
-				const localized = path.replace(/^\/stresne-nosice\//, `/${row.segment}/`);
-				const res = await proxy(req(`/${row.market}${localized}`));
-				expect(res.status, localized).toBe(301);
-				expect(location(res)?.pathname, localized).toBe(`/${row.market}${path}`);
+			for (const tail of RELEASE_4) {
+				const res = await proxy(req(`/${row.market}/stresne-nosice${tail}`));
+				expect(res.status, `${row.market}${tail}`).toBe(301);
+				expect(location(res)?.pathname, `${row.market}${tail}`).toBe(`/${row.market}/${row.segment}${tail}`);
 			}
 		}
 	});
@@ -848,10 +873,10 @@ describe("localized category roots (COMMERCE-2 M1)", () => {
 	it("still answers the retired BP and TQ pages, spelled either way, with their replacement directly", async () => {
 		for (const row of foreign) {
 			for (const [from, to] of [
-				["/stresne-nosice/subaru/legacy-kombi/bp", "/stresne-nosice/subaru/legacy-kombi/bh"],
-				[`/${row.segment}/subaru/legacy-kombi/bp`, "/stresne-nosice/subaru/legacy-kombi/bh"],
-				["/stresne-nosice/hyundai/h-1-van/tq", "/stresne-nosice/hyundai/h-1-van/a1"],
-				[`/${row.segment}/hyundai/h-1-van/tq`, "/stresne-nosice/hyundai/h-1-van/a1"],
+				["/stresne-nosice/subaru/legacy-kombi/bp", `/${row.segment}/subaru/legacy-kombi/bh`],
+				[`/${row.segment}/subaru/legacy-kombi/bp`, `/${row.segment}/subaru/legacy-kombi/bh`],
+				["/stresne-nosice/hyundai/h-1-van/tq", `/${row.segment}/hyundai/h-1-van/a1`],
+				[`/${row.segment}/hyundai/h-1-van/tq`, `/${row.segment}/hyundai/h-1-van/a1`],
 			]) {
 				const res = await proxy(req(`/${row.market}${from}`));
 				expect(res.status, `/${row.market}${from}`).toBe(301);

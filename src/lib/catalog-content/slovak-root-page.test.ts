@@ -121,8 +121,9 @@ describe("what still does not resolve", () => {
 		expect(resolveVehiclePath(tree, "nothing", ["audi", "q7", "4m"], "it-eur")).toBeNull();
 	});
 
-	it("a borrowed page keeps its Slovak address, which resolves literally", () => {
-		const borrowed = buildCatalogTree(
+	it("a RELEASE-4 page (Legacy Kombi BH) is addressed and served like every other one", () => {
+		// Until 2026-11-28 a hand-made list kept these three at the Slovak address abroad.
+		const withBh = buildCatalogTree(
 			{
 				...italian,
 				pages: [
@@ -138,10 +139,10 @@ describe("what still does not resolve", () => {
 				],
 			} as unknown as FitmentDataset,
 		);
-		const node = borrowed.byVehicleId.get("gn-bh")!;
-		expect(vehiclePageAddress("it-eur", node)).toBe("/it/stresne-nosice/subaru/legacy-kombi/bh");
+		const node = withBh.byVehicleId.get("gn-bh")!;
+		expect(vehiclePageAddress("it-eur", node)).toBe("/it/barre-portatutto/subaru/legacy-kombi/bh");
 		expect(
-			resolveVehiclePath(borrowed, "stresne-nosice", ["subaru", "legacy-kombi", "bh"], "it-eur")?.vehicleId,
+			resolveVehiclePath(withBh, "barre-portatutto", ["subaru", "legacy-kombi", "bh"], "it-eur")?.vehicleId,
 		).toBe("gn-bh");
 	});
 });

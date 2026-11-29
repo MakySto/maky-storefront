@@ -10,6 +10,7 @@ import { marketHref } from "@/lib/channel-map";
 import { categoriesFor } from "@/config/categories";
 import { categoryUrlFor } from "@/config/category-routes";
 import { cn } from "@/lib/utils";
+import { tileLayout } from "./category-grid-layout";
 
 /**
  * One tile's picture: a `scene` is a photograph that fills the tile; a `studio` picture is the
@@ -64,9 +65,10 @@ export function CategoryGrid({
 	const params = useParams<{ channel: string }>();
 	const channel = params.channel;
 	const categories = categoriesFor("home").filter((category) => offered.includes(category.slug));
-	// Seven tiles share one row from xl, each about 180px wide: the name steps down a size so that
-	// "Autochladničky" stays inside its tile, and a long word breaks rather than runs out of it.
-	const crowded = categories.length > 6;
+	// Every count fills its rows (`tileLayout`). Seven tiles share one row from xl, each about 180px
+	// wide: the name steps down a size so that "Autochladničky" stays inside its tile.
+	const layout = tileLayout(categories.length);
+	const crowded = layout.crowded;
 
 	// One tile is not a choice between categories: a market that sells a single shelf reaches it
 	// from the hero, the menu and the vehicle block, and the section would stand there as a lone
@@ -78,14 +80,7 @@ export function CategoryGrid({
 			<h2 className="text-text-primary text-2xl font-extrabold tracking-[-0.025em] sm:text-[1.875rem]">
 				{th("categoriesTitle")}
 			</h2>
-			<ul
-				role="list"
-				className={cn(
-					"mt-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3",
-					// A seventh tile must not stand alone in a second row: seven fit one row from xl.
-					crowded ? "xl:grid-cols-7" : "xl:grid-cols-6",
-				)}
-			>
+			<ul role="list" className={cn("mt-6 grid gap-3 sm:gap-4", layout.grid)}>
 				{categories.map((category, index) => {
 					const photo = photos?.[category.slug];
 					const tagline = TAGLINES[category.key];
@@ -94,7 +89,8 @@ export function CategoryGrid({
 							<Link
 								href={marketHref(channel, categoryUrlFor(channel, category.slug))}
 								className={cn(
-									"group relative isolate flex aspect-[7/8] flex-col justify-end overflow-hidden rounded-sm shadow-sm transition-shadow duration-300 hover:shadow-xl",
+									"group relative isolate flex flex-col justify-end overflow-hidden rounded-sm shadow-sm transition-shadow duration-300 hover:shadow-xl",
+									layout.tile,
 									"focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden",
 									photo?.kind === "scene" ? "bg-scrim" : "from-surface-muted to-sand-400 bg-linear-to-b",
 								)}
@@ -114,7 +110,7 @@ export function CategoryGrid({
 										fill
 										// The first row of a phone is on the first screen.
 										loading={index < 2 ? "eager" : "lazy"}
-										sizes="(min-width: 1280px) 224px, (min-width: 768px) 31vw, 46vw"
+										sizes={layout.sizes}
 										style={{ "--tile-pos": photo.position } as CSSProperties}
 										className={cn(
 											"-z-10 transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.06]",
