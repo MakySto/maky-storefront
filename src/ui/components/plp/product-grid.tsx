@@ -11,7 +11,10 @@ import { ProductCard, type ProductCardData, type ProductCardPurchase } from "./p
  * photo stays on top and takes the card's whole width. Two columns from 640px.
  *
  * - `home`: the full page width — four columns, five from 1440px, where each card still gets
- *   ~250px (the approved homepage is five by two). Quantity and "Do košíka" side by side.
+ *   ~250px (the approved homepage is five by two). Quantity and "Do košíka" side by side. On a
+ *   phone the homepage's products are ONE row that swipes, as the approved mobile preview draws it
+ *   (2026-11-28): each card 82% of the width, so it keeps the photo the rule above is about, and the
+ *   next one shows at the edge. Stacked, ten cards were 6 500px of a phone's homepage (2026-11-29).
  * - `listing`: beside the category filter panel — three from 1024px, four from 1440px. The
  *   homepage's five are NOT carried over; beside a panel they would be 190px wide. One
  *   full-width "Do košíka", as the approved category page draws it.
@@ -20,7 +23,7 @@ import { ProductCard, type ProductCardData, type ProductCardPurchase } from "./p
 export type ProductGridColumns = "home" | "listing" | "full";
 
 const COLUMNS: Record<ProductGridColumns, string> = {
-	home: "lg:grid-cols-4 min-[90rem]:grid-cols-5",
+	home: "max-sm:-mx-4 max-sm:w-auto max-sm:snap-x max-sm:snap-mandatory max-sm:auto-cols-[82%] max-sm:grid-flow-col max-sm:grid-cols-none max-sm:overflow-x-auto max-sm:scroll-px-4 max-sm:px-4 max-sm:pb-2 max-sm:[scrollbar-width:none] max-sm:*:snap-start lg:grid-cols-4 min-[90rem]:grid-cols-5",
 	listing: "lg:grid-cols-3 min-[90rem]:grid-cols-4",
 	full: "md:grid-cols-3 xl:grid-cols-4",
 };

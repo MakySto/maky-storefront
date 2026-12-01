@@ -90,6 +90,24 @@ export function faulted(message: string): CachedRead<never> {
 	return { ok: false, message };
 }
 
+/**
+ * How long the fault of a read that only DECORATES a page is remembered: two minutes, then asked
+ * again. Same floors as `FAULT_CACHE_LIFE`; only `revalidate` differs.
+ *
+ * Seconds are right for a read the page needs. For a part the page is complete without, they turn
+ * a slow Saleor into a loop: every view after the fifth second asks again, the asking keeps Saleor
+ * slow, and the part keeps failing. The homepage's featured shelves did exactly that on the deploy of
+ * 2026-11-29 (20:22 to 20:41 UTC): 206 faults of the SK homepage, which the deploy's own probe
+ * requested every 0.5 s, while crawlers met 681 answers 503 on product pages.
+ */
+export const DECORATION_FAULT_CACHE_LIFE = { stale: 300, revalidate: 120, expire: 300 } as const;
+
+/** A fault of a decorative read, remembered for minutes. Only inside a `"use cache"` function. */
+export function faultedDecoration(message: string): CachedRead<never> {
+	cacheLife(DECORATION_FAULT_CACHE_LIFE);
+	return { ok: false, message };
+}
+
 /** Outside the cache: the value, or the fault thrown the way the reader always threw it. */
 export function valueOrThrow<T>(read: CachedRead<T>): T {
 	if (!read.ok) throw new Error(read.message);
