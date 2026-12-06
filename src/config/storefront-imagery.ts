@@ -70,15 +70,19 @@ export const HERO_SCENERY: Readonly<Record<HeroSceneKey, HeroScenery>> = {
 	},
 	/**
 	 * A black SUV under snowy peaks, from the gallery of the SnowDrive Pilot-Pro XL chains (product
-	 * 30317, media 148666), sold in all ten markets of the chain shelf. The crop is the one of the
-	 * preview the owner saw on 2026-11-28.
+	 * 30317, media 148666), sold in all ten markets of the chain shelf. The chains are on the front
+	 * wheel, so the crop keeps that wheel in view: the card beside the photo names the chains as being
+	 * "in the photo". The file is square (1 394 px), so a wide desktop hero shows a band of about a third
+	 * of its height: at 1 440 px the band runs from the roof to the wheels, at 1 920 px from the doors to
+	 * the wheels. The crop of the preview of 2026-11-28 (42 %) showed the peaks and the roof and left the
+	 * wheels out (live check, 2026-12-06).
 	 */
 	winter: {
 		photo: {
 			productId: "UHJvZHVjdDozMDMxNw==",
 			mediaId: "UHJvZHVjdE1lZGlhOjE0ODY2Ng==",
-			position: "50% 42%",
-			mobilePosition: "50% 58%",
+			position: "50% 76%",
+			mobilePosition: "50% 70%",
 		},
 		kind: "scene",
 		showsProduct: true,

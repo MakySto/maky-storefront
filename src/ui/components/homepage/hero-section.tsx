@@ -96,7 +96,10 @@ export async function HeroSection({
 				{photo && kind === "cutout" && (
 					// The product on its white studio ground, multiplied into the light hero so the white
 					// disappears: a band above the words on a phone, the right half beside them from `lg`.
-					<div className="absolute inset-x-0 top-0 -z-10 h-[12rem] sm:h-[16rem] lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[50%]">
+					// The blend sits on this box, not on the image: `-z-10` makes the box a stacking context
+					// of its own, and an image blended inside it meets only the box's empty ground, so its
+					// white stayed a white square on the live page (2026-12-06).
+					<div className="absolute inset-x-0 top-0 -z-10 h-[12rem] mix-blend-multiply sm:h-[16rem] lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[50%]">
 						<Image
 							src={photo.url}
 							alt=""
@@ -104,7 +107,7 @@ export async function HeroSection({
 							priority
 							fetchPriority="high"
 							sizes="(min-width: 1024px) 50vw, 100vw"
-							className="object-contain p-6 mix-blend-multiply sm:p-8 lg:p-14"
+							className="object-contain p-6 sm:p-8 lg:p-14"
 						/>
 					</div>
 				)}

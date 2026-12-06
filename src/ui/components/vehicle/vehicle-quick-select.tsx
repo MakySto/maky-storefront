@@ -190,7 +190,9 @@ export function VehicleQuickSelect({
 	const buttonClass = cn(
 		"bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-cta inline-flex w-full items-center justify-center gap-2.5 rounded-xs px-6 text-[0.9375rem] font-semibold whitespace-nowrap shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:opacity-70 lg:w-auto",
 		bar ? "h-11" : "h-12",
-		hero && "lg:w-full",
+		// In the hero the button spans the panel at every width; on a narrow phone a long label
+		// ("Afișează produsele compatibile") takes a second line instead of running out of it.
+		hero && "h-auto min-h-12 py-2.5 text-center leading-snug whitespace-normal lg:w-full",
 	);
 	const busy = loading || saving;
 	const buttonIcon = busy ? (
