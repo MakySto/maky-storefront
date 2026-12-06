@@ -736,7 +736,7 @@ Marek 16. 11. 20:23 a 20:25 UTC: dobierka na Slovensku pre Slovenskú poštu, po
 - **Overené:** celá sada `pnpm test:run` 6 813 prešlo, 0 padlo; `tsc`; parita jazykov 0/0; 13 nových tried `max-sm:` sa vygeneruje; posuvný riadok vyskúšaný na živom `/de` s tými istými pravidlami vloženými do stránky (390 px).
 - **Naživo (1. 12.):** posuvný riadok na telefóne v SK aj DE funguje, „In den Korb“ je celý; pri nasadení roboty dostali 503 70-krát (pri PR 169 681-krát).
 
-## Domovská stránka: fotka úvodu podľa trhu, výber auta v úvode, zimný pás reťazí (6. 12. 2026, vlákno „Domovská stránka pre jednotlivé trhy“; vetva `claude/project-thread-pnhau9` od vrcholu `release/r1-thule-20261001` (`d8586734`); PR 2 návrhu z 28. 11., čaká na Marekovu voľbu na karte)
+## Domovská stránka: fotka úvodu podľa trhu, výber auta v úvode, zimný pás reťazí (6. 12. 2026, vlákno „Domovská stránka pre jednotlivé trhy“; vetva `claude/project-thread-pnhau9` od vrcholu `release/r1-thule-20261001` (`d8586734`); PR 2 návrhu z 28. 11. = PR 171, zlúčený 6. 12. po Marekovej voľbe Zlúčiť na karte (10:58 UTC), čaká na nasadenie)
 
 - **Rozhodnutie Mareka (6. 12.):** newsletter ani dlaždicu chladničiek v US/CA neskrývať. Obe ostávajú, ako sú.
 - **Prečo:** úvod mimo Slovenska ukazoval strešný box, ktorý tam nepredávame; auto sa pýtalo dvakrát (tlačidlo v úvode a blok s tromi poľami pod kategóriami); v sezóne reťazí ich domovská nespomínala, hoci 10 trhov má stránky podľa priemeru disku.
