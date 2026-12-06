@@ -10,12 +10,11 @@ import { FeaturedShowcase } from "@/ui/components/homepage/featured-showcase";
 import {
 	HeroSection,
 	HeroProductCard,
-	HeroVehicleActions,
-	HeroVehicleActionsSkeleton,
+	HeroVehiclePanel,
+	HeroVehiclePanelSkeleton,
 	CategoryGrid,
 	CategoryGridPhotos,
-	HomeVehicleBlock,
-	HomeVehicleBlockSkeleton,
+	WinterChainsBand,
 	BrandsStrip,
 	AdviceAndNewsletter,
 	HomepageStructuredData,
@@ -23,8 +22,11 @@ import {
 import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
 import { marketHref } from "@/lib/channel-map";
-import { getSceneryOrNone } from "@/lib/homepage/scenery";
+import { getSceneryOrNone, heroImage } from "@/lib/homepage/scenery";
+import { heroSceneFor } from "@/lib/homepage/hero-choice";
+import { chainSeasonNow } from "@/lib/homepage/season";
 import { HERO_SCENERY } from "@/config/storefront-imagery";
+import { TYRE_SHELF_SLUG } from "@/config/tyre-shelves";
 import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
 import { FEATURED_PRODUCTS_LIMIT, getFeaturedSelection } from "@/lib/homepage/featured";
@@ -58,16 +60,32 @@ export async function generateMetadata(props: { params: Promise<{ channel: strin
 	};
 }
 
+/** The owner's hero from Payload: a photograph across the hero, with the approved late-light grade. */
+const OWNERS_HERO_LOOK = { kind: "scene", warm: true } as const;
+
 export default async function Page(props: { params: Promise<{ channel: string }> }) {
 	const { channel } = await props.params;
 	// Scenery is cached for hours and never throws here; without it the hero is its dark ground.
 	// The assortment is cached too, and never throws: what this market sells decides the tiles,
-	// the hero's second action and its lead — read once here, so the tiles' fallback and the
-	// tiles themselves agree and nothing moves when the photos land.
-	const [scenery, assortment] = await Promise.all([getSceneryOrNone(channel), getMarketAssortment(channel)]);
+	// the hero's photo, its H1 and its lead — read once here, so the tiles' fallback and the
+	// tiles themselves agree and nothing moves when the photos land. The season is a cached
+	// answer as well (the static shell may not read the clock itself).
+	const [scenery, assortment, chainSeason] = await Promise.all([
+		getSceneryOrNone(channel),
+		getMarketAssortment(channel),
+		chainSeasonNow(),
+	]);
 	const offered = categoriesFor("home")
 		.filter((category) => offersCategory(assortment, category.slug))
 		.map((category) => category.slug);
+
+	// The hero shows something this market sells (`heroSceneFor`); the owner's photo from Payload,
+	// where he published one for the market, wins over it.
+	const heroKey = heroSceneFor((slug) => offersCategory(assortment, slug), chainSeason);
+	const hero = heroKey ? HERO_SCENERY[heroKey] : null;
+	const heroPhoto = heroImage(scenery, heroKey);
+	const ownersHero = heroPhoto?.source === "cms";
+	const tone = !ownersHero && hero?.kind === "cutout" && heroPhoto ? "light" : "dark";
 
 	return (
 		<>
@@ -78,36 +96,47 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 				<HomepageStructuredData params={props.params} />
 			</Suspense>
 
-			{/* The photo, the words and the buttons are in the static shell. The vehicle action is
-			    request-time (it reads the saved car) and the floating product card is this market's
+			{/* The photo, the words and the panel's frame are in the static shell. The vehicle panel is
+			    request-time (it reads the car in use) and the floating product card is this market's
 			    product; each has its own boundary, so nothing moves when they land. */}
 			<HeroSection
 				channel={channel}
 				assortment={assortment}
-				photo={scenery?.hero ?? null}
-				vehicleAction={
-					<Suspense fallback={<HeroVehicleActionsSkeleton />}>
-						<HeroVehicleActions params={props.params} />
+				photo={heroPhoto}
+				photoName={ownersHero ? "cms" : heroPhoto ? heroKey : null}
+				look={ownersHero || !hero ? OWNERS_HERO_LOOK : hero}
+				vehicle={
+					<Suspense fallback={<HeroVehiclePanelSkeleton tone={tone} />}>
+						<HeroVehiclePanel params={props.params} tone={tone} />
 					</Suspense>
 				}
 				// Not in a Suspense boundary of its own: its data is cached, so it resolves in the
 				// static shell, and a completed boundary this far down the page would be outlined
 				// behind the footer (the flush is past React's 12 800-byte chunk by now).
 				productCard={
-					<HeroProductCard
-						params={props.params}
-						// "Na fotke" only when the photo is the product's own; over the owner's
-						// illustration from Payload the card recommends instead.
-						showsProduct={scenery?.hero?.source === "saleor" && HERO_SCENERY.showsProduct}
-					/>
+					hero?.kind === "scene" && (
+						<HeroProductCard
+							params={props.params}
+							productId={hero.photo.productId}
+							// "Na fotke" only when the photo is the product's own; over the owner's
+							// illustration from Payload the card recommends instead.
+							showsProduct={!ownersHero && heroPhoto !== null && hero.showsProduct}
+						/>
+					)
 				}
 			/>
+
+			{/* Snow chains by rim, in the season and where they are sold. Cached reads only, inline
+			    for the reason the product card gives. */}
+			<WinterChainsBand
+				channel={channel}
+				inSeason={chainSeason}
+				offered={offersCategory(assortment, TYRE_SHELF_SLUG)}
+				photo={scenery?.winterBand ?? null}
+			/>
+
 			<Suspense fallback={<CategoryGrid photos={null} offered={offered} />}>
 				<CategoryGridPhotos params={props.params} offered={offered} />
-			</Suspense>
-
-			<Suspense fallback={<HomeVehicleBlockSkeleton />}>
-				<HomeVehicleBlock params={props.params} />
 			</Suspense>
 
 			{/* Featured Products — the owner's collection, or this market's own shelves where it holds

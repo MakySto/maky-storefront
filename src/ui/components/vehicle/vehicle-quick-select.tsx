@@ -54,8 +54,12 @@ export function VehicleQuickSelect({
 	initial?: VehicleQuickSelectInitial | null;
 	/** Where the button goes while the fields still show the car in use. */
 	activeHref?: string | null;
-	/** `block` — the homepage panel; `bar` — one row above a listing. */
-	layout?: "block" | "bar";
+	/**
+	 * `block` — a panel of its own; `bar` — one row above a listing; `hero` — inside the homepage hero's
+	 * panel: the three fields in a row and the button under them across the panel, the labels read by a
+	 * screen reader only (each field's first option already names it).
+	 */
+	layout?: "block" | "bar" | "hero";
 	/**
 	 * Where a car confirmed here leads, channel-relative — on a listing, the same listing with
 	 * the vehicle filter on: the button says "show the compatible products", and that click is
@@ -177,14 +181,16 @@ export function VehicleQuickSelect({
 	};
 
 	const bar = layout === "bar";
+	const hero = layout === "hero";
 	const fieldClass = cn(
 		"border-border-default bg-surface-card text-text-primary hover:border-text-tertiary focus:border-cta focus:ring-cta w-full appearance-none rounded-xs border pr-10 pl-3.5 text-sm transition-colors focus:ring-1 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-60",
 		bar ? "h-11" : "h-12",
 	);
-	const labelClass = "text-text-primary mb-1.5 block text-[0.8125rem] font-semibold";
+	const labelClass = hero ? "sr-only" : "text-text-primary mb-1.5 block text-[0.8125rem] font-semibold";
 	const buttonClass = cn(
 		"bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-cta inline-flex w-full items-center justify-center gap-2.5 rounded-xs px-6 text-[0.9375rem] font-semibold whitespace-nowrap shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:opacity-70 lg:w-auto",
 		bar ? "h-11" : "h-12",
+		hero && "lg:w-full",
 	);
 	const busy = loading || saving;
 	const buttonIcon = busy ? (
@@ -276,9 +282,11 @@ export function VehicleQuickSelect({
 			<div
 				className={cn(
 					"grid gap-3",
-					bar
-						? "sm:grid-cols-3 lg:grid-cols-[repeat(3,minmax(0,11rem))_auto] lg:items-end"
-						: "sm:grid-cols-3 lg:grid-cols-[repeat(3,minmax(0,13rem))_auto] lg:items-end lg:gap-4",
+					hero
+						? "sm:grid-cols-3"
+						: bar
+							? "sm:grid-cols-3 lg:grid-cols-[repeat(3,minmax(0,11rem))_auto] lg:items-end"
+							: "sm:grid-cols-3 lg:grid-cols-[repeat(3,minmax(0,13rem))_auto] lg:items-end lg:gap-4",
 				)}
 			>
 				{select(
@@ -305,7 +313,7 @@ export function VehicleQuickSelect({
 					t("vehiclePickYear"),
 					modelId && years ? years.map((y) => ({ value: String(y), label: String(y) })) : null,
 				)}
-				<div className="sm:col-span-3 lg:col-span-1">{action}</div>
+				<div className={cn("sm:col-span-3", !hero && "lg:col-span-1")}>{action}</div>
 			</div>
 			<p className="sr-only" aria-live="polite">
 				{loading ? tFitment("selector.loading") : ""}

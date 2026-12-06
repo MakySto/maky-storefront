@@ -41,7 +41,7 @@ const DE = CHANNEL_MAP.de.saleorSlug;
 
 function heroProduct(overrides: Record<string, unknown> = {}) {
 	return {
-		id: HERO_SCENERY.photo.productId,
+		id: HERO_SCENERY.roofBox.photo.productId,
 		isAvailableForPurchase: true,
 		name: "Strešný box Thule Motion 3 - XL - Titan Glossy",
 		slug: "stresny-box-thule-motion-3-xl-titan-glossy-639801",
@@ -65,7 +65,7 @@ beforeEach(() => {
 describe("hero showcase", () => {
 	it("names the product on the photo with this market's name, price, link and photo", async () => {
 		answers.HomeHeroProduct = { ok: true, data: { product: heroProduct() } };
-		const showcase = await getHeroShowcase(SK);
+		const showcase = await getHeroShowcase(SK, HERO_SCENERY.roofBox.photo.productId);
 
 		expect(showcase?.product).toEqual({
 			name: "Strešný box Thule Motion 3 - XL - Titan Glossy",
@@ -81,7 +81,7 @@ describe("hero showcase", () => {
 
 	it("names nothing in a market where the product is not translated", async () => {
 		answers.HomeHeroProduct = { ok: true, data: { product: heroProduct() } };
-		const showcase = await getHeroShowcase(DE);
+		const showcase = await getHeroShowcase(DE, HERO_SCENERY.roofBox.photo.productId);
 
 		expect(showcase?.product).toBeNull();
 	});
@@ -103,7 +103,7 @@ describe("hero showcase", () => {
 				}),
 			},
 		};
-		const showcase = await getHeroShowcase(DE);
+		const showcase = await getHeroShowcase(DE, HERO_SCENERY.roofBox.photo.productId);
 
 		expect(showcase?.product?.name).toBe("Dachbox Thule Motion 3 - XL - Titan Glossy");
 		expect(showcase?.product?.href).toBe("/de/dachbox-thule-motion-3-xl-titan-glossy-639801");
@@ -111,12 +111,14 @@ describe("hero showcase", () => {
 
 	it("names nothing when the product is not sold here", async () => {
 		answers.HomeHeroProduct = { ok: true, data: { product: null } };
-		expect(await getHeroShowcase(SK)).toBeNull();
+		expect(await getHeroShowcase(SK, HERO_SCENERY.roofBox.photo.productId)).toBeNull();
 	});
 
 	it("throws on a fault rather than answering it, so the fault is never cached", async () => {
 		answers.HomeHeroProduct = { ok: false, error: { type: "http", message: "HTTP 503" } };
-		await expect(getHeroShowcase(SK)).rejects.toThrow(/hero product unavailable/);
+		await expect(getHeroShowcase(SK, HERO_SCENERY.roofBox.photo.productId)).rejects.toThrow(
+			/hero product unavailable/,
+		);
 	});
 });
 

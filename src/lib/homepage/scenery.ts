@@ -10,7 +10,9 @@ import {
 	BANNER_SCENERY,
 	HERO_SCENERY,
 	TILE_SCENERY,
+	WINTER_BAND_SCENERY,
 	sceneryProductIds,
+	type HeroSceneKey,
 	type SceneryPhoto,
 } from "@/config/storefront-imagery";
 
@@ -28,8 +30,16 @@ export type SceneryImage = {
 };
 
 export type Scenery = {
+	/**
+	 * The owner's hero for this market, published in Payload. It wins over every configured photo; without
+	 * it the market's own configured photo is taken from `heroes` (`heroImage`).
+	 */
 	readonly hero: SceneryImage | null;
+	/** The configured hero photos, by the choice `heroSceneFor` makes for a market. */
+	readonly heroes: Readonly<Partial<Record<HeroSceneKey, SceneryImage>>>;
 	readonly advice: SceneryImage | null;
+	/** The chain on a tyre, beside the winter band's rims. */
+	readonly winterBand: SceneryImage | null;
 	/** By category base slug. */
 	readonly tiles: Readonly<Record<string, SceneryImage>>;
 	/** By category base slug. */
@@ -101,12 +111,33 @@ export function resolveScenery(urls: ReadonlyMap<string, string>): Scenery {
 		}
 		return out;
 	};
+	const heroes: Partial<Record<HeroSceneKey, SceneryImage>> = {};
+	for (const [key, hero] of Object.entries(HERO_SCENERY) as [
+		HeroSceneKey,
+		(typeof HERO_SCENERY)[HeroSceneKey],
+	][]) {
+		const resolved = image(hero.photo);
+		if (resolved) heroes[key] = resolved;
+	}
 	return {
-		hero: image(HERO_SCENERY.photo),
+		// The owner's hero is per market and comes from Payload (`mergeScenery`); the configured ones
+		// are the same in every market and wait in `heroes` for the market's choice.
+		hero: null,
+		heroes,
 		advice: image(ADVICE_SCENERY),
+		winterBand: image(WINTER_BAND_SCENERY),
 		tiles: bySlug(TILE_SCENERY),
 		banners: bySlug(BANNER_SCENERY),
 	};
+}
+
+/**
+ * The photo behind this market's hero: the owner's from Payload where one is published, else the
+ * configured photo of the market's choice (`heroSceneFor`). `null` — the hero's own ground, no photo.
+ */
+export function heroImage(scenery: Scenery | null, key: HeroSceneKey | null): SceneryImage | null {
+	if (scenery?.hero) return scenery.hero;
+	return key ? scenery?.heroes[key] ?? null : null;
 }
 
 /**
@@ -150,8 +181,10 @@ export function mergeScenery(saleor: Scenery | null, cms: CmsScenery | null): Sc
 		...Object.fromEntries(Object.entries(extra).map(([slug, photo]) => [slug, fromCms(photo)])),
 	});
 	return {
-		hero: cms?.hero ? fromCms(cms.hero) : saleor?.hero ?? null,
+		hero: cms?.hero ? fromCms(cms.hero) : null,
+		heroes: saleor?.heroes ?? {},
 		advice: cms?.advice ? fromCms(cms.advice) : saleor?.advice ?? null,
+		winterBand: saleor?.winterBand ?? null,
 		tiles: bySlug(saleor?.tiles ?? {}, cms?.tiles ?? {}),
 		banners: bySlug(saleor?.banners ?? {}, cms?.banners ?? {}),
 	};

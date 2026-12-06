@@ -125,7 +125,7 @@ describe("a reader whose upstream is down", () => {
 		],
 		[
 			"homepage hero product",
-			() => getHeroShowcase(SK),
+			() => getHeroShowcase(SK, "UHJvZHVjdDozMDI="),
 			/hero product unavailable: deadline exceeded/,
 			["minutes", FAULT],
 		],

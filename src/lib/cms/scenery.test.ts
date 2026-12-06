@@ -106,8 +106,10 @@ describe("CMS scenery", () => {
 		});
 		const merged = mergeScenery(
 			{
-				hero: saleorImage("https://cdn/hero.jpg"),
+				hero: null,
+				heroes: { roofBox: saleorImage("https://cdn/hero.jpg") },
 				advice: saleorImage("https://cdn/advice.jpg"),
+				winterBand: saleorImage("https://cdn/chain.jpg"),
 				tiles: { "stresne-boxy": saleorImage("https://cdn/boxes.jpg") },
 				banners: {},
 			},
@@ -125,6 +127,8 @@ describe("CMS scenery", () => {
 			mobilePosition: "30% 65%",
 			source: "cms",
 		});
+		expect(merged?.heroes.roofBox?.source).toBe("saleor");
+		expect(merged?.winterBand?.url).toBe("https://cdn/chain.jpg");
 		expect(merged?.advice?.source).toBe("saleor");
 		expect(Object.keys(merged?.tiles ?? {}).sort()).toEqual(["stresne-boxy", "stresne-nosice"]);
 		expect(mergeScenery(null, null)).toBeNull();
