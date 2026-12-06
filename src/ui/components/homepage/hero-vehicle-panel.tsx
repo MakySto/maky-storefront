@@ -31,7 +31,10 @@ const KICKER: Record<HeroTone, string> = {
 
 function Frame({ tone, kicker, children }: { tone: HeroTone; kicker: string; children: ReactNode }) {
 	return (
-		<div className={cn("w-full max-w-xl rounded-sm border p-4 sm:p-5", PANEL[tone])}>
+		<div
+			data-testid="hero-vehicle-panel"
+			className={cn("w-full max-w-xl rounded-sm border p-4 sm:p-5", PANEL[tone])}
+		>
 			<p className={cn("text-[0.6875rem] leading-4 font-semibold tracking-[0.14em] uppercase", KICKER[tone])}>
 				{kicker}
 			</p>

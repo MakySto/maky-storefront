@@ -32,6 +32,7 @@ export async function HeroSection({
 	channel,
 	assortment,
 	photo,
+	photoName,
 	look,
 	vehicle,
 	productCard,
@@ -40,6 +41,11 @@ export async function HeroSection({
 	/** What this market sells — the H1 and the lead name only that. */
 	assortment: MarketAssortment;
 	photo: SceneryImage | null;
+	/**
+	 * Which photo this is: the configured one's key (`heroSceneFor`), `cms` for the owner's, `null` for
+	 * none. Written into `data-hero-photo`, so a check of the live page can tell which one a market got.
+	 */
+	photoName?: string | null;
 	/** How the photo is drawn: the market's configured look, or the owner's (a graded scene). */
 	look: Pick<HeroScenery, "kind" | "warm">;
 	vehicle?: ReactNode;
@@ -52,7 +58,7 @@ export async function HeroSection({
 	const light = kind === "cutout";
 
 	return (
-		<section className="relative">
+		<section className="relative" data-testid="home-hero" data-hero-photo={photoName ?? "none"}>
 			<div
 				className={cn(
 					"relative isolate overflow-hidden",

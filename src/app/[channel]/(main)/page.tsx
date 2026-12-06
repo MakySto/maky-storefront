@@ -103,6 +103,7 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 				channel={channel}
 				assortment={assortment}
 				photo={heroPhoto}
+				photoName={ownersHero ? "cms" : heroPhoto ? heroKey : null}
 				look={ownersHero || !hero ? OWNERS_HERO_LOOK : hero}
 				vehicle={
 					<Suspense fallback={<HeroVehiclePanelSkeleton tone={tone} />}>
