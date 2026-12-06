@@ -22,9 +22,12 @@ import { getHeroShowcase, type HeroShowcase } from "@/lib/homepage/showcase";
  */
 export async function HeroProductCard({
 	params,
+	productId,
 	showsProduct,
 }: {
 	params: Promise<{ channel: string }>;
+	/** The product of the market's hero photo (`HERO_SCENERY`). */
+	productId: string;
 	/** The hero photo is this product's own; otherwise the card only recommends it. */
 	showsProduct: boolean;
 }) {
@@ -32,7 +35,7 @@ export async function HeroProductCard({
 
 	let showcase: HeroShowcase | null = null;
 	try {
-		showcase = await getHeroShowcase(channel);
+		showcase = await getHeroShowcase(channel, productId);
 	} catch (error) {
 		console.warn(
 			`[Homepage] hero card left out for ${channel}:`,

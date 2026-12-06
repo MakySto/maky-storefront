@@ -8,7 +8,6 @@ import { executePublicGraphQL } from "@/lib/graphql";
 import { productHref } from "@/lib/product-url";
 import { resolveExactLocaleProduct } from "@/lib/saleor/exact-locale";
 import { publishableProductImage } from "@/lib/product-image";
-import { HERO_SCENERY } from "@/config/storefront-imagery";
 import { CHANNEL_MAP } from "@/lib/channel-map";
 
 /**
@@ -76,7 +75,8 @@ async function readHomeCategoryImages(channel: string): Promise<CachedRead<Categ
 /**
  * The product the hero photo shows, as this market sells it: the floating card over the photo.
  *
- * The photo itself is scenery (`getScenery`) and appears in every market; this is the label. It
+ * The photo itself is scenery (`getScenery`), chosen for the market (`heroSceneFor`); this is the
+ * label, for the product of that photo (`productId`, from `HERO_SCENERY`). It
  * goes through the same exact-locale check as every product card, so a market where the product
  * is not fully translated — or not sold — gets the photo without a card. Chosen by id, never slug:
  * a product's slug changes whenever the catalogue renames it, its id does not.
@@ -92,18 +92,21 @@ export type HeroShowcase = {
 	} | null;
 };
 
-export async function getHeroShowcase(channel: string): Promise<HeroShowcase | null> {
-	return valueOrThrow(await readHeroShowcase(channel));
+export async function getHeroShowcase(channel: string, productId: string): Promise<HeroShowcase | null> {
+	return valueOrThrow(await readHeroShowcase(channel, productId));
 }
 
-async function readHeroShowcase(channel: string): Promise<CachedRead<HeroShowcase | null>> {
+async function readHeroShowcase(
+	channel: string,
+	productId: string,
+): Promise<CachedRead<HeroShowcase | null>> {
 	"use cache";
 	const locale = getLocaleFromChannel(channel);
 	const lang = getLocaleConfigByLocale(locale).graphqlLanguageCode;
 	cacheLife(CACHE_PROFILES.products.cacheProfile);
 
 	const result = await executePublicGraphQL(HomeHeroProductDocument, {
-		variables: { id: HERO_SCENERY.photo.productId, channel, lang },
+		variables: { id: productId, channel, lang },
 		revalidate: 0,
 		retry: false,
 		signal: AbortSignal.timeout(PHOTO_DEADLINE_MS),

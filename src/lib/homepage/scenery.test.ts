@@ -4,10 +4,9 @@ vi.mock("@/lib/graphql", () => ({ executePublicGraphQL: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/cms/client", () => ({ fetchCmsPage: vi.fn() }));
 
-const { resolveScenery } = await import("./scenery");
-const { HERO_SCENERY, TILE_SCENERY, BANNER_SCENERY, ADVICE_SCENERY, sceneryProductIds } = await import(
-	"@/config/storefront-imagery"
-);
+const { resolveScenery, heroImage, mergeScenery } = await import("./scenery");
+const { HERO_SCENERY, TILE_SCENERY, BANNER_SCENERY, ADVICE_SCENERY, WINTER_BAND_SCENERY, sceneryProductIds } =
+	await import("@/config/storefront-imagery");
 
 /**
  * The scenery configuration resolved against the stored files Saleor answered with. Pure: the
@@ -18,19 +17,27 @@ const key = (photo: { productId: string; mediaId: string }) => `${photo.productI
 describe("scenery", () => {
 	it("resolves every configured photo that Saleor still has, with its crop", () => {
 		const urls = new Map<string, string>([
-			[key(HERO_SCENERY.photo), "https://cdn.example/hero.jpg"],
+			[key(HERO_SCENERY.roofBox.photo), "https://cdn.example/hero.jpg"],
+			[key(HERO_SCENERY.winter.photo), "https://cdn.example/winter.jpg"],
+			[key(WINTER_BAND_SCENERY), "https://cdn.example/chain.jpg"],
 			[key(ADVICE_SCENERY), "https://cdn.example/advice.jpg"],
 			[key(TILE_SCENERY["stresne-boxy"]!), "https://cdn.example/boxes.jpg"],
 			[key(BANNER_SCENERY["nosice-bicyklov"]!), "https://cdn.example/bikes.jpg"],
 		]);
 		const scenery = resolveScenery(urls);
 
-		expect(scenery.hero).toEqual({
+		// The configured heroes wait for the market's choice; only Payload fills `hero` itself.
+		expect(scenery.hero).toBeNull();
+		expect(scenery.heroes.roofBox).toEqual({
 			url: "https://cdn.example/hero.jpg",
-			position: HERO_SCENERY.photo.position,
-			mobilePosition: HERO_SCENERY.photo.mobilePosition,
+			position: HERO_SCENERY.roofBox.photo.position,
+			mobilePosition: HERO_SCENERY.roofBox.photo.mobilePosition,
 			source: "saleor",
 		});
+		expect(scenery.heroes.winter?.url).toBe("https://cdn.example/winter.jpg");
+		// The roof rack's photo is gone from this answer, so it has no entry — never another photo.
+		expect(scenery.heroes.roofRack).toBeUndefined();
+		expect(scenery.winterBand?.url).toBe("https://cdn.example/chain.jpg");
 		expect(scenery.advice?.url).toBe("https://cdn.example/advice.jpg");
 		expect(scenery.tiles["stresne-boxy"]?.url).toBe("https://cdn.example/boxes.jpg");
 		// A photo without a phone crop uses its desktop one.
@@ -41,6 +48,8 @@ describe("scenery", () => {
 	it("leaves a placement out when its photo is gone from the gallery — never another photo", () => {
 		const scenery = resolveScenery(new Map());
 		expect(scenery.hero).toBeNull();
+		expect(scenery.heroes).toEqual({});
+		expect(scenery.winterBand).toBeNull();
 		expect(scenery.advice).toBeNull();
 		expect(scenery.tiles).toEqual({});
 		expect(scenery.banners).toEqual({});
@@ -49,6 +58,32 @@ describe("scenery", () => {
 	it("asks Saleor for each product once", () => {
 		const ids = sceneryProductIds();
 		expect(new Set(ids).size).toBe(ids.length);
-		expect(ids).toContain(HERO_SCENERY.photo.productId);
+		for (const hero of Object.values(HERO_SCENERY)) expect(ids).toContain(hero.photo.productId);
+		expect(ids).toContain(WINTER_BAND_SCENERY.productId);
+	});
+
+	it("takes the market's chosen hero, and the owner's Payload hero over any of them", () => {
+		const urls = new Map<string, string>([
+			[key(HERO_SCENERY.roofBox.photo), "https://cdn.example/box.jpg"],
+			[key(HERO_SCENERY.roofRack.photo), "https://cdn.example/rack.jpg"],
+		]);
+		const saleor = resolveScenery(urls);
+		expect(heroImage(saleor, "roofBox")?.url).toBe("https://cdn.example/box.jpg");
+		expect(heroImage(saleor, "roofRack")?.url).toBe("https://cdn.example/rack.jpg");
+		// The chosen photo is gone: the hero's own ground, not the photo of another product.
+		expect(heroImage(saleor, "winter")).toBeNull();
+		expect(heroImage(saleor, null)).toBeNull();
+		expect(heroImage(null, "roofBox")).toBeNull();
+
+		const owners = mergeScenery(saleor, {
+			hero: { url: "https://m/owner.jpg", position: "30% 65%" },
+			advice: null,
+			tiles: {},
+			banners: {},
+		});
+		expect(heroImage(owners, "roofRack")).toMatchObject({ url: "https://m/owner.jpg", source: "cms" });
+		expect(heroImage(owners, null)?.source).toBe("cms");
+		// The configured heroes and the winter band survive the merge.
+		expect(owners?.heroes.roofBox?.url).toBe("https://cdn.example/box.jpg");
 	});
 });
