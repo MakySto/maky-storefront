@@ -1,0 +1,146 @@
+import { type ReactNode } from "react";
+import Link from "next/link";
+import { connection } from "next/server";
+import { getTranslations } from "next-intl/server";
+import { ArrowRightIcon, CarIcon } from "lucide-react";
+import { getLocaleFromChannel } from "@/config/locale";
+import { categoryUrlFor } from "@/config/category-routes";
+import { marketHref } from "@/lib/channel-map";
+import { loadFitmentDataset } from "@/lib/fitment/provider";
+import { vehicleFilterHref } from "@/lib/fitment/plp-vehicle-filter";
+import { loadSelectorStep } from "@/lib/fitment/selector-actions";
+import { readGarage } from "@/lib/garage/state";
+import { catalogLanguageForChannel } from "@/lib/catalog-content/language";
+import { vehicleShortLabel } from "@/lib/garage/label";
+import { cn } from "@/lib/utils";
+import { VehicleQuickSelect } from "@/ui/components/vehicle/vehicle-quick-select";
+import { VehicleSelectorLauncher } from "@/ui/components/vehicle/vehicle-selector-launcher";
+
+/** The hero's ground: the dark one under a photograph, or the light one under a product cut-out. */
+export type HeroTone = "dark" | "light";
+
+const PANEL: Record<HeroTone, string> = {
+	dark: "border-text-inverse/20 bg-scrim/55 text-text-inverse backdrop-blur-sm",
+	light: "border-border-default bg-surface-card text-text-primary shadow-lg",
+};
+
+const KICKER: Record<HeroTone, string> = {
+	dark: "text-text-inverse/80",
+	light: "text-text-secondary",
+};
+
+function Frame({ tone, kicker, children }: { tone: HeroTone; kicker: string; children: ReactNode }) {
+	return (
+		<div className={cn("w-full max-w-xl rounded-sm border p-4 sm:p-5", PANEL[tone])}>
+			<p className={cn("text-[0.6875rem] leading-4 font-semibold tracking-[0.14em] uppercase", KICKER[tone])}>
+				{kicker}
+			</p>
+			{children}
+		</div>
+	);
+}
+
+/**
+ * The car, asked in the hero itself (proposal of 2026-11-28, PR 2): the one place on the homepage
+ * where the shopper says which car, instead of a button in the hero and a second block with three
+ * fields under the categories.
+ *
+ * Without a car: "Vyberte svoje vozidlo" and the selector's own three fields (`VehicleQuickSelect`,
+ * the same steps as the sheet, and the sheet asks whatever three fields cannot). With a car in use:
+ * its name, "Zmeniť auto", and the explicit green "Zobraziť nosiče pre moje auto", which opens the
+ * roof racks WITH the vehicle filter on: a car merely in use never narrows a listing by itself.
+ * Trying a car is USE, never a save to the garage.
+ *
+ * Request-time (it reads the car in use), behind its own Suspense boundary with a same-size
+ * skeleton. Renders nothing when the vehicle feature cannot act (no dataset, no garage, no makes),
+ * like the header launcher.
+ */
+export async function HeroVehiclePanel({
+	params,
+	tone,
+}: {
+	params: Promise<{ channel: string }>;
+	tone: HeroTone;
+}) {
+	await connection();
+	const { channel } = await params;
+
+	const { dataset } = await loadFitmentDataset();
+	if (!dataset) return null;
+	const language = catalogLanguageForChannel(channel) ?? undefined;
+	const garage = await readGarage(dataset, language);
+	if (garage.status === "disabled") return null;
+
+	const locale = getLocaleFromChannel(channel);
+	const [t, tConfigurator] = await Promise.all([
+		getTranslations({ locale, namespace: "home" }),
+		getTranslations({ locale, namespace: "configurator" }),
+	]);
+	const active = garage.active && !garage.active.unresolved ? garage.active : null;
+	const carLabel = active ? vehicleShortLabel({ ...active, year: active.stored.y }) : null;
+
+	if (carLabel) {
+		const roofRacksForCar = vehicleFilterHref(
+			marketHref(channel, categoryUrlFor(channel, "stresne-nosice")),
+			{},
+			true,
+		);
+		return (
+			<Frame tone={tone} kicker={tConfigurator("yourVehicle")}>
+				<p className="mt-1 flex min-w-0 items-baseline justify-between gap-3">
+					<span className="truncate text-lg font-bold">{carLabel}</span>
+					<VehicleSelectorLauncher
+						variant="link"
+						label={t("heroChangeCar")}
+						className={cn(
+							"shrink-0 text-sm",
+							tone === "dark"
+								? "text-text-inverse/90 hover:text-text-inverse"
+								: "text-text-link hover:text-text-link-hover",
+						)}
+					/>
+				</p>
+				<Link
+					href={roofRacksForCar}
+					className="bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-cta mt-3 flex h-[3.25rem] w-full items-center justify-center gap-2.5 rounded-xs px-6 text-base font-semibold shadow-lg transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
+				>
+					<CarIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
+					<span className="truncate">{t("heroShowForMyCar")}</span>
+					<ArrowRightIcon
+						className="h-[1.125rem] w-[1.125rem] shrink-0"
+						strokeWidth={2.25}
+						aria-hidden="true"
+					/>
+				</Link>
+			</Frame>
+		);
+	}
+
+	const first = await loadSelectorStep({ language });
+	if (first.unavailable || first.makes.length === 0) return null;
+
+	return (
+		<Frame tone={tone} kicker={t("vehicleTitle")}>
+			<VehicleQuickSelect makes={first.makes} layout="hero" className="mt-3" />
+		</Frame>
+	);
+}
+
+/**
+ * The panel while the car in use streams in: the frame of the panel without a car, the three
+ * fields and the button as shapes in the same grid, so the hero does not move when it lands.
+ */
+export function HeroVehiclePanelSkeleton({ tone }: { tone: HeroTone }) {
+	const field = tone === "dark" ? "bg-text-inverse/15" : "bg-surface-secondary";
+	return (
+		<div aria-hidden="true" className={cn("w-full max-w-xl rounded-sm border p-4 sm:p-5", PANEL[tone])}>
+			<span className={cn("block h-4 w-40 rounded-xs", field)} />
+			<div className="mt-3 grid gap-3 sm:grid-cols-3">
+				<span className={cn("block h-12 animate-pulse rounded-xs", field)} />
+				<span className={cn("block h-12 animate-pulse rounded-xs", field)} />
+				<span className={cn("block h-12 animate-pulse rounded-xs", field)} />
+				<span className="bg-cta/40 block h-12 rounded-xs sm:col-span-3" />
+			</div>
+		</div>
+	);
+}

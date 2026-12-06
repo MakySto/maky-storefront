@@ -1,63 +1,69 @@
 import { type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ArrowRightIcon } from "lucide-react";
 import { getLocaleFromChannel } from "@/config/locale";
-import { categoryUrlFor } from "@/config/category-routes";
-import { marketHref } from "@/lib/channel-map";
+import type { HeroScenery } from "@/config/storefront-imagery";
 import type { SceneryImage } from "@/lib/homepage/scenery";
-import { offersCategory, offersFullRange, type MarketAssortment } from "@/lib/market-assortment";
+import { offersFullRange, type MarketAssortment } from "@/lib/market-assortment";
+import { cn } from "@/lib/utils";
 import { HeroBenefits } from "./hero-benefits";
 
 /**
- * The homepage hero: one photograph across the whole width, the words over its darker left
- * side, the car and what is on its roof to the right (premium redesign 2026-09).
+ * The homepage hero, by market (premium redesign 2026-09; by market since 2026-12, PR 2).
  *
- * The photo is scenery (`getScenery`), in the static shell and fetched first: it is the page's
- * largest paint. The two request-time parts are slots filled by the page, each behind its own
- * Suspense boundary with a same-size fallback, so the words and the buttons never wait:
+ * The H1 says what the market sells, the same words as the page's <title> ("Strešné nosiče, boxy a
+ * nosiče bicyklov"; abroad "Dachträger für Ihr Auto"), and the slogan stands over it. Under the lead
+ * the car is asked right here (`vehicle`, the `HeroVehiclePanel`): there is no second vehicle block
+ * further down the page.
  *
- * - `vehicleAction` — "Vybrať moje auto", or with a saved car "Zobraziť nosiče pre moje auto"
- *   and the car's name with "Zmeniť auto" under it;
- * - `productCard` — the translucent card naming the product in the photo, where this market
- *   sells it.
+ * What the photo shows is something the market sells (`heroSceneFor`), in one of three looks:
  *
- * The text is HTML over the photo, never baked into it, and the photo's crop is set per width:
- * the car stays in frame on a phone as on a desktop.
+ * - `scene` — one photograph across the whole width, the words over its darker left side and the
+ *   floating card naming the product on the right (`productCard`);
+ * - `cutout` — the product on its studio ground: the hero turns light and the product stands to the
+ *   right of the words (on a phone above them);
+ * - no photo — the dark ground alone, never a photo of something the market does not sell.
+ *
+ * The photo is scenery (`getScenery`), in the static shell and fetched first: it is the page's largest
+ * paint. The vehicle panel is request-time and behind its own Suspense boundary, so the words never
+ * wait. The text is HTML over the photo, never baked into it, and the crop is set per width.
  */
 export async function HeroSection({
 	channel,
 	assortment,
 	photo,
-	vehicleAction,
+	look,
+	vehicle,
 	productCard,
 }: {
 	channel: string;
-	/** What this market sells — the lead and the second action name only that. */
+	/** What this market sells — the H1 and the lead name only that. */
 	assortment: MarketAssortment;
 	photo: SceneryImage | null;
-	vehicleAction?: ReactNode;
+	/** How the photo is drawn: the market's configured look, or the owner's (a graded scene). */
+	look: Pick<HeroScenery, "kind" | "warm">;
+	vehicle?: ReactNode;
 	productCard?: ReactNode;
 }) {
 	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "home" });
-	// The approved second action is the roof boxes. A market that does not sell them — every
-	// foreign one on 2026-09-25, where it led to "Seite nicht gefunden" — gets the roof racks,
-	// and a market with neither gets no second action at all rather than a dead one.
-	const secondary = offersCategory(assortment, "stresne-boxy")
-		? { slug: "stresne-boxy", label: t("heroSecondaryCta") }
-		: offersCategory(assortment, "stresne-nosice")
-			? { slug: "stresne-nosice", label: t("heroSecondaryCtaRoofRacks") }
-			: null;
+	const full = offersFullRange(assortment);
+	const kind = photo ? look.kind : null;
+	const warm = kind === "scene" && look.warm;
+	const light = kind === "cutout";
 
 	return (
 		<section className="relative">
-			<div className="bg-scrim text-text-inverse relative isolate overflow-hidden">
-				{/* A phone shows the photo as a band on top that fades into the dark ground the words
-				    stand on — the car stays visible instead of disappearing behind the headline. From
-				    `lg` the photo covers the whole hero and the words sit over its darker left. */}
-				<div className="absolute inset-x-0 top-0 -z-10 h-[15.5rem] sm:h-[22rem] lg:inset-0 lg:h-auto">
-					{photo && (
+			<div
+				className={cn(
+					"relative isolate overflow-hidden",
+					light ? "bg-surface-muted text-text-primary" : "bg-scrim text-text-inverse",
+				)}
+			>
+				{photo && kind === "scene" && (
+					// A phone shows the photo as a band on top that fades into the dark ground the words
+					// stand on — the car stays visible instead of disappearing behind the headline. From
+					// `lg` the photo covers the whole hero and the words sit over its darker left.
+					<div className="absolute inset-x-0 top-0 -z-10 h-[15.5rem] sm:h-[22rem] lg:inset-0 lg:h-auto">
 						<Image
 							src={photo.url}
 							alt=""
@@ -68,74 +74,103 @@ export async function HeroSection({
 							style={
 								{ "--hero-pos": photo.position, "--hero-pos-mobile": photo.mobilePosition } as CSSProperties
 							}
-							// A touch warmer and crisper than the file: the approved hero is late light, and the
-							// scenery photos from the product galleries are shot flat.
-							className="object-cover object-[var(--hero-pos-mobile)] brightness-[1.06] contrast-[1.05] saturate-[1.18] sepia-[0.12] lg:object-[var(--hero-pos)]"
-						/>
-					)}
-					<div
-						aria-hidden="true"
-						className="via-scrim/25 to-scrim absolute inset-0 bg-linear-to-b from-transparent lg:hidden"
-					/>
-				</div>
-				{/* Warm late light over the cool scenery, as the approved hero's golden hour: a copper
-				    glow from the top right and a warm grade over the whole photo, both blended so they
-				    tint the landscape and never shift the product's own colour. */}
-				<div
-					aria-hidden="true"
-					className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_82%_0%,var(--color-copper-300),transparent_65%)] opacity-60 mix-blend-soft-light"
-				/>
-				<div
-					aria-hidden="true"
-					className="to-copper-200 absolute inset-0 -z-10 bg-linear-to-b from-transparent via-transparent opacity-25 mix-blend-soft-light"
-				/>
-				{/* Darkening where the words are, on a desktop: the left, and the foot under the benefits. */}
-				<div
-					aria-hidden="true"
-					className="from-scrim/80 via-scrim/35 absolute inset-0 -z-10 hidden bg-linear-to-r via-45% to-transparent to-75% lg:block"
-				/>
-				<div
-					aria-hidden="true"
-					className="from-scrim/75 absolute inset-x-0 bottom-0 -z-10 hidden h-40 bg-linear-to-t to-transparent lg:block"
-				/>
-
-				<div className="max-w-page relative mx-auto flex flex-col px-4 pt-[13.5rem] pb-10 sm:px-6 sm:pt-[19rem] lg:min-h-[37rem] lg:px-8 lg:pt-20 lg:pb-32">
-					<div className="max-w-2xl">
-						<p className="text-text-inverse/85 text-xs font-semibold tracking-[0.2em] uppercase sm:text-[0.8125rem]">
-							{t("heroEyebrow")}
-						</p>
-						{/* The page's one H1. The <title> keeps its own wording (`heroTitle`). */}
-						<h1 className="mt-4 text-[2.625rem] leading-[1.02] font-bold tracking-[-0.03em] text-balance sm:text-6xl lg:text-[4.5rem]">
-							{t("heroHeadline")}
-						</h1>
-						<p className="text-text-inverse/90 mt-5 max-w-xl text-base leading-relaxed text-pretty sm:text-lg lg:text-xl">
-							{offersFullRange(assortment) ? t("heroLead") : t("heroLeadRoofRacks")}
-						</p>
-
-						<div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-start">
-							{vehicleAction}
-							{secondary && (
-								<Link
-									href={marketHref(channel, categoryUrlFor(channel, secondary.slug))}
-									className="border-text-inverse/85 bg-scrim/25 text-text-inverse hover:bg-text-inverse/12 focus-visible:ring-text-inverse inline-flex h-[3.25rem] items-center justify-center gap-2 rounded-xs border-2 px-6 text-base font-semibold backdrop-blur-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent focus-visible:outline-hidden"
-								>
-									{secondary.label}
-									<ArrowRightIcon
-										className="h-[1.125rem] w-[1.125rem]"
-										strokeWidth={2.25}
-										aria-hidden="true"
-									/>
-								</Link>
+							className={cn(
+								"object-cover object-[var(--hero-pos-mobile)] lg:object-[var(--hero-pos)]",
+								// A touch warmer and crisper than the file: the approved hero is late light, and the
+								// scenery photos from the product galleries are shot flat. Not over snow.
+								warm && "brightness-[1.06] contrast-[1.05] saturate-[1.18] sepia-[0.12]",
 							)}
-						</div>
+						/>
+						<div
+							aria-hidden="true"
+							className="via-scrim/25 to-scrim absolute inset-0 bg-linear-to-b from-transparent lg:hidden"
+						/>
+					</div>
+				)}
+				{photo && kind === "cutout" && (
+					// The product on its white studio ground, multiplied into the light hero so the white
+					// disappears: a band above the words on a phone, the right half beside them from `lg`.
+					<div className="absolute inset-x-0 top-0 -z-10 h-[12rem] sm:h-[16rem] lg:inset-y-0 lg:right-0 lg:left-auto lg:h-auto lg:w-[50%]">
+						<Image
+							src={photo.url}
+							alt=""
+							fill
+							priority
+							fetchPriority="high"
+							sizes="(min-width: 1024px) 50vw, 100vw"
+							className="object-contain p-6 mix-blend-multiply sm:p-8 lg:p-14"
+						/>
+					</div>
+				)}
+				{warm && (
+					<>
+						{/* Warm late light over the cool scenery, as the approved hero's golden hour: a copper
+						    glow from the top right and a warm grade over the whole photo, both blended so they
+						    tint the landscape and never shift the product's own colour. */}
+						<div
+							aria-hidden="true"
+							className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_82%_0%,var(--color-copper-300),transparent_65%)] opacity-60 mix-blend-soft-light"
+						/>
+						<div
+							aria-hidden="true"
+							className="to-copper-200 absolute inset-0 -z-10 bg-linear-to-b from-transparent via-transparent opacity-25 mix-blend-soft-light"
+						/>
+					</>
+				)}
+				{kind === "scene" && (
+					<>
+						{/* Darkening where the words are, on a desktop: the left, and the foot under the benefits. */}
+						<div
+							aria-hidden="true"
+							className="from-scrim/80 via-scrim/35 absolute inset-0 -z-10 hidden bg-linear-to-r via-45% to-transparent to-75% lg:block"
+						/>
+						<div
+							aria-hidden="true"
+							className="from-scrim/75 absolute inset-x-0 bottom-0 -z-10 hidden h-40 bg-linear-to-t to-transparent lg:block"
+						/>
+					</>
+				)}
+
+				<div
+					className={cn(
+						"max-w-page relative mx-auto flex flex-col px-4 pb-10 sm:px-6 lg:px-8 lg:pt-16",
+						kind === "scene" && "pt-[13.5rem] sm:pt-[19rem] lg:min-h-[37rem] lg:pb-32",
+						kind === "cutout" && "pt-[12rem] sm:pt-[16rem] lg:min-h-[32rem] lg:pb-14",
+						kind === null && "pt-10 sm:pt-14 lg:pb-14",
+					)}
+				>
+					<div className="max-w-2xl">
+						<p
+							className={cn(
+								"text-xs font-semibold tracking-[0.2em] uppercase sm:text-[0.8125rem]",
+								light ? "text-text-secondary" : "text-text-inverse/85",
+							)}
+						>
+							{t("heroHeadline")}
+						</p>
+						{/* The page's one H1, in the words of its <title>: what this market sells. */}
+						<h1 className="mt-3 text-[2.375rem] leading-[1.04] font-bold tracking-[-0.03em] text-balance sm:text-5xl lg:text-6xl">
+							{t(full ? "heroTitle" : "heroTitleRoofRacks")}
+						</h1>
+						<p
+							className={cn(
+								"mt-4 max-w-xl text-base leading-relaxed text-pretty sm:text-lg",
+								light ? "text-text-secondary" : "text-text-inverse/90",
+							)}
+						>
+							{t(full ? "heroLead" : "heroLeadRoofRacks")}
+						</p>
+
+						{vehicle && <div className="mt-7">{vehicle}</div>}
 					</div>
 
-					{productCard}
+					{kind === "scene" && productCard}
 				</div>
 			</div>
 
-			{/* Over the foot of the photo on a desktop; its own light band under it on a phone. */}
-			<HeroBenefits channel={channel} />
+			{/* Over the foot of the photo on a desktop and its own light band under it on a phone; under a
+			    light hero the band that closes it at every width. */}
+			<HeroBenefits channel={channel} variant={kind === "scene" ? "hero" : "band"} />
 		</section>
 	);
 }

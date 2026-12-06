@@ -22,28 +22,89 @@ export type SceneryPhoto = {
 	readonly mobilePosition?: string;
 };
 
+/**
+ * Which hero photo a market gets (`lib/homepage/hero-choice.ts`): what the photo shows has to be
+ * something the market sells. The Thule box stood in every market until 2026-12, and abroad nobody
+ * could buy it.
+ *
+ * - `roofBox` — a market that sells the roof boxes (Slovakia);
+ * - `winter` — from November to March, a market that sells the snow chains and no boxes;
+ * - `roofRack` — every other market that sells the roof racks (the USA and Canada, and the nine EU
+ *   markets out of the chain season).
+ */
+export type HeroSceneKey = "roofBox" | "winter" | "roofRack";
+
 export type HeroScenery = {
 	readonly photo: SceneryPhoto;
 	/**
+	 * `scene` — a photograph across the whole hero, the words over its darker left (the approved hero).
+	 * `cutout` — the product on its own white studio ground: the hero turns light and the product stands
+	 * to the right of the words. For a market whose shelf has no photograph of the product in use.
+	 */
+	readonly kind: "scene" | "cutout";
+	/**
 	 * The photo shows this very product (it comes from the product's own gallery), so the floating
 	 * card over it may say "Na fotke". A photo that only illustrates would get a recommendation card
-	 * without that claim, or none.
+	 * without that claim, or none. A cut-out never gets the card: it is the product already.
 	 */
 	readonly showsProduct: boolean;
+	/** The late-light grade of the approved hero. Off for snow, which a warm grade turns yellow. */
+	readonly warm: boolean;
 };
 
-/** Thule Motion 3 L Black Glossy on a dark SUV, mist over the mountains (product 302). */
-export const HERO_SCENERY: HeroScenery = {
-	photo: {
-		productId: "UHJvZHVjdDozMDI=",
-		mediaId: "UHJvZHVjdE1lZGlhOjc5OA==",
-		// Anchored higher than centre: from ~1600px the hero's fixed height crops the photo's top,
-		// and at "50% 60%" the roof box — the product on the card — lost its lid (owner, 2026-09-24);
-		// "50% 32%" overshot and dropped the car under the benefits row at 1920px.
-		position: "50% 45%",
-		mobilePosition: "50% 62%",
+export const HERO_SCENERY: Readonly<Record<HeroSceneKey, HeroScenery>> = {
+	/** Thule Motion 3 L Black Glossy on a dark SUV, mist over the mountains (product 302). */
+	roofBox: {
+		photo: {
+			productId: "UHJvZHVjdDozMDI=",
+			mediaId: "UHJvZHVjdE1lZGlhOjc5OA==",
+			// Anchored higher than centre: from ~1600px the hero's fixed height crops the photo's top,
+			// and at "50% 60%" the roof box — the product on the card — lost its lid (owner, 2026-09-24);
+			// "50% 32%" overshot and dropped the car under the benefits row at 1920px.
+			position: "50% 45%",
+			mobilePosition: "50% 62%",
+		},
+		kind: "scene",
+		showsProduct: true,
+		warm: true,
 	},
-	showsProduct: true,
+	/**
+	 * A black SUV under snowy peaks, from the gallery of the SnowDrive Pilot-Pro XL chains (product
+	 * 30317, media 148666), sold in all ten markets of the chain shelf. The crop is the one of the
+	 * preview the owner saw on 2026-11-28.
+	 */
+	winter: {
+		photo: {
+			productId: "UHJvZHVjdDozMDMxNw==",
+			mediaId: "UHJvZHVjdE1lZGlhOjE0ODY2Ng==",
+			position: "50% 42%",
+			mobilePosition: "50% 58%",
+		},
+		kind: "scene",
+		showsProduct: true,
+		warm: false,
+	},
+	/**
+	 * Thule WingBar Evo Silver on its studio ground (product 30365, media 148886), the cut-out of the US
+	 * preview of 2026-11-28. No roof-rack shelf holds a photograph of a rack in use. The product is one
+	 * car's set, so the hero names no product over it: the bars and feet are the same on every set.
+	 */
+	roofRack: {
+		photo: { productId: "UHJvZHVjdDozMDM2NQ==", mediaId: "UHJvZHVjdE1lZGlhOjE0ODg4Ng==" },
+		kind: "cutout",
+		showsProduct: false,
+		warm: false,
+	},
+};
+
+/**
+ * The photo of the homepage's winter band (`WinterChainsBand`): a chain on a tyre, close up, from the
+ * same SnowDrive gallery as the winter hero (product 30317, media 148672).
+ */
+export const WINTER_BAND_SCENERY: SceneryPhoto = {
+	productId: "UHJvZHVjdDozMDMxNw==",
+	mediaId: "UHJvZHVjdE1lZGlhOjE0ODY3Mg==",
+	position: "50% 50%",
 };
 
 /**
@@ -115,7 +176,8 @@ export const ADVICE_SCENERY: SceneryPhoto = {
 /** Every product whose gallery the scenery reads, for one query. */
 export function sceneryProductIds(): string[] {
 	const photos = [
-		HERO_SCENERY.photo,
+		...Object.values(HERO_SCENERY).map((hero) => hero.photo),
+		WINTER_BAND_SCENERY,
 		ADVICE_SCENERY,
 		...Object.values(TILE_SCENERY),
 		...Object.values(BANNER_SCENERY),
