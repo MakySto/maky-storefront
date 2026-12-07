@@ -23,16 +23,15 @@ export type SceneryPhoto = {
 };
 
 /**
- * Which hero photo a market gets (`lib/homepage/hero-choice.ts`): what the photo shows has to be
- * something the market sells. The Thule box stood in every market until 2026-12, and abroad nobody
- * could buy it.
+ * Which hero photo a market gets (`lib/homepage/hero-choice.ts`). Every market gets a photograph
+ * across the whole hero, never a product cut-out (owner, 2026-12-07: the USA and Canada get the same
+ * photo as the EU markets). The card naming the product over it appears only where the market sells
+ * that product (`getHeroShowcase`).
  *
- * - `roofBox` — a market that sells the roof boxes (Slovakia);
- * - `winter` — from November to March, a market that sells the snow chains and no boxes;
- * - `roofRack` — every other market that sells the roof racks (the USA and Canada, and the nine EU
- *   markets out of the chain season).
+ * - `roofBox` — a market that sells the roof boxes (Slovakia), and every market out of the chain season;
+ * - `winter` — from November to March, every market that does not sell the boxes.
  */
-export type HeroSceneKey = "roofBox" | "winter" | "roofRack";
+export type HeroSceneKey = "roofBox" | "winter";
 
 export type HeroScenery = {
 	readonly photo: SceneryPhoto;
@@ -86,17 +85,6 @@ export const HERO_SCENERY: Readonly<Record<HeroSceneKey, HeroScenery>> = {
 		},
 		kind: "scene",
 		showsProduct: true,
-		warm: false,
-	},
-	/**
-	 * Thule WingBar Evo Silver on its studio ground (product 30365, media 148886), the cut-out of the US
-	 * preview of 2026-11-28. No roof-rack shelf holds a photograph of a rack in use. The product is one
-	 * car's set, so the hero names no product over it: the bars and feet are the same on every set.
-	 */
-	roofRack: {
-		photo: { productId: "UHJvZHVjdDozMDM2NQ==", mediaId: "UHJvZHVjdE1lZGlhOjE0ODg4Ng==" },
-		kind: "cutout",
-		showsProduct: false,
 		warm: false,
 	},
 };

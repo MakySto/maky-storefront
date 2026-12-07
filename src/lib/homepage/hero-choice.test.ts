@@ -29,19 +29,16 @@ describe("heroSceneFor", () => {
 		expect(heroSceneFor(slovakia, false)).toBe("roofBox");
 	});
 
-	it("shows the car in the snow in the chain season where the chains are sold and the boxes are not", () => {
+	it("shows the car in the snow in the chain season everywhere else, the EU markets and the USA alike", () => {
 		const germany = sells("stresne-nosice", "snehove-retaze");
-		expect(heroSceneFor(germany, true)).toBe("winter");
-		expect(heroSceneFor(germany, false)).toBe("roofRack");
-	});
-
-	it("never shows chains in a market that does not sell them", () => {
 		const unitedStates = sells("stresne-nosice", "autochladnicky");
-		expect(heroSceneFor(unitedStates, true)).toBe("roofRack");
+		expect(heroSceneFor(germany, true)).toBe("winter");
+		expect(heroSceneFor(unitedStates, true)).toBe("winter");
 	});
 
-	it("shows no photo when the market sells none of the pictured products", () => {
-		expect(heroSceneFor(sells("autochladnicky"), true)).toBeNull();
-		expect(heroSceneFor(sells(), false)).toBeNull();
+	it("always shows a photograph: the roof box out of the season, as before 2026-12", () => {
+		expect(heroSceneFor(sells("stresne-nosice", "snehove-retaze"), false)).toBe("roofBox");
+		expect(heroSceneFor(sells("stresne-nosice"), false)).toBe("roofBox");
+		expect(heroSceneFor(sells(), false)).toBe("roofBox");
 	});
 });

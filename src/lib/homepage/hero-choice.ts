@@ -16,23 +16,20 @@ export function isChainSeason(now: Date): boolean {
 }
 
 /**
- * Which configured hero photo a market gets. What the photo shows has to be something the market
- * sells, so the choice follows the market's own shelves (`offers`, the same answer the tiles and the
- * menu use):
+ * Which configured hero photo a market gets: always a photograph (owner, 2026-12-07).
  *
  * 1. the roof box, where the boxes are sold (Slovakia), as before;
- * 2. in the chain season, the SUV in the snow, where the chains are sold;
- * 3. the roof rack on its studio ground, where the racks are sold;
- * 4. none — the hero's own ground.
+ * 2. in the chain season, the SUV in the snow, in every other market (the nine EU markets, the USA and
+ *    Canada alike);
+ * 3. out of the season, the roof box, as every market had it until 2026-12.
  *
- * A Payload hero the owner published for the market still wins over all of these (`heroImage`).
+ * The card naming the product over the photo shows only where the market sells it. A Payload hero the
+ * owner published for the market still wins over all of these (`heroImage`).
  */
 export function heroSceneFor(
 	offers: (categorySlug: string) => boolean,
 	inChainSeason: boolean,
-): HeroSceneKey | null {
+): HeroSceneKey {
 	if (offers("stresne-boxy")) return "roofBox";
-	if (inChainSeason && offers("snehove-retaze")) return "winter";
-	if (offers("stresne-nosice")) return "roofRack";
-	return null;
+	return inChainSeason ? "winter" : "roofBox";
 }
