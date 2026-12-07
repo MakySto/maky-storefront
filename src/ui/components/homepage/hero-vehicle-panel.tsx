@@ -91,7 +91,7 @@ export async function HeroVehiclePanel({
 		return (
 			<Frame tone={tone} kicker={tConfigurator("yourVehicle")}>
 				<p className="mt-1 flex min-w-0 items-baseline justify-between gap-3">
-					<span className="truncate text-lg font-bold">{carLabel}</span>
+					<span className="min-w-0 text-lg leading-snug font-bold">{carLabel}</span>
 					<VehicleSelectorLauncher
 						variant="link"
 						label={t("heroChangeCar")}
@@ -105,10 +105,12 @@ export async function HeroVehiclePanel({
 				</p>
 				<Link
 					href={roofRacksForCar}
-					className="bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-cta mt-3 flex h-[3.25rem] w-full items-center justify-center gap-2.5 rounded-xs px-6 text-base font-semibold shadow-lg transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
+					className="bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-cta mt-3 flex min-h-[3.25rem] w-full items-center justify-center gap-2.5 rounded-xs px-5 py-2.5 text-base font-semibold shadow-lg transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden sm:px-6"
 				>
 					<CarIcon className="h-5 w-5 shrink-0" aria-hidden="true" />
-					<span className="truncate">{t("heroShowForMyCar")}</span>
+					{/* Two lines on a phone rather than "Zobraziť nosiče pre moje a…": the label is 26 to 39
+					    characters across the markets and only English fits one line at 390 px. */}
+					<span className="text-center leading-snug text-balance">{t("heroShowForMyCar")}</span>
 					<ArrowRightIcon
 						className="h-[1.125rem] w-[1.125rem] shrink-0"
 						strokeWidth={2.25}

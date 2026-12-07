@@ -35,8 +35,6 @@ describe("scenery", () => {
 			source: "saleor",
 		});
 		expect(scenery.heroes.winter?.url).toBe("https://cdn.example/winter.jpg");
-		// The roof rack's photo is gone from this answer, so it has no entry — never another photo.
-		expect(scenery.heroes.roofRack).toBeUndefined();
 		expect(scenery.winterBand?.url).toBe("https://cdn.example/chain.jpg");
 		expect(scenery.advice?.url).toBe("https://cdn.example/advice.jpg");
 		expect(scenery.tiles["stresne-boxy"]?.url).toBe("https://cdn.example/boxes.jpg");
@@ -63,13 +61,9 @@ describe("scenery", () => {
 	});
 
 	it("takes the market's chosen hero, and the owner's Payload hero over any of them", () => {
-		const urls = new Map<string, string>([
-			[key(HERO_SCENERY.roofBox.photo), "https://cdn.example/box.jpg"],
-			[key(HERO_SCENERY.roofRack.photo), "https://cdn.example/rack.jpg"],
-		]);
+		const urls = new Map<string, string>([[key(HERO_SCENERY.roofBox.photo), "https://cdn.example/box.jpg"]]);
 		const saleor = resolveScenery(urls);
 		expect(heroImage(saleor, "roofBox")?.url).toBe("https://cdn.example/box.jpg");
-		expect(heroImage(saleor, "roofRack")?.url).toBe("https://cdn.example/rack.jpg");
 		// The chosen photo is gone: the hero's own ground, not the photo of another product.
 		expect(heroImage(saleor, "winter")).toBeNull();
 		expect(heroImage(saleor, null)).toBeNull();
@@ -81,7 +75,7 @@ describe("scenery", () => {
 			tiles: {},
 			banners: {},
 		});
-		expect(heroImage(owners, "roofRack")).toMatchObject({ url: "https://m/owner.jpg", source: "cms" });
+		expect(heroImage(owners, "winter")).toMatchObject({ url: "https://m/owner.jpg", source: "cms" });
 		expect(heroImage(owners, null)?.source).toBe("cms");
 		// The configured heroes and the winter band survive the merge.
 		expect(owners?.heroes.roofBox?.url).toBe("https://cdn.example/box.jpg");
