@@ -12,8 +12,25 @@ fragment OrderLineFragment on OrderLine {
 		key
 		value
 	}
+	# Purchase measurement (`lib/analytics/purchase-event.ts`): the variant id is the `id` of the item in
+	# the Google Merchant feed, and `productVariantId` keeps it when the variant itself is gone.
+	productVariantId
 	variant {
+		id
 		name
+		product {
+			category {
+				name
+			}
+			attributes {
+				attribute {
+					externalReference
+				}
+				values {
+					name
+				}
+			}
+		}
 		attributes(variantSelection: ALL) {
 			values {
 				name
@@ -37,6 +54,9 @@ fragment OrderLineFragment on OrderLine {
 	}
 	unitPrice {
 		gross {
+			...Money
+		}
+		net {
 			...Money
 		}
 	}
@@ -101,8 +121,12 @@ fragment OrderFragment on Order {
 	voucher {
 		code
 	}
+	voucherCode
 	shippingPrice {
 		gross {
+			...Money
+		}
+		net {
 			...Money
 		}
 	}
