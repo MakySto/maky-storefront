@@ -14,7 +14,7 @@
  * `checkoutLinesAdd` three times takes a line from one to three.
  */
 
-import { type AddToCartResult } from "@/ui/components/plp/add-to-cart-result";
+import { type AddToCartAnalytics, type AddToCartResult } from "@/ui/components/plp/add-to-cart-result";
 
 export type AddSetFailure =
 	/** Demo data. A simulated set may never reach a real cart. */
@@ -49,7 +49,8 @@ export type AddSetFailure =
 	| "invalid-input";
 
 export type AddSetResult =
-	| { ok: true }
+	/** In the cart; `analytics` is the item of its `add_to_cart` event (`lib/analytics/ecommerce.ts`). */
+	| { ok: true; analytics?: AddToCartAnalytics }
 	| {
 			ok: false;
 			reason: AddSetFailure;
@@ -69,7 +70,7 @@ export type AddSetResult =
 export function toAddSetResult(outcome: AddToCartResult): AddSetResult {
 	switch (outcome.status) {
 		case "added":
-			return { ok: true };
+			return outcome.analytics ? { ok: true, analytics: outcome.analytics } : { ok: true };
 		case "unconfirmed":
 			return { ok: false, reason: "lookup-failed" };
 		case "rejected":

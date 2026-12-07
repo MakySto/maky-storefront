@@ -13,6 +13,7 @@ import {
 } from "@/gql/graphql";
 import { executeAuthenticatedGraphQL, executePublicGraphQL } from "@/lib/graphql";
 import * as Checkout from "@/lib/checkout";
+import { addToCartAnalytics } from "@/lib/analytics/items";
 import { publicProductCode } from "@/lib/product-code";
 import { tyreSelectionKey, tyreSelectionToMetadata } from "@/lib/tyre-size/line-metadata";
 import { resolveTyreSelection, tyreSelectionInputFromForm } from "@/lib/tyre-size/selection";
@@ -25,6 +26,7 @@ import {
 	READ_BACK_BUDGET_MS,
 	readBackVerdict,
 	READ_BACK_DELAYS_MS,
+	type AddToCartAnalytics,
 	type AddToCartRejection,
 	type AddToCartResult,
 } from "./add-to-cart-result";
@@ -60,14 +62,29 @@ const SIZE_REASON: Record<TyreRefusal, Extract<AddToCartRejection, `size-${strin
  * on the cart line (it reaches the order line from there), the same size added again raises that line's quantity,
  * and a different size is a second line.
  */
-export async function addVariantToCart(input: {
+export async function addVariantToCart(input: AddVariantInput): Promise<AddToCartResult> {
+	let analytics: AddToCartAnalytics | undefined;
+	const result = await addCheckedVariant(input, (verified) => {
+		analytics = verified;
+	});
+	// Every confirmed add carries the item of its `add_to_cart` event (`lib/analytics/ecommerce.ts`), however it was
+	// confirmed: by Saleor's answer, or by reading the cart back after an unclear one.
+	return result.status === "added" && analytics ? { ...result, analytics } : result;
+}
+
+type AddVariantInput = {
 	channel: string;
 	variantId: string;
 	quantity: number;
 	maxQuantity?: number | null;
 	/** What the form said about the tyre choice, before any check. Only snow chains and socks look at it. */
 	tyre?: TyreSelectionInput | null;
-}): Promise<AddToCartResult> {
+};
+
+async function addCheckedVariant(
+	input: AddVariantInput,
+	onVerified: (analytics: AddToCartAnalytics) => void,
+): Promise<AddToCartResult> {
 	const { channel, variantId } = input;
 	if (!channel || !variantId) {
 		return { status: "rejected", reason: "invalid", message: "channel and variantId are required" };
@@ -118,6 +135,8 @@ export async function addVariantToCart(input: {
 			};
 		}
 		publicCode = publicProductCode(verification.data.productVariant);
+		const analytics = addToCartAnalytics(verification.data.productVariant, quantity);
+		if (analytics) onVerified(analytics);
 	} catch (error) {
 		console.error("[cart] purchasability lookup threw:", error);
 		return {

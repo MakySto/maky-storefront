@@ -47,6 +47,8 @@ import { withComposedLabels } from "@/ui/components/listing/listing-specs";
 import { formatPrice } from "@/config/locale";
 import { quoteInsteadOfPrice } from "@/config/quote-only";
 import { quoteReferenceFor, quoteRequestHref } from "@/lib/contact/quote-request";
+import { pushEcommerceEvent } from "@/lib/analytics/ecommerce";
+import { singleItemPayload } from "@/lib/analytics/items";
 import { addConfiguredSetToCart } from "@/lib/fitment/cart-actions";
 import { type AddSetFailure } from "@/lib/fitment/cart-result";
 import { type FitmentOffer } from "@/lib/fitment/offers";
@@ -134,6 +136,8 @@ export function ConfiguratorResults({
 					}
 					return;
 				}
+				// The same `add_to_cart` event as the product page and the listing card send (`CartForm`).
+				pushEcommerceEvent("add_to_cart", singleItemPayload(result.analytics));
 				router.refresh();
 			} catch {
 				// The call itself failed — a dropped connection, a stale deployment. The

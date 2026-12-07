@@ -22,6 +22,7 @@ import {
 import { catalogLanguageForChannel } from "@/lib/catalog-content/language";
 import { VehicleListingFilter } from "@/ui/components/fitment/vehicle-listing-filter";
 import { marketOpenGraph } from "@/lib/seo/metadata";
+import { baseNamesById } from "@/lib/analytics/base-names";
 
 /**
  * The market's main listing had a static English metadata block — it served
@@ -156,8 +157,10 @@ async function ProductsContent({
 		products.edges.map((edge) => edge.node),
 		locale,
 	);
+	// The base names, for the list events of the measurement (`lib/analytics/base-names.ts`).
+	const baseNames = baseNamesById(products.edges.map((edge) => edge.node));
 	const productCards = localized.products.map((product) =>
-		transformToProductCard(product, params.channel, locale),
+		transformToProductCard(product, params.channel, locale, baseNames.get(product.id)),
 	);
 
 	// Build resolved categories array for the client (for active filter display)

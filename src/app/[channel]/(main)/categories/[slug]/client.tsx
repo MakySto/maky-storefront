@@ -17,6 +17,7 @@ import {
 	type SubcategoryChip,
 } from "@/ui/components/plp";
 import { Pagination } from "@/ui/components/pagination";
+import type { ItemList } from "@/ui/components/plp/item-list-measurement";
 
 interface CategoryPageClientProps {
 	products: ProductCardData[];
@@ -47,6 +48,8 @@ interface CategoryPageClientProps {
 	brandFacets?: readonly BrandFacet[];
 	/** The volume bands on this shelf, with counts; empty = no volume filter. */
 	volumeFacets?: readonly VolumeFacet[];
+	/** Which list the grid is, for the list events of the measurement (`ItemListMeasurement`). */
+	itemList?: ItemList | null;
 }
 
 /**
@@ -122,6 +125,7 @@ export function CategoryPageClient({
 	categoryLinks = null,
 	brandFacets = [],
 	volumeFacets = [],
+	itemList = null,
 }: CategoryPageClientProps) {
 	const t = useTranslations("plp");
 	const facetFilters = useFacetFilters();
@@ -256,6 +260,7 @@ export function CategoryPageClient({
 							products={filteredProducts}
 							groupHeading={groupHeading}
 							columns={hasPanel ? "listing" : "full"}
+							list={itemList}
 						/>
 					) : (
 						<ListingEmptyState

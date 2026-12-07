@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { cn } from "@/lib/utils";
 import { ListingViewRoot } from "@/ui/components/listing/listing-view";
+import { ItemListMeasurement, type ItemList } from "./item-list-measurement";
 import { ProductCard, type ProductCardData, type ProductCardPurchase } from "./product-card";
 
 /**
@@ -42,6 +43,11 @@ interface ProductGridProps {
 	 * in its recommended order ("Príslušenstvo a náhradné diely").
 	 */
 	groupHeading?: { beforeProductId: string; label: string } | null;
+	/**
+	 * Which list this grid is, for the list events of the measurement (`ItemListMeasurement`). Without it the grid
+	 * sends none.
+	 */
+	list?: ItemList | null;
 }
 
 /**
@@ -52,7 +58,7 @@ interface ProductGridProps {
  * coming: this category holds four products today and around seventy once the
  * remaining catalogue lands.
  */
-export function ProductGrid({ products, groupHeading, columns = "full" }: ProductGridProps) {
+export function ProductGrid({ products, groupHeading, columns = "full", list = null }: ProductGridProps) {
 	const grid = (
 		<div
 			className={cn(
@@ -87,5 +93,12 @@ export function ProductGrid({ products, groupHeading, columns = "full" }: Produc
 		</div>
 	);
 	// The homepage's rows of five are not a listing the reader can switch; every other grid is.
-	return columns === "home" ? grid : <ListingViewRoot>{grid}</ListingViewRoot>;
+	const shown = columns === "home" ? grid : <ListingViewRoot>{grid}</ListingViewRoot>;
+	return list ? (
+		<ItemListMeasurement cards={products} list={list}>
+			{shown}
+		</ItemListMeasurement>
+	) : (
+		shown
+	);
 }

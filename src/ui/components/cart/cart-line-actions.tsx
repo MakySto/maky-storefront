@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import { QUANTITY_FALLBACK_MAX } from "@/ui/components/ui/quantity-limits";
 import { PaymentLockRecovery } from "@/checkout/components/b2b/payment-lock-recovery";
 import { buildCheckoutPath } from "@/session-bridge";
+import { pushEcommerceEvent, type EcommerceItem } from "@/lib/analytics/ecommerce";
+import { cartChangeEvent } from "@/lib/analytics/items";
 import { deleteCartLine, updateCartLineQuantity, type CartMutationResult } from "./actions";
 
 type CartLineActionsProps = {
@@ -19,6 +21,11 @@ type CartLineActionsProps = {
 	quantityAvailable?: number | null;
 	quantityLimitPerCustomer?: number | null;
 	className?: string;
+	/**
+	 * The line's item for the measurement (`lib/analytics/items.ts`): a confirmed change sends `add_to_cart` or
+	 * `remove_from_cart` for the units it added or took away.
+	 */
+	analytics?: { currency: string | null; item: EcommerceItem } | null;
 };
 
 export function resolveMaximumQuantity({
@@ -53,6 +60,7 @@ export function CartLineActions({
 	quantityAvailable,
 	quantityLimitPerCustomer,
 	className,
+	analytics,
 }: CartLineActionsProps) {
 	const t = useTranslations("cart");
 	const tCommon = useTranslations("common");
@@ -61,7 +69,11 @@ export function CartLineActions({
 	const [failed, setFailed] = useState(false);
 	// A change refused because a payment is in progress: the way out instead of "try again". The key starts it afresh.
 	const [paymentLock, setPaymentLock] = useState({ key: 0, shown: false });
-	const settle = (result: CartMutationResult) => {
+	const settle = (result: CartMutationResult, nextQuantity: number) => {
+		if (result.ok) {
+			const change = cartChangeEvent(analytics, quantity, nextQuantity);
+			if (change) pushEcommerceEvent(change.event, change.payload);
+		}
 		if (!result.ok && result.reason === "payment-locked") {
 			setFailed(false);
 			setPaymentLock((current) => ({ key: current.key + 1, shown: true }));
@@ -83,7 +95,7 @@ export function CartLineActions({
 		setPaymentLock((current) => (current.shown ? { ...current, shown: false } : current));
 		startTransition(async () => {
 			try {
-				settle(await updateCartLineQuantity(channel, checkoutId, lineId, nextQuantity));
+				settle(await updateCartLineQuantity(channel, checkoutId, lineId, nextQuantity), nextQuantity);
 			} catch {
 				setFailed(true);
 			} finally {
@@ -99,7 +111,7 @@ export function CartLineActions({
 		setPaymentLock((current) => (current.shown ? { ...current, shown: false } : current));
 		startTransition(async () => {
 			try {
-				settle(await deleteCartLine(channel, checkoutId, lineId));
+				settle(await deleteCartLine(channel, checkoutId, lineId), 0);
 			} catch {
 				setFailed(true);
 			} finally {

@@ -21,6 +21,7 @@ import { getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { resolveExactLocaleProducts } from "@/lib/saleor/exact-locale";
 import { publishableProductImage } from "@/lib/product-image";
 import { transformToProductCard } from "@/ui/components/plp/utils";
+import { baseNamesById } from "@/lib/analytics/base-names";
 
 interface SearchOptions {
 	query: string;
@@ -101,6 +102,8 @@ export function toSearchProducts(
 	const locale = getLocaleFromChannel(channel);
 	const localeConfig = getLocaleConfigByLocale(locale);
 	const localized = resolveExactLocaleProducts(nodes, locale);
+	// The base names, for the list events of the measurement (`lib/analytics/base-names.ts`).
+	const baseNames = baseNamesById(nodes);
 	const products: SearchProduct[] = localized.products.map((node) => ({
 		id: node.id,
 		name: node.name,
@@ -114,7 +117,7 @@ export function toSearchProducts(
 		// The BASE slug: abroad the category carries its translated one, and the rules keyed by slug read the base.
 		categorySlug: baseSlugOfCategory(channel, node.category) ?? undefined,
 		isPurchasable: node.isAvailableForPurchase === true,
-		card: transformToProductCard(node, channel, locale),
+		card: transformToProductCard(node, channel, locale, baseNames.get(node.id)),
 	}));
 	return { products, dropped: localized.dropped };
 }

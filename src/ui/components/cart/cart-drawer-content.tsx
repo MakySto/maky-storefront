@@ -1,10 +1,13 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { ArrowRight, RotateCcw, ShieldCheck, ShoppingBag } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type CheckoutFindQuery } from "@/gql/graphql";
 import { formatPrice } from "@/config/locale";
+import { pushEcommerceEvent } from "@/lib/analytics/ecommerce";
+import { cartLineAnalytics, cartPayload } from "@/lib/analytics/items";
 import { marketHref } from "@/lib/channel-map";
 import { compareAtLineTotal } from "@/lib/pricing";
 import { productHref } from "@/lib/product-url";
@@ -40,12 +43,15 @@ function DrawerLine({
 	line,
 	checkoutId,
 	channel,
+	currency,
 	fitment,
 	closeCart,
 }: {
 	line: CartLine;
 	checkoutId: string;
 	channel: string;
+	/** The cart's currency, for the line's item in the measurement. */
+	currency: string | null;
 	fitment?: CartLineFitment;
 	closeCart: () => void;
 }) {
@@ -117,6 +123,7 @@ function DrawerLine({
 					trackInventory={line.variant.trackInventory}
 					quantityAvailable={line.variant.quantityAvailable}
 					quantityLimitPerCustomer={line.variant.quantityLimitPerCustomer}
+					analytics={cartLineAnalytics(line, currency)}
 				/>
 				<div className="shrink-0 text-right">
 					{compareAt ? (
@@ -153,6 +160,15 @@ export function CartDrawer({
 	const subtotal = subtotalPrice?.gross.amount ?? 0;
 	const total = totalPrice?.gross.amount ?? subtotal;
 	const shipping = shippingPrice?.gross.amount ?? 0;
+	const cartCurrency = totalPrice?.gross.currency ?? null;
+
+	// The `view_cart` event (`lib/analytics/ecommerce.ts`): each time the drawer opens on a cart with something in it,
+	// whether the customer opened it or a confirmed add did.
+	useEffect(() => {
+		if (isOpen && !loadFailed) pushEcommerceEvent("view_cart", cartPayload(lines, cartCurrency));
+		// Once per opening, with the lines it opened on.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [isOpen]);
 
 	return (
 		<Sheet open={isOpen} onOpenChange={(open) => !open && closeCart()}>
@@ -208,6 +224,7 @@ export function CartDrawer({
 									line={line}
 									checkoutId={checkoutId}
 									channel={channel}
+									currency={cartCurrency}
 									fitment={fitments[line.variant.id]}
 									closeCart={closeCart}
 								/>

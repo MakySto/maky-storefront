@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { EcommerceItem } from "@/lib/analytics/ecommerce";
 import { useTranslations } from "next-intl";
 
 import { Badge } from "@/ui/components/ui/badge";
@@ -38,6 +39,8 @@ import { TyreFitLine } from "./tyre-fit-line";
 
 export interface ProductCardData {
 	id: string;
+	/** The card's item in the list events of the measurement (`transformToProductCard`); absent, the card is not measured. */
+	analytics?: EcommerceItem | null;
 	name: string;
 	slug: string;
 	/** Manufacturer (Thule, Menabo…), not the category. */
@@ -222,6 +225,8 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 
 	return (
 		<article
+			// Where a click on the card is told to the list measurement (`ItemListMeasurement`).
+			data-product-id={product.id}
 			className={cn(
 				CARD,
 				// The title's link is the card's link (its span covers the card), and its own outline

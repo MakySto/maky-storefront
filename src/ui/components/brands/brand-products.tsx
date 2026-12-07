@@ -10,6 +10,7 @@ import {
 	type ProductCardData,
 } from "@/ui/components/plp";
 import { Pagination } from "@/ui/components/pagination";
+import type { ItemList } from "@/ui/components/plp/item-list-measurement";
 
 /**
  * A brand's products: the count, the order and the grid, paged by Saleor. Everything the maker
@@ -20,7 +21,10 @@ export function BrandProducts({
 	totalCount,
 	localeDropped,
 	pageInfo,
+	itemList = null,
 }: {
+	/** Which list the grid is, for the list events of the measurement (`ItemListMeasurement`). */
+	itemList?: ItemList | null;
 	products: ProductCardData[];
 	totalCount: number;
 	localeDropped: number;
@@ -60,7 +64,7 @@ export function BrandProducts({
 				panel={null}
 			/>
 			{filteredProducts.length > 0 ? (
-				<ProductGrid products={filteredProducts} columns="full" />
+				<ProductGrid products={filteredProducts} columns="full" list={itemList} />
 			) : (
 				<ListingEmptyState
 					totalCount={totalCount}

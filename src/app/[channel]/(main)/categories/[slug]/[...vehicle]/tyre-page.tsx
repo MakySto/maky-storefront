@@ -43,6 +43,7 @@ import { TyreListingFilter } from "@/ui/components/fitment/tyre-listing-filter";
 import { MarketSwitchTargets } from "@/ui/components/header/market-switch-targets";
 import { ProductGrid, transformToProductCard, type ProductCardData } from "@/ui/components/plp";
 import { buildFilterVariables } from "@/ui/components/plp/filter-utils";
+import { baseNamesById } from "@/lib/analytics/base-names";
 
 /**
  * The snow-chain shelf's pages by tyre size (`/sk/snehove-retaze/205-60-r16`), by rim (`/sk/snehove-retaze/r16`) and
@@ -150,8 +151,11 @@ async function loadCards(channel: string, locale: string, productIds: readonly s
 	if (!result.ok) throw new Error(`tyre page products failed: ${result.error.message}`);
 	const nodes = result.data.category?.products?.edges.map((edge) => edge.node) ?? [];
 	const localized = resolveExactLocaleProducts(nodes, locale);
+	const baseNames = baseNamesById(nodes);
 	return {
-		cards: localized.products.map((product) => transformToProductCard(product, channel, locale)),
+		cards: localized.products.map((product) =>
+			transformToProductCard(product, channel, locale, baseNames.get(product.id)),
+		),
 		dropped: localized.dropped,
 	};
 }
@@ -256,6 +260,7 @@ async function SizeProducts({ channel, page }: { channel: string; page: TyreSize
 				<ProductGrid
 					products={cards}
 					columns="full"
+					list={{ id: "tyre_size", name: page.label }}
 					groupHeading={
 						firstSock
 							? { beforeProductId: firstSock.id, label: t("socksHeading", { size: page.label }) }
@@ -494,7 +499,7 @@ async function FamilyProducts({ channel, page }: { channel: string; page: TyreFa
 					</p>
 				)}
 				<div className="mt-5">
-					<ProductGrid products={cards} columns="full" />
+					<ProductGrid products={cards} columns="full" list={{ id: "tyre_family", name: page.name }} />
 				</div>
 			</section>
 
