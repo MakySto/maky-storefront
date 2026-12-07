@@ -753,7 +753,7 @@ Marek 16. 11. 20:23 a 20:25 UTC: dobierka na Slovensku pre Slovenskú poštu, po
 - **Zelené tlačidlo „Zobraziť nosiče pre moje auto“ na telefóne orezané** („…pre moje a…“, v 9 z 10 jazykov, merané písmom GeistSans): text sa teraz zalomí na dva riadky; to isté pre tlačidlo výberu bez auta a pre meno auta (rok sa už neskryje). Vyskúšané na živom `/fr` (najdlhší text).
 - **Overené:** `tsc`, eslint, testy domovskej a vozidla 361 prešlo.
 
-## Meranie nákupov: udalosť `purchase` pre GA4 a Google Ads (7. 12. 2026, vlákno „Opraviť meranie nákupov a konverzií“; vetva `claude/project-thread-seo927` od vydania `7fffa12c`; nenasadené)
+## Meranie nákupov: udalosť `purchase` pre GA4 a Google Ads (7. 12. 2026, vlákno „Opraviť meranie nákupov a konverzií“; vetva `claude/project-thread-seo927` od vydania `7fffa12c`; PR 173 zlúčený do vydania 7. 12. 2026 po Marekovej voľbe Zlúčiť na karte; nenasadené, nasadenie robí vlákno Server webu po Marekovom áno)
 
 - **Prečo:** GA4 nemal za 28 dní ani jednu udalosť `purchase`; reklamy Google Ads sa majú spustiť 10. až 11. 12. Zadanie z projektu MAKY Backend (vlákno „Nastaviť prvú reklamu v Google Ads“), úroveň 1.
 - **Zmena:** potvrdenie objednávky raz vloží do `dataLayer` udalosť `purchase` z objednávky v Saleore (hodnota bez DPH a dopravy, DPH, doprava, mena, kupón, položky s `item_id` = id variantu Saleoru, čo je `<g:id>` feedu Merchant Center). Raz: objednávku si označí `navigateToOrderConfirmation()` v `sessionStorage`, jediné miesto, cez ktoré prechádza každá objednávka; obnovenie, e-mailový odkaz ani iné zariadenie nič nepošlú. Hašovaný e-mail a telefón (`user_data`) len so súhlasom `ad_user_data`. Cookie lišta po voľbe pošle aj udalosť `consent_update`. Tvar udalosti: `docs/design/meranie-nakupov-datalayer.md`.
