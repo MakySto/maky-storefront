@@ -24,6 +24,7 @@ import { BrandProducts } from "@/ui/components/brands/brand-products";
 import { BrandsUnavailable } from "@/ui/components/brands/brands-unavailable";
 import { CategoryHero, SubcategoryNav, transformToProductCard } from "@/ui/components/plp";
 import { buildSortVariables } from "@/ui/components/plp/filter-utils";
+import { baseNamesById } from "@/lib/analytics/base-names";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -139,6 +140,8 @@ async function BrandContent({ params: paramsPromise, searchParams: searchParamsP
 		products.edges.map((edge) => edge.node),
 		locale,
 	);
+	// The base names, for the list events of the measurement (`lib/analytics/base-names.ts`).
+	const baseNames = baseNamesById(products.edges.map((edge) => edge.node));
 
 	return (
 		<>
@@ -188,10 +191,13 @@ async function BrandContent({ params: paramsPromise, searchParams: searchParamsP
 				</div>
 			) : null}
 			<BrandProducts
-				products={localized.products.map((product) => transformToProductCard(product, channel, locale))}
+				products={localized.products.map((product) =>
+					transformToProductCard(product, channel, locale, baseNames.get(product.id)),
+				)}
 				totalCount={products.totalCount ?? 0}
 				localeDropped={localized.dropped}
 				pageInfo={products.pageInfo}
+				itemList={{ id: `brand:${brand.slug}`, name: brand.name }}
 			/>
 		</>
 	);

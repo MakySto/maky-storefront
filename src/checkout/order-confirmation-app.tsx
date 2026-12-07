@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 
 import type { ServerOrder } from "@/checkout/lib/checkout-types";
 import { CheckoutDocumentTitle } from "@/checkout/components/checkout-document-title";
+import { PurchaseDataLayer } from "@/checkout/components/purchase-data-layer";
 import { OrderDataProvider } from "@/checkout/providers/order-data";
 import { OrderConfirmation, OrderConfirmationSkeleton } from "@/checkout/views/order-confirmation";
 import { PageNotFound } from "@/checkout/views/page-not-found";
@@ -31,6 +32,7 @@ export function OrderConfirmationApp({ orderId, initialOrder }: OrderConfirmatio
 	return (
 		<OrderDataProvider orderId={orderId} initialOrder={initialOrder}>
 			<CheckoutDocumentTitle />
+			<PurchaseDataLayer orderId={orderId} order={initialOrder} />
 			<ErrorBoundary FallbackComponent={PageNotFound}>
 				<Suspense fallback={<OrderConfirmationSkeleton />}>
 					{initialOrder ? (

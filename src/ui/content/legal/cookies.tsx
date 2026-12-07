@@ -151,17 +151,18 @@ const NECESSARY = [
 	},
 	{
 		name: "maky-consent",
+		// The choice counts for twelve months, then the banner asks again (`lib/consent/stored-consent.ts`).
 		life: {
-			sk: "Do vymazania údajov webu v prehliadači",
-			cs: "Do vymazání údajů webu v prohlížeči",
-			de: "Bis zum Löschen der Website-Daten im Browser",
-			pl: "Do usunięcia danych strony w przeglądarce",
-			hu: "A webhely adatainak böngészőből való törléséig",
-			it: "Fino alla cancellazione dei dati del browser o alla sostituzione della scelta",
-			fr: "Jusqu’à la suppression des données du navigateur ou au remplacement du choix",
-			es: "Hasta que se sustituye la elección o se borran los datos del sitio",
-			ro: "Până la înlocuirea alegerii sau ștergerea datelor site-ului",
-			en: "Until replaced by a later choice or removed with site data",
+			sk: "12 mesiacov od vašej voľby, potom sa vás opýtame znova",
+			cs: "12 měsíců od vaší volby, poté se zeptáme znovu",
+			de: "12 Monate ab Ihrer Auswahl, danach fragen wir erneut",
+			pl: "12 miesięcy od dokonania wyboru, potem zapytamy ponownie",
+			hu: "A választástól számított 12 hónap, utána újra megkérdezzük",
+			it: "12 mesi dalla scelta, poi la chiediamo di nuovo",
+			fr: "12 mois à compter de votre choix, puis nous vous le redemandons",
+			es: "12 meses desde su elección; después se la volvemos a pedir",
+			ro: "12 luni de la alegerea dvs., apoi vă întrebăm din nou",
+			en: "12 months from your choice, then we ask again",
 		},
 		kind: {
 			sk: "Miestne úložisko (localStorage)",

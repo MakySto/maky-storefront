@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { AlertCircle, CheckCircle2, HelpCircle } from "lucide-react";
 
 import { PaymentLockRecovery } from "@/checkout/components/b2b/payment-lock-recovery";
+import { pushEcommerceEvent } from "@/lib/analytics/ecommerce";
+import { singleItemPayload } from "@/lib/analytics/items";
 import { buildCheckoutPath } from "@/session-bridge";
 import { useOpenCart } from "@/ui/components/cart/cart-context";
 
@@ -66,6 +68,12 @@ export function CartForm({
 	useEffect(() => {
 		if (shouldOpenCartAfter(result)) openCart?.();
 	}, [result, openCart]);
+
+	// The `add_to_cart` event (`lib/analytics/ecommerce.ts`): once per confirmed add, from the item the action read
+	// from Saleor. Every add-to-cart surface (the product page, a listing card) goes through this form.
+	useEffect(() => {
+		if (result?.status === "added") pushEcommerceEvent("add_to_cart", singleItemPayload(result.analytics));
+	}, [result]);
 
 	return (
 		<form action={formAction} className={className}>

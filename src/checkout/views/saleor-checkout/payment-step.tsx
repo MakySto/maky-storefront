@@ -29,6 +29,7 @@ import { AuthorizedPaymentRecovery } from "@/checkout/components/payment/stripe/
 import { useCheckoutPaymentReturnError } from "@/checkout/providers/checkout-payment-return-error";
 import { useCheckoutB2b } from "@/checkout/providers/checkout-b2b";
 import { useCheckoutData } from "@/checkout/providers/checkout-data";
+import { usePaymentInfoMeasurement } from "@/checkout/hooks/use-checkout-measurement";
 import { defaultSameAsShipping } from "@/checkout/lib/b2b/company-form-state";
 import { b2bStatusMessage } from "@/checkout/lib/b2b/status-message";
 import { B2bBillingSummary } from "@/checkout/components/b2b/b2b-billing-summary";
@@ -163,6 +164,18 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	const [isChoosingPayment, setIsChoosingPayment] = useState(false);
 	// With cash on delivery the order button is its own (as with Stripe), never the shared Pay row of a provider.
 	const usesClientSubmit = usesClientPaymentSubmit(provider) || codSelected;
+
+	// `add_payment_info` (`lib/analytics/checkout-events.ts`): every payment form reports here that the customer has
+	// submitted it, cash on delivery, the card or wallet form and the free order alike.
+	const measurePaymentInfo = usePaymentInfoMeasurement(checkout);
+	// Stable between renders, as `setIsPaymentBusy` was: the express checkout keeps it in a callback's dependencies.
+	const onPaymentActivityChange = useCallback(
+		(active: boolean) => {
+			if (active) measurePaymentInfo(codSelected ? "cash_on_delivery" : "online");
+			setIsPaymentBusy(active);
+		},
+		[measurePaymentInfo, codSelected],
+	);
 
 	const { error: returnError, clearError: clearReturnError } = useCheckoutPaymentReturnError();
 
@@ -395,7 +408,7 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 						disabled={isChoosingPayment}
 						onError={handlePaymentError}
 						onBillingErrors={setBillingErrors}
-						onPaymentActivityChange={setIsPaymentBusy}
+						onPaymentActivityChange={onPaymentActivityChange}
 					/>
 				) : null
 			) : shouldShowPaymentMethodArea(checkout) && b2b.gate.allowed && !deliveryPhoneMissing ? (
@@ -414,7 +427,7 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 					onPaymentError={handlePaymentError}
 					onBillingErrors={setBillingErrors}
 					onPriceChangeNotice={setPriceChangeNotice}
-					onPaymentActivityChange={setIsPaymentBusy}
+					onPaymentActivityChange={onPaymentActivityChange}
 				/>
 			) : null}
 

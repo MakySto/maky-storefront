@@ -3,6 +3,7 @@ import Script from "next/script";
 import { type ReactNode } from "react";
 
 import { isDraftModeEnabled } from "@/lib/cms/preview-session";
+import { CONSENT_MAX_AGE_MS, CONSENT_STORAGE_KEY } from "@/lib/consent/stored-consent";
 import { analyticsUrlRedactionScript } from "./analytics-url-redaction";
 
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
@@ -106,8 +107,8 @@ gtag('consent', 'default', {
   wait_for_update: 500
 });
 try {
-  var s = JSON.parse(localStorage.getItem('maky-consent') || 'null');
-  if (s && s.consent) { gtag('consent', 'update', s.consent); }
+  var s = JSON.parse(localStorage.getItem('${CONSENT_STORAGE_KEY}') || 'null');
+  if (s && s.consent && typeof s.ts === 'number' && Date.now() - s.ts < ${CONSENT_MAX_AGE_MS}) { gtag('consent', 'update', s.consent); }
 } catch (e) {}
 ${analyticsUrlRedactionScript}`,
 						}}

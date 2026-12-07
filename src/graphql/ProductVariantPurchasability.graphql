@@ -3,9 +3,28 @@ query ProductVariantPurchasability($id: ID!, $channel: String!) {
 		id
 		# The public code (the variant's name): which products ask for a tyre size is decided by it (`lib/tyre-size`).
 		name
+		# The rest is for the `add_to_cart` event only (`lib/analytics/ecommerce.ts`): the base names, the maker and
+		# the unit price without tax, read in the same request that decides whether the add may happen.
+		pricing {
+			price {
+				net {
+					amount
+					currency
+				}
+			}
+		}
 		product {
 			id
 			isAvailableForPurchase
+			name
+			category {
+				name
+			}
+			brand: attribute(slug: "manufacturer") {
+				values {
+					name
+				}
+			}
 		}
 	}
 }

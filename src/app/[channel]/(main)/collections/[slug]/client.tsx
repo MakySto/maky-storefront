@@ -10,6 +10,7 @@ import {
 	type ProductCardData,
 } from "@/ui/components/plp";
 import { Pagination } from "@/ui/components/pagination";
+import type { ItemList } from "@/ui/components/plp/item-list-measurement";
 
 interface CollectionPageClientProps {
 	products: ProductCardData[];
@@ -21,6 +22,8 @@ interface CollectionPageClientProps {
 		startCursor?: string | null;
 		endCursor?: string | null;
 	};
+	/** Which list the grid is, for the list events of the measurement (`ItemListMeasurement`). */
+	itemList?: ItemList | null;
 }
 
 function PaginationSkeleton() {
@@ -37,6 +40,7 @@ export function CollectionPageClient({
 	totalCount,
 	localeDropped,
 	pageInfo,
+	itemList = null,
 }: CollectionPageClientProps) {
 	const {
 		filteredProducts,
@@ -85,7 +89,7 @@ export function CollectionPageClient({
 			<div className="w-full">
 				<div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
 					{filteredProducts.length > 0 ? (
-						<ProductGrid products={filteredProducts} />
+						<ProductGrid products={filteredProducts} list={itemList} />
 					) : (
 						<ListingEmptyState
 							totalCount={totalCount}
