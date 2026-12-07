@@ -78,9 +78,14 @@ export function CookieConsent() {
 			// localStorage nedostupné – ticho ignoruj
 		}
 
-		const w = window as unknown as { gtag?: (...args: unknown[]) => void };
+		const w = window as unknown as { gtag?: (...args: unknown[]) => void; dataLayer?: unknown[] };
 		if (typeof w.gtag === "function") {
 			w.gtag("consent", "update", consent);
+			// A consent update is a command, not an event: no GTM trigger fires on it. This event lets a tag
+			// that waits for consent (a remarketing or Ads tag) fire on the page where consent was given,
+			// not only from the next page on. It carries the new state, nothing about the visitor.
+			w.dataLayer = w.dataLayer || [];
+			w.dataLayer.push({ event: "consent_update", consent });
 		}
 
 		setVisible(false);

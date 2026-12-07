@@ -1,3 +1,4 @@
+import { markOrderPlaced } from "@/lib/analytics/purchase-marker";
 import { buildOrderConfirmationPath } from "@/session-bridge";
 
 /**
@@ -21,5 +22,8 @@ import { buildOrderConfirmationPath } from "@/session-bridge";
  * has already left `/checkout?checkout=…`.
  */
 export function navigateToOrderConfirmation(orderId: string) {
+	// The one moment that knows the order is new: the confirmation measures the purchase once for it
+	// (`lib/analytics/purchase-marker.ts`).
+	markOrderPlaced(orderId);
 	window.location.replace(buildOrderConfirmationPath({ orderId }));
 }
