@@ -11,6 +11,8 @@ import { getLocaleFromChannel, formatPrice } from "@/config/locale";
 import { compareAtLineTotal } from "@/lib/pricing";
 import { getHrefForVariant } from "@/lib/utils";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
+import { cartLineAnalytics, cartPayload } from "@/lib/analytics/items";
+import { DataLayerEvent } from "@/ui/components/data-layer-event";
 import { CartLineActions } from "@/ui/components/cart/cart-line-actions";
 import { CartPromoCode } from "@/ui/components/cart/cart-promo-code";
 import { appliedPromoCodes } from "@/checkout/lib/promo-code";
@@ -160,6 +162,7 @@ async function CartItem({
 					trackInventory={line.variant.trackInventory}
 					quantityAvailable={line.variant.quantityAvailable}
 					quantityLimitPerCustomer={line.variant.quantityLimitPerCustomer}
+					analytics={cartLineAnalytics(line, line.totalPrice.gross.currency)}
 				/>
 				<div className="sm:hidden">
 					<CartLinePrice line={line} locale={locale} shownTotal={shownTotal} />
@@ -237,6 +240,13 @@ async function CartContent({ channel }: { channel: string }) {
 
 	return (
 		<div className="mt-3">
+			{/* The `view_cart` event (`lib/analytics/ecommerce.ts`), once per visit of this page: a quantity changed on it
+			    re-renders it with the same key and sends its own `add_to_cart` or `remove_from_cart` instead. */}
+			<DataLayerEvent
+				event="view_cart"
+				eventKey={checkout.id}
+				payload={cartPayload(checkout.lines, currency)}
+			/>
 			<p className="text-muted-foreground text-sm">{t("items", { count: itemCount })}</p>
 			<div className="mt-7 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
 				<div>

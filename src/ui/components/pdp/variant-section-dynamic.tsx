@@ -38,6 +38,8 @@ import { tyreSelectionInputFromForm } from "@/lib/tyre-size/selection";
 import { applyShopOffer } from "@/lib/tyre-size/shop-offer";
 import { isTyreSizeControlled } from "@/lib/tyre-size/size-index";
 import type { TyreFitView } from "@/lib/tyre-size/types";
+import { ecommerceItem, ecommercePayload } from "@/lib/analytics/ecommerce";
+import { DataLayerEvent } from "@/ui/components/data-layer-event";
 import { SetParts } from "./set-parts";
 import { TyreFitRow, TyreKnowsCode, TyreSizeGate } from "./tyre-fit-box";
 
@@ -46,7 +48,8 @@ const MANUFACTURER_REF = "cfm:attribute:manufacturer";
 type Product = NonNullable<ProductDetailsQuery["product"]>;
 
 interface VariantSectionDynamicProps {
-	product: Product;
+	/** With the base names when the page has them (`LocalizedProduct`), for the `view_item` event. */
+	product: Product & { baseName?: string; baseCategoryName?: string | null };
 	channel: string;
 	searchParams: Promise<{ variant?: string }>;
 	/** The product's own warranty in years when it is longer than the statutory two (`extendedWarrantyYears`). */
@@ -356,8 +359,30 @@ export async function VariantSectionDynamic({
 		</>
 	);
 
+	// The `view_item` event (`lib/analytics/ecommerce.ts`): the variant on show, under the base names. A product with
+	// several variants and none chosen is reported by its first one, the one its code and EAN above are read from.
+	const viewedVariant = selectedVariant ?? variants[0];
+	const viewedNet = viewedVariant?.pricing?.price?.net ?? null;
+	const viewItem = viewedVariant
+		? ecommercePayload(
+				[
+					ecommerceItem({
+						variantId: viewedVariant.id,
+						productName: product.baseName ?? product.name,
+						variantName: viewedVariant.name,
+						brand: manufacturer,
+						category: product.baseCategoryName ?? product.category?.name,
+						unitNet: viewedNet,
+						quantity: 1,
+					}),
+				],
+				viewedNet?.currency,
+			)
+		: null;
+
 	return (
 		<>
+			{viewItem ? <DataLayerEvent event="view_item" eventKey={viewedVariant!.id} payload={viewItem} /> : null}
 			{/* Category + Sale badge row - order:1 so it appears ABOVE the h1, the heart at its end:
 			    the product goes to this browser's favourites (`lib/wishlist`). */}
 			<div className="order-1 flex items-center gap-2">

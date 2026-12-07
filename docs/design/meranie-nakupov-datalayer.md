@@ -56,7 +56,40 @@ Cookie lišta po voľbe volá `gtag('consent', 'update', …)` (overené na živ
 z denied na granted) a hneď potom pošle `{ event: "consent_update", consent: {…} }`, aby značka čakajúca na
 súhlas mohla vystreliť ešte na tej istej stránke.
 
-## Úroveň 2 (do 31. 12.)
+## Úroveň 2: celý lievik
 
-Lievik `view_item_list`, `select_item`, `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`,
-`begin_checkout`, `add_shipping_info`, `add_payment_info` s rovnakým tvarom `items`. Ďalší PR.
+Každá udalosť ide ako `purchase`: najprv `{ ecommerce: null }`, potom `{ event, ecommerce }`. Položka má ten istý
+tvar ako v `purchase`, takže jeden produkt je v GA4 jeden riadok od výpisu po objednávku:
+
+- `item_id` = id variantu Saleoru = `<g:id>` feedu (`UHJvZHVjdFZhcmlhbnQ6MjE1` = `ProductVariant:215`);
+- `item_name`, `item_category` = základné (slovenské) názvy Saleoru vo všetkých 12 trhoch;
+- `item_brand` = výrobca, `item_variant` = verejný kód variantu, keď sa líši od názvu;
+- `price` = jednotková cena bez DPH (`net`), `value` = súčet `price × quantity`, `currency` = mena trhu.
+  Kde web cenu bez DPH nemá (výpisy kategórií čítajú len cenu s DPH), položka cenu nemá a udalosť nemá `value`.
+
+| udalosť             | kedy                                                                                                                          | čo navyše                                                                                               |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `view_item_list`    | výpis produktov sa zobrazí (kategória, vyhľadávanie, značka, kolekcia, rozmer pneumatiky; znova pri inej strane alebo filtri) | `item_list_id`, `item_list_name` (kategória: `category:<slug>` a jej slovenský názov), položky bez ceny |
+| `select_item`       | klik na fotku alebo názov karty vo výpise                                                                                     | ten istý zoznam, `index` = poradie na karte                                                             |
+| `view_item`         | stránka produktu (zvolený variant, inak prvý)                                                                                 | cena bez DPH, `quantity: 1`                                                                             |
+| `add_to_cart`       | potvrdené pridanie (stránka produktu, karta vo výpise, konfigurátor nosičov) a zvýšenie počtu v košíku                        | pridané kusy                                                                                            |
+| `remove_from_cart`  | odstránenie riadku alebo zníženie počtu v košíku                                                                              | odobraté kusy                                                                                           |
+| `view_cart`         | otvorenie zásuvky košíka (aj samočinne po pridaní) a stránka `/cart`                                                          | všetky riadky                                                                                           |
+| `begin_checkout`    | pokladňa sa otvorí s tovarom                                                                                                  | všetky riadky, `coupon`                                                                                 |
+| `add_shipping_info` | zákazník príde na krok Platba so zvolenou dopravou                                                                            | `shipping_tier` = slovenský názov základnej dopravy (dobierka sa hlási pod svojou základnou dopravou)   |
+| `add_payment_info`  | zákazník odošle platbu (karta, peňaženka, dobierka, nulová suma)                                                              | `payment_type`: `online` alebo `cash_on_delivery`                                                       |
+
+Kroky pokladne sa merajú raz pre košík v karte prehliadača (`sessionStorage`, kľúče `maky-ga4-once:*`): obnovenie
+stránky, krok späť ani druhý pokus po zamietnutej karte nie je nový zákazník v pokladni.
+
+Kód: `src/lib/analytics/ecommerce.ts` (tvar a odoslanie), `items.ts` (položky z košíka, pokladne, overeného
+variantu), `checkout-events.ts`, `base-names.ts`; komponenty `src/ui/components/data-layer-event.tsx`,
+`src/ui/components/plp/item-list-measurement.tsx`, hook `src/checkout/hooks/use-checkout-measurement.ts`. Testy:
+`src/lib/analytics/funnel.test.ts`.
+
+Súhlas: udalosti idú do `dataLayer` vždy, ako každá iná; čo z nich značky smú poslať, rozhoduje Consent Mode v GTM.
+Voľba v cookie lište platí 12 mesiacov (stanovisko slovenského úradu k cookies), potom sa lišta spýta znova a do
+odpovede je všetko `denied` (`src/lib/consent/stored-consent.ts`).
+
+Pre GTM: GA4 udalosti s názvami vyššie, „Odoslať údaje elektronického obchodu“ z `dataLayer`. Remarketing Google
+Ads môže čítať `view_item`, `add_to_cart` a `purchase` (rovnaké `item_id` ako feed).

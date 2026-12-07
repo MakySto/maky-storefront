@@ -1,4 +1,11 @@
 import { isCheckoutLockedCode } from "@/checkout/lib/b2b/contract";
+import type { EcommerceItem } from "@/lib/analytics/ecommerce";
+
+/** The item a confirmed add puts into the `add_to_cart` event, with the currency of its price. */
+export interface AddToCartAnalytics {
+	currency: string | null;
+	item: EcommerceItem;
+}
 
 /**
  * Exported as the contract Lane B consumes: its configurator switches on
@@ -36,8 +43,11 @@ export type AddToCartRejection =
 	| "rejected";
 
 export type AddToCartResult =
-	/** Saleor answered and the line is in the checkout. */
-	| { status: "added" }
+	/**
+	 * Saleor answered and the line is in the checkout. `analytics` is the item of the `add_to_cart` event
+	 * (`lib/analytics/ecommerce.ts`), when Saleor said enough about the variant to name it.
+	 */
+	| { status: "added"; analytics?: AddToCartAnalytics }
 	/**
 	 * Saleor answered, and said no. Safe to tell the customer it did not happen,
 	 * and safe to let them try again.

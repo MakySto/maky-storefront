@@ -17,6 +17,9 @@ interface SearchResultsProps {
  * Renders search results from any search provider.
  * Uses the common SearchProduct type for provider independence.
  */
+/** The search results as the list events of the measurement name them (`ItemListMeasurement`). */
+const SEARCH_LIST = { id: "search", name: "search" } as const;
+
 export async function SearchResults({ products, channel }: SearchResultsProps) {
 	if (products.length === 0) {
 		return null;
@@ -28,7 +31,11 @@ export async function SearchResults({ products, channel }: SearchResultsProps) {
 	const cards = products.flatMap((product) => (product.card ? [product.card] : []));
 	if (cards.length === products.length) {
 		return (
-			<ProductGrid products={await attachSetFacts(cards, getLocaleFromChannel(channel))} columns="full" />
+			<ProductGrid
+				products={await attachSetFacts(cards, getLocaleFromChannel(channel))}
+				columns="full"
+				list={SEARCH_LIST}
+			/>
 		);
 	}
 

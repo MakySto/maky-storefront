@@ -135,6 +135,10 @@ fragment CheckoutLineFragment on CheckoutLine {
 		gross {
 			...Money
 		}
+		# Without tax: the price of the checkout events of the measurement (`lib/analytics/items.ts`).
+		net {
+			...Money
+		}
 	}
 	undiscountedUnitPrice {
 		...Money
@@ -172,6 +176,15 @@ fragment CheckoutLineFragment on CheckoutLine {
 				}
 				id
 				name
+			}
+			# The base category name and the maker, for the checkout events of the measurement.
+			category {
+				name
+			}
+			brand: attribute(slug: "manufacturer") {
+				values {
+					name
+				}
 			}
 			media {
 				alt

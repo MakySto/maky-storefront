@@ -85,6 +85,7 @@ import { getCategoryFacets } from "@/lib/listing/category-facets";
 import { parseBrandParam, volumeBand, volumeRange } from "@/lib/listing/facet-params";
 import { getProductTypeGroups } from "@/lib/listing/product-groups";
 import { isGroupCursor, loadGroupedPage, parseGroupPosition } from "@/lib/listing/grouped-listing";
+import { baseNamesById } from "@/lib/analytics/base-names";
 
 type Category = NonNullable<ProductListByCategoryQuery["category"]>;
 
@@ -688,8 +689,9 @@ async function CategoryProducts({
 	// and not from the title — and the parameters of the set itself. Only on a shelf the programme
 	// covers, and only for a product the dataset names; every other card is untouched. Statements
 	// about the set, never "fits": they read the same with a car chosen and without one.
+	const baseNames = baseNamesById(listing.products);
 	const baseCards = localized.products.map((product) =>
-		transformToProductCard(product, params.channel, locale),
+		transformToProductCard(product, params.channel, locale, baseNames.get(product.id)),
 	);
 	const factCards =
 		categoryFitmentKind(baseSlug) !== null ? await attachSetFacts(baseCards, locale) : baseCards;
@@ -743,6 +745,9 @@ async function CategoryProducts({
 			) : null}
 			<CategoryPageClient
 				products={productCards}
+				// The list events of the measurement name the shelf by its base slug and base (Slovak) name, the same in
+				// every market (`lib/analytics/ecommerce.ts`).
+				itemList={{ id: `category:${baseSlug}`, name: listing.category.name }}
 				totalCount={listing.totalCount}
 				localeDropped={localized.dropped}
 				pageInfo={listing.pageInfo}

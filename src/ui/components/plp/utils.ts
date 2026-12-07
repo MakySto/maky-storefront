@@ -11,6 +11,8 @@ import { KARGO_CATEGORY_SLUGS } from "@/config/kargo-slugs";
 import { formatAttributeValue } from "@/lib/product-attributes";
 import { publishableProductImage } from "@/lib/product-image";
 import { BARS_SPEC_KEY, DIMENSIONS_SPEC_KEY, type ListingSpec } from "@/ui/components/listing/listing-specs";
+import { ecommerceItem, type EcommerceItem } from "@/lib/analytics/ecommerce";
+import type { BaseNames } from "@/lib/analytics/base-names";
 
 const MANUFACTURER_REF = "cfm:attribute:manufacturer";
 
@@ -233,6 +235,11 @@ export function transformToProductCard(
 	product: ProductListItemFragment,
 	channel: string,
 	locale: string = getLocaleFromChannel(channel),
+	/**
+	 * The product's base (Slovak) names, for the list events of the measurement (`lib/analytics/base-names.ts`).
+	 * Without them the card is measured under the names it shows, which abroad are the market's.
+	 */
+	base?: BaseNames | null,
 ): ProductCardData {
 	const localeConfig = getLocaleConfigByLocale(locale);
 	const startPrice = product.pricing?.priceRange?.start?.gross;
@@ -302,7 +309,28 @@ export function transformToProductCard(
 			: null,
 		createdAt: product.created,
 		hasVariants: (product.variants?.length ?? 0) > 1,
+		analytics: listItemOf(product, soleVariant ?? variants[0] ?? null, base),
 	};
+}
+
+/**
+ * The card's item in the list events of the measurement (`view_item_list`, `select_item`; `lib/analytics/ecommerce.ts`):
+ * the variant a click leads to (the only one, or the first), under the base names. No price: a listing reads only
+ * the price with tax, and the funnel's prices are without it, so a list item carries none rather than another kind.
+ */
+function listItemOf(
+	product: ProductListItemFragment,
+	variant: { id: string; name?: string | null } | null,
+	base: BaseNames | null | undefined,
+): EcommerceItem | null {
+	const names = base ?? { name: product.name, category: product.category?.name ?? null };
+	return ecommerceItem({
+		variantId: variant?.id,
+		productName: names.name,
+		variantName: (product.variants?.length ?? 0) === 1 ? variant?.name : null,
+		brand: attributeValue(product.attributes, MANUFACTURER_REF),
+		category: names.category,
+	});
 }
 
 /**

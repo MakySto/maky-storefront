@@ -41,7 +41,15 @@ type Product = NonNullable<ProductDetailsQuery["product"]>;
  * translated slug — the market's URL — while every other market, the revalidation event and
  * the cache key of the Slovak page know the product by its base slug.
  */
-export type LocalizedProduct = Product & { baseSlug: string };
+export type LocalizedProduct = Product & {
+	baseSlug: string;
+	/**
+	 * The base (Slovak) product and category names, which the measurement reports a product under in every market
+	 * (`lib/analytics/ecommerce.ts`), so that a product viewed in Germany and bought in Slovakia is one row.
+	 */
+	baseName: string;
+	baseCategoryName: string | null;
+};
 
 async function fetchProductOutcome(
 	slug: string,
@@ -84,7 +92,14 @@ async function fetchProductOutcome(
 
 	return toOutcome(result, (data) => {
 		const localized = resolveExactLocaleProduct(data.product, locale);
-		return localized && data.product ? { ...localized, baseSlug: data.product.slug } : null;
+		return localized && data.product
+			? {
+					...localized,
+					baseSlug: data.product.slug,
+					baseName: data.product.name,
+					baseCategoryName: data.product.category?.name ?? null,
+				}
+			: null;
 	});
 }
 

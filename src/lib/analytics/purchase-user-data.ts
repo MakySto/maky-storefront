@@ -14,7 +14,7 @@
  * unreadable one or `denied`: no user data at all, not even hashed.
  */
 
-const CONSENT_KEY = "maky-consent";
+import { readStoredConsent } from "@/lib/consent/stored-consent";
 
 export interface PurchaseUserData {
 	sha256_email_address?: string;
@@ -22,15 +22,12 @@ export interface PurchaseUserData {
 }
 
 /** Whether the customer has granted `ad_user_data` (the banner's "marketing" choice). */
-export function hasAdUserDataConsent(storage: Pick<Storage, "getItem"> | null): boolean {
-	try {
-		const raw = storage?.getItem(CONSENT_KEY);
-		if (!raw) return false;
-		const saved = JSON.parse(raw) as { consent?: { ad_user_data?: unknown } } | null;
-		return saved?.consent?.ad_user_data === "granted";
-	} catch {
-		return false;
-	}
+export function hasAdUserDataConsent(
+	storage: Pick<Storage, "getItem"> | null,
+	now: number = Date.now(),
+): boolean {
+	// The same rule as the banner and the consent script: a choice older than twelve months no longer counts.
+	return readStoredConsent(storage, now)?.consent.ad_user_data === "granted";
 }
 
 /**

@@ -206,9 +206,12 @@ function memoryStorage(initial: Record<string, string> = {}) {
 	};
 }
 
+// Made now: a choice counts for twelve months (`lib/consent/stored-consent.ts`), so a fixed old time would make these
+// fixtures expire.
+const madeNow = Date.now();
 const granted = JSON.stringify({
 	v: 1,
-	ts: 1,
+	ts: madeNow,
 	consent: {
 		analytics_storage: "granted",
 		ad_storage: "granted",
@@ -219,7 +222,7 @@ const granted = JSON.stringify({
 });
 const analyticsOnly = JSON.stringify({
 	v: 1,
-	ts: 1,
+	ts: madeNow,
 	consent: {
 		analytics_storage: "granted",
 		ad_storage: "denied",

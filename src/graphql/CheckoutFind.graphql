@@ -27,6 +27,13 @@ query CheckoutFind($id: ID!, $languageCode: LanguageCodeEnum!) {
 					currency
 				}
 			}
+			# The unit price without tax, for the cart events of the measurement (`lib/analytics/items.ts`).
+			unitPrice {
+				net {
+					amount
+					currency
+				}
+			}
 			variant {
 				quantityAvailable
 				quantityLimitPerCustomer
@@ -46,6 +53,12 @@ query CheckoutFind($id: ID!, $languageCode: LanguageCodeEnum!) {
 					category {
 						name
 						translation(languageCode: $languageCode) {
+							name
+						}
+					}
+					# The maker, for the cart events of the measurement.
+					brand: attribute(slug: "manufacturer") {
+						values {
 							name
 						}
 					}

@@ -3,21 +3,12 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
-type ConsentValue = "granted" | "denied";
-
-type StoredConsent = {
-	v: number;
-	ts: number;
-	consent: {
-		analytics_storage: ConsentValue;
-		ad_storage: ConsentValue;
-		ad_user_data: ConsentValue;
-		ad_personalization: ConsentValue;
-		personalization_storage: ConsentValue;
-	};
-};
-
-const STORAGE_KEY = "maky-consent";
+import {
+	CONSENT_STORAGE_KEY,
+	readStoredConsent,
+	type ConsentValue,
+	type StoredConsent,
+} from "@/lib/consent/stored-consent";
 
 function buildConsent(analytics: boolean, marketing: boolean) {
 	const a: ConsentValue = analytics ? "granted" : "denied";
@@ -39,10 +30,11 @@ export function CookieConsent() {
 	const [marketing, setMarketing] = useState(false);
 
 	useEffect(() => {
+		// A choice older than twelve months no longer counts (`lib/consent/stored-consent.ts`): the banner asks again,
+		// with nothing switched on.
 		let saved: StoredConsent | null = null;
 		try {
-			const raw = localStorage.getItem(STORAGE_KEY);
-			if (raw) saved = JSON.parse(raw) as StoredConsent;
+			saved = readStoredConsent(localStorage);
 		} catch {
 			saved = null;
 		}
@@ -71,7 +63,7 @@ export function CookieConsent() {
 		const consent = buildConsent(nextAnalytics, nextMarketing);
 		try {
 			localStorage.setItem(
-				STORAGE_KEY,
+				CONSENT_STORAGE_KEY,
 				JSON.stringify({ v: 1, ts: Date.now(), consent } satisfies StoredConsent),
 			);
 		} catch {

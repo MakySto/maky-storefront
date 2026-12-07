@@ -17,6 +17,7 @@ import { PaymentCompletingScreen } from "./payment-completing-screen";
 import { getCheckoutSteps } from "./flow";
 import { useCheckoutStep } from "@/checkout/hooks/use-checkout-step";
 import { useCheckoutTransition } from "@/checkout/hooks/use-checkout-transition";
+import { useCheckoutMeasurement } from "@/checkout/hooks/use-checkout-measurement";
 
 /**
  * Saleor checkout view with multi-step flow.
@@ -46,6 +47,9 @@ export const SaleorCheckout: FC = () => {
 	// Payment → order transition (B.8): while confirm/process/complete runs (incl. 3DS return),
 	// the step UI must be unreachable so the shopper cannot trigger a second payment.
 	const transition = useCheckoutTransition();
+
+	// `begin_checkout` and `add_shipping_info` for the measurement (`lib/analytics/checkout-events.ts`).
+	useCheckoutMeasurement(checkout, currentStep.id);
 
 	// Checkout is invalid if: no checkout ID in URL, or fetching is done but no checkout data
 	const isCheckoutInvalid = !hasCheckoutId || (!fetchingCheckout && !checkout && !isAuthenticating);
