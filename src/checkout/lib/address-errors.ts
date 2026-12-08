@@ -115,6 +115,11 @@ export function localizeAddressErrors<T extends AddressErrorLike>(
 		locale: string;
 		address: { country?: string | null; phone?: string | null } | null | undefined;
 		postalCodeExample?: string | null;
+		/**
+		 * Set when the refused postal code is well formed but belongs to another province or state than the one
+		 * chosen (`explainPostalCodeRefusal`): the message then says that, with an example of that province.
+		 */
+		postalCodeWrongArea?: { postalCode: string; area: string; example: string | null } | null;
 	},
 ): T[] | null | undefined {
 	if (!errors?.length) return errors as T[] | null | undefined;
@@ -139,6 +144,22 @@ export function localizeAddressErrors<T extends AddressErrorLike>(
 		const field = t(labelKey);
 		if (error.code === "REQUIRED") {
 			return { ...error, message: t("checkout.addressForm.fieldRequired", { field }) };
+		}
+		const wrongArea = options.postalCodeWrongArea;
+		if (error.field === "postalCode" && wrongArea) {
+			return {
+				...error,
+				message: wrongArea.example
+					? t("checkout.addressForm.postalCodeWrongArea", {
+							postalCode: wrongArea.postalCode,
+							area: wrongArea.area,
+							example: wrongArea.example,
+						})
+					: t("checkout.addressForm.postalCodeWrongAreaNoExample", {
+							postalCode: wrongArea.postalCode,
+							area: wrongArea.area,
+						}),
+			};
 		}
 		if (error.field === "postalCode" && options.postalCodeExample) {
 			return {

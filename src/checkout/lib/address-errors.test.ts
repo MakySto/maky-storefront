@@ -123,6 +123,30 @@ describe("localizeAddressErrors", () => {
 		expect(plain.message).toBe("checkout.addressForm.fieldInvalid|field=checkout.postalCode|");
 	});
 
+	it("says a postal code of another province is not used there, not that its format is wrong", () => {
+		const refused = {
+			field: "postalCode",
+			code: "INVALID",
+			message: "This value is not valid for the address.",
+		};
+		const [withExample] = localizeAddressErrors([refused], {
+			...options,
+			postalCodeExample: "V8X 3X4",
+			postalCodeWrongArea: { postalCode: "H9Z 6Y1", area: "British Columbia", example: "V8X 3X4" },
+		})!;
+		expect(withExample.field).toBe("postalCode");
+		expect(withExample.message).toBe(
+			"checkout.addressForm.postalCodeWrongArea|postalCode=H9Z 6Y1,area=British Columbia,example=V8X 3X4",
+		);
+		const [noExample] = localizeAddressErrors([refused], {
+			...options,
+			postalCodeWrongArea: { postalCode: "00118", area: "Milano", example: null },
+		})!;
+		expect(noExample.message).toBe(
+			"checkout.addressForm.postalCodeWrongAreaNoExample|postalCode=00118,area=Milano",
+		);
+	});
+
 	it("names a required or refused field by the label the form shows", () => {
 		const [required, invalid] = localizeAddressErrors(
 			[

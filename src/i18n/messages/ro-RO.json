@@ -541,6 +541,8 @@
 			"phoneUseSuggestion": "Folosiți {suggestion}",
 			"fieldInvalid": "Câmpul {field} nu conține o valoare validă. Vă rugăm să îl verificați.",
 			"postalCodeInvalid": "Codul poștal nu are formatul folosit în această țară ({country}). Introduceți-l în formatul {example}.",
+			"postalCodeWrongArea": "Codul poștal {postalCode} nu aparține de {area}. Acolo codurile arată așa: {example}. Verificați codul poștal sau alegeți regiunea căreia îi aparține.",
+			"postalCodeWrongAreaNoExample": "Codul poștal {postalCode} nu aparține de {area}. Verificați codul poștal sau alegeți regiunea căreia îi aparține.",
 			"notAvailableInCountry": "Momentan nu putem livra produsele din coș în această țară ({country}) în cantitatea cerută. Alegeți altă țară de livrare sau modificați coșul.",
 			"savedAddressPhoneNote": "Adresa aleasă nu are număr de telefon. Curierul are nevoie de el la livrare, vă rugăm să îl adăugați."
 		},
