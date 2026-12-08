@@ -541,8 +541,9 @@
 			"phoneUseSuggestion": "Use {suggestion}",
 			"fieldInvalid": "The {field} field does not hold a valid value. Please check it.",
 			"postalCodeInvalid": "The postal code is not in the format used in {country}. Please enter it as {example}.",
-			"postalCodeWrongArea": "Postal code {postalCode} is not used in {area}. Codes there look like {example}. Please check the postal code, or choose the region it belongs to.",
-			"postalCodeWrongAreaNoExample": "Postal code {postalCode} is not used in {area}. Please check the postal code, or choose the region it belongs to.",
+			"postalCodeInvalidNoExample": "The postal code is not in the format used in {country}. Please check it.",
+			"postalCodeWrongArea": "Postal code {postalCode} is not used in {area}. Postal codes there look like {example}. Please check the postal code or choose the province or territory it belongs to.",
+			"postalCodeWrongAreaNoExample": "Postal code {postalCode} is not used in {area}. Please check the postal code or choose the province or territory it belongs to.",
 			"notAvailableInCountry": "We cannot deliver the items in your cart to {country} in the quantity you asked for right now. Choose another delivery country or change your cart.",
 			"savedAddressPhoneNote": "The address you picked has no phone number. The courier needs one for the delivery, so please add it."
 		},

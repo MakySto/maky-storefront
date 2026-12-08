@@ -309,6 +309,7 @@ async function translateAddressErrors<T extends AddressErrorLike>(
 	// Italy and Spain tie codes to provinces) from a badly written one.
 	let postalCodeExample: string | null = null;
 	let postalCodeWrongArea: { postalCode: string; area: string; example: string | null } | null = null;
+	let postalCodeRulesRead = false;
 	if (address?.country && hasPostalCodeRefusal(errors)) {
 		const countryArea = address.countryArea?.trim() || null;
 		const rules = await executePublicGraphQL(postalCodeRulesDoc, {
@@ -317,6 +318,7 @@ async function translateAddressErrors<T extends AddressErrorLike>(
 		});
 		const data = rules.ok ? rules.data.addressValidationRules : null;
 		if (data) {
+			postalCodeRulesRead = true;
 			const refusal = explainPostalCodeRefusal(address.postalCode, {
 				matchers: data.postalCodeMatchers,
 				examples: data.postalCodeExamples,
@@ -336,7 +338,14 @@ async function translateAddressErrors<T extends AddressErrorLike>(
 		}
 	}
 	return (
-		localizeAddressErrors(errors, { t, locale, address, postalCodeExample, postalCodeWrongArea }) ?? errors
+		localizeAddressErrors(errors, {
+			t,
+			locale,
+			address,
+			postalCodeExample,
+			postalCodeWrongArea,
+			postalCodeRulesRead,
+		}) ?? errors
 	);
 }
 

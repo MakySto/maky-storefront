@@ -541,8 +541,9 @@
 			"phoneUseSuggestion": "Utiliser {suggestion}",
 			"fieldInvalid": "Le champ {field} ne contient pas une valeur valide. Veuillez le vérifier.",
 			"postalCodeInvalid": "Le code postal n’a pas le format utilisé dans ce pays ({country}). Veuillez le saisir au format {example}.",
-			"postalCodeWrongArea": "Le code postal {postalCode} n’appartient pas à {area}. Les codes y ressemblent à {example}. Veuillez vérifier le code postal ou choisir la région à laquelle il appartient.",
-			"postalCodeWrongAreaNoExample": "Le code postal {postalCode} n’appartient pas à {area}. Veuillez vérifier le code postal ou choisir la région à laquelle il appartient.",
+			"postalCodeInvalidNoExample": "Le code postal n’a pas le format utilisé dans ce pays ({country}). Veuillez le vérifier.",
+			"postalCodeWrongArea": "Le code postal {postalCode} ne correspond pas à la région {area}. Dans cette région, les codes postaux ressemblent par exemple à {example}. Veuillez vérifier le code postal ou choisir la région à laquelle il appartient.",
+			"postalCodeWrongAreaNoExample": "Le code postal {postalCode} ne correspond pas à la région {area}. Veuillez vérifier le code postal ou choisir la région à laquelle il appartient.",
 			"notAvailableInCountry": "Nous ne pouvons pas livrer actuellement les articles du panier dans ce pays ({country}) dans la quantité demandée. Choisissez un autre pays de livraison ou modifiez le panier.",
 			"savedAddressPhoneNote": "L’adresse choisie n’a pas de numéro de téléphone. Le livreur en a besoin pour la livraison, veuillez l’ajouter."
 		},

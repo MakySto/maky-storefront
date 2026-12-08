@@ -541,7 +541,8 @@
 			"phoneUseSuggestion": "Usar {suggestion}",
 			"fieldInvalid": "El campo {field} no contiene un valor válido. Revíselo, por favor.",
 			"postalCodeInvalid": "El código postal no tiene el formato que se usa en {country}. Introdúzcalo con el formato {example}.",
-			"postalCodeWrongArea": "El código postal {postalCode} no corresponde a {area}. Allí los códigos son como {example}. Revise el código postal o elija la provincia a la que pertenece.",
+			"postalCodeInvalidNoExample": "El código postal no tiene el formato que se usa en {country}. Revíselo, por favor.",
+			"postalCodeWrongArea": "El código postal {postalCode} no corresponde a {area}. Allí los códigos postales son del tipo {example}. Revise el código postal o elija la provincia a la que pertenece.",
 			"postalCodeWrongAreaNoExample": "El código postal {postalCode} no corresponde a {area}. Revise el código postal o elija la provincia a la que pertenece.",
 			"notAvailableInCountry": "Ahora mismo no podemos entregar los artículos de la cesta en {country} en la cantidad solicitada. Elija otro país de entrega o modifique la cesta.",
 			"savedAddressPhoneNote": "La dirección elegida no tiene número de teléfono. El repartidor lo necesita para la entrega; añádalo, por favor."

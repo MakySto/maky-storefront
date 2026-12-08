@@ -711,15 +711,57 @@
 			"runtimeStatus": "production"
 		},
 		"checkout.addressForm.postalCodeInvalid": {
-			"source": "The postal code is not in the format used in {country}. Please enter it as {example}.",
-			"context": "Error under the postal code field when Saleor refuses its format for the address country. Replaces Saleor's English text.",
+			"source": "This is not a valid {country} ZIP code. Please enter it as {example}.",
+			"context": "Error under the postal code field when Saleor refuses its format for the address country. Replaces Saleor's English text. The example fits the chosen province or state; en-US says 'ZIP code' as its postal-code label does, the other locales their own word for a postal code.",
 			"kind": "validation",
 			"placeholders": {
 				"country": "The localized name of the address country, e.g. 'Deutschland'",
-				"example": "The country's example postal code from Saleor's address rules, e.g. '10115' (not translated)"
+				"example": "An example postal code from Saleor's address rules that fits the chosen province or state, e.g. '10115' (not translated)"
 			},
 			"callSites": [
-				"src/checkout/lib/address-errors.ts (dynamic: t(\"checkout.addressForm.fieldInvalid\" / \"…postalCodeInvalid\" / \"…notAvailableInCountry\") through a passed-in translator)"
+				"src/checkout/lib/address-errors.ts (dynamic: t(\"checkout.addressForm.fieldInvalid\" / \"…postalCodeInvalid\" / \"…postalCodeInvalidNoExample\" / \"…postalCodeWrongArea\" / \"…postalCodeWrongAreaNoExample\" / \"…notAvailableInCountry\") through a passed-in translator)"
+			],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.addressForm.postalCodeInvalidNoExample": {
+			"source": "This is not a valid {country} ZIP code. Please check it.",
+			"context": "Error under the postal code field when Saleor refuses its format and none of Saleor's examples fits the chosen province or state (most provinces of Italy and Spain, nine of Canada's), so no example is shown rather than one of another province. Replaces Saleor's English text.",
+			"kind": "validation",
+			"placeholders": {
+				"country": "The localized name of the address country, e.g. 'Italia'"
+			},
+			"callSites": [
+				"src/checkout/lib/address-errors.ts (dynamic: t(\"checkout.addressForm.fieldInvalid\" / \"…postalCodeInvalid\" / \"…postalCodeInvalidNoExample\" / \"…postalCodeWrongArea\" / \"…postalCodeWrongAreaNoExample\" / \"…notAvailableInCountry\") through a passed-in translator)"
+			],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.addressForm.postalCodeWrongArea": {
+			"source": "ZIP code {postalCode} is not used in {area}. ZIP codes there look like {example}. Please check the ZIP code or choose the state it belongs to.",
+			"context": "Error under the postal code field when the code is well formed but belongs to another province or state than the one chosen (Saleor ties codes to provinces in Canada, the USA, Italy and Spain). Replaces the misleading 'not in the format' text.",
+			"kind": "validation",
+			"placeholders": {
+				"postalCode": "The postal code the customer entered, as sent to Saleor, e.g. 'H9Z 6Y1' (not translated)",
+				"area": "The chosen province or state as Saleor names it, e.g. 'British Columbia', 'Roma', 'Barcelona' (not translated, not declined: phrase the sentence so the name stands alone)",
+				"example": "An example postal code of the chosen province from Saleor's rules, e.g. 'V8X 3X4' (not translated)"
+			},
+			"callSites": [
+				"src/checkout/lib/address-errors.ts (dynamic: t(\"checkout.addressForm.fieldInvalid\" / \"…postalCodeInvalid\" / \"…postalCodeInvalidNoExample\" / \"…postalCodeWrongArea\" / \"…postalCodeWrongAreaNoExample\" / \"…notAvailableInCountry\") through a passed-in translator)"
+			],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.addressForm.postalCodeWrongAreaNoExample": {
+			"source": "ZIP code {postalCode} is not used in {area}. Please check the ZIP code or choose the state it belongs to.",
+			"context": "As postalCodeWrongArea, when Saleor holds no example for the chosen province (most provinces of Italy and Spain).",
+			"kind": "validation",
+			"placeholders": {
+				"postalCode": "The postal code the customer entered, as sent to Saleor, e.g. '28001' (not translated)",
+				"area": "The chosen province or state as Saleor names it, e.g. 'Barcelona' (not translated, not declined: phrase the sentence so the name stands alone)"
+			},
+			"callSites": [
+				"src/checkout/lib/address-errors.ts (dynamic: t(\"checkout.addressForm.fieldInvalid\" / \"…postalCodeInvalid\" / \"…postalCodeInvalidNoExample\" / \"…postalCodeWrongArea\" / \"…postalCodeWrongAreaNoExample\" / \"…notAvailableInCountry\") through a passed-in translator)"
 			],
 			"usageCount": 1,
 			"runtimeStatus": "production"

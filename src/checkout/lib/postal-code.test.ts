@@ -78,6 +78,29 @@ describe("explainPostalCodeRefusal", () => {
 		expect(explainPostalCodeRefusal("00118", milano)).toEqual({ kind: "wrongArea", example: null });
 	});
 
+	it("shows no example of another province with a badly written code either", () => {
+		// Manitoba has no example of its own in Saleor's rules: the country's first one is Québec's. Offering
+		// "H3Z 2Y7" as the format to type in Manitoba is the hint this module replaces.
+		const manitoba = { ...britishColumbia, matchers: [britishColumbia.matchers[0], "^R"] };
+		expect(explainPostalCodeRefusal("R3C 4T", manitoba)).toEqual({ kind: "format", example: null });
+		expect(explainPostalCodeRefusal("H9Z 6Y1", manitoba)).toEqual({ kind: "wrongArea", example: null });
+	});
+
+	it("reads a state's pattern as Saleor does, anchored at the start", () => {
+		// Python's re.match anchors the whole alternation; unanchored, "34…" inside "12345" would pass as Florida.
+		const florida = {
+			matchers: ["^(\\d{5})(?:[ \\-](\\d{4}))?$", "^3[23]|34[1-9]"],
+			examples: ["32000", "34999"],
+		};
+		expect(explainPostalCodeRefusal("12345", florida)).toEqual({ kind: "wrongArea", example: "32000" });
+		const california = {
+			matchers: ["^(\\d{5})(?:[ \\-](\\d{4}))?$", "^9[0-5]|96[01]"],
+			examples: ["90000", "96199"],
+		};
+		// "10960" is New York's; unanchored, its "960" would pass as California's "96[01]".
+		expect(explainPostalCodeRefusal("10960", california)).toEqual({ kind: "wrongArea", example: "90000" });
+	});
+
 	it("is a format error in a country without provinces", () => {
 		const germany = { matchers: ["^\\d{5}$"], examples: ["26133", "53225"] };
 		expect(explainPostalCodeRefusal("1011", germany)).toEqual({ kind: "format", example: "26133" });

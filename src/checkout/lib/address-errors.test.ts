@@ -121,6 +121,10 @@ describe("localizeAddressErrors", () => {
 		// Without an example (the rules could not be read) the field is still named, in our words.
 		const [plain] = localizeAddressErrors([refused], options)!;
 		expect(plain.message).toBe("checkout.addressForm.fieldInvalid|field=checkout.postalCode|");
+		// The rules were read, but the chosen province has no example of its own: the country's format, no example
+		// of another province.
+		const [noExample] = localizeAddressErrors([refused], { ...options, postalCodeRulesRead: true })!;
+		expect(noExample.message).toBe("checkout.addressForm.postalCodeInvalidNoExample|country=Nemecko");
 	});
 
 	it("says a postal code of another province is not used there, not that its format is wrong", () => {

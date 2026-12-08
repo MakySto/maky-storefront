@@ -541,8 +541,9 @@
 			"phoneUseSuggestion": "{suggestion} használata",
 			"fieldInvalid": "A(z) {field} mező értéke nem érvényes. Kérjük, ellenőrizze.",
 			"postalCodeInvalid": "Az irányítószám formátuma nem felel meg az ebben az országban ({country}) használtnak. Kérjük, ebben a formában adja meg: {example}.",
-			"postalCodeWrongArea": "A(z) {postalCode} irányítószám nem tartozik ide: {area}. Ott így néznek ki az irányítószámok: {example}. Kérjük, ellenőrizze az irányítószámot, vagy válassza ki a hozzá tartozó régiót.",
-			"postalCodeWrongAreaNoExample": "A(z) {postalCode} irányítószám nem tartozik ide: {area}. Kérjük, ellenőrizze az irányítószámot, vagy válassza ki a hozzá tartozó régiót.",
+			"postalCodeInvalidNoExample": "Az irányítószám formátuma nem felel meg az ebben az országban ({country}) használtnak. Kérjük, ellenőrizze.",
+			"postalCodeWrongArea": "A(z) {postalCode} irányítószám nem tartozik a(z) {area} régióhoz. Az ottani irányítószámok például így néznek ki: {example}. Kérjük, ellenőrizze az irányítószámot, vagy válassza ki azt a régiót, amelyhez tartozik.",
+			"postalCodeWrongAreaNoExample": "A(z) {postalCode} irányítószám nem tartozik a(z) {area} régióhoz. Kérjük, ellenőrizze az irányítószámot, vagy válassza ki azt a régiót, amelyhez tartozik.",
 			"notAvailableInCountry": "A kosárban lévő termékeket jelenleg nem tudjuk a kért mennyiségben ebbe az országba ({country}) szállítani. Válasszon másik szállítási országot, vagy módosítsa a kosarat.",
 			"savedAddressPhoneNote": "A kiválasztott címhez nincs telefonszám. A futárnak szüksége van rá a kézbesítéshez, kérjük, adja meg."
 		},

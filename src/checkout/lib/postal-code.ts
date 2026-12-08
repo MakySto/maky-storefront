@@ -83,6 +83,11 @@ export function normalizePostalCode(raw: string, countryCode: string | null | un
  *
  * `matchers` are Saleor's `postalCodeMatchers` for the country and the province: the first is the country's format,
  * any further one the province's prefix. `examples` are Saleor's `postalCodeExamples`.
+ *
+ * The example is always one the customer could type in the chosen province, or none. Saleor's examples are the
+ * country's (Québec's "H3Z 2Y7" first) unless the province has its own, and most provinces of Italy and Spain and
+ * nine of Canada's thirteen have none: showing the country's first one there is exactly the misleading hint this
+ * replaces ("enter it as H3Z 2Y7" in British Columbia).
  */
 export function explainPostalCodeRefusal(
 	postalCode: string | null | undefined,
@@ -90,18 +95,20 @@ export function explainPostalCodeRefusal(
 ): { kind: "wrongArea" | "format"; example: string | null } {
 	const matchers = (rules.matchers ?? []).flatMap((pattern) => {
 		try {
-			return [new RegExp(pattern)];
+			// Saleor tests them with Python's `re.match`, which anchors the whole pattern at the start. A state's
+			// pattern is an alternation ("^3[23]|34[1-9]" is Florida): unanchored, JavaScript would find "34…" inside
+			// "12345" and call a New York code a Florida one.
+			return [new RegExp(`^(?:${pattern})`)];
 		} catch {
 			return [];
 		}
 	});
 	const examples = rules.examples ?? [];
-	// The example shown must be one the customer could type for this very province.
 	const example = examples.find((candidate) => matchers.every((matcher) => matcher.test(candidate))) ?? null;
 	const code = (postalCode ?? "").trim();
 	const [countryFormat, ...areaPrefixes] = matchers;
 	if (code && countryFormat?.test(code) && areaPrefixes.length && !areaPrefixes.every((m) => m.test(code))) {
 		return { kind: "wrongArea", example };
 	}
-	return { kind: "format", example: example ?? examples[0] ?? null };
+	return { kind: "format", example };
 }

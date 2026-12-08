@@ -120,6 +120,12 @@ export function localizeAddressErrors<T extends AddressErrorLike>(
 		 * chosen (`explainPostalCodeRefusal`): the message then says that, with an example of that province.
 		 */
 		postalCodeWrongArea?: { postalCode: string; area: string; example: string | null } | null;
+		/**
+		 * Saleor's rules for the address were read. A refused postal code without `postalCodeExample` then means the
+		 * chosen province has no example of its own (another province's would mislead), not that the read failed:
+		 * the message still names the country's format, without an example.
+		 */
+		postalCodeRulesRead?: boolean;
 	},
 ): T[] | null | undefined {
 	if (!errors?.length) return errors as T[] | null | undefined;
@@ -166,6 +172,9 @@ export function localizeAddressErrors<T extends AddressErrorLike>(
 				...error,
 				message: t("checkout.addressForm.postalCodeInvalid", { country, example: options.postalCodeExample }),
 			};
+		}
+		if (error.field === "postalCode" && options.postalCodeRulesRead && country) {
+			return { ...error, message: t("checkout.addressForm.postalCodeInvalidNoExample", { country }) };
 		}
 		return { ...error, message: t("checkout.addressForm.fieldInvalid", { field }) };
 	});
