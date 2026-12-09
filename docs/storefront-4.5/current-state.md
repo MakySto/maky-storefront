@@ -776,7 +776,7 @@ Marek 16. 11. 20:23 a 20:25 UTC: dobierka na Slovensku pre Slovenskú poštu, po
 - **Po zlúčení:** nový `.graphql` dokument, Server webu pred `--dry-run` spustí v `/opt/storefront` `pnpm run generate:all`. Po nasadení riadky 1 až 12 zadania bez platby (vymyslené mená).
 - **Neurobené:** hláška o inej provincii v adresári účtu (zápis PSČ sa tam upravuje, hláška ostáva všeobecná „pole PSČ nemá platnú hodnotu“); doplnená v nasledujúcom PR (nižšie).
 
-## Pokladňa: drobnosti po PSČ (9. 12. 2026, vlákno „Opraviť odmietanie PSČ v pokladni“; vetva `claude/project-thread-igw209` od vydania `d03fc102`; čaká na Marekovu voľbu Zlúčiť)
+## Pokladňa: drobnosti po PSČ (9. 12. 2026, vlákno „Opraviť odmietanie PSČ v pokladni“; vetva `claude/project-thread-igw209` od vydania `d03fc102`; PR 177 zlúčený 9. 12. 2026 po Marekovej voľbe, nasadenie cez Server webu)
 
 - **Prečo:** živá kontrola riadkov 1 až 12 po PR 176 (9. 12.) ukázala štyri drobnosti mimo PSČ; Marek zvolil „Spraviť PR“ spolu s bodom 4.6 zadania.
 - **Zoznam provincií:** Saleor (google-i18n-address) dáva provinciu toľkokrát, koľko má mien, takže Kanada mala „British Columbia“ aj „Colombie-Britannique“ a Španielsko „Alicante“ aj „Alacant“ (7 z 13 a 22 z 52 kódov). Formulár ukáže každý kód raz (`src/checkout/lib/country-area-options.ts`), meno v jazyku obchodu, ak ho dáta majú, inak v jazyku krajiny; vždy jedno z mien, ktoré poslal Saleor, a do Saleoru ide jeho kód. Tabuľku mien generuje `scripts/gen-country-area-names.py` z kolesa google-i18n-address 3.1.1 čítaného ako zip (`src/checkout/lib/consts/country-area-names.ts`). Rovnaké meno nesie hláška o inej provincii.
