@@ -22,10 +22,10 @@ import { TyreChoiceLine } from "@/ui/components/cart/tyre-choice-line";
 interface LineItem {
 	id: string;
 	quantity: number;
+	/** In the market's language; also the photo's alt, since Saleor's alt is CFM's Slovak text. */
 	name: string;
 	attributes: string[];
 	imageUrl?: string | null;
-	imageAlt?: string | null;
 	totalAmount: number;
 	/** What the line costs without a discount code (catalogue price times quantity), when that is known. */
 	listTotal: number | null;
@@ -95,7 +95,6 @@ function extractCheckoutData(checkout: CheckoutFragment, productNameFallback: st
 			name: localizedName(line.variant?.product, productNameFallback),
 			attributes,
 			imageUrl: image?.url,
-			imageAlt: image?.alt,
 			totalAmount: line.totalPrice?.gross?.amount || 0,
 			listTotal: listTotalOf(line.variant?.pricing?.price?.gross?.amount, line.quantity),
 			metadata: line.metadata,
@@ -132,7 +131,6 @@ function extractOrderData(order: OrderFragment, productNameFallback: string): Or
 			name: orderLineName(line, productNameFallback),
 			attributes,
 			imageUrl: line.thumbnail?.url,
-			imageAlt: line.thumbnail?.alt,
 			totalAmount: line.totalPrice?.gross?.amount || 0,
 			listTotal: listTotalOf(line.undiscountedUnitPrice?.gross?.amount, line.quantity),
 			metadata: line.metadata,
@@ -240,7 +238,7 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
 									{line.imageUrl ? (
 										<ResilientProductImage
 											src={line.imageUrl}
-											alt={line.imageAlt || line.name}
+											alt={line.name}
 											width={32}
 											height={32}
 											className="h-full w-full object-cover"
@@ -305,7 +303,7 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
 											{line.imageUrl ? (
 												<ResilientProductImage
 													src={line.imageUrl}
-													alt={line.imageAlt || line.name}
+													alt={line.name}
 													width={56}
 													height={56}
 													className="h-full w-full object-contain object-center"

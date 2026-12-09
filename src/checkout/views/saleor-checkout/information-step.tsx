@@ -43,7 +43,11 @@ import {
 	isMatchingAddressData,
 } from "@/checkout/components/address-form/utils";
 import { type AddressField } from "@/checkout/components/address-form/types";
-import { placeAddressErrors, type AddressErrorLike } from "@/checkout/lib/address-errors";
+import {
+	placeAddressErrors,
+	withoutCountryBoundErrors,
+	type AddressErrorLike,
+} from "@/checkout/lib/address-errors";
 import { focusFirstInvalidField } from "@/checkout/lib/focus-invalid";
 import { normalizePhoneInput } from "@/checkout/lib/phone";
 import { useUser } from "@/checkout/hooks/use-user";
@@ -462,6 +466,7 @@ export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, on
 	const handleCountryChange = (value: string) => {
 		setCountryCode(value as CountryCode);
 		setFormData((prev) => ({ ...prev, countryArea: "" }));
+		setErrors(withoutCountryBoundErrors);
 	};
 
 	const handleShowNewAddressForm = (show: boolean) => {
