@@ -541,6 +541,9 @@
 			"phoneUseSuggestion": "{suggestion} übernehmen",
 			"fieldInvalid": "Das Feld {field} enthält keinen gültigen Wert. Bitte prüfen Sie die Eingabe.",
 			"postalCodeInvalid": "Die Postleitzahl hat nicht das Format, das in {country} verwendet wird. Bitte geben Sie sie im Format {example} ein.",
+			"postalCodeInvalidNoExample": "Die Postleitzahl hat nicht das Format dieses Landes ({country}). Bitte prüfen Sie die Eingabe.",
+			"postalCodeWrongArea": "Die Postleitzahl {postalCode} gehört nicht zur Region {area}. Dort sehen Postleitzahlen zum Beispiel so aus: {example}. Bitte prüfen Sie die Postleitzahl oder wählen Sie die Region, zu der sie gehört.",
+			"postalCodeWrongAreaNoExample": "Die Postleitzahl {postalCode} gehört nicht zur Region {area}. Bitte prüfen Sie die Postleitzahl oder wählen Sie die Region, zu der sie gehört.",
 			"notAvailableInCountry": "Die Artikel im Warenkorb können wir derzeit nicht in der gewünschten Menge nach {country} liefern. Wählen Sie ein anderes Lieferland oder ändern Sie den Warenkorb.",
 			"savedAddressPhoneNote": "Bei der gewählten Adresse fehlt die Telefonnummer. Der Zusteller braucht sie für die Lieferung, bitte ergänzen Sie sie."
 		},

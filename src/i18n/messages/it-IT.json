@@ -541,6 +541,9 @@
 			"phoneUseSuggestion": "Usa {suggestion}",
 			"fieldInvalid": "Il campo {field} non contiene un valore valido. Controllalo, per favore.",
 			"postalCodeInvalid": "Il CAP non ha il formato usato in questo Paese ({country}). Inseriscilo nel formato {example}.",
+			"postalCodeInvalidNoExample": "Il CAP non ha il formato usato in questo Paese ({country}). Controllalo, per favore.",
+			"postalCodeWrongArea": "Il CAP {postalCode} non appartiene alla provincia di {area}. Un CAP di quella provincia è, ad esempio, {example}. Controlla il CAP oppure scegli la provincia a cui appartiene.",
+			"postalCodeWrongAreaNoExample": "Il CAP {postalCode} non appartiene alla provincia di {area}. Controlla il CAP oppure scegli la provincia a cui appartiene.",
 			"notAvailableInCountry": "Al momento non possiamo consegnare gli articoli del carrello in questo Paese ({country}) nella quantità richiesta. Scegli un altro Paese di consegna o modifica il carrello.",
 			"savedAddressPhoneNote": "L’indirizzo scelto non ha un numero di telefono. Il corriere ne ha bisogno per la consegna, aggiungilo per favore."
 		},

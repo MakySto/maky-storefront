@@ -362,6 +362,20 @@ query addressValidationRules($countryCode: CountryCode!) {
 	}
 }
 
+# Read only when Saleor refuses a postal code: the rules of the chosen province or state too. Its matchers then hold
+# the province's prefix ("^V" for British Columbia), which tells a code of another province from a badly written one
+# (`postal-code`, `address-errors`).
+query addressPostalCodeRules($countryCode: CountryCode!, $countryArea: String) {
+	addressValidationRules(countryCode: $countryCode, countryArea: $countryArea) {
+		postalCodeMatchers
+		postalCodeExamples
+		countryAreaChoices {
+			raw
+			verbose
+		}
+	}
+}
+
 mutation checkoutAddPromoCode($checkoutId: ID, $promoCode: String!, $languageCode: LanguageCodeEnum!) {
 	checkoutAddPromoCode(checkoutId: $checkoutId, promoCode: $promoCode) {
 		errors {

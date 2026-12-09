@@ -540,7 +540,10 @@
 			"phoneOtherCountry": "This number is not valid for the delivery country ({country}). If it is a number from another country ({otherCountry}), enter it with the country code: {suggestion}.",
 			"phoneUseSuggestion": "Use {suggestion}",
 			"fieldInvalid": "The {field} field does not hold a valid value. Please check it.",
-			"postalCodeInvalid": "The postal code is not in the format used in {country}. Please enter it as {example}.",
+			"postalCodeInvalid": "This is not a valid {country} ZIP code. Please enter it as {example}.",
+			"postalCodeInvalidNoExample": "This is not a valid {country} ZIP code. Please check it.",
+			"postalCodeWrongArea": "ZIP code {postalCode} is not used in {area}. ZIP codes there look like {example}. Please check the ZIP code or choose the state it belongs to.",
+			"postalCodeWrongAreaNoExample": "ZIP code {postalCode} is not used in {area}. Please check the ZIP code or choose the state it belongs to.",
 			"notAvailableInCountry": "We cannot deliver the items in your cart to {country} in the quantity you asked for right now. Choose another delivery country or change your cart.",
 			"savedAddressPhoneNote": "The address you picked has no phone number. The courier needs one for the delivery, so please add it."
 		},
