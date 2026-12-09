@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, type FC } from "react";
+import { useState, useCallback, useEffect, useRef, type FC } from "react";
 import { ChevronLeft, AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useLocale } from "@/providers/locale-provider";
@@ -35,6 +35,7 @@ import { b2bStatusMessage } from "@/checkout/lib/b2b/status-message";
 import { B2bBillingSummary } from "@/checkout/components/b2b/b2b-billing-summary";
 import { B2bStatusNotice } from "@/checkout/components/b2b/b2b-status-notice";
 import { PaymentLockRecovery } from "@/checkout/components/b2b/payment-lock-recovery";
+import { withoutCountryBoundErrors } from "@/checkout/lib/address-errors";
 import { PaymentLockReporterProvider } from "@/checkout/components/b2b/payment-lock-context";
 import { OrderLegalNote } from "@/checkout/components/payment/order-legal-note";
 import { CheckoutPromoCode } from "@/checkout/components/promo-code/checkout-promo-code";
@@ -206,6 +207,16 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	const handleBillingDataChange = useCallback((data: BillingAddressData) => {
 		setBillingData(data);
 	}, []);
+
+	// Another billing country: a refusal of the postal code, province or phone was about the one before.
+	const billingCountry = billingData.countryCode;
+	const lastBillingCountry = useRef(billingCountry);
+	useEffect(() => {
+		if (lastBillingCountry.current === billingCountry) return;
+		lastBillingCountry.current = billingCountry;
+		const kept = withoutCountryBoundErrors(errors);
+		if (kept !== errors) setBillingErrors(kept);
+	}, [billingCountry, errors, setBillingErrors]);
 
 	// Summary rows for context display
 	const summaryRows = buildPaymentSummaryRows(checkout, locale);

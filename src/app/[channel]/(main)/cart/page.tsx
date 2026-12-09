@@ -109,7 +109,7 @@ async function CartItem({
 					{line.variant.product.thumbnail?.url ? (
 						<ResilientProductImage
 							src={line.variant.product.thumbnail.url}
-							alt={line.variant.product.thumbnail.alt?.trim() || display.name}
+							alt={display.name}
 							fill
 							sizes="(min-width: 640px) 144px, 112px"
 							className="object-contain p-2"

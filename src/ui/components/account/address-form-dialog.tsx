@@ -68,16 +68,19 @@ export function AddressFormDialog({ address }: Props) {
 				if (!result.success) {
 					const field = result.field ? labels[result.field] : undefined;
 					setError(
-						result.field === "phone" && result.code !== "REQUIRED"
-							? phoneRefusalMessage({
-									t: tr,
-									locale,
-									countryCode: String(formData.get("country") ?? "").toUpperCase(),
-									phone: normalizePhoneInput(String(formData.get("phone") ?? "")),
-								})
-							: field
-								? tr("account.errors.invalidField", { field })
-								: tr(accountErrorKey("address", result.code)),
+						// A refused postal code comes with the checkout's own text (another province, the country's example).
+						result.message
+							? result.message
+							: result.field === "phone" && result.code !== "REQUIRED"
+								? phoneRefusalMessage({
+										t: tr,
+										locale,
+										countryCode: String(formData.get("country") ?? "").toUpperCase(),
+										phone: normalizePhoneInput(String(formData.get("phone") ?? "")),
+									})
+								: field
+									? tr("account.errors.invalidField", { field })
+									: tr(accountErrorKey("address", result.code)),
 					);
 				} else {
 					setOpen(false);
@@ -111,6 +114,7 @@ export function AddressFormDialog({ address }: Props) {
 
 					<form action={handleSubmit} className="space-y-4">
 						{isEditing && <input type="hidden" name="id" value={address.id} />}
+						<input type="hidden" name="locale" value={locale} />
 
 						{error && (
 							<p role="alert" className="text-destructive text-sm">

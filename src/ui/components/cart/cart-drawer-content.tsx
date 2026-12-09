@@ -80,7 +80,7 @@ function DrawerLine({
 					{line.variant.product.thumbnail?.url ? (
 						<ResilientProductImage
 							src={line.variant.product.thumbnail.url}
-							alt={line.variant.product.thumbnail.alt?.trim() || display.name}
+							alt={display.name}
 							fill
 							sizes="(min-width: 640px) 96px, 80px"
 							className="object-contain p-2 transition-transform duration-300 group-hover:scale-105"

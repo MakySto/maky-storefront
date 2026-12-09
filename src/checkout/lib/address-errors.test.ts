@@ -6,6 +6,7 @@ import {
 	missingDeliveryPhoneError,
 	phoneRefusalMessage,
 	placeAddressErrors,
+	withoutCountryBoundErrors,
 } from "@/checkout/lib/address-errors";
 
 /**
@@ -265,5 +266,24 @@ describe("placeAddressErrors", () => {
 		);
 		expect(placed.fields).toEqual({ phone: "Telefón" });
 		expect(placed.form).toEqual(["PSČ"]);
+	});
+});
+
+describe("withoutCountryBoundErrors", () => {
+	it("drops what was said about the country before once another one is chosen", () => {
+		// Live, 2026-12-09: "00118 does not belong to Milano" stayed on screen after the country was changed to Czechia.
+		const errors = {
+			postalCode: "Die Postleitzahl 00118 gehört nicht zur Region Milano.",
+			countryArea: "Bitte wählen",
+			phone: "Keine italienische Nummer",
+			city: "Pflichtfeld",
+		};
+		expect(withoutCountryBoundErrors(errors)).toEqual({ city: "Pflichtfeld" });
+		expect(errors.postalCode).toBeTruthy();
+	});
+
+	it("gives the same object back when there is nothing to drop, so React keeps its state", () => {
+		const errors = { city: "Pflichtfeld", postalCode: "" };
+		expect(withoutCountryBoundErrors(errors)).toBe(errors);
 	});
 });
