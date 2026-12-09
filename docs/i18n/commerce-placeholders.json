@@ -55,7 +55,19 @@
 		},
 		"checkout.addressForm.postalCodeInvalid": {
 			"country": "The localized name of the address country, e.g. 'Deutschland'",
-			"example": "The country's example postal code from Saleor's address rules, e.g. '10115' (not translated)"
+			"example": "An example postal code from Saleor's address rules that fits the chosen province or state, e.g. '10115' (not translated)"
+		},
+		"checkout.addressForm.postalCodeInvalidNoExample": {
+			"country": "The localized name of the address country, e.g. 'Italia'"
+		},
+		"checkout.addressForm.postalCodeWrongArea": {
+			"postalCode": "The postal code the customer entered, as sent to Saleor, e.g. 'H9Z 6Y1' (not translated)",
+			"area": "The chosen province or state as Saleor names it, e.g. 'British Columbia', 'Roma', 'Barcelona' (not translated, not declined: phrase the sentence so the name stands alone)",
+			"example": "An example postal code of the chosen province from Saleor's rules, e.g. 'V8X 3X4' (not translated)"
+		},
+		"checkout.addressForm.postalCodeWrongAreaNoExample": {
+			"postalCode": "The postal code the customer entered, as sent to Saleor, e.g. '28001' (not translated)",
+			"area": "The chosen province or state as Saleor names it, e.g. 'Barcelona' (not translated, not declined: phrase the sentence so the name stands alone)"
 		},
 		"checkout.confirmation.codNotice": {
 			"total": "The order total, formatted with currency, e.g. '106,99 €'"

@@ -6,6 +6,7 @@ import {
 	type ApiAddressField,
 } from "../../components/address-form/types";
 import { normalizePhoneInput } from "@/checkout/lib/phone";
+import { normalizePostalCode } from "@/checkout/lib/postal-code";
 import { getCountryName } from "@/checkout/lib/utils/locale";
 import {
 	type AddressFragment,
@@ -68,10 +69,11 @@ export const getAddressInputData = ({
 		},
 		{} as Record<string, unknown>,
 	);
-	// Saleor no longer rewrites the address (`KEEP_ADDRESS_AS_TYPED` in the checkout actions), so the one rewrite
-	// every country's rules agree on is done here: a postal code has no small letters ("k1a 0b1" → "K1A 0B1").
+	// Saleor no longer rewrites the address (`KEEP_ADDRESS_AS_TYPED` in the checkout actions), so the postal code is
+	// put here in the shape its country's rules accept: no small letters ("k1a 0b1" → "K1A 0B1"), and the usual other
+	// ways of writing a right code ("976-71", "00001" in Poland, "D-10115") read as the customer meant them.
 	if (typeof filtered.postalCode === "string") {
-		filtered.postalCode = filtered.postalCode.trim().toUpperCase();
+		filtered.postalCode = normalizePostalCode(filtered.postalCode, countryCode || country?.code);
 	}
 	// The phone goes to Saleor in the shape it reads as the customer meant it ("00421…" → "+421…", blanks dropped).
 	if (typeof filtered.phone === "string") {

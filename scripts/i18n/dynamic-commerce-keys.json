@@ -126,6 +126,9 @@
 			"keys": [
 				"checkout.addressForm.fieldInvalid",
 				"checkout.addressForm.postalCodeInvalid",
+				"checkout.addressForm.postalCodeInvalidNoExample",
+				"checkout.addressForm.postalCodeWrongArea",
+				"checkout.addressForm.postalCodeWrongAreaNoExample",
 				"checkout.addressForm.notAvailableInCountry"
 			]
 		},

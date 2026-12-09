@@ -3,6 +3,9 @@
 import { after } from "next/server";
 import { getTranslations } from "next-intl/server";
 import {
+	AddressPostalCodeRulesDocument,
+	type AddressPostalCodeRulesQuery,
+	type AddressPostalCodeRulesQueryVariables,
 	AddressValidationRulesDocument,
 	type AddressValidationRulesQuery,
 	type AddressValidationRulesQueryVariables,
@@ -54,6 +57,7 @@ import {
 	missingDeliveryPhoneError,
 	type AddressErrorLike,
 } from "@/checkout/lib/address-errors";
+import { explainPostalCodeRefusal } from "@/checkout/lib/postal-code";
 import { isCheckoutLockedCode, isTaxContextChangedCode } from "@/checkout/lib/b2b/contract";
 import { isB2bCheckoutUiEnabled } from "@/checkout/lib/b2b/server/b2b-config";
 import { productionEvaluateB2bDeps } from "@/checkout/lib/b2b/server/evaluate-b2b-deps";
@@ -135,6 +139,9 @@ const completeDoc = toTypedDocument<CheckoutCompleteMutation, CheckoutCompleteMu
 );
 const validationRulesDoc = toTypedDocument<AddressValidationRulesQuery, AddressValidationRulesQueryVariables>(
 	AddressValidationRulesDocument,
+);
+const postalCodeRulesDoc = toTypedDocument<AddressPostalCodeRulesQuery, AddressPostalCodeRulesQueryVariables>(
+	AddressPostalCodeRulesDocument,
 );
 const userRegisterDoc = toTypedDocument<UserRegisterMutation, UserRegisterMutationVariables>(
 	UserRegisterDocument,
@@ -285,20 +292,61 @@ async function addressTranslator(localeSlug?: string) {
 /** Saleor's English per-field address errors, replaced by our text in the customer's language (see `address-errors`). */
 async function translateAddressErrors<T extends AddressErrorLike>(
 	errors: T[],
-	address: { country?: string | null; phone?: string | null } | null | undefined,
+	address:
+		| {
+				country?: string | null;
+				phone?: string | null;
+				postalCode?: string | null;
+				countryArea?: string | null;
+		  }
+		| null
+		| undefined,
 	localeSlug?: string,
 ): Promise<T[]> {
 	const { locale, t } = await addressTranslator(localeSlug);
-	// Only a refused postal code costs the second read: the country's own example of one, from Saleor's rules.
+	// Only a refused postal code costs the second read: Saleor's rules for the country and the chosen province.
+	// They give an example the customer could type there, and tell a code of another province (Canada, the USA,
+	// Italy and Spain tie codes to provinces) from a badly written one.
 	let postalCodeExample: string | null = null;
+	let postalCodeWrongArea: { postalCode: string; area: string; example: string | null } | null = null;
+	let postalCodeRulesRead = false;
 	if (address?.country && hasPostalCodeRefusal(errors)) {
-		const rules = await executePublicGraphQL(validationRulesDoc, {
-			variables: { countryCode: address.country as CountryCode },
+		const countryArea = address.countryArea?.trim() || null;
+		const rules = await executePublicGraphQL(postalCodeRulesDoc, {
+			variables: { countryCode: address.country as CountryCode, countryArea },
 			cache: "no-cache",
 		});
-		postalCodeExample = rules.ok ? rules.data.addressValidationRules?.postalCodeExamples?.[0] ?? null : null;
+		const data = rules.ok ? rules.data.addressValidationRules : null;
+		if (data) {
+			postalCodeRulesRead = true;
+			const refusal = explainPostalCodeRefusal(address.postalCode, {
+				matchers: data.postalCodeMatchers,
+				examples: data.postalCodeExamples,
+			});
+			postalCodeExample = refusal.example;
+			if (refusal.kind === "wrongArea" && countryArea && address.postalCode) {
+				const wanted = countryArea.toLowerCase();
+				const choice = data.countryAreaChoices.find(
+					(c) => c.raw?.toLowerCase() === wanted || c.verbose?.toLowerCase() === wanted,
+				);
+				postalCodeWrongArea = {
+					postalCode: address.postalCode.trim(),
+					area: choice?.verbose || countryArea,
+					example: refusal.example,
+				};
+			}
+		}
 	}
-	return localizeAddressErrors(errors, { t, locale, address, postalCodeExample }) ?? errors;
+	return (
+		localizeAddressErrors(errors, {
+			t,
+			locale,
+			address,
+			postalCodeExample,
+			postalCodeWrongArea,
+			postalCodeRulesRead,
+		}) ?? errors
+	);
 }
 
 export async function checkoutDeliveryMethodUpdateAction(

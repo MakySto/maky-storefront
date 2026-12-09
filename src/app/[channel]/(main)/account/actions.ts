@@ -1,6 +1,7 @@
 "use server";
 
 import { normalizePhoneInput } from "@/checkout/lib/phone";
+import { normalizePostalCode } from "@/checkout/lib/postal-code";
 import { revalidatePath } from "next/cache";
 import {
 	AccountUpdateDocument,
@@ -209,6 +210,8 @@ export async function requestAccountDeletion(formData: FormData): Promise<Action
 }
 
 function extractAddressInput(formData: FormData): AddressInput {
+	const country = getFormStringOptional(formData, "country");
+	const postalCode = getFormStringOptional(formData, "postalCode");
 	return {
 		firstName: getFormStringOptional(formData, "firstName"),
 		lastName: getFormStringOptional(formData, "lastName"),
@@ -216,9 +219,10 @@ function extractAddressInput(formData: FormData): AddressInput {
 		streetAddress1: getFormStringOptional(formData, "streetAddress1"),
 		streetAddress2: getFormStringOptional(formData, "streetAddress2"),
 		city: getFormStringOptional(formData, "city"),
-		postalCode: getFormStringOptional(formData, "postalCode"),
+		// The same shape the checkout sends (`normalizePostalCode`): "976-71" or "00001" in Poland is a real address.
+		postalCode: postalCode ? normalizePostalCode(postalCode, country) || undefined : postalCode,
 		countryArea: getFormStringOptional(formData, "countryArea"),
-		country: getFormStringOptional(formData, "country") as CountryCode | undefined,
+		country: country as CountryCode | undefined,
 		phone: normalizePhoneInput(getFormStringOptional(formData, "phone")) || undefined,
 	};
 }

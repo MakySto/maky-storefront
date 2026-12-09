@@ -119,6 +119,37 @@ describe("billing address: the sameAsBilling overwrite (zadanie 02, §2)", () =>
 		expect(separate).toEqual({ city: "Wien", country: "AT", companyName: "Invoice Company" });
 	});
 
+	it("sends the company's own billing postal code in the shape Saleor accepts, as the delivery form does", () => {
+		const value: B2bCompanyFieldsValue = {
+			isBusiness: true,
+			companyName: "Invoice Company",
+			registrationId: "",
+			taxId: "",
+			vatId: "",
+			billingSameAsShipping: false,
+			billingCountry: "SK",
+			billingForm: { city: "Šumiac", postalCode: "976-71" },
+		};
+		expect(companyBillingAddressInput(value, "Invoice Company", null)).toMatchObject({
+			postalCode: "976 71",
+		});
+		expect(
+			companyBillingAddressInput(
+				{ ...value, billingCountry: "DE", billingForm: { city: "Berlin", postalCode: "d-10115" } },
+				"Invoice Company",
+				null,
+			),
+		).toMatchObject({ postalCode: "10115", country: "DE" });
+		// An empty postal code is still left out, not sent as "".
+		expect(
+			companyBillingAddressInput(
+				{ ...value, billingForm: { city: "Šumiac", postalCode: " " } },
+				"Invoice Company",
+				null,
+			),
+		).not.toHaveProperty("postalCode");
+	});
+
 	it("switching the company purchase off keeps the address and drops the company", () => {
 		expect(billingWithoutCompany({ ...shipping, companyName: "Invoice Company" })).toEqual({
 			firstName: "Max",

@@ -1,5 +1,6 @@
 import type { AddressInput, CountryCode } from "@/checkout/graphql";
 import { normalizePhoneInput } from "@/checkout/lib/phone";
+import { normalizePostalCode } from "@/checkout/lib/postal-code";
 
 import { b2bFormValuesFrom, type B2bFormErrors } from "./b2b-input";
 import type { B2bInputV1 } from "./contract";
@@ -115,11 +116,15 @@ export function companyBillingAddressInput(
 	if (value.billingSameAsShipping && shippingInput) {
 		return { ...shippingInput, companyName };
 	}
+	// The company's own billing address goes out in the shape the delivery form sends (`getAddressInputData`): the
+	// phone as Saleor reads it, the postal code as its country's rules accept it ("976-71", "D-10115").
 	const entries = Object.entries(value.billingForm)
-		.map(
-			([field, fieldValue]) =>
-				[field, field === "phone" ? normalizePhoneInput(fieldValue) : fieldValue] as const,
-		)
+		.map(([field, fieldValue]) => {
+			if (field === "phone") return [field, normalizePhoneInput(fieldValue)] as const;
+			if (field === "postalCode")
+				return [field, normalizePostalCode(fieldValue ?? "", value.billingCountry)] as const;
+			return [field, fieldValue] as const;
+		})
 		.filter(([, fieldValue]) => fieldValue && fieldValue.trim());
 	return { ...Object.fromEntries(entries), country: value.billingCountry, companyName } as AddressInput;
 }

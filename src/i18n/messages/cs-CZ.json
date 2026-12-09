@@ -541,6 +541,9 @@
 			"phoneUseSuggestion": "Použít {suggestion}",
 			"fieldInvalid": "Pole {field} nemá platnou hodnotu. Zkontrolujte ho, prosím.",
 			"postalCodeInvalid": "PSČ nemá tvar, jaký se používá v zemi {country}. Zadejte ho ve tvaru {example}.",
+			"postalCodeInvalidNoExample": "PSČ nemá tvar, jaký se používá v zemi {country}. Zkontrolujte ho, prosím.",
+			"postalCodeWrongArea": "PSČ {postalCode} nepatří do oblasti {area}. Tamní PSČ vypadají například takto: {example}. Zkontrolujte PSČ nebo vyberte oblast, kam patří.",
+			"postalCodeWrongAreaNoExample": "PSČ {postalCode} nepatří do oblasti {area}. Zkontrolujte PSČ nebo vyberte oblast, kam patří.",
 			"notAvailableInCountry": "Zboží z košíku teď do země {country} nedokážeme doručit v požadovaném množství. Zvolte jinou zemi doručení nebo upravte košík.",
 			"savedAddressPhoneNote": "U vybrané adresy chybí telefonní číslo. Kurýr ho potřebuje při doručení, doplňte ho, prosím."
 		},

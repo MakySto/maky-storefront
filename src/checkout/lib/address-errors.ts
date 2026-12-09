@@ -115,6 +115,17 @@ export function localizeAddressErrors<T extends AddressErrorLike>(
 		locale: string;
 		address: { country?: string | null; phone?: string | null } | null | undefined;
 		postalCodeExample?: string | null;
+		/**
+		 * Set when the refused postal code is well formed but belongs to another province or state than the one
+		 * chosen (`explainPostalCodeRefusal`): the message then says that, with an example of that province.
+		 */
+		postalCodeWrongArea?: { postalCode: string; area: string; example: string | null } | null;
+		/**
+		 * Saleor's rules for the address were read. A refused postal code without `postalCodeExample` then means the
+		 * chosen province has no example of its own (another province's would mislead), not that the read failed:
+		 * the message still names the country's format, without an example.
+		 */
+		postalCodeRulesRead?: boolean;
 	},
 ): T[] | null | undefined {
 	if (!errors?.length) return errors as T[] | null | undefined;
@@ -140,11 +151,30 @@ export function localizeAddressErrors<T extends AddressErrorLike>(
 		if (error.code === "REQUIRED") {
 			return { ...error, message: t("checkout.addressForm.fieldRequired", { field }) };
 		}
+		const wrongArea = options.postalCodeWrongArea;
+		if (error.field === "postalCode" && wrongArea) {
+			return {
+				...error,
+				message: wrongArea.example
+					? t("checkout.addressForm.postalCodeWrongArea", {
+							postalCode: wrongArea.postalCode,
+							area: wrongArea.area,
+							example: wrongArea.example,
+						})
+					: t("checkout.addressForm.postalCodeWrongAreaNoExample", {
+							postalCode: wrongArea.postalCode,
+							area: wrongArea.area,
+						}),
+			};
+		}
 		if (error.field === "postalCode" && options.postalCodeExample) {
 			return {
 				...error,
 				message: t("checkout.addressForm.postalCodeInvalid", { country, example: options.postalCodeExample }),
 			};
+		}
+		if (error.field === "postalCode" && options.postalCodeRulesRead && country) {
+			return { ...error, message: t("checkout.addressForm.postalCodeInvalidNoExample", { country }) };
 		}
 		return { ...error, message: t("checkout.addressForm.fieldInvalid", { field }) };
 	});
