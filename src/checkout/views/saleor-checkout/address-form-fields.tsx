@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { type AddressField } from "@/checkout/components/address-form/types";
 import { phoneExamplesFor, phoneHintValues, unbrokenPhone } from "@/checkout/lib/phone";
 import { diagnosePhone } from "@/checkout/lib/phone-diagnosis";
+import { countryAreaOptions } from "@/checkout/lib/country-area-options";
 import { autocompleteTags, typeTags } from "@/checkout/lib/consts/input-attributes";
 
 // =============================================================================
@@ -209,10 +210,7 @@ export const AddressFields: FC<AddressFieldsProps> = ({
 						error={error}
 						placeholder={t("addressForm.selectField")}
 						autoComplete={autoComplete}
-						options={countryAreaChoices.map(({ raw, verbose }) => ({
-							value: raw as string,
-							label: verbose as string,
-						}))}
+						options={countryAreaOptions(countryCode, countryAreaChoices, locale)}
 					/>
 					<FieldError error={error} id={`${fieldId}-error`} />
 				</div>

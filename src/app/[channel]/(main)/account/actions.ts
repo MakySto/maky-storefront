@@ -2,6 +2,7 @@
 
 import { normalizePhoneInput } from "@/checkout/lib/phone";
 import { normalizePostalCode } from "@/checkout/lib/postal-code";
+import { translateAddressErrors } from "@/checkout/lib/server/translate-address-errors";
 import { revalidatePath } from "next/cache";
 import {
 	AccountUpdateDocument,
@@ -23,7 +24,9 @@ import { getFormString, getFormStringOptional } from "@/ui/components/account/fo
  * text, picked by `code` — Saleor's `AccountErrorCode`, or one of ours — and `field` where
  * Saleor names the field it rejected (see `account-error.ts`).
  */
-type ActionResult = { success: true } | { success: false; error: string; code?: string; field?: string };
+type ActionResult =
+	| { success: true }
+	| { success: false; error: string; code?: string; field?: string; message?: string };
 
 type SaleorError = { message?: string | null; code?: string | null; field?: string | null };
 
@@ -33,6 +36,33 @@ function failed(error: SaleorError | undefined, fallback: string): ActionResult 
 		error: error?.message || fallback,
 		code: error?.code ?? undefined,
 		field: error?.field ?? undefined,
+	};
+}
+
+/**
+ * A refused address. A refused postal code gets the checkout's own text (`translate-address-errors`): the code of
+ * another province says which province it is not in, a badly written one shows the country's example. `message` is
+ * that text in the customer's language, ready to show.
+ */
+async function addressFailed(
+	errors: ReadonlyArray<SaleorError>,
+	input: AddressInput,
+	formData: FormData,
+	fallback: string,
+): Promise<ActionResult> {
+	const postalCode = errors.find((error) => error.field === "postalCode" && error.code !== "REQUIRED");
+	if (!postalCode) return failed(errors[0], fallback);
+	const [explained] = await translateAddressErrors(
+		[postalCode],
+		input,
+		getFormStringOptional(formData, "locale"),
+	);
+	return {
+		success: false,
+		error: postalCode.message || fallback,
+		code: postalCode.code ?? undefined,
+		field: "postalCode",
+		message: explained?.message || undefined,
 	};
 }
 
@@ -114,7 +144,7 @@ export async function createAddress(formData: FormData): Promise<ActionResult> {
 
 	const errors = result.data.accountAddressCreate?.errors;
 	if (errors?.length) {
-		return failed(errors[0], "Failed to create address");
+		return addressFailed(errors, input, formData, "Failed to create address");
 	}
 
 	revalidatePath("/account/addresses", "page");
@@ -136,7 +166,7 @@ export async function updateAddress(formData: FormData): Promise<ActionResult> {
 
 	const errors = result.data.accountAddressUpdate?.errors;
 	if (errors?.length) {
-		return failed(errors[0], "Failed to update address");
+		return addressFailed(errors, input, formData, "Failed to update address");
 	}
 
 	revalidatePath("/account/addresses", "page");

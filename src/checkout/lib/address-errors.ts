@@ -185,6 +185,21 @@ export function hasPostalCodeRefusal(errors: ReadonlyArray<AddressErrorLike> | n
 	return Boolean(errors?.some((error) => error.field === "postalCode" && error.code !== "REQUIRED"));
 }
 
+/** The fields Saleor judges against the country: their message is about the country it was given. */
+const COUNTRY_BOUND_FIELDS = ["postalCode", "countryArea", "phone", "country"] as const;
+
+/**
+ * The form's errors once the customer has chosen another country: a message that a postal code does not belong to
+ * Milano, or a phone number that is not Italian, says nothing about the new country, so it goes until the address is
+ * sent again. The same object comes back when nothing is removed.
+ */
+export function withoutCountryBoundErrors(errors: Readonly<Record<string, string>>): Record<string, string> {
+	if (!COUNTRY_BOUND_FIELDS.some((field) => errors[field])) return errors;
+	const kept = { ...errors };
+	for (const field of COUNTRY_BOUND_FIELDS) delete kept[field];
+	return kept;
+}
+
 /**
  * Where the errors of a saved delivery address are shown: at the input they are about when that input is on
  * screen, on the form otherwise. An error is never placed on an input the customer cannot see.
