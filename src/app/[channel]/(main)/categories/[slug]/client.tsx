@@ -16,6 +16,7 @@ import {
 	type ProductCardData,
 	type SubcategoryChip,
 } from "@/ui/components/plp";
+import type { SpecFilterGroup } from "@/ui/components/plp/listing-filter-panel";
 import { Pagination } from "@/ui/components/pagination";
 import type { ItemList } from "@/ui/components/plp/item-list-measurement";
 
@@ -50,6 +51,8 @@ interface CategoryPageClientProps {
 	volumeFacets?: readonly VolumeFacet[];
 	/** Which list the grid is, for the list events of the measurement (`ItemListMeasurement`). */
 	itemList?: ItemList | null;
+	/** The parameter filters over the car's sets, worded and counted on the server; empty = none. */
+	specFilters?: readonly SpecFilterGroup[];
 }
 
 /**
@@ -97,7 +100,17 @@ function useFacetFilters() {
 		[push],
 	);
 
-	return { selectedBrands, selectedVolume, toggleBrand, setVolume };
+	/** One value per parameter filter: choosing another replaces it, choosing it again clears it. */
+	const setSpec = useCallback(
+		(param: string, value: string | null) =>
+			push((params) => {
+				if (value) params.set(param, value);
+				else params.delete(param);
+			}),
+		[push],
+	);
+
+	return { selectedBrands, selectedVolume, toggleBrand, setVolume, setSpec };
 }
 
 function PaginationSkeleton() {
@@ -126,6 +139,7 @@ export function CategoryPageClient({
 	brandFacets = [],
 	volumeFacets = [],
 	itemList = null,
+	specFilters = [],
 }: CategoryPageClientProps) {
 	const t = useTranslations("plp");
 	const facetFilters = useFacetFilters();
@@ -166,8 +180,14 @@ export function CategoryPageClient({
 			...(facetFilters.selectedVolume
 				? [{ key: "volume", label: t("volume"), value: volumeLabel(facetFilters.selectedVolume) }]
 				: []),
+			...specFilters.flatMap((group) =>
+				group.options
+					.filter((option) => option.selected)
+					.map((option) => ({ key: group.param, label: group.title, value: option.label })),
+			),
 		],
 		[
+			specFilters,
 			baseActiveFilters,
 			facetFilters.selectedBrands,
 			facetFilters.selectedVolume,
@@ -184,11 +204,13 @@ export function CategoryPageClient({
 				facetFilters.toggleBrand(slug);
 			} else if (key === "volume") {
 				facetFilters.setVolume(null);
+			} else if (specFilters.some((group) => group.param === key)) {
+				facetFilters.setSpec(key, null);
 			} else {
 				removeBaseFilter(key, value);
 			}
 		},
-		[brandFacets, facetFilters, removeBaseFilter],
+		[brandFacets, facetFilters, removeBaseFilter, specFilters],
 	);
 
 	const resultCount = listingResultCount({
@@ -210,7 +232,8 @@ export function CategoryPageClient({
 		Boolean(categoryLinks?.length) ||
 		priceRanges.length > 0 ||
 		brandFacets.length > 0 ||
-		volumeFacets.length > 0;
+		volumeFacets.length > 0 ||
+		specFilters.length > 0;
 	const panel = hasPanel
 		? {
 				categoryLinks,
@@ -224,6 +247,8 @@ export function CategoryPageClient({
 				volumes: volumeFacets.map((facet) => ({ ...facet, label: volumeLabel(facet.value) })),
 				selectedVolume: facetFilters.selectedVolume,
 				onVolumeChange: facetFilters.setVolume,
+				specFilters,
+				onSpecChange: facetFilters.setSpec,
 				hasActiveFilters: activeFilters.length > 0,
 				onClearFilters: handleClearFilters,
 			}

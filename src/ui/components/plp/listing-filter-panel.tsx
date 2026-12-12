@@ -7,6 +7,16 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { SubcategoryChip } from "./subcategory-nav";
 
+/**
+ * One parameter filter over the car's own sets (material, shape, colour, length, load): its URL parameter, its title
+ * and its values with the number of sets each leaves. Offered by the server only where every set states the fact.
+ */
+export interface SpecFilterGroup {
+	readonly param: string;
+	readonly title: string;
+	readonly options: readonly { value: string; label: string; count: number; selected: boolean }[];
+}
+
 export interface ListingFilterPanelProps {
 	/** The category family, "Všetko" first — navigation with counts, not a filter. */
 	categoryLinks?: readonly (SubcategoryChip & { count?: number })[] | null;
@@ -24,6 +34,9 @@ export interface ListingFilterPanelProps {
 	volumes?: readonly { value: string; label: string; count: number }[];
 	selectedVolume?: string | null;
 	onVolumeChange?: (value: string | null) => void;
+	/** The parameter filters over the car's sets; empty = none. */
+	specFilters?: readonly SpecFilterGroup[];
+	onSpecChange?: (param: string, value: string | null) => void;
 	hasActiveFilters: boolean;
 	onClearFilters: () => void;
 	/** The panel's own heading is the sheet's title on a phone; the desktop panel shows it. */
@@ -59,6 +72,8 @@ export function ListingFilterPanel({
 	volumes = [],
 	selectedVolume = null,
 	onVolumeChange,
+	specFilters = [],
+	onSpecChange,
 	hasActiveFilters,
 	onClearFilters,
 	showHeading = true,
@@ -143,6 +158,34 @@ export function ListingFilterPanel({
 					</ul>
 				</FilterSection>
 			)}
+
+			{onSpecChange &&
+				specFilters.map((group) => (
+					<FilterSection key={group.param} title={group.title}>
+						<ul className="space-y-0.5">
+							{group.options.map((option) => (
+								<li key={option.value}>
+									<button
+										type="button"
+										role="checkbox"
+										aria-checked={option.selected}
+										onClick={() => onSpecChange(group.param, option.selected ? null : option.value)}
+										className={cn(
+											"rounded-2xs flex w-full items-center gap-2.5 px-1.5 py-1.5 text-left text-sm transition-colors",
+											option.selected
+												? "text-text-primary font-semibold"
+												: "text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
+										)}
+									>
+										<Box checked={option.selected} />
+										<span className="min-w-0 flex-1 tabular-nums">{option.label}</span>
+										<span className="text-text-tertiary shrink-0 text-xs tabular-nums">({option.count})</span>
+									</button>
+								</li>
+							))}
+						</ul>
+					</FilterSection>
+				))}
 
 			{brands.length > 0 && onBrandToggle && (
 				<FilterSection title={t("brand")}>

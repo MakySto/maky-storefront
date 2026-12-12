@@ -377,9 +377,14 @@
 		"listingDefaultNone": "Pre {vehicle} zatiaľ nemáme overenú zostavu, preto vidíte ponuku pre všetky vozidlá.",
 		"listingNotOnSaleTitle": "Pre {vehicle} existujú kompatibilné zostavy, ktoré momentálne nie sú v predaji",
 		"listingNotOnSaleBody": "Neznamená to, že nič nepasuje. Zostavy pripravujeme do ponuky — medzitým si môžete pozrieť všetky vozidlá alebo nám napísať.",
-		"listingOtherShelfTitle": "Pre {vehicle} nemáme v tejto kategórii overené sady",
-		"listingOtherShelfBody": "Overené sady pre vaše vozidlo sú v inej kategórii, nie v tejto.",
-		"listingOtherShelfAction": "Zobraziť sady v kategórii {category}"
+		"listingOtherShelfTitle": "Pre {vehicle} v tejto kategórii sadu v ponuke nemáme",
+		"listingOtherShelfHere": "V kategórii {category} pre {vehicle} sadu v ponuke nemáme",
+		"listingOtherShelfBody": "Sady, ktoré na vaše auto sedia, nájdete v kategórii {family}.",
+		"listingOtherShelfListed": "Nižšie sú sady pre vaše auto z kategórie {family}.",
+		"listingOtherShelfAction": "Zobraziť sady v kategórii {category}",
+		"listingOtherShelfAll": "Všetky sady pre vaše auto ({count})",
+		"listingVanShelfBody": "Pre {vehicle} máme aj sady v kategórii {category}.",
+		"listingVanShelfAction": "Zobraziť sady ({count})"
 	},
 	"cart": {
 		"yourCart": "Váš košík",
@@ -885,6 +890,7 @@
 		"sortByName": "Názov",
 		"subcategories": "Podkategórie",
 		"allInCategory": "Všetko",
+		"subcategoryVehicleSets": "{count, plural, one {# sada} few {# sady} other {# sád}} pre vaše auto",
 		"accessoriesHeading": "Príslušenstvo a náhradné diely",
 		"priceUnder": "Do {max}",
 		"priceBetween": "{min} – {max}",
@@ -1072,6 +1078,8 @@
 	"catalog": {
 		"makeIndexTitle": "Vyberte nosič podľa vozidla",
 		"makeIndexIntro": "Pri každom vozidle nájdete typ strechy, vhodné zostavy a návod na montáž.",
+		"makeIndexShowAll": "Zobraziť všetky značky áut ({count})",
+		"makeIndexShowLess": "Zbaliť zoznam značiek",
 		"offersLookupFailed": "Ponuku sa teraz nepodarilo načítať. Skúste to prosím o chvíľu — nie je to informácia o tom, že na vaše vozidlo nič nepasuje.",
 		"noVerifiedSet": "Pre toto vozidlo zatiaľ nemáme overenú zostavu.",
 		"noVerifiedSetUnverified": "Nejaké záznamy existujú, ale zatiaľ nie sú overené.",

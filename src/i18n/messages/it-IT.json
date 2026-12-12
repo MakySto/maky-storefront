@@ -377,9 +377,14 @@
 		"listingDefaultNone": "Per {vehicle} non abbiamo ancora un kit verificato, quindi vedi l'offerta per tutti i veicoli.",
 		"listingNotOnSaleTitle": "Esistono kit compatibili con {vehicle} che al momento non sono in vendita",
 		"listingNotOnSaleBody": "Questo non significa che nulla sia adatto. Stiamo aggiungendo questi kit all'offerta: nel frattempo puoi vedere tutti i veicoli o scriverci.",
-		"listingOtherShelfTitle": "Per {vehicle} non ci sono kit verificati in questa categoria",
-		"listingOtherShelfBody": "I kit verificati per il tuo veicolo sono in un'altra categoria, non in questa.",
-		"listingOtherShelfAction": "Vedi i kit nella categoria {category}"
+		"listingOtherShelfTitle": "In questa categoria non abbiamo kit per {vehicle}",
+		"listingOtherShelfHere": "Nella categoria {category} non abbiamo kit per {vehicle}",
+		"listingOtherShelfBody": "I kit adatti alla tua auto sono nella categoria {family}.",
+		"listingOtherShelfListed": "Qui sotto trovi i kit per la tua auto dalla categoria {family}.",
+		"listingOtherShelfAction": "Vedi i kit nella categoria {category}",
+		"listingOtherShelfAll": "Tutti i kit per la tua auto ({count})",
+		"listingVanShelfBody": "Per {vehicle} abbiamo anche kit nella categoria {category}.",
+		"listingVanShelfAction": "Vedi i kit ({count})"
 	},
 	"cart": {
 		"yourCart": "Il tuo carrello",
@@ -885,6 +890,7 @@
 		"sortByName": "Nome",
 		"subcategories": "Sottocategorie",
 		"allInCategory": "Tutto",
+		"subcategoryVehicleSets": "{count} kit per la tua auto",
 		"accessoriesHeading": "Accessori e ricambi",
 		"priceUnder": "Fino a {max}",
 		"priceBetween": "{min} – {max}",
@@ -1072,6 +1078,8 @@
 	"catalog": {
 		"makeIndexTitle": "Scegli il portapacchi in base al veicolo",
 		"makeIndexIntro": "Per ogni veicolo trovi il tipo di tetto, i set adatti e le istruzioni di montaggio.",
+		"makeIndexShowAll": "Mostra tutte le marche ({count})",
+		"makeIndexShowLess": "Comprimi l'elenco delle marche",
 		"offersLookupFailed": "Al momento non è stato possibile caricare l'offerta. Riprova tra poco: non significa che non ci sia nulla di compatibile con il tuo veicolo.",
 		"noVerifiedSet": "Per questo veicolo non abbiamo ancora un set verificato.",
 		"noVerifiedSetUnverified": "Alcuni dati esistono, ma non sono ancora verificati.",

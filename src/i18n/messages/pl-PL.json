@@ -377,9 +377,14 @@
 		"listingDefaultNone": "Dla {vehicle} nie mamy jeszcze zweryfikowanego zestawu, dlatego widzisz ofertę dla wszystkich pojazdów.",
 		"listingNotOnSaleTitle": "Dla {vehicle} istnieją zgodne zestawy, które obecnie nie są w sprzedaży",
 		"listingNotOnSaleBody": "To nie znaczy, że nic nie pasuje. Dodajemy te zestawy do oferty — w międzyczasie możesz przejrzeć wszystkie pojazdy lub napisać do nas.",
-		"listingOtherShelfTitle": "Dla {vehicle} nie mamy w tej kategorii sprawdzonych zestawów",
-		"listingOtherShelfBody": "Sprawdzone zestawy dla Twojego pojazdu są w innej kategorii, nie w tej.",
-		"listingOtherShelfAction": "Zobacz zestawy w kategorii {category}"
+		"listingOtherShelfTitle": "W tej kategorii nie mamy zestawu dla {vehicle}",
+		"listingOtherShelfHere": "W kategorii {category} nie mamy zestawu dla {vehicle}",
+		"listingOtherShelfBody": "Zestawy pasujące do Twojego auta znajdziesz w kategorii {family}.",
+		"listingOtherShelfListed": "Poniżej zestawy dla Twojego auta z kategorii {family}.",
+		"listingOtherShelfAction": "Zobacz zestawy w kategorii {category}",
+		"listingOtherShelfAll": "Wszystkie zestawy dla Twojego auta ({count})",
+		"listingVanShelfBody": "Dla {vehicle} mamy też zestawy w kategorii {category}.",
+		"listingVanShelfAction": "Zobacz zestawy ({count})"
 	},
 	"cart": {
 		"yourCart": "Twój koszyk",
@@ -885,6 +890,7 @@
 		"sortByName": "Nazwa",
 		"subcategories": "Podkategorie",
 		"allInCategory": "Wszystko",
+		"subcategoryVehicleSets": "{count, plural, one {# zestaw} few {# zestawy} many {# zestawów} other {# zestawu}} dla Twojego auta",
 		"accessoriesHeading": "Akcesoria i części zamienne",
 		"priceUnder": "Do {max}",
 		"priceBetween": "{min} – {max}",
@@ -1072,6 +1078,8 @@
 	"catalog": {
 		"makeIndexTitle": "Wybierz bagażnik według pojazdu",
 		"makeIndexIntro": "Przy każdym pojeździe znajdziesz typ dachu, pasujące zestawy i instrukcję montażu.",
+		"makeIndexShowAll": "Pokaż wszystkie marki aut ({count})",
+		"makeIndexShowLess": "Zwiń listę marek",
 		"offersLookupFailed": "Nie udało się teraz wczytać oferty. Spróbuj ponownie za chwilę — nie oznacza to, że do Twojego pojazdu nic nie pasuje.",
 		"noVerifiedSet": "Do tego pojazdu nie mamy jeszcze potwierdzonego zestawu.",
 		"noVerifiedSetUnverified": "Jakieś wpisy istnieją, ale nie są jeszcze potwierdzone.",

@@ -247,8 +247,39 @@ export async function VehicleListingFilter({
 		);
 	}
 
-	// Narrowed on a sub-shelf that holds none of this car's sets: they are on another shelf of the family.
+	// Narrowed on a sub-shelf that holds none of this car's sets: they are on another shelf of the family. Not a dead
+	// end: when the page could read them, the car's sets are listed right under this line, and the line only says
+	// where they come from. Without them it is the panel with the way to the family's page.
 	if (filter.state === "other-shelf") {
+		const title = filter.here
+			? t("listingOtherShelfHere", { vehicle: filter.vehicleLabel ?? "", category: filter.here })
+			: t("listingOtherShelfTitle", { vehicle: filter.vehicleLabel ?? "" });
+		if (filter.listed && filter.listed > 0) {
+			return (
+				<div
+					data-testid="vehicle-other-shelf"
+					className={cn(
+						"border-border-subtle bg-surface-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-sm border p-3 shadow-xs sm:p-4",
+						className,
+					)}
+				>
+					<span className="bg-status-info-bg text-status-info flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+						<Car className="h-4 w-4" aria-hidden="true" />
+					</span>
+					<div className="min-w-[12rem] flex-1">
+						<p className="text-text-primary text-sm font-medium">{title}</p>
+						<p className="text-text-secondary mt-0.5 text-[0.8125rem]">
+							{t("listingOtherShelfListed", { family: filter.family.name })}
+						</p>
+						{filter.isDemo && <p className="text-text-tertiary mt-1 text-xs">{t("demoNotice")}</p>}
+					</div>
+					<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+						<ModeSwitch current="vehicle" vehicleHref={vehicleHref} allHref={allHref} t={t} />
+						{changeVehicle}
+					</div>
+				</div>
+			);
+		}
 		return (
 			<div
 				data-testid="vehicle-other-shelf"
@@ -260,11 +291,9 @@ export async function VehicleListingFilter({
 				<span className="bg-status-info-bg text-status-info mx-auto flex h-12 w-12 items-center justify-center rounded-full">
 					<Car className="h-6 w-6" aria-hidden="true" />
 				</span>
-				<h2 className="text-text-primary mt-4 text-lg font-semibold sm:text-xl">
-					{t("listingOtherShelfTitle", { vehicle: filter.vehicleLabel ?? "" })}
-				</h2>
+				<h2 className="text-text-primary mt-4 text-lg font-semibold sm:text-xl">{title}</h2>
 				<p className="text-text-secondary mx-auto mt-2 max-w-xl text-sm sm:text-base">
-					{t("listingOtherShelfBody")}
+					{t("listingOtherShelfBody", { family: filter.family.name })}
 				</p>
 				<div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-5">
 					<LinkWithChannel

@@ -528,7 +528,14 @@ describe("when every verified set is hidden in the shop", () => {
 	});
 
 	it("does not blame the shop when a price band or a maker may have emptied the list", () => {
-		for (const params of [{ price: "50-100" }, { brand: "thule" }, { volume: "300-400" }]) {
+		for (const params of [
+			{ price: "50-100" },
+			{ brand: "thule" },
+			{ volume: "300-400" },
+			// A parameter filter over the car's sets narrows the list too.
+			{ material: "aluminium" },
+			{ length: "118" },
+		]) {
 			expect(settleVehicleFilter(active, { totalCount: 0 }, params)).toBe(active);
 		}
 		// A blank parameter is not a filter.
