@@ -1,0 +1,23 @@
+# Which of a car's verified sets this channel sells, and on which shelf each one is: the category of every
+# product among `ids`, nothing more. The listing of a roof-rack family reads it to count the car's sets per
+# sub-shelf (the chips), to say that a van has sets on the van shelf, and to word the parameter filters over
+# exactly the sets the listing can show. A hidden, withdrawn or unpublished product is not returned, which is
+# the point: a count beside a list must be the list's count.
+#
+# By `ids:`, the one bulk lookup Saleor offers (see `FitmentProductsByIds.graphql`).
+query VehicleSetShelves($ids: [ID!]!, $channel: String!, $first: Int!, $after: String) {
+	products(first: $first, after: $after, channel: $channel, filter: { ids: $ids }) {
+		pageInfo {
+			hasNextPage
+			endCursor
+		}
+		edges {
+			node {
+				id
+				category {
+					id
+				}
+			}
+		}
+	}
+}

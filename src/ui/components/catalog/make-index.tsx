@@ -1,10 +1,11 @@
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 
 import { getLocaleFromChannel } from "@/config/locale";
 import { REVERSE_MAP, marketHref } from "@/lib/channel-map";
 import { isPubliclyVisible } from "@/lib/catalog-content/publication";
 import { catalogLanguageForChannel, loadCatalogView } from "@/lib/catalog-content/resolve";
+
+import { MakeIndexList } from "./make-index-list";
 
 /**
  * The way into the vehicle tree from the category page.
@@ -48,22 +49,15 @@ export async function CatalogMakeIndex({ channel, slug }: { channel: string; slu
 		<section className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
 			<h2 className="text-text-primary text-xl font-bold sm:text-2xl">{t("makeIndexTitle")}</h2>
 			<p className="text-text-secondary mt-2 text-sm">{t("makeIndexIntro")}</p>
-			<ul className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-				{makes.map((make) => (
-					<li key={make.vehicleId}>
-						{/* No prefetch: 60+ makes, each prefetched as ~5 requests the moment the list
-						    scrolls into view — about 300 origin requests per listing view for pages a
-						    visitor opens one of, if any. */}
-						<Link
-							href={marketHref(channel, make.urlPath)}
-							prefetch={false}
-							className="border-border-default hover:border-action-primary bg-surface-primary text-text-primary flex h-full items-center rounded-lg border px-3 py-2 text-sm font-medium break-words transition-colors"
-						>
-							{make.name}
-						</Link>
-					</li>
-				))}
-			</ul>
+			<MakeIndexList
+				makes={makes.map((make) => ({
+					key: make.vehicleId,
+					href: marketHref(channel, make.urlPath),
+					name: make.name,
+				}))}
+				showAllLabel={t("makeIndexShowAll", { count: makes.length })}
+				showLessLabel={t("makeIndexShowLess")}
+			/>
 		</section>
 	);
 }

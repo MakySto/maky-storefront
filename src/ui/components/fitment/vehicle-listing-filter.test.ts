@@ -152,11 +152,35 @@ describe("a sub-shelf that holds none of the car's sets", () => {
 	it("sends the shopper to the family's page and does not claim the sets are not on sale", async () => {
 		const html = (await render(otherShelf))!;
 		expect(html).toContain('data-testid="vehicle-other-shelf"');
-		expect(html).toContain("Pre BMW X5 E70 · 2012 nemáme v tejto kategórii overené sady");
+		expect(html).toContain("Pre BMW X5 E70 · 2012 v tejto kategórii sadu v ponuke nemáme");
+		expect(html).toContain("Sady, ktoré na vaše auto sedia, nájdete v kategórii Strešné nosiče.");
 		expect(html).toContain("Zobraziť sady v kategórii Strešné nosiče");
 		expect(html).toContain('href="/sk/stresne-nosice"');
 		expect(html).not.toContain("nie sú v predaji");
 		expect(html).toContain("Všetky vozidlá");
+	});
+
+	it("names this shelf and, with the car's sets listed under it, is one line and no dead end", async () => {
+		const html = (await render({ ...otherShelf, here: "Thule strešné nosiče", listed: 12, total: 16 }))!;
+		expect(html).toContain('data-testid="vehicle-other-shelf"');
+		expect(html).toContain("V kategórii Thule strešné nosiče pre BMW X5 E70 · 2012 sadu v ponuke nemáme");
+		expect(html).toContain("Nižšie sú sady pre vaše auto z kategórie Strešné nosiče.");
+		// The sets are below: no panel with a button that only leads away, and never "not on sale" or "nothing fits".
+		expect(html).not.toContain("Zobraziť sady v kategórii");
+		expect(html).not.toContain("nie sú v predaji");
+		expect(html).not.toContain("<h2");
+		// The switch says the list is the car's, and all vehicles stays one click away.
+		expect(html).toContain('aria-current="true"');
+		expect(html).toContain("/sk/thule-stresne-nosice?vehicle=0");
+	});
+
+	it("does not read as a fault of the web in any market: every language has its own sentence", async () => {
+		for (const locale of ["cs-CZ", "de-DE", "en-US", "hu-HU", "pl-PL", "ro-RO"]) {
+			const fitment = load(locale).fitment as Record<string, string>;
+			expect(fitment.listingOtherShelfHere).toContain("{category}");
+			expect(fitment.listingOtherShelfHere).toContain("{vehicle}");
+			expect(fitment.listingOtherShelfListed).toContain("{family}");
+		}
 	});
 });
 

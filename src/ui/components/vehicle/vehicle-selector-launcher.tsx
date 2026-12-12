@@ -28,11 +28,13 @@
 import { useState } from "react";
 import { ArrowRightIcon, CarIcon, CheckIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { usePathname } from "next/navigation";
 
 import { SheetTrigger } from "@/ui/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { type RoofType } from "@/lib/fitment/contract";
 import { ROOF_LABEL_KEY } from "@/ui/components/fitment/verdict-presentation";
+import { isTyreShelfPath } from "@/lib/tyre-size/tyre-shelf-path";
 import { launcherHint } from "./launcher-hint";
 import { VehicleSelectorSheet, type Draft } from "./vehicle-selector-sheet";
 
@@ -77,6 +79,7 @@ export function VehicleSelectorLauncher({
 	className,
 }: Props) {
 	const [open, setOpen] = useState(false);
+	const pathname = usePathname();
 	const tNav = useTranslations("nav");
 	const tFitment = useTranslations("fitment");
 	const tTyre = useTranslations("tyreSize");
@@ -87,8 +90,13 @@ export function VehicleSelectorLauncher({
 			: tFitment("selectVehicle");
 	const car = vehicleLabel?.trim() || null;
 	// Only the buttons of the header and the phone search row speak of the tyres: the hero, a listing's field and the
-	// links are about the car, and the product page has its own box for the size.
-	const sizeShown = variant === "header" || variant === "compact" || variant === "icon";
+	// links are about the car, and the product page has its own box for the size. Beside a car they speak of them only
+	// on the snow-chain shelf and its size pages, where the size decides what fits: on a roof-rack shelf it took the
+	// place of the car's own facts ("Fixačné body · 265/70 R16", owner, 2026-12-12). With no car the size is all the
+	// button carries, and it stays on every page.
+	const sizeShown =
+		(variant === "header" || variant === "compact" || variant === "icon") &&
+		(!car || isTyreShelfPath(pathname));
 	const size = sizeShown && tyreSize?.trim() ? tyreSize.trim() : null;
 	const tyresOnly = Boolean(size) && !car && !labelOverride?.trim();
 	const label = labelOverride?.trim() || car || (size ? tTyre("headerTyres", { size }) : fallback);
