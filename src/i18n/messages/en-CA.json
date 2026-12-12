@@ -377,9 +377,14 @@
 		"listingDefaultNone": "We have no verified set for {vehicle} yet, so you are seeing the range for all vehicles.",
 		"listingNotOnSaleTitle": "There are compatible sets for {vehicle} that are not on sale right now",
 		"listingNotOnSaleBody": "That does not mean nothing fits. We are adding these sets to the range — meanwhile you can browse all vehicles or write to us.",
-		"listingOtherShelfTitle": "There are no verified sets for {vehicle} in this category",
-		"listingOtherShelfBody": "The verified sets for your vehicle are in another category, not in this one.",
-		"listingOtherShelfAction": "See the sets in {category}"
+		"listingOtherShelfTitle": "We have no set for the {vehicle} in this category",
+		"listingOtherShelfHere": "We have no set for the {vehicle} in {category}",
+		"listingOtherShelfBody": "The sets that fit your car are in {family}.",
+		"listingOtherShelfListed": "Below are the sets for your car from {family}.",
+		"listingOtherShelfAction": "See the sets in {category}",
+		"listingOtherShelfAll": "All sets for your car ({count})",
+		"listingVanShelfBody": "For the {vehicle} we also have sets in {category}.",
+		"listingVanShelfAction": "See the sets ({count})"
 	},
 	"cart": {
 		"yourCart": "Your cart",
@@ -885,6 +890,7 @@
 		"sortByName": "Name",
 		"subcategories": "Subcategories",
 		"allInCategory": "All",
+		"subcategoryVehicleSets": "{count, plural, one {# set} other {# sets}} for your car",
 		"accessoriesHeading": "Accessories and spare parts",
 		"priceUnder": "Up to {max}",
 		"priceBetween": "{min} – {max}",
@@ -1072,6 +1078,8 @@
 	"catalog": {
 		"makeIndexTitle": "Choose a roof rack by vehicle",
 		"makeIndexIntro": "For every vehicle you will find the roof type, suitable sets and installation instructions.",
+		"makeIndexShowAll": "Show all car makes ({count})",
+		"makeIndexShowLess": "Collapse the list of makes",
 		"offersLookupFailed": "We couldn't load the available sets right now. Please try again in a moment — this doesn't mean nothing fits your vehicle.",
 		"noVerifiedSet": "We don't have a verified set for this vehicle yet.",
 		"noVerifiedSetUnverified": "Some records exist, but they aren't verified yet.",

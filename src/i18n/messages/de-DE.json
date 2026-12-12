@@ -377,9 +377,14 @@
 		"listingDefaultNone": "Für {vehicle} haben wir noch keinen geprüften Satz, deshalb sehen Sie das Angebot für alle Fahrzeuge.",
 		"listingNotOnSaleTitle": "Für {vehicle} gibt es passende Sätze, die derzeit nicht im Verkauf sind",
 		"listingNotOnSaleBody": "Das heißt nicht, dass nichts passt. Wir nehmen die Sätze ins Angebot auf – bis dahin können Sie alle Fahrzeuge ansehen oder uns schreiben.",
-		"listingOtherShelfTitle": "Für {vehicle} gibt es in dieser Kategorie keine geprüften Sätze",
-		"listingOtherShelfBody": "Die geprüften Sätze für Ihr Fahrzeug stehen in einer anderen Kategorie, nicht in dieser.",
-		"listingOtherShelfAction": "Sätze in „{category}“ ansehen"
+		"listingOtherShelfTitle": "In dieser Kategorie haben wir für {vehicle} keinen Satz im Angebot",
+		"listingOtherShelfHere": "In „{category}“ haben wir für {vehicle} keinen Satz im Angebot",
+		"listingOtherShelfBody": "Die Sätze, die zu Ihrem Auto passen, finden Sie in „{family}“.",
+		"listingOtherShelfListed": "Unten sehen Sie die Sätze für Ihr Auto aus „{family}“.",
+		"listingOtherShelfAction": "Sätze in „{category}“ ansehen",
+		"listingOtherShelfAll": "Alle Sätze für Ihr Auto ({count})",
+		"listingVanShelfBody": "Für {vehicle} haben wir auch Sätze in „{category}“.",
+		"listingVanShelfAction": "Sätze ansehen ({count})"
 	},
 	"cart": {
 		"yourCart": "Ihr Warenkorb",
@@ -885,6 +890,7 @@
 		"sortByName": "Name",
 		"subcategories": "Unterkategorien",
 		"allInCategory": "Alle",
+		"subcategoryVehicleSets": "{count, plural, one {# Satz} other {# Sätze}} für Ihr Auto",
 		"accessoriesHeading": "Zubehör und Ersatzteile",
 		"priceUnder": "Bis {max}",
 		"priceBetween": "{min} – {max}",
@@ -1072,6 +1078,8 @@
 	"catalog": {
 		"makeIndexTitle": "Dachträger nach Fahrzeug auswählen",
 		"makeIndexIntro": "Zu jedem Fahrzeug finden Sie den Dachtyp, passende Sets und die Montageanleitung.",
+		"makeIndexShowAll": "Alle Automarken anzeigen ({count})",
+		"makeIndexShowLess": "Markenliste einklappen",
 		"offersLookupFailed": "Das Angebot konnte gerade nicht geladen werden. Bitte versuchen Sie es gleich noch einmal — das bedeutet nicht, dass auf Ihr Fahrzeug nichts passt.",
 		"noVerifiedSet": "Für dieses Fahrzeug haben wir noch kein geprüftes Set.",
 		"noVerifiedSetUnverified": "Es liegen uns zwar Einträge vor, sie sind aber noch nicht geprüft.",

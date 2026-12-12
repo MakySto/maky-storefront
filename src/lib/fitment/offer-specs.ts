@@ -55,6 +55,68 @@ const COLOUR_KEY: Record<string, string> = {
 /** How many rows a card gets. More turns a card into a datasheet; the product page has the rest. */
 export const MAX_SPEC_ROWS = 4;
 
+/**
+ * The comparable value of each fact a listing may filter a car's sets by, by the same rules `offerSpecs`
+ * prints them: a value with no word in the vocabulary, a length or load that is not a positive number, is
+ * absent. The values are the export's own tokens (`aluminium`, `aero`) and numbers as strings; the words a
+ * shopper reads come from `offerSpecs`, never from these.
+ */
+export function specFilterValues(
+	facets: Readonly<Record<string, string | number | boolean>> | null | undefined,
+): Partial<Record<SpecKey, string>> {
+	if (!facets) return {};
+	const values: Partial<Record<SpecKey, string>> = {};
+	if (typeof facets.barMaterial === "string" && MATERIAL_KEY[facets.barMaterial]) {
+		values.material = facets.barMaterial;
+	}
+	if (typeof facets.barShape === "string" && SHAPE_KEY[facets.barShape]) values.shape = facets.barShape;
+	if (typeof facets.barColour === "string" && COLOUR_KEY[facets.barColour]) values.colour = facets.barColour;
+	if (
+		typeof facets.barLengthCm === "number" &&
+		Number.isFinite(facets.barLengthCm) &&
+		facets.barLengthCm > 0
+	) {
+		values.length = String(facets.barLengthCm);
+	}
+	if (typeof facets.maxLoadKg === "number" && Number.isFinite(facets.maxLoadKg) && facets.maxLoadKg > 0) {
+		values.load = String(facets.maxLoadKg);
+	}
+	return values;
+}
+
+/** The `configurator` message that names each fact, as a card row and as a filter's heading. */
+const SPEC_TITLE_KEY: Record<SpecKey, string> = {
+	material: "propertyBarMaterial",
+	shape: "propertyBarShape",
+	length: "propertyBarLength",
+	load: "propertyBarLoad",
+	colour: "propertyColour",
+};
+
+/** What a filter over this fact is called: the card row's own label. */
+export function specTitle(key: SpecKey, t: SpecTranslator): string {
+	return t(SPEC_TITLE_KEY[key]);
+}
+
+/**
+ * A value from `specFilterValues`, in the words a card prints it in; `null` for a token this module has no word
+ * for (which `specFilterValues` never hands out).
+ */
+export function specValueLabel(key: SpecKey, value: string, t: SpecTranslator): string | null {
+	switch (key) {
+		case "material":
+			return MATERIAL_KEY[value] ? t(MATERIAL_KEY[value]!) : null;
+		case "shape":
+			return SHAPE_KEY[value] ? t(SHAPE_KEY[value]!) : null;
+		case "colour":
+			return COLOUR_KEY[value] ? t(COLOUR_KEY[value]!) : null;
+		case "length":
+			return `${value} cm`;
+		case "load":
+			return `${value} kg`;
+	}
+}
+
 export function offerSpecs(
 	facets: Readonly<Record<string, string | number | boolean>> | null | undefined,
 	t: SpecTranslator,

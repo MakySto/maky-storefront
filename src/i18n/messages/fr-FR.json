@@ -377,9 +377,14 @@
 		"listingDefaultNone": "Nous n'avons pas encore d'ensemble vérifié pour {vehicle} ; vous voyez donc l'offre pour tous les véhicules.",
 		"listingNotOnSaleTitle": "Il existe des ensembles compatibles avec {vehicle} qui ne sont pas en vente pour le moment",
 		"listingNotOnSaleBody": "Cela ne veut pas dire que rien ne convient. Nous ajoutons ces ensembles à l'offre ; en attendant, vous pouvez voir tous les véhicules ou nous écrire.",
-		"listingOtherShelfTitle": "Pour {vehicle}, aucun kit vérifié dans cette catégorie",
-		"listingOtherShelfBody": "Les kits vérifiés pour votre véhicule se trouvent dans une autre catégorie, pas dans celle-ci.",
-		"listingOtherShelfAction": "Voir les kits de la catégorie {category}"
+		"listingOtherShelfTitle": "Dans cette catégorie, nous n'avons aucun kit pour {vehicle}",
+		"listingOtherShelfHere": "Dans la catégorie {category}, nous n'avons aucun kit pour {vehicle}",
+		"listingOtherShelfBody": "Les kits adaptés à votre voiture se trouvent dans la catégorie {family}.",
+		"listingOtherShelfListed": "Voici les kits pour votre voiture de la catégorie {family}.",
+		"listingOtherShelfAction": "Voir les kits de la catégorie {category}",
+		"listingOtherShelfAll": "Tous les kits pour votre voiture ({count})",
+		"listingVanShelfBody": "Pour {vehicle}, nous avons aussi des kits dans la catégorie {category}.",
+		"listingVanShelfAction": "Voir les kits ({count})"
 	},
 	"cart": {
 		"yourCart": "Votre panier",
@@ -885,6 +890,7 @@
 		"sortByName": "Nom",
 		"subcategories": "Sous-catégories",
 		"allInCategory": "Tout",
+		"subcategoryVehicleSets": "{count, plural, one {# kit} other {# kits}} pour votre voiture",
 		"accessoriesHeading": "Accessoires et pièces détachées",
 		"priceUnder": "Jusqu'à {max}",
 		"priceBetween": "{min} – {max}",
@@ -1072,6 +1078,8 @@
 	"catalog": {
 		"makeIndexTitle": "Choisissez vos barres de toit selon votre véhicule",
 		"makeIndexIntro": "Pour chaque véhicule, vous trouverez le type de toit, les ensembles adaptés et la notice de montage.",
+		"makeIndexShowAll": "Afficher toutes les marques ({count})",
+		"makeIndexShowLess": "Réduire la liste des marques",
 		"offersLookupFailed": "L'offre n'a pas pu être chargée pour le moment. Veuillez réessayer dans un instant — cela ne veut pas dire que rien ne convient à votre véhicule.",
 		"noVerifiedSet": "Nous n'avons pas encore d'ensemble vérifié pour ce véhicule.",
 		"noVerifiedSetUnverified": "Des enregistrements existent, mais ils ne sont pas encore vérifiés.",

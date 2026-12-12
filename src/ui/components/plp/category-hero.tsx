@@ -14,6 +14,11 @@ interface CategoryHeroProps {
 	breadcrumbs: BreadcrumbItem[];
 	/** The shop's promises along the banner's foot, on a desktop (`HeroBenefits variant="banner"`). */
 	benefits?: ReactNode;
+	/**
+	 * A lower banner with a smaller title, for a category listing: the shopper came for the products, and the shop's
+	 * promises close the page in their band instead (owner, 2026-12-12). The other listings keep the full banner.
+	 */
+	compact?: boolean;
 }
 
 /**
@@ -36,6 +41,7 @@ export function CategoryHero({
 	photo,
 	breadcrumbs,
 	benefits,
+	compact = false,
 }: CategoryHeroProps) {
 	return (
 		<section className="bg-scrim text-text-inverse relative isolate overflow-hidden">
@@ -80,10 +86,15 @@ export function CategoryHero({
 			)}
 			<div
 				className={cn(
-					"max-w-page mx-auto flex flex-col justify-end px-4 pt-14 pb-7 sm:px-6 sm:pb-9 lg:px-8",
-					photo
-						? "min-h-[16rem] sm:min-h-[19rem] lg:min-h-[25rem] lg:pt-12 lg:pb-8"
-						: "min-h-[13rem] lg:min-h-[19rem] lg:pb-8",
+					"max-w-page mx-auto flex flex-col justify-end px-4 sm:px-6 lg:px-8",
+					compact ? "pt-10 pb-6 sm:pb-7" : "pt-14 pb-7 sm:pb-9",
+					compact
+						? photo
+							? "min-h-[12rem] sm:min-h-[14rem] lg:min-h-[17rem] lg:pt-10 lg:pb-7"
+							: "min-h-[10rem] lg:min-h-[14rem] lg:pb-7"
+						: photo
+							? "min-h-[16rem] sm:min-h-[19rem] lg:min-h-[25rem] lg:pt-12 lg:pb-8"
+							: "min-h-[13rem] lg:min-h-[19rem] lg:pb-8",
 				)}
 			>
 				<Breadcrumbs items={breadcrumbs} tone="onImage" className="mb-4" />
@@ -92,11 +103,23 @@ export function CategoryHero({
 						{eyebrow}
 					</p>
 				)}
-				<h1 className="max-w-3xl text-[2.25rem] leading-[1.02] font-extrabold tracking-[-0.03em] text-balance break-words sm:text-5xl lg:text-[4.25rem]">
+				<h1
+					className={cn(
+						"max-w-3xl leading-[1.02] font-extrabold tracking-[-0.03em] text-balance break-words",
+						compact
+							? "text-[2rem] sm:text-[2.5rem] lg:text-[3.25rem]"
+							: "text-[2.25rem] sm:text-5xl lg:text-[4.25rem]",
+					)}
+				>
 					{title}
 				</h1>
 				{description && (
-					<p className="text-text-inverse/90 mt-4 line-clamp-3 max-w-xl text-sm leading-relaxed sm:text-base lg:text-lg">
+					<p
+						className={cn(
+							"text-text-inverse/90 line-clamp-3 max-w-xl text-sm leading-relaxed sm:text-base",
+							compact ? "mt-3" : "mt-4 lg:text-lg",
+						)}
+					>
 						{description}
 					</p>
 				)}

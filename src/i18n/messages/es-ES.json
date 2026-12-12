@@ -377,9 +377,14 @@
 		"listingDefaultNone": "Todavía no tenemos un conjunto verificado para {vehicle}, por eso ve la oferta para todos los vehículos.",
 		"listingNotOnSaleTitle": "Hay conjuntos compatibles con {vehicle} que ahora mismo no están a la venta",
 		"listingNotOnSaleBody": "Eso no significa que nada encaje. Estamos incorporando estos conjuntos a la oferta; mientras tanto puede ver todos los vehículos o escribirnos.",
-		"listingOtherShelfTitle": "Para {vehicle} no hay kits verificados en esta categoría",
-		"listingOtherShelfBody": "Los kits verificados para tu vehículo están en otra categoría, no en esta.",
-		"listingOtherShelfAction": "Ver los kits de la categoría {category}"
+		"listingOtherShelfTitle": "En esta categoría no tenemos ningún kit para {vehicle}",
+		"listingOtherShelfHere": "En {category} no tenemos ningún kit para {vehicle}",
+		"listingOtherShelfBody": "Los kits que encajan en tu coche están en la categoría {family}.",
+		"listingOtherShelfListed": "Abajo tienes los kits para tu coche de la categoría {family}.",
+		"listingOtherShelfAction": "Ver los kits de la categoría {category}",
+		"listingOtherShelfAll": "Todos los kits para tu coche ({count})",
+		"listingVanShelfBody": "Para {vehicle} también tenemos kits en la categoría {category}.",
+		"listingVanShelfAction": "Ver los kits ({count})"
 	},
 	"cart": {
 		"yourCart": "Tu carrito",
@@ -885,6 +890,7 @@
 		"sortByName": "Nombre",
 		"subcategories": "Subcategorías",
 		"allInCategory": "Todo",
+		"subcategoryVehicleSets": "{count, plural, one {# kit} other {# kits}} para tu coche",
 		"accessoriesHeading": "Accesorios y recambios",
 		"priceUnder": "Hasta {max}",
 		"priceBetween": "{min} – {max}",
@@ -1072,6 +1078,8 @@
 	"catalog": {
 		"makeIndexTitle": "Elija las barras de techo según su vehículo",
 		"makeIndexIntro": "Para cada vehículo encontrará el tipo de techo, los conjuntos adecuados y las instrucciones de montaje.",
+		"makeIndexShowAll": "Ver todas las marcas de coche ({count})",
+		"makeIndexShowLess": "Contraer la lista de marcas",
 		"offersLookupFailed": "Ahora no se ha podido cargar la oferta. Inténtelo de nuevo dentro de un momento; esto no significa que no haya nada que encaje en su vehículo.",
 		"noVerifiedSet": "Todavía no tenemos ningún conjunto verificado para este vehículo.",
 		"noVerifiedSetUnverified": "Existen algunos registros, pero todavía no están verificados.",

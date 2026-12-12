@@ -377,9 +377,14 @@
 		"listingDefaultNone": "Pentru {vehicle} nu avem încă un set verificat, de aceea vedeți oferta pentru toate vehiculele.",
 		"listingNotOnSaleTitle": "Pentru {vehicle} există seturi compatibile care momentan nu sunt la vânzare",
 		"listingNotOnSaleBody": "Asta nu înseamnă că nimic nu se potrivește. Adăugăm aceste seturi în ofertă — între timp puteți vedea toate vehiculele sau ne puteți scrie.",
-		"listingOtherShelfTitle": "Pentru {vehicle} nu avem seturi verificate în această categorie",
-		"listingOtherShelfBody": "Seturile verificate pentru vehiculul dvs. sunt într-o altă categorie, nu în aceasta.",
-		"listingOtherShelfAction": "Vezi seturile din categoria {category}"
+		"listingOtherShelfTitle": "În această categorie nu avem niciun set pentru {vehicle}",
+		"listingOtherShelfHere": "În categoria {category} nu avem niciun set pentru {vehicle}",
+		"listingOtherShelfBody": "Seturile potrivite pentru mașina dvs. sunt în categoria {family}.",
+		"listingOtherShelfListed": "Mai jos găsiți seturile pentru mașina dvs. din categoria {family}.",
+		"listingOtherShelfAction": "Vezi seturile din categoria {category}",
+		"listingOtherShelfAll": "Toate seturile pentru mașina dvs. ({count})",
+		"listingVanShelfBody": "Pentru {vehicle} avem și seturi în categoria {category}.",
+		"listingVanShelfAction": "Vezi seturile ({count})"
 	},
 	"cart": {
 		"yourCart": "Coșul dvs.",
@@ -885,6 +890,7 @@
 		"sortByName": "Nume",
 		"subcategories": "Subcategorii",
 		"allInCategory": "Toate",
+		"subcategoryVehicleSets": "{count, plural, one {# set} few {# seturi} other {# de seturi}} pentru mașina dvs.",
 		"accessoriesHeading": "Accesorii și piese de schimb",
 		"priceUnder": "Până la {max}",
 		"priceBetween": "{min} – {max}",
@@ -1072,6 +1078,8 @@
 	"catalog": {
 		"makeIndexTitle": "Alegeți barele de acoperiș după vehicul",
 		"makeIndexIntro": "Pentru fiecare vehicul găsiți tipul de acoperiș, seturile potrivite și instrucțiunile de montaj.",
+		"makeIndexShowAll": "Arată toate mărcile auto ({count})",
+		"makeIndexShowLess": "Restrânge lista de mărci",
 		"offersLookupFailed": "Oferta nu a putut fi încărcată acum. Încercați din nou peste puțin timp — asta nu înseamnă că nu se potrivește nimic pe vehiculul dumneavoastră.",
 		"noVerifiedSet": "Pentru acest vehicul nu avem încă un set verificat.",
 		"noVerifiedSetUnverified": "Există unele înregistrări, dar deocamdată nu sunt verificate.",

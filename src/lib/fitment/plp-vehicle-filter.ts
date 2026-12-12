@@ -50,6 +50,7 @@ import { CONFIGURATOR_PRODUCT_KIND, type FitmentDataset, type FitmentVerdict } f
 import { loadFitmentDataset } from "./provider";
 import { resolveVehicleOutcome } from "./resolve";
 import { isDemoDataset } from "./offers";
+import { SPEC_FILTER_PARAMS } from "./vehicle-spec-filters";
 import { categoryFitmentKind } from "@/config/categories";
 import { vehicleShortLabel } from "../garage/label";
 import { readGarage } from "../garage/state";
@@ -150,6 +151,14 @@ export type VehicleListingFilter =
 			vehicleLabel: string | null;
 			isDemo: boolean;
 			family: { name: string; path: string };
+			/** This shelf's name, for the sentence that says it holds none of the car's sets. */
+			here?: string;
+			/**
+			 * How many of the car's sets the page shows under the notice, read from the family's shelf, and how many
+			 * the family holds in all. Absent or 0: none could be shown, and the notice is the panel with the way there.
+			 */
+			listed?: number;
+			total?: number;
 	  }
 	/** Requested and answered. `productIds` is non-empty by construction. */
 	| {
@@ -308,7 +317,15 @@ export function vehicleFilterIds(filter: VehicleListingFilter): string[] | undef
 }
 
 /** Params that narrow a listing besides the vehicle — any of them can empty it on its own. */
-const OTHER_NARROWING_PARAMS = ["price", "brand", "volume", "colors", "sizes"] as const;
+const OTHER_NARROWING_PARAMS = [
+	"price",
+	"brand",
+	"volume",
+	"colors",
+	"sizes",
+	// The parameter filters over the car's own sets (`vehicle-spec-filters.ts`).
+	...SPEC_FILTER_PARAMS,
+] as const;
 
 /**
  * The filter the page shows, once it knows how many products the listing returned.

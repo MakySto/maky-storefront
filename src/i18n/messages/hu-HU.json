@@ -377,9 +377,14 @@
 		"listingDefaultNone": "A(z) {vehicle} járműhöz még nincs ellenőrzött készletünk, ezért a kínálatot minden járműre látja.",
 		"listingNotOnSaleTitle": "A(z) {vehicle} járműhöz vannak kompatibilis készletek, amelyek jelenleg nincsenek forgalomban",
 		"listingNotOnSaleBody": "Ez nem jelenti azt, hogy semmi sem illik. A készleteket most vesszük fel a kínálatba – addig megnézheti az összes járművet, vagy írhat nekünk.",
-		"listingOtherShelfTitle": "{vehicle} járműhöz ebben a kategóriában nincs ellenőrzött szett",
-		"listingOtherShelfBody": "Az Ön járművéhez ellenőrzött szettek egy másik kategóriában vannak, nem ebben.",
-		"listingOtherShelfAction": "Szettek megtekintése: {category}"
+		"listingOtherShelfTitle": "Ebben a kategóriában nincs szettünk a következőhöz: {vehicle}",
+		"listingOtherShelfHere": "{category} kategóriában nincs szettünk a következőhöz: {vehicle}",
+		"listingOtherShelfBody": "Az Ön autójához illő szetteket itt találja: {family}.",
+		"listingOtherShelfListed": "Lent az Ön autójához való szettek láthatók, innen: {family}.",
+		"listingOtherShelfAction": "Szettek megtekintése: {category}",
+		"listingOtherShelfAll": "Az összes szett az Ön autójához ({count})",
+		"listingVanShelfBody": "{vehicle} járműhöz szettjeink vannak itt is: {category}.",
+		"listingVanShelfAction": "Szettek megtekintése ({count})"
 	},
 	"cart": {
 		"yourCart": "Az Ön kosara",
@@ -885,6 +890,7 @@
 		"sortByName": "Név",
 		"subcategories": "Alkategóriák",
 		"allInCategory": "Összes",
+		"subcategoryVehicleSets": "{count} szett az Ön autójához",
 		"accessoriesHeading": "Tartozékok és pótalkatrészek",
 		"priceUnder": "Legfeljebb {max}",
 		"priceBetween": "{min} – {max}",
@@ -1072,6 +1078,8 @@
 	"catalog": {
 		"makeIndexTitle": "Válasszon tetőcsomagtartót jármű szerint",
 		"makeIndexIntro": "Minden járműnél megtalálja a tető típusát, a megfelelő szetteket és a szerelési útmutatót.",
+		"makeIndexShowAll": "Az összes autómárka ({count})",
+		"makeIndexShowLess": "Márkalista összecsukása",
 		"offersLookupFailed": "A kínálatot most nem sikerült betölteni. Kérjük, próbálja újra egy kis idő múlva — ez nem azt jelenti, hogy semmi nem illik az Ön járművére.",
 		"noVerifiedSet": "Ehhez a járműhöz egyelőre nincs ellenőrzött szettünk.",
 		"noVerifiedSetUnverified": "Vannak adataink, de egyelőre nincsenek ellenőrizve.",

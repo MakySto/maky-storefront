@@ -37,8 +37,9 @@ import {
 	priceRangeOptions,
 	transformToProductCard,
 	type PriceFilter,
-	type SubcategoryChip,
+	type ProductCardData,
 } from "@/ui/components/plp";
+import type { SpecFilterGroup } from "@/ui/components/plp/listing-filter-panel";
 import { getSceneryOrNone } from "@/lib/homepage/scenery";
 import { marketHref, REVERSE_MAP } from "@/lib/channel-map";
 import { buildCanonicalUrl, counterpartAlternates } from "@/lib/seo/hreflang";
@@ -46,11 +47,26 @@ import { forwardPageCursor, listingCanonical } from "@/lib/seo/listing-canonical
 import { marketOpenGraph, truncateText } from "@/lib/seo/metadata";
 import { buildSortVariables, buildFilterVariables } from "@/ui/components/plp/filter-utils";
 import {
+	NO_PRODUCTS_SENTINEL_ID,
 	resolveVehicleListingFilter,
 	settleVehicleFilter,
 	vehicleFilterIds,
 	vehicleFilterRequestOf,
+	type VehicleListingFilter as VehicleFilterState,
 } from "@/lib/fitment/plp-vehicle-filter";
+import {
+	getVehicleSetShelves,
+	setsPerShelf,
+	type VehicleSetShelves,
+} from "@/lib/fitment/vehicle-set-shelves";
+import { vehicleSpecFilters } from "@/lib/fitment/vehicle-spec-filters";
+import { specTitle, specValueLabel } from "@/lib/fitment/offer-specs";
+import { productSetFacts } from "@/lib/fitment/set-facts";
+import { loadFitmentDataset } from "@/lib/fitment/provider";
+import { isDatasetStale } from "@/lib/fitment/resolve";
+import { KARGO_CATEGORY_ID } from "@/config/kargo-slugs";
+import type { CategoryChip } from "@/lib/listing/category-navigation";
+import { VanShelfHint, VehicleShelfElsewhere } from "@/ui/components/fitment/vehicle-shelf-elsewhere";
 import { catalogLanguageForChannel } from "@/lib/catalog-content/language";
 import { VehicleListingFilter } from "@/ui/components/fitment/vehicle-listing-filter";
 import { TyreListingFilter } from "@/ui/components/fitment/tyre-listing-filter";
@@ -388,7 +404,7 @@ async function CategoryContent({
 				description={plainDescription}
 				// A main category's own line from the homepage tile; a sub-category, its family's name.
 				eyebrow={navigation?.parent ? navigation.parent.name : tagline ? tHome(tagline) : null}
-				benefits={<HeroBenefits channel={params.channel} variant="banner" />}
+				compact
 				photo={
 					scenery?.banners[baseSlug] ??
 					(navigation?.parent ? scenery?.banners[navigation.parent.baseSlug] : undefined) ??
@@ -398,7 +414,26 @@ async function CategoryContent({
 			/>
 			{navigation?.chips && (
 				<div className="max-w-page mx-auto w-full px-4 pt-5 sm:px-6 sm:pt-6 lg:px-8">
-					<SubcategoryNav label={t("subcategories")} allLabel={t("allInCategory")} chips={navigation.chips} />
+					{/* The row first as it always was; the car's counts arrive in it when the car is known. Its own
+					    boundary, so the row never waits for the car's sets to be counted. */}
+					<Suspense
+						fallback={
+							<SubcategoryNav
+								label={t("subcategories")}
+								allLabel={t("allInCategory")}
+								chips={navigation.chips}
+							/>
+						}
+					>
+						<VehicleSubcategoryNav
+							chips={navigation.chips}
+							label={t("subcategories")}
+							allLabel={t("allInCategory")}
+							channel={params.channel}
+							baseSlug={baseSlug}
+							searchParams={searchParams}
+						/>
+					</Suspense>
 				</div>
 			)}
 			<Suspense fallback={<ProductsGridSkeleton />}>
@@ -408,7 +443,9 @@ async function CategoryContent({
 					// What the category lookup above already counted: the side reads of a shelf this big skip the
 					// hundred-product page they would otherwise read only to find that out.
 					large={(category.products?.totalCount ?? 0) > READ_ALL_LIMIT}
-					categoryLinks={navigation?.chips ?? null}
+					categoryId={category.id}
+					// The family's own listing holds every sub-shelf's sets; a sub-shelf only its own.
+					familyRoot={Boolean(navigation?.chips?.some((chip) => chip.current && chip.label === null))}
 					// A sub-shelf (Nordrive, Kargo, Thule …) that holds none of the car's sets points to its family's
 					// page, which is where the sets are, instead of saying they are not on sale.
 					familyShelf={
@@ -419,9 +456,15 @@ async function CategoryContent({
 										params.channel,
 										baseSlugForCategoryId(navigation.parent.id) ?? navigation.parent.baseSlug,
 									),
+									saleorSlug: saleorSlugFor(
+										baseSlugForCategoryId(navigation.parent.id) ?? navigation.parent.baseSlug,
+									),
+									baseSlug: baseSlugForCategoryId(navigation.parent.id) ?? navigation.parent.baseSlug,
 								}
 							: null
 					}
+					// The van shelf's chip, for the line that points a van there; not on the van shelf itself.
+					vanShelf={navigation?.chips?.find((chip) => chip.id === KARGO_CATEGORY_ID && !chip.current) ?? null}
 				/>
 			</Suspense>
 			{/* The snow-chain shelf's way to its pages by tyre size and by rim. Its own boundary: it asks what the
@@ -480,6 +523,123 @@ async function CategorySwitchTargets({
 	);
 }
 
+/**
+ * The row of sub-categories, with how many of the shopper's car's sets each shelf holds while the listing is narrowed
+ * to the car: "Všetko 16 · Nordrive 12 · Menabo 4 · Thule 0". A shelf the programme does not cover (accessories,
+ * spare parts) gets no number, and without a car, or when the sets cannot be counted, the row is the plain one.
+ */
+async function VehicleSubcategoryNav({
+	chips,
+	label,
+	allLabel,
+	channel,
+	baseSlug,
+	searchParams: searchParamsPromise,
+}: {
+	chips: readonly CategoryChip[];
+	label: string;
+	allLabel: string;
+	channel: string;
+	baseSlug: string;
+	searchParams: PageProps["searchParams"];
+}) {
+	const plain = <SubcategoryNav label={label} allLabel={allLabel} chips={chips} />;
+	const searchParams = await searchParamsPromise;
+	const filter = await resolveVehicleListingFilter(vehicleFilterRequestOf(searchParams.vehicle), {
+		categorySlug: baseSlug,
+		language: catalogLanguageForChannel(channel),
+	});
+	if (filter.state !== "active") return plain;
+	const shelves = await getVehicleSetShelves(channel, filter.productIds);
+	if (!shelves) return plain;
+	const perShelf = setsPerShelf(shelves);
+	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "plp" });
+	const counted = chips.map((chip) => {
+		const count =
+			chip.label === null
+				? shelves.categoryOf.size
+				: categoryFitmentKind(chip.baseSlug) !== null
+					? perShelf.get(chip.id) ?? 0
+					: null;
+		return count === null
+			? chip
+			: { ...chip, vehicleCount: count, vehicleCountLabel: t("subcategoryVehicleSets", { count }) };
+	});
+	return <SubcategoryNav label={label} allLabel={allLabel} chips={counted} />;
+}
+
+/**
+ * The parameter filters over the car's sets this listing can show: all the car's sets the channel sells on a family's
+ * own listing, the ones on this shelf on a sub-shelf. None where a van's set is among them: the van shelf's cards take
+ * their facts from Saleor's attributes, and its export load is the fitting kit's rating, never the basket's.
+ */
+async function vehicleSpecFiltersFor(
+	shelves: VehicleSetShelves,
+	shelf: { categoryId: string; familyRoot: boolean },
+	searchParams: Record<string, string | string[] | undefined>,
+) {
+	if (shelf.categoryId === KARGO_CATEGORY_ID) return null;
+	const inShelf = [...shelves.categoryOf].filter(
+		([, category]) => shelf.familyRoot || category === shelf.categoryId,
+	);
+	if (inShelf.some(([, category]) => category === KARGO_CATEGORY_ID)) return null;
+	const { dataset } = await loadFitmentDataset();
+	// The cards print these facts only from a dataset within its date (`attachSetFacts`); the filters follow them.
+	if (!dataset || isDatasetStale(dataset, Math.round(performance.timeOrigin + performance.now())))
+		return null;
+	const facts = productSetFacts(dataset);
+	return vehicleSpecFilters(
+		inShelf.map(([id]) => id),
+		(id) => facts.get(id)?.facets,
+		searchParams,
+	);
+}
+
+/**
+ * One page of the car's sets on the family's shelf, as cards, and how many it holds: what a sub-shelf with none of
+ * them shows instead of an empty grid. `null` when the read failed (the notice then keeps its way to the family).
+ */
+async function readVehicleSetsElsewhere(
+	familySaleorSlug: string,
+	productIds: readonly string[],
+	channel: string,
+	locale: string,
+): Promise<{ cards: ProductCardData[]; total: number } | null> {
+	const lang = getLocaleConfigByLocale(locale).graphqlLanguageCode;
+	const result = await lookupBySlug(
+		locale,
+		(data: ProductListByCategoryQuery) => data.category,
+		(slugLang) =>
+			executePublicGraphQL(ProductListByCategoryDocument, {
+				variables: {
+					slug: familySaleorSlug,
+					channel,
+					lang,
+					slugLang,
+					first: ProductsPerPage,
+					filter: buildFilterVariables({ vehicleProductIds: [...productIds] }),
+				},
+				revalidate: 300,
+			}),
+	);
+	if (!result.ok) {
+		console.warn(`[Listing] the car's sets on ${familySaleorSlug} were not read:`, result.error.message);
+		return null;
+	}
+	const category = result.data.category;
+	if (!category?.products || !resolveExactLocaleCategory(category, locale)) return null;
+	const products = category.products.edges.map((edge) => edge.node);
+	const localized = resolveExactLocaleProducts(products, locale);
+	const baseNames = baseNamesById(products);
+	const cards = await attachSetFacts(
+		localized.products.map((product) =>
+			transformToProductCard(product, channel, locale, baseNames.get(product.id)),
+		),
+		locale,
+	);
+	return { cards, total: category.products.totalCount ?? 0 };
+}
+
 type ListingProduct = NonNullable<
 	NonNullable<ProductListByCategoryQuery["category"]>["products"]
 >["edges"][number]["node"];
@@ -508,17 +668,26 @@ async function CategoryProducts({
 	params: paramsPromise,
 	searchParams: searchParamsPromise,
 	large,
-	categoryLinks,
+	categoryId,
+	familyRoot,
 	familyShelf,
+	vanShelf,
 }: {
 	params: PageProps["params"];
 	searchParams: PageProps["searchParams"];
 	/** The category holds more products in this channel than the price bands and the facets read whole. */
 	large: boolean;
-	/** The category family for the side panel, when the page has a row of sub-categories. */
-	categoryLinks: readonly SubcategoryChip[] | null;
-	/** The family this shelf is a sub-shelf of, when the programme covers that family. */
-	familyShelf: { name: string; path: string } | null;
+	/** Saleor's id of this category. */
+	categoryId: string;
+	/** This is a family's own listing ("Všetko" in the row), which holds every sub-shelf's products. */
+	familyRoot: boolean;
+	/**
+	 * The family this shelf is a sub-shelf of, when the programme covers that family: its name, its channel-relative
+	 * path, and the slugs Saleor and the cache know it by.
+	 */
+	familyShelf: { name: string; path: string; saleorSlug: string; baseSlug: string } | null;
+	/** The van shelf's chip in this family's row, when this page is another shelf of the family. */
+	vanShelf: CategoryChip | null;
 }) {
 	const [params, searchParams] = await Promise.all([paramsPromise, searchParamsPromise]);
 	const baseSlug = baseSlugOf(params);
@@ -538,10 +707,25 @@ async function CategoryProducts({
 			tyreSizeParamOf(searchParams.tyreSize),
 		),
 	]);
+	// Which of the car's sets this channel sells, and on which shelf: the parameter filters speak only for those
+	// on this shelf, and a van's sets on the van shelf get a line of their own.
+	const carSets =
+		vehicleFilter.state === "active"
+			? await getVehicleSetShelves(params.channel, vehicleFilter.productIds)
+			: null;
+	const specs =
+		vehicleFilter.state === "active" && carSets
+			? await vehicleSpecFiltersFor(carSets, { categoryId, familyRoot }, searchParams)
+			: null;
 	const volume = volumeBand(searchParams.volume);
 	const filter = buildFilterVariables({
 		priceRange: searchParams.price,
-		vehicleProductIds: vehicleFilterIds(vehicleFilter) ?? tyreFilterIds(tyreFilter),
+		vehicleProductIds:
+			specs?.active === true
+				? specs.matching.length > 0
+					? [...specs.matching]
+					: [NO_PRODUCTS_SENTINEL_ID]
+				: vehicleFilterIds(vehicleFilter) ?? tyreFilterIds(tyreFilter),
 		brandSlugs: parseBrandParam(searchParams.brand),
 		volumeRange: volume ? volumeRange(volume) : null,
 	});
@@ -701,7 +885,53 @@ async function CategoryProducts({
 
 	// Only the catalogue knows whether a verified set is on sale. When the car's whole list is
 	// hidden or withdrawn, say that, instead of an empty grid under "overené pre …".
-	const shownFilter = settleVehicleFilter(vehicleFilter, listing, searchParams, familyShelf);
+	const settled = settleVehicleFilter(vehicleFilter, listing, searchParams, familyShelf);
+
+	// A sub-shelf with none of the car's sets is not a dead end: the car's sets on the family's shelf are listed
+	// here, one page of them, under a line that says where they come from. When the family's shelf sells none of
+	// them either, the truth is "not on sale", and that is what the page says.
+	let elsewhere: { cards: ProductCardData[]; total: number } | null = null;
+	let shownFilter: VehicleFilterState = settled;
+	if (settled.state === "other-shelf" && vehicleFilter.state === "active" && familyShelf) {
+		elsewhere = await readVehicleSetsElsewhere(
+			familyShelf.saleorSlug,
+			vehicleFilter.productIds,
+			params.channel,
+			locale,
+		);
+		shownFilter =
+			elsewhere && elsewhere.total === 0
+				? { state: "not-on-sale", vehicleLabel: settled.vehicleLabel, isDemo: settled.isDemo }
+				: {
+						...settled,
+						here: listing.category.name,
+						listed: elsewhere?.cards.length ?? 0,
+						total: elsewhere?.total ?? 0,
+					};
+	}
+
+	// A van's sets on the van shelf, said on the family's other shelves while the list is the car's.
+	const vanSets =
+		vanShelf && carSets && vehicleFilter.state === "active"
+			? setsPerShelf(carSets).get(KARGO_CATEGORY_ID) ?? 0
+			: 0;
+
+	// The parameter filters for the panel, worded as the cards word the same facts.
+	const tSpecs =
+		specs && specs.filters.length > 0 ? await getTranslations({ locale, namespace: "configurator" }) : null;
+	const specPanel: SpecFilterGroup[] =
+		specs && tSpecs
+			? specs.filters.map((group) => ({
+					param: group.key,
+					title: specTitle(group.key, tSpecs),
+					options: group.options.flatMap((option) => {
+						const label = specValueLabel(group.key, option.value, tSpecs);
+						return label
+							? [{ value: option.value, label, count: option.count, selected: option.selected }]
+							: [];
+					}),
+				}))
+			: [];
 
 	const priceFilter: PriceFilter | null =
 		priceBands && priceBands.boundaries.length > 0
@@ -729,6 +959,15 @@ async function CategoryProducts({
 					basePath={categoryUrlFor(params.channel, baseSlug)}
 					searchParams={searchParams}
 				/>
+				{vanShelf && vanSets > 0 && shownFilter.state === "active" ? (
+					<VanShelfHint
+						channel={params.channel}
+						vehicleLabel={shownFilter.vehicleLabel}
+						category={vanShelf.name}
+						count={vanSets}
+						href={vanShelf.href}
+					/>
+				) : null}
 				<TyreListingFilter
 					channel={params.channel}
 					filter={tyreFilter}
@@ -742,6 +981,16 @@ async function CategoryProducts({
 				<Suspense fallback={null}>
 					<TyreFamilyDirectory channel={params.channel} />
 				</Suspense>
+			) : null}
+			{elsewhere && familyShelf && shownFilter.state === "other-shelf" ? (
+				<VehicleShelfElsewhere
+					channel={params.channel}
+					products={elsewhere.cards}
+					total={elsewhere.total}
+					familyName={familyShelf.name}
+					familyPath={familyShelf.path}
+					itemList={{ id: `category:${familyShelf.baseSlug}`, name: familyShelf.name }}
+				/>
 			) : null}
 			<CategoryPageClient
 				products={productCards}
@@ -759,14 +1008,10 @@ async function CategoryProducts({
 					shownFilter.state === "other-shelf" ||
 					tyreFilter.state === "empty"
 				}
-				// The family's counts describe the WHOLE shelf (9 167 sets) and the list beside them is one
-				// car's (8). Two totals on one screen is a defect, so a narrowed list drops the numbers and
-				// keeps the links.
-				categoryLinks={
-					shownFilter.state === "active" || tyreFilter.state === "active"
-						? categoryLinks?.map((link) => ({ ...link, count: undefined })) ?? null
-						: categoryLinks
-				}
+				// The family's shelves are the row of chips over the listing, which counts the car's sets when the list
+				// is the car's; the panel no longer repeats them.
+				categoryLinks={null}
+				specFilters={specPanel}
 				// The makers and volumes are counted over the whole shelf. A list narrowed to the products that fit a
 				// size is a handful of them, and a count that describes the shelf beside a list that is not would be two
 				// totals on one screen: the narrowed list has no maker filter, "all chains" has it.
