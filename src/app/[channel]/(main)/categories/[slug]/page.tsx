@@ -43,7 +43,12 @@ import type { SpecFilterGroup } from "@/ui/components/plp/listing-filter-panel";
 import { getSceneryOrNone } from "@/lib/homepage/scenery";
 import { marketHref, REVERSE_MAP } from "@/lib/channel-map";
 import { buildCanonicalUrl, counterpartAlternates } from "@/lib/seo/hreflang";
-import { forwardPageCursor, listingCanonical } from "@/lib/seo/listing-canonical";
+import {
+	BACKWARD_PAGE_ROBOTS,
+	forwardPageCursor,
+	isBackwardPage,
+	listingCanonical,
+} from "@/lib/seo/listing-canonical";
 import { marketOpenGraph, truncateText } from "@/lib/seo/metadata";
 import { buildSortVariables, buildFilterVariables } from "@/ui/components/plp/filter-utils";
 import {
@@ -278,6 +283,9 @@ export const generateMetadata = async (props: PageProps): Promise<Metadata> => {
 	// A later page of the listing is its own canonical; a narrowed or re-ordered list still points at
 	// the category (`listingCanonical`, the one place that decides it).
 	const searchParams = await props.searchParams;
+	// A page reached by "previous" shows what a "next" page already shows: out of the index, links followed,
+	// no canonical (it is not a copy of the first page) and no counterparts.
+	if (isBackwardPage(searchParams)) return { title, description, robots: BACKWARD_PAGE_ROBOTS };
 	// The chain shelf narrowed by a tyre size is a copy of that size's page, not of the shelf.
 	const sizePagePath = await tyreListingCanonicalPath(params.channel, baseSlugOf(params), searchParams);
 	const sizePage = sizePagePath

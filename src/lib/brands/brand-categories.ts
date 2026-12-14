@@ -1,7 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 
 import { getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
-import { BrandCategoriesDocument, type BrandCategoriesQuery } from "@/gql/graphql";
+import { BrandCategoriesDocument, type BrandCategoriesQuery, TypedDocumentString } from "@/gql/graphql";
+import { categoryRootServes, categoryUrlFor } from "@/config/category-routes";
 import { createKeptRead } from "@/lib/cache/kept-read";
 import { settle, type CachedRead } from "@/lib/cache-fault";
 import { executePublicGraphQL } from "@/lib/graphql";
@@ -22,6 +23,90 @@ export interface BrandCategory {
 	/** In the market's language when Saleor holds a translation, else the base name. */
 	readonly name: string;
 	readonly productCount: number;
+	/**
+	 * The maker's own category under this one (`BRAND_SHELVES`), set only when it holds every product of the
+	 * maker that this category counts, so that a link to it loses nothing. Its base slug.
+	 */
+	readonly shelf?: string;
+}
+
+/**
+ * The makers that have a category of their own under a top-level one: `thule-stresne-nosice` is the Thule
+ * child of `stresne-nosice`. The brand page used to send every category chip through the filter
+ * (`/stresne-nosice?brand=thule`), a selection whose canonical is the bare category (`listingCanonical`), so
+ * the maker's roof racks had no address a crawler would keep (audit of 2026-12-13, M-29). Where the maker's
+ * category exists and holds all of it, the chip goes there.
+ */
+export const BRAND_SHELVES: Readonly<Record<string, { readonly parent: string; readonly shelf: string }>> = {
+	thule: { parent: "stresne-nosice", shelf: "thule-stresne-nosice" },
+	nordrive: { parent: "stresne-nosice", shelf: "nordrive-stresne-nosice" },
+	menabo: { parent: "stresne-nosice", shelf: "menabo-stresne-nosice" },
+	"green-valley": { parent: "stresne-nosice", shelf: "green-valley-stresne-nosice" },
+};
+
+type ShelfNode = {
+	slug: string;
+	name: string;
+	translation: { name: string } | null;
+	products: { totalCount: number | null } | null;
+};
+
+/** One maker's products in one category, with its name in the market's language. Built here: one small read. */
+const shelfDocument = (slug: string) =>
+	new TypedDocumentString<
+		{ category: ShelfNode | null },
+		{ channel: string; lang: string; brand: string[] }
+	>(`query BrandShelf($channel: String!, $lang: LanguageCodeEnum!, $brand: [String!]!) {
+	category(slug: "${slug}") {
+		slug
+		name
+		translation(languageCode: $lang) { name }
+		products(channel: $channel, first: 1, filter: { attributes: [{ slug: "manufacturer", values: $brand }] }) { totalCount }
+	}
+}`);
+
+/**
+ * The category chips with `shelf` set where the maker's own category holds all of what the chip counts and has
+ * a name in the market's language. Never throws: a shelf that cannot be read leaves the chip on the filter.
+ */
+async function withShelf(
+	categories: BrandCategory[],
+	channel: string,
+	brandSlug: string,
+	locale: string,
+	signal: AbortSignal,
+): Promise<BrandCategory[]> {
+	const own = BRAND_SHELVES[brandSlug];
+	const parent = own && categories.find((category) => category.slug === own.parent);
+	if (!own || !parent) return categories;
+	try {
+		const result = await executePublicGraphQL(shelfDocument(own.shelf), {
+			variables: {
+				channel,
+				lang: getLocaleConfigByLocale(locale).graphqlLanguageCode,
+				brand: [brandSlug],
+			},
+			revalidate: 0,
+			retry: false,
+			signal,
+		});
+		const node = result.ok ? result.data.category : null;
+		if (!node || resolveExactLocaleCategorySummary(node, locale) === null) return categories;
+		if ((node.products?.totalCount ?? 0) !== parent.productCount) return categories;
+		return categories.map((category) => (category === parent ? { ...category, shelf: own.shelf } : category));
+	} catch {
+		return categories;
+	}
+}
+
+/**
+ * Where a category chip of the maker's page leads: the maker's own category when `shelf` says it holds
+ * everything and that category has an address in this market, else the category narrowed to the maker.
+ */
+export function brandCategoryPath(channel: string, brandSlug: string, category: BrandCategory): string {
+	if (category.shelf && categoryRootServes(channel, category.shelf))
+		return categoryUrlFor(channel, category.shelf);
+	return `${categoryUrlFor(channel, category.slug)}?brand=${brandSlug}`;
 }
 
 /**
@@ -84,9 +169,15 @@ async function askSaleorForBrandCategories(
 	});
 	if (!result.ok)
 		throw new Error(`[Brands] categories unavailable for ${brandSlug}: ${result.error.message}`);
-	return brandCategoriesFromNodes(
-		(result.data.categories?.edges ?? []).map((edge) => edge.node),
+	return withShelf(
+		brandCategoriesFromNodes(
+			(result.data.categories?.edges ?? []).map((edge) => edge.node),
+			locale,
+		),
+		channel,
+		brandSlug,
 		locale,
+		signal,
 	);
 }
 
