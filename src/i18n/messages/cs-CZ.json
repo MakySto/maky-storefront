@@ -19,6 +19,7 @@
 		"filters": "Filtry",
 		"sortBy": "Seřadit podle",
 		"close": "Zavřít",
+		"breadcrumb": "Drobečková navigace",
 		"back": "Zpět",
 		"next": "Další",
 		"save": "Uložit",
@@ -719,6 +720,10 @@
 			"message": "Relaci objednávky se nepodařilo najít. Mohla vypršet nebo už byla dokončena.",
 			"helpText": "Pokud jde o chybu, přidejte položky do košíku znovu nebo nás kontaktujte."
 		},
+		"unavailable": {
+			"title": "Pokladna je dočasně nedostupná",
+			"message": "Váš košík zůstal uložený. Zkuste to prosím za chvíli znovu."
+		},
 		"meta": {
 			"title": "Pokladna"
 		},
@@ -906,11 +911,9 @@
 		"volumeOver": "Více než {min} l"
 	},
 	"cookieConsent": {
-		"title": "Záleží nám na vašem soukromí",
-		"description": "Používáme soubory cookie pro fungování e-shopu, měření návštěvnosti a — s vaším souhlasem — pro relevantnější reklamu. Svou volbu můžete kdykoli změnit.",
+		"description": "Cookies používáme k provozu obchodu a s vaším souhlasem také k měření návštěvnosti a reklamě. Volbu upravíte a kdykoli změníte v <settings>nastavení</settings>.",
 		"acceptAll": "Přijmout vše",
 		"rejectAll": "Odmítnout vše",
-		"settings": "Nastavení",
 		"manageTitle": "Nastavení soukromí",
 		"savePreferences": "Uložit volby",
 		"alwaysOn": "Vždy aktivní",

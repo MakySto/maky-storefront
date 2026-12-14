@@ -19,6 +19,7 @@
 		"filters": "Filtry",
 		"sortBy": "Sortuj według",
 		"close": "Zamknij",
+		"breadcrumb": "Ścieżka nawigacji",
 		"back": "Wstecz",
 		"next": "Dalej",
 		"save": "Zapisz",
@@ -719,6 +720,10 @@
 			"message": "Nie udało się znaleźć sesji zamówienia. Mogła wygasnąć albo zamówienie zostało już złożone.",
 			"helpText": "Jeśli to błąd, dodaj produkty do koszyka ponownie lub skontaktuj się z nami."
 		},
+		"unavailable": {
+			"title": "Kasa jest chwilowo niedostępna",
+			"message": "Twój koszyk został zachowany. Spróbuj ponownie za chwilę."
+		},
 		"meta": {
 			"title": "Finalizacja zamówienia"
 		},
@@ -906,11 +911,9 @@
 		"volumeOver": "Ponad {min} l"
 	},
 	"cookieConsent": {
-		"title": "Zależy nam na Twojej prywatności",
-		"description": "Używamy plików cookie do działania sklepu, pomiaru ruchu oraz — za Twoją zgodą — do trafniejszych reklam. Swój wybór możesz zmienić w dowolnej chwili.",
+		"description": "Używamy plików cookie do działania sklepu, a za Twoją zgodą także do pomiaru ruchu i reklam. Swój wybór dostosujesz i w każdej chwili zmienisz w <settings>ustawieniach</settings>.",
 		"acceptAll": "Zaakceptuj wszystko",
 		"rejectAll": "Odrzuć wszystko",
-		"settings": "Ustawienia",
 		"manageTitle": "Ustawienia prywatności",
 		"savePreferences": "Zapisz wybór",
 		"alwaysOn": "Zawsze aktywne",

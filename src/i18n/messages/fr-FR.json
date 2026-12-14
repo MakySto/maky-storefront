@@ -19,6 +19,7 @@
 		"filters": "Filtres",
 		"sortBy": "Trier par",
 		"close": "Fermer",
+		"breadcrumb": "Fil d’Ariane",
 		"back": "Retour",
 		"next": "Suivant",
 		"save": "Enregistrer",
@@ -719,6 +720,10 @@
 			"message": "Impossible de trouver votre session de commande. Elle a peut-être expiré ou la commande a déjà été finalisée.",
 			"helpText": "S'il s'agit d'une erreur, ajoutez de nouveau les articles au panier ou contactez-nous."
 		},
+		"unavailable": {
+			"title": "La caisse est temporairement indisponible",
+			"message": "Votre panier est conservé. Réessayez dans un instant."
+		},
 		"meta": {
 			"title": "Commande"
 		},
@@ -906,11 +911,9 @@
 		"volumeOver": "Plus de {min} l"
 	},
 	"cookieConsent": {
-		"title": "Votre vie privée nous tient à cœur",
-		"description": "Nous utilisons des cookies pour le fonctionnement de la boutique, la mesure d'audience et — avec votre consentement — pour une publicité plus pertinente. Vous pouvez modifier votre choix à tout moment.",
+		"description": "Nous utilisons des cookies pour faire fonctionner la boutique et, avec votre consentement, pour la mesure d’audience et la publicité. Vous pouvez ajuster votre choix et le modifier à tout moment dans les <settings>paramètres</settings>.",
 		"acceptAll": "Tout accepter",
 		"rejectAll": "Tout refuser",
-		"settings": "Paramètres",
 		"manageTitle": "Paramètres de confidentialité",
 		"savePreferences": "Enregistrer les choix",
 		"alwaysOn": "Toujours actifs",

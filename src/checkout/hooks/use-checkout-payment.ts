@@ -23,7 +23,9 @@ import {
 	markPaymentCompleting,
 	stashPaymentCompletionError,
 } from "@/checkout/lib/payment/checkout-payment-completion";
+import { focusFirstInvalidField } from "@/checkout/lib/focus-invalid";
 import { navigateToOrderConfirmation } from "@/checkout/lib/navigate-to-order";
+import { billingErrorFieldIds } from "@/checkout/lib/payment/billing-field-ids";
 import { useCheckoutGatewayMessages } from "@/checkout/hooks/use-checkout-gateway-messages";
 import { useCheckoutPaymentMessages } from "@/checkout/hooks/use-checkout-payment-messages";
 
@@ -69,12 +71,12 @@ export function useCheckoutPayment({
 		});
 	}, []);
 
+	// A refused billing address takes the customer to the first refused input (`billing-field-ids`); the inputs are
+	// there before the errors are, an error only marks them. `focusField` says that a save was refused just now: a
+	// call without it (errors dropped when the billing country changes) moves nobody.
 	const setBillingErrors = useCallback((fieldErrors: Record<string, string>, focusField?: string) => {
 		setErrors(fieldErrors);
-		if (focusField) {
-			const element = document.querySelector(`[name="${focusField}"]`) as HTMLElement;
-			element?.focus();
-		}
+		if (focusField) focusFirstInvalidField(billingErrorFieldIds(fieldErrors));
 	}, []);
 
 	const setPriceChangeNoticeState = useCallback((notice: CheckoutPriceChangeNotice | null) => {
@@ -109,10 +111,7 @@ export function useCheckoutPayment({
 
 				if (!billingResult.ok) {
 					setErrors(billingResult.errors);
-					if (billingResult.focusField) {
-						const element = document.querySelector(`[name="${billingResult.focusField}"]`) as HTMLElement;
-						element?.focus();
-					}
+					if (billingResult.focusField) focusFirstInvalidField(billingErrorFieldIds(billingResult.errors));
 					return;
 				}
 

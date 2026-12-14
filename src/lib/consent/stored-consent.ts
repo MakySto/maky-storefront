@@ -51,3 +51,33 @@ export function readStoredConsent(
 		return null;
 	}
 }
+
+/** What the banner's switches show: analytics and marketing, each on only where the stored choice granted it. */
+export interface ConsentToggles {
+	analytics: boolean;
+	marketing: boolean;
+}
+
+/**
+ * The switches for a stored choice. Nothing stored (or a choice that no longer counts) is both off, as on a first visit.
+ * The settings panel is drawn from this every time it opens, so it never shows a state other than the one that is kept.
+ */
+export function togglesFromStored(saved: StoredConsent | null): ConsentToggles {
+	return {
+		analytics: saved?.consent?.analytics_storage === "granted",
+		marketing: saved?.consent?.ad_storage === "granted",
+	};
+}
+
+/** The consent signals one analytics switch and one marketing switch stand for. */
+export function consentFromToggles({ analytics, marketing }: ConsentToggles): StoredConsent["consent"] {
+	const a: ConsentValue = analytics ? "granted" : "denied";
+	const m: ConsentValue = marketing ? "granted" : "denied";
+	return {
+		analytics_storage: a,
+		ad_storage: m,
+		ad_user_data: m,
+		ad_personalization: m,
+		personalization_storage: m,
+	};
+}

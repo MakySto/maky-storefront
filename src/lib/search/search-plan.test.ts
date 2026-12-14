@@ -55,6 +55,12 @@ describe("a tyre size inside a search", () => {
 		["Schneeketten 205/55R16", "205/55R16", "Schneeketten"],
 		["205 55 16 snehové reťaze", "205 55 16", "snehové reťaze"],
 		["2055516", "2055516", ""],
+		// Copied off the sidewall: the load index and the speed symbol belong to the size.
+		["205/55 R16 91V", "205/55 R16 91V", ""],
+		["reťaze 205/55 R16 94 H König", "205/55 R16 94 H", "reťaze König"],
+		// A number and a unit after the size are the product's, not the tyre's.
+		["reťaze 205/55 R16 9 mm", "205/55 R16", "reťaze 9 mm"],
+		["reťaze 205/55 R16 16 mm", "205/55 R16", "reťaze 16 mm"],
 	])("%s holds %s", (query, text, rest) => {
 		expect(findTyreText(query)).toEqual({ text, rest });
 	});

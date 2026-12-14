@@ -152,8 +152,11 @@ export function VehicleSelectorLauncher({
 						// links beside it — and the same width as its loading placeholder.
 						variant === "header" &&
 							"bg-cta text-cta-text hover:bg-cta-hover inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2.5 rounded-xs text-left shadow-sm transition-colors xl:w-[16rem] xl:justify-start xl:px-3.5",
+						// The homepage hero's one button on a phone (`HeroVehiclePanel`). A floor, not a fixed height:
+						// its label takes a second line on a 320 px screen ("Sélectionnez votre véhicule") instead of
+						// being cut, as the hero's "Zobraziť nosiče pre moje auto" does.
 						variant === "hero" &&
-							"bg-cta text-cta-text hover:bg-cta-hover inline-flex h-[3.25rem] items-center justify-center gap-2.5 rounded-xs px-6 text-base font-semibold shadow-lg transition-colors",
+							"bg-cta text-cta-text hover:bg-cta-hover inline-flex min-h-[3.25rem] items-center justify-center gap-2.5 rounded-xs px-6 py-2.5 text-base font-semibold shadow-lg transition-colors",
 						// The hero's green button at listing size: the vehicle panel above a roof-rack listing.
 						variant === "primary" &&
 							"bg-cta text-cta-text hover:bg-cta-hover inline-flex h-11 items-center justify-center gap-2 rounded-xs px-5 text-sm font-semibold whitespace-nowrap transition-colors",
@@ -209,10 +212,10 @@ export function VehicleSelectorLauncher({
 					{variant !== "header" && variant !== "icon" && (
 						<span
 							className={cn(
-								"truncate",
+								variant === "hero" ? "text-center leading-snug text-balance" : "truncate",
 								// `compact` shares a 360px row with the search field, where it must shrink.
 								variant === "compact" && "max-w-[8.5rem]",
-								variant !== "compact" && variant !== "link" && "max-w-[16rem]",
+								variant !== "compact" && variant !== "link" && variant !== "hero" && "max-w-[16rem]",
 							)}
 						>
 							{label}

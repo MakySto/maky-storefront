@@ -7,7 +7,7 @@
  */
 export default function ProductLoading() {
 	return (
-		<main className="animate-skeleton-delayed-long mx-auto w-full max-w-7xl flex-1 px-4 py-4 opacity-0 sm:px-6 sm:py-6 lg:px-8 lg:py-10">
+		<div className="animate-skeleton-delayed-long mx-auto w-full max-w-7xl flex-1 px-4 py-4 opacity-0 sm:px-6 sm:py-6 lg:px-8 lg:py-10">
 			{/* Breadcrumb skeleton - hidden on mobile */}
 			<div className="mb-6 hidden sm:block">
 				<div className="flex items-center gap-2">
@@ -82,6 +82,6 @@ export default function ProductLoading() {
 					</div>
 				</div>
 			</div>
-		</main>
+		</div>
 	);
 }

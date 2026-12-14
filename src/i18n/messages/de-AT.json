@@ -19,6 +19,7 @@
 		"filters": "Filter",
 		"sortBy": "Sortieren nach",
 		"close": "Schließen",
+		"breadcrumb": "Brotkrümelnavigation",
 		"back": "Zurück",
 		"next": "Weiter",
 		"save": "Speichern",
@@ -719,6 +720,10 @@
 			"message": "Ihre Checkout-Sitzung wurde nicht gefunden. Sie ist möglicherweise abgelaufen oder bereits abgeschlossen.",
 			"helpText": "Falls dies ein Fehler ist, legen Sie die Artikel erneut in den Warenkorb oder kontaktieren Sie uns."
 		},
+		"unavailable": {
+			"title": "Die Kasse ist vorübergehend nicht verfügbar",
+			"message": "Ihr Warenkorb bleibt gespeichert. Bitte versuchen Sie es gleich erneut."
+		},
 		"meta": {
 			"title": "Checkout"
 		},
@@ -906,11 +911,9 @@
 		"volumeOver": "Über {min} l"
 	},
 	"cookieConsent": {
-		"title": "Ihre Privatsphäre ist uns wichtig",
-		"description": "Wir verwenden Cookies für den Betrieb des Shops, zur Reichweitenmessung und – mit Ihrer Einwilligung – für relevantere Werbung. Sie können Ihre Auswahl jederzeit ändern.",
+		"description": "Wir nutzen Cookies für den Betrieb des Shops und mit Ihrer Einwilligung auch für Reichweitenmessung und Werbung. Ihre Auswahl können Sie in den <settings>Einstellungen</settings> anpassen und jederzeit ändern.",
 		"acceptAll": "Alle akzeptieren",
 		"rejectAll": "Alle ablehnen",
-		"settings": "Einstellungen",
 		"manageTitle": "Datenschutz-Einstellungen",
 		"savePreferences": "Auswahl speichern",
 		"alwaysOn": "Immer aktiv",

@@ -19,6 +19,7 @@
 		"filters": "Filtros",
 		"sortBy": "Ordenar por",
 		"close": "Cerrar",
+		"breadcrumb": "Ruta de navegación",
 		"back": "Atrás",
 		"next": "Siguiente",
 		"save": "Guardar",
@@ -719,6 +720,10 @@
 			"message": "No se ha podido encontrar la sesión del pedido. Es posible que haya caducado o que el pedido ya se haya completado.",
 			"helpText": "Si crees que es un error, vuelve a añadir los productos al carrito o contáctanos."
 		},
+		"unavailable": {
+			"title": "La caja no está disponible temporalmente",
+			"message": "Tu cesta sigue guardada. Inténtalo de nuevo en un momento."
+		},
 		"meta": {
 			"title": "Finalizar compra"
 		},
@@ -906,11 +911,9 @@
 		"volumeOver": "Más de {min} l"
 	},
 	"cookieConsent": {
-		"title": "Nos importa tu privacidad",
-		"description": "Usamos cookies para el funcionamiento de la tienda, medir el tráfico y — con tu consentimiento — ofrecer publicidad más relevante. Puedes cambiar tu elección en cualquier momento.",
+		"description": "Usamos cookies para el funcionamiento de la tienda y, con tu consentimiento, también para medir el tráfico y mostrar publicidad. Puedes ajustar tu elección y cambiarla en cualquier momento en <settings>Configuración</settings>.",
 		"acceptAll": "Aceptar todo",
 		"rejectAll": "Rechazar todo",
-		"settings": "Configuración",
 		"manageTitle": "Configuración de privacidad",
 		"savePreferences": "Guardar preferencias",
 		"alwaysOn": "Siempre activas",

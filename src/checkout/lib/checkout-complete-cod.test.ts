@@ -147,16 +147,65 @@ describe("runCheckoutCompleteAction where no cash on delivery is offered", () =>
 		expect(completions()).toHaveLength(1);
 	});
 
-	it("does the same when the checkout cannot be read", async () => {
+	it("does the same for a checkout Saleor no longer has: its order may already be placed", async () => {
 		executePublicGraphQL.mockImplementation(async (document: unknown) =>
 			isComplete(document)
 				? {
 						ok: true,
 						data: { checkoutComplete: { order: { id: "order-1" }, confirmationNeeded: false, errors: [] } },
 					}
-				: { ok: false, error: { type: "network", message: "down" } },
+				: { ok: true, data: { checkout: null } },
 		);
 		expect(await settled(runCheckoutCompleteAction(ID, "sk"))).toEqual({ ok: true, orderId: "order-1" });
+	});
+});
+
+describe("runCheckoutCompleteAction when the checkout cannot be read", () => {
+	const failedRead = { ok: false, error: { type: "network", message: "down" } };
+	const completed = {
+		ok: true,
+		data: { checkoutComplete: { order: { id: "order-1" }, confirmationNeeded: false, errors: [] } },
+	};
+
+	it("creates no order: the read is what says whether the checkout is paid", async () => {
+		executePublicGraphQL.mockImplementation(async (document: unknown) =>
+			isComplete(document) ? completed : failedRead,
+		);
+		expect(await settled(runCheckoutCompleteAction(ID, "sk"))).toEqual({
+			ok: false,
+			// Never a sentence that asks for another payment: one may have been made.
+			error: "checkout.payment.completeBlockedNoNewPayment",
+		});
+		expect(completions()).toHaveLength(0);
+	});
+
+	it("reads it once more before giving up, and completes a paid checkout on the second read", async () => {
+		let reads = 0;
+		executePublicGraphQL.mockImplementation(async (document: unknown) => {
+			if (isComplete(document)) return completed;
+			reads += 1;
+			return reads === 1
+				? failedRead
+				: { ok: true, data: { checkout: checkout({ total: 103.99, on: BASE.id, authorizeStatus: "FULL" }) } };
+		});
+		expect(await settled(runCheckoutCompleteAction(ID, "sk"))).toEqual({ ok: true, orderId: "order-1" });
+		expect(completions()).toHaveLength(1);
+	});
+
+	it("still refuses an unpaid card checkout that the second read brings", async () => {
+		let reads = 0;
+		executePublicGraphQL.mockImplementation(async (document: unknown) => {
+			if (isComplete(document)) return completed;
+			reads += 1;
+			return reads === 1
+				? failedRead
+				: { ok: true, data: { checkout: checkout({ total: 103.99, on: BASE.id }) } };
+		});
+		expect(await settled(runCheckoutCompleteAction(ID, "sk"))).toEqual({
+			ok: false,
+			error: "checkout.payment.notFullyPaid",
+		});
+		expect(completions()).toHaveLength(0);
 	});
 });
 

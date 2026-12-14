@@ -8,6 +8,7 @@ import { DefaultChannelSlug } from "@/app/config";
 import { getLocaleFromChannel, LOCALE_MAP } from "@/config/locale";
 import { LocaleProvider } from "@/providers/locale-provider";
 import { CookieConsent } from "@/ui/components/cookie-consent";
+import { consentFirstPaintScript } from "@/lib/consent/first-paint";
 import { DocumentShell } from "@/ui/components/document-shell";
 import { rootMetadata } from "@/lib/seo";
 
@@ -82,6 +83,9 @@ export default async function ChannelLayout({
 			<NextIntlClientProvider locale={locale} messages={messages}>
 				<LocaleProvider locale={locale}>
 					{children}
+					{/* Run by the parser before the bar after it is painted: a visitor who has already answered never
+					    sees it, and a tap that comes before the page's scripts is kept (`lib/consent/first-paint.ts`). */}
+					<script dangerouslySetInnerHTML={{ __html: consentFirstPaintScript }} />
 					<CookieConsent />
 				</LocaleProvider>
 			</NextIntlClientProvider>

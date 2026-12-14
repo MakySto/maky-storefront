@@ -11,6 +11,7 @@ import { FormSelect, AddressFields } from "@/checkout/views/saleor-checkout/addr
 import { type CountryCode, type AddressFragment } from "@/checkout/graphql";
 import { useAvailableShippingCountries } from "@/checkout/hooks/use-available-shipping-countries";
 import { countryOptions } from "@/checkout/lib/utils/locale";
+import { BILLING_COUNTRY_FIELD_ID, BILLING_FIELD_ID_PREFIX } from "@/checkout/lib/payment/billing-field-ids";
 import { useAddressFormUtils } from "@/checkout/components/address-form/use-address-form-utils";
 import { HybridAddressSelector } from "@/checkout/components/shipping-address";
 
@@ -205,11 +206,11 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 
 									{/* Country selector */}
 									<div className="space-y-2">
-										<Label htmlFor="billing-country" className="text-sm font-medium">
+										<Label htmlFor={BILLING_COUNTRY_FIELD_ID} className="text-sm font-medium">
 											{t("addressForm.countryRegion")}
 										</Label>
 										<FormSelect
-											id="billing-country"
+											id={BILLING_COUNTRY_FIELD_ID}
 											value={countryCode}
 											onChange={handleCountryChange}
 											placeholder={t("addressForm.selectCountry")}
@@ -228,7 +229,7 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 										errors={errors}
 										onFieldChange={updateField}
 										countryAreaChoices={countryAreaChoices}
-										idPrefix="billing-"
+										idPrefix={BILLING_FIELD_ID_PREFIX}
 										countryCode={countryCode}
 									/>
 								</>
@@ -271,11 +272,11 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 							{/* Guest user: always show form */}
 							{/* Country selector */}
 							<div className="space-y-2">
-								<Label htmlFor="billing-country" className="text-sm font-medium">
+								<Label htmlFor={BILLING_COUNTRY_FIELD_ID} className="text-sm font-medium">
 									{t("addressForm.countryRegion")}
 								</Label>
 								<FormSelect
-									id="billing-country"
+									id={BILLING_COUNTRY_FIELD_ID}
 									value={countryCode}
 									onChange={handleCountryChange}
 									placeholder={t("addressForm.selectCountry")}
@@ -294,7 +295,7 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 								errors={errors}
 								onFieldChange={updateField}
 								countryAreaChoices={countryAreaChoices}
-								idPrefix="billing-"
+								idPrefix={BILLING_FIELD_ID_PREFIX}
 								countryCode={countryCode}
 							/>
 						</>

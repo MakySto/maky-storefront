@@ -73,9 +73,16 @@ export function parseSearchCursor(raw: string | null | undefined): SearchCursor 
  * A tyre size written inside a search ("reťaze 205/55 R16", "205 55 16", "2055516"), and the
  * search without it. Only the shape is read here; whether it is a size the shop knows is
  * `resolveTyreText`'s answer.
+ *
+ * The load index and speed symbol that follow the size on a sidewall ("205/55 R16 91V") belong to
+ * the size and not to the rest: copied off the tyre they are no word a product is found by, and
+ * "91V" searched for on its own answered "No results" above the link to the right page.
  */
 export function findTyreText(query: string): { readonly text: string; readonly rest: string } | null {
-	const match = /(?<![\d/])\d{3}\s*[/\s.-]?\s*\d{2}\s*(?:[/\s-]\s*)?(?:z?r)?\s*\d{2}(?![\d/])/i.exec(query);
+	const match =
+		/(?<![\d/])\d{3}\s*[/\s.-]?\s*\d{2}\s*(?:[/\s-]\s*)?(?:z?r)?\s*\d{2}(?![\d/])(?:\s+\d{2,3}\s?[a-z](?![a-z0-9]))?/i.exec(
+			query,
+		);
 	if (!match) return null;
 	const rest = `${query.slice(0, match.index)} ${query.slice(match.index + match[0].length)}`
 		.replace(/\s+/g, " ")

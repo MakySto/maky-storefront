@@ -19,6 +19,7 @@
 		"filters": "Filters",
 		"sortBy": "Sort by",
 		"close": "Close",
+		"breadcrumb": "Breadcrumb",
 		"back": "Back",
 		"next": "Next",
 		"save": "Save",
@@ -719,6 +720,10 @@
 			"message": "We couldn't find your checkout session. It may have expired or has already been completed.",
 			"helpText": "If you think this is a mistake, try adding the items to your cart again or contact support."
 		},
+		"unavailable": {
+			"title": "Checkout is temporarily unavailable",
+			"message": "Your cart is saved. Please try again in a moment."
+		},
 		"meta": {
 			"title": "Checkout"
 		},
@@ -906,11 +911,9 @@
 		"volumeOver": "Over {min} l"
 	},
 	"cookieConsent": {
-		"title": "We value your privacy",
-		"description": "We use cookies to run the store, measure traffic and — with your consent — to show more relevant ads. You can change your choice at any time.",
+		"description": "We use cookies to run the store and, with your consent, to measure traffic and show ads. You can adjust your choice and change it at any time in <settings>Settings</settings>.",
 		"acceptAll": "Accept all",
 		"rejectAll": "Reject all",
-		"settings": "Settings",
 		"manageTitle": "Privacy settings",
 		"savePreferences": "Save preferences",
 		"alwaysOn": "Always on",

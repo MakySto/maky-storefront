@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { connection } from "next/server";
 
+import { isMarketIndexable } from "@/lib/market-state";
 import { feedDirectory, feedFileName, marketOfFeedFile } from "@/lib/merchant-feed/files";
 
 /**
@@ -13,6 +14,11 @@ import { feedDirectory, feedFileName, marketOfFeedFile } from "@/lib/merchant-fe
  * hands it out. It serves the names of known markets and nothing else, built here and never taken from
  * the URL, so no path can leave the feed directory. A market whose feed has not been written is a real
  * 404, never an empty feed: an empty feed tells Merchant Center that every product is gone.
+ *
+ * A market that is not cleared for indexing (`isMarketIndexable`: a preview market, or one taken out of the
+ * allowlist) has no feed either, whatever the directory still holds. The file stays on disk from the last
+ * night it was written, and Merchant Center would go on fetching prices and products of a market whose
+ * pages `noindex` says are not for the public (audit of 2026-12-12, SEO-02). The page feed does the same.
  *
  * `noindex`: a feed is for Merchant Center, not a page for a search result.
  */
@@ -25,7 +31,7 @@ export async function GET(
 	await connection();
 	const { file } = await context.params;
 	const market = marketOfFeedFile(file);
-	if (!market) return new Response("Not Found", NOT_FOUND);
+	if (!market || !isMarketIndexable(market)) return new Response("Not Found", NOT_FOUND);
 
 	const path = join(feedDirectory(), feedFileName(market));
 	let size: number;

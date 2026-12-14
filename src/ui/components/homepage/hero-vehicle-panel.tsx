@@ -29,11 +29,21 @@ const KICKER: Record<HeroTone, string> = {
 	light: "text-text-secondary",
 };
 
-function Frame({ tone, kicker, children }: { tone: HeroTone; kicker: string; children: ReactNode }) {
+function Frame({
+	tone,
+	kicker,
+	className,
+	children,
+}: {
+	tone: HeroTone;
+	kicker: string;
+	className?: string;
+	children: ReactNode;
+}) {
 	return (
 		<div
 			data-testid="hero-vehicle-panel"
-			className={cn("w-full max-w-xl rounded-sm border p-4 sm:p-5", PANEL[tone])}
+			className={cn("w-full max-w-xl rounded-sm border p-4 sm:p-5", PANEL[tone], className)}
 		>
 			<p className={cn("text-[0.6875rem] leading-4 font-semibold tracking-[0.14em] uppercase", KICKER[tone])}>
 				{kicker}
@@ -49,7 +59,12 @@ function Frame({ tone, kicker, children }: { tone: HeroTone; kicker: string; chi
  * fields under the categories.
  *
  * Without a car: "Vyberte svoje vozidlo" and the selector's own three fields (`VehicleQuickSelect`,
- * the same steps as the sheet, and the sheet asks whatever three fields cannot). With a car in use:
+ * the same steps as the sheet, and the sheet asks whatever three fields cannot). On a phone the
+ * three fields and their button were four rows, 288 px, and on a first visit the green button
+ * was under the cookie bar (measured at 390 × 844, 2026-12-14: its top at 831 in Slovak, 765 in
+ * German, 739 in the USA, the bar's at 584 to 659). Below `sm` the panel is therefore the ONE green
+ * button that opens the same selector, where each step has the whole screen; the three fields
+ * stay from `sm` up, where they are one row. With a car in use:
  * its name, "Zmeniť auto", and the explicit green "Zobraziť nosiče pre moje auto", which opens the
  * roof racks WITH the vehicle filter on: a car merely in use never narrows a listing by itself.
  * Trying a car is USE, never a save to the garage.
@@ -125,27 +140,37 @@ export async function HeroVehiclePanel({
 	if (first.unavailable || first.makes.length === 0) return null;
 
 	return (
-		<Frame tone={tone} kicker={t("vehicleTitle")}>
-			<VehicleQuickSelect makes={first.makes} layout="hero" className="mt-3" />
-		</Frame>
+		<>
+			<VehicleSelectorLauncher variant="hero" className="w-full max-w-xl sm:hidden" />
+			<Frame tone={tone} kicker={t("vehicleTitle")} className="hidden sm:block">
+				<VehicleQuickSelect makes={first.makes} layout="hero" className="mt-3" />
+			</Frame>
+		</>
 	);
 }
 
 /**
- * The panel while the car in use streams in: the frame of the panel without a car, the three
- * fields and the button as shapes in the same grid, so the hero does not move when it lands.
+ * The panel while the car in use streams in, in the shape of the panel without a car so the hero
+ * does not move when it lands: on a phone the one green button, from `sm` the frame with the three
+ * fields and the button as shapes in the same grid.
  */
 export function HeroVehiclePanelSkeleton({ tone }: { tone: HeroTone }) {
 	const field = tone === "dark" ? "bg-text-inverse/15" : "bg-surface-secondary";
 	return (
-		<div aria-hidden="true" className={cn("w-full max-w-xl rounded-sm border p-4 sm:p-5", PANEL[tone])}>
-			<span className={cn("block h-4 w-40 rounded-xs", field)} />
-			<div className="mt-3 grid gap-3 sm:grid-cols-3">
-				<span className={cn("block h-12 animate-pulse rounded-xs", field)} />
-				<span className={cn("block h-12 animate-pulse rounded-xs", field)} />
-				<span className={cn("block h-12 animate-pulse rounded-xs", field)} />
-				<span className="bg-cta/40 block h-12 rounded-xs sm:col-span-3" />
+		<>
+			<span aria-hidden="true" className="bg-cta/40 block h-[3.25rem] w-full max-w-xl rounded-xs sm:hidden" />
+			<div
+				aria-hidden="true"
+				className={cn("hidden w-full max-w-xl rounded-sm border p-4 sm:block sm:p-5", PANEL[tone])}
+			>
+				<span className={cn("block h-4 w-40 rounded-xs", field)} />
+				<div className="mt-3 grid gap-3 sm:grid-cols-3">
+					<span className={cn("block h-12 animate-pulse rounded-xs", field)} />
+					<span className={cn("block h-12 animate-pulse rounded-xs", field)} />
+					<span className={cn("block h-12 animate-pulse rounded-xs", field)} />
+					<span className="bg-cta/40 block h-12 rounded-xs sm:col-span-3" />
+				</div>
 			</div>
-		</div>
+		</>
 	);
 }

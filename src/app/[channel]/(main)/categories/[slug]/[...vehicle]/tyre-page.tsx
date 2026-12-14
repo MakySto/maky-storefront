@@ -18,15 +18,16 @@ import { buildItemListJsonLd } from "@/lib/seo/item-list";
 import { jsonLdScriptProps } from "@/lib/seo";
 import { marketOpenGraph } from "@/lib/seo/metadata";
 import { attachTyreFit } from "@/lib/tyre-size/card-fit";
-import { tyreFamilyOf } from "@/lib/tyre-size/families";
 import { readRememberedTyre } from "@/lib/tyre-size/remembered";
 import { isKnownTyreSize } from "@/lib/tyre-size/size-lookup";
+import { inTyrePageOrder, isTyreSock } from "@/lib/tyre-size/size-page-order";
 import {
 	isTyrePageIndexable,
 	readTyreShelfOffer,
 	tyrePageCounterparts,
 	tyrePagePath,
 	tyreSizePagePath,
+	tyreSizeProductIds,
 	type TyreShelfOffer,
 } from "@/lib/tyre-size/size-page-route";
 import {
@@ -160,17 +161,7 @@ async function loadCards(channel: string, locale: string, productIds: readonly s
 	};
 }
 
-const isSock = (card: ProductCardData): boolean => tyreFamilyOf(card.productCode)?.kind === "sock";
-
-/** Chains first, then socks; inside each the cheapest first, and the code decides between equal prices. */
-function inPageOrder(cards: readonly ProductCardData[]): ProductCardData[] {
-	return [...cards].sort(
-		(a, b) =>
-			Number(isSock(a)) - Number(isSock(b)) ||
-			a.price - b.price ||
-			(a.productCode ?? "").localeCompare(b.productCode ?? ""),
-	);
-}
+const isSock = (card: ProductCardData): boolean => isTyreSock(card.productCode);
 
 function ProductsSkeleton() {
 	return (
@@ -202,14 +193,10 @@ async function SizeProducts({ channel, page }: { channel: string; page: TyreSize
 		);
 	}
 
-	const fitting = new Set(tyreSizeOffer(page.label, offer.onSale).codes);
-	const productIds = [
-		...new Set(offer.products.filter(({ code }) => fitting.has(code)).map((p) => p.productId)),
-	];
-	const listing = await loadCards(channel, locale, productIds);
+	const listing = await loadCards(channel, locale, tyreSizeProductIds(offer, page.label));
 	// The same verdict the listing and the product page give, for the page's own size and no answers: a card whose
 	// fit depends on the tyres says to ask, every other one is green and adds to the cart with this size.
-	const cards = inPageOrder(attachTyreFit(listing.cards, page.label, {}));
+	const cards = inTyrePageOrder(attachTyreFit(listing.cards, page.label, {}));
 
 	if (cards.length === 0) {
 		return (

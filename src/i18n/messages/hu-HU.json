@@ -19,6 +19,7 @@
 		"filters": "Szűrők",
 		"sortBy": "Rendezés",
 		"close": "Bezárás",
+		"breadcrumb": "Morzsamenü",
 		"back": "Vissza",
 		"next": "Tovább",
 		"save": "Mentés",
@@ -719,6 +720,10 @@
 			"message": "A pénztári munkamenetet nem sikerült megtalálni. Lejárhatott vagy már befejeződött.",
 			"helpText": "Ha ez tévedés, tegye a termékeket újra a kosárba, vagy lépjen kapcsolatba velünk."
 		},
+		"unavailable": {
+			"title": "A pénztár átmenetileg nem érhető el",
+			"message": "A kosara megmaradt. Kérjük, próbálja újra egy pillanat múlva."
+		},
 		"meta": {
 			"title": "Pénztár"
 		},
@@ -906,11 +911,9 @@
 		"volumeOver": "{min} l felett"
 	},
 	"cookieConsent": {
-		"title": "Fontos számunkra az adatvédelme",
-		"description": "Sütiket használunk a webáruház működéséhez, a látogatottság méréséhez és — az Ön hozzájárulásával — relevánsabb hirdetésekhez. Választását bármikor módosíthatja.",
+		"description": "Sütiket használunk a webáruház működéséhez, az Ön hozzájárulásával pedig a látogatottság méréséhez és hirdetésekhez is. Választását a <settings>beállításokban</settings> testre szabhatja és bármikor módosíthatja.",
 		"acceptAll": "Összes elfogadása",
 		"rejectAll": "Összes elutasítása",
-		"settings": "Beállítások",
 		"manageTitle": "Adatvédelmi beállítások",
 		"savePreferences": "Választás mentése",
 		"alwaysOn": "Mindig aktív",
