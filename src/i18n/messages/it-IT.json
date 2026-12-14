@@ -911,11 +911,9 @@
 		"volumeOver": "Oltre {min} l"
 	},
 	"cookieConsent": {
-		"title": "Teniamo alla tua privacy",
-		"description": "Usiamo i cookie per il funzionamento del negozio, per misurare il traffico e — con il tuo consenso — per pubblicità più pertinenti. Puoi modificare la tua scelta in qualsiasi momento.",
+		"description": "Usiamo i cookie per il funzionamento del negozio e, con il tuo consenso, anche per misurare il traffico e per la pubblicità. Puoi regolare la tua scelta e modificarla in qualsiasi momento nelle <settings>impostazioni</settings>.",
 		"acceptAll": "Accetta tutto",
 		"rejectAll": "Rifiuta tutto",
-		"settings": "Impostazioni",
 		"manageTitle": "Impostazioni privacy",
 		"savePreferences": "Salva preferenze",
 		"alwaysOn": "Sempre attivi",

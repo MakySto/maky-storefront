@@ -911,11 +911,9 @@
 		"volumeOver": "Viac ako {min} l"
 	},
 	"cookieConsent": {
-		"title": "Záleží nám na vašom súkromí",
-		"description": "Používame súbory cookie na fungovanie e-shopu, meranie návštevnosti a — s vaším súhlasom — na relevantnejšiu reklamu. Svoju voľbu môžete kedykoľvek zmeniť.",
+		"description": "Cookies používame na chod obchodu a s vaším súhlasom aj na meranie návštevnosti a reklamu. Voľbu upravíte a kedykoľvek zmeníte v <settings>nastaveniach</settings>.",
 		"acceptAll": "Prijať všetko",
 		"rejectAll": "Odmietnuť všetko",
-		"settings": "Nastavenia",
 		"manageTitle": "Nastavenia súkromia",
 		"savePreferences": "Uložiť voľby",
 		"alwaysOn": "Vždy aktívne",
