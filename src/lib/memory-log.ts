@@ -71,6 +71,7 @@ export function formatMemoryLine(sample: MemorySample, at: Date): string {
 interface MemoryLogHooks {
 	readonly sample?: () => MemorySample;
 	readonly log?: (line: string) => void;
+	readonly warn?: (line: string) => void;
 	readonly now?: () => Date;
 }
 
@@ -87,11 +88,31 @@ export function startMemoryLog(seconds: number, hooks: MemoryLogHooks = {}): () 
 
 	const sample = hooks.sample ?? sampleMemory;
 	const log = hooks.log ?? ((line: string) => console.log(line));
+	const warn = hooks.warn ?? ((line: string) => console.warn(line));
 	const now = hooks.now ?? (() => new Date());
+
+	// Before the 2026-12-13 runtime change, every minute in the log was below 66% of
+	// the heap limit. Three consecutive samples at 75% would have warned before each
+	// crash. Ignore brief spikes and re-arm only after a clear recovery.
+	let highSamples = 0;
+	let warned = false;
 
 	const emit = (): void => {
 		try {
-			log(formatMemoryLine(sample(), now()));
+			const current = sample();
+			const at = now();
+			log(formatMemoryLine(current, at));
+
+			const fraction = current.heapUsed / current.heapLimit;
+			highSamples = fraction >= 0.75 ? highSamples + 1 : 0;
+			if (fraction < 0.65) warned = false;
+			if (!warned && highSamples >= 3) {
+				warn(
+					`[memory-pressure] t=${at.toISOString()} node=${process.version} pid=${process.pid}` +
+						` heapPercent=${Math.round(fraction * 100)} samples=${highSamples} intervalSeconds=${seconds}`,
+				);
+				warned = true;
+			}
 		} catch {
 			// Nothing to do about it here, and nothing it may break.
 		}
