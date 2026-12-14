@@ -68,6 +68,7 @@ import { getDummyPaymentGuardError } from "@/checkout/lib/payment/providers/dumm
 import { isDummyPaymentAllowed } from "@/checkout/lib/payment/providers/dummy";
 import { getStripePaymentGuardError, isStripePaymentEnabled } from "@/checkout/lib/payment/providers/stripe";
 import type { PromoCodeRemoval } from "@/checkout/lib/promo-code";
+import { NEWSLETTER_CONSENT_KEY } from "@/checkout/lib/newsletter-consent";
 import { fetchCheckoutOnServer } from "@/checkout/lib/server/fetch-checkout";
 import {
 	addPromoCodeOnServer,
@@ -170,7 +171,7 @@ export async function updateNewsletterConsentAction(input: {
 	const result = await executePublicGraphQL(metadataUpdateDoc, {
 		variables: {
 			checkoutId: input.checkoutId,
-			input: [{ key: "newsletter_consent", value: JSON.stringify(record) }],
+			input: [{ key: NEWSLETTER_CONSENT_KEY, value: JSON.stringify(record) }],
 		},
 		cache: "no-cache",
 	});
@@ -542,17 +543,35 @@ function isUnpaidWhereCodIsOffered(checkout: ServerCheckout): boolean {
 /** How long a payment that has just been confirmed is given to show on the checkout before it is called unpaid. */
 const PAYMENT_STATUS_SETTLE_MS = 1500;
 
+/** How long before a checkout that could not be read is read once more. */
+const CHECKOUT_READ_RETRY_MS = 500;
+
 export async function runCheckoutCompleteAction(
 	checkoutId: string,
 	localeSlug?: string,
 ): Promise<CheckoutCompleteActionResult> {
-	const live = await fetchCheckoutOnServer(checkoutId, localeSlug);
+	let live = await fetchCheckoutOnServer(checkoutId, localeSlug);
+
+	// Whether an order may be created without a payment is decided on this read (`isUnpaidWhereCodIsOffered`),
+	// so a read that fails decides nothing and the order is not created on it. Until 2026-12-14 such a checkout was
+	// handed to Saleor unread, and where the channel takes unpaid orders for cash on delivery Saleor would have
+	// made an order of a card checkout that was not paid. It is read once more, and then refused in words that
+	// do not ask for a second payment: a payment that was made stays on the checkout, and the page offers to
+	// finish the order when it is loaded again.
+	if (!live.ok) {
+		await new Promise((resolve) => setTimeout(resolve, CHECKOUT_READ_RETRY_MS));
+		live = await fetchCheckoutOnServer(checkoutId, localeSlug);
+		if (!live.ok) {
+			const t = await getPaymentActionTranslator(localeSlug);
+			return { ok: false, error: t("checkout.payment.completeBlockedNoNewPayment") };
+		}
+	}
 
 	// A zero-total order never passes transactionInitialize, so its B2B state is confirmed here (zadanie 02, §4).
 	// Only while the B2B checkout is switched on, and only for a zero total: a paid checkout completes on the
 	// payment it already has, and nothing here may stand in its way.
 	if (isB2bCheckoutUiEnabled()) {
-		if (live.ok && live.checkout && getCheckoutPayAmount(live.checkout) === 0 && live.checkout.b2bInput) {
+		if (live.checkout && getCheckoutPayAmount(live.checkout) === 0 && live.checkout.b2bInput) {
 			const preflight = await runPaymentPreflight(
 				{ checkoutId, expectedAmount: 0 },
 				productionEvaluateB2bDeps(localeSlug),
@@ -569,8 +588,9 @@ export async function runCheckoutCompleteAction(
 		}
 	}
 
-	// A checkout that could not be read is left to Saleor, as it always was.
-	if (live.ok && live.checkout && isUnpaidWhereCodIsOffered(live.checkout)) {
+	// A checkout Saleor does not have (its order was placed, or it expired) is left to Saleor, as it always was:
+	// nothing new can be ordered from it, and what is said about it is Saleor's to say.
+	if (live.checkout && isUnpaidWhereCodIsOffered(live.checkout)) {
 		await new Promise((resolve) => setTimeout(resolve, PAYMENT_STATUS_SETTLE_MS));
 		const again = await fetchCheckoutOnServer(checkoutId, localeSlug);
 		if (!again.ok || !again.checkout || isUnpaidWhereCodIsOffered(again.checkout)) {

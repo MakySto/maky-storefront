@@ -49,6 +49,7 @@ import {
 	type AddressErrorLike,
 } from "@/checkout/lib/address-errors";
 import { focusFirstInvalidField } from "@/checkout/lib/focus-invalid";
+import { newsletterConsentToRecord, recordedNewsletterConsent } from "@/checkout/lib/newsletter-consent";
 import { normalizePhoneInput } from "@/checkout/lib/phone";
 import { useUser } from "@/checkout/hooks/use-user";
 import { useCheckout } from "@/checkout/hooks/use-checkout";
@@ -119,7 +120,9 @@ export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, on
 	// ----- Contact form state -----
 	const [email, setEmail] = useState(checkout.email || "");
 	const [createAccount, setCreateAccount] = useState(false);
-	const [newsletterConsent, setNewsletterConsent] = useState(false);
+	// The box shows what the checkout holds, and a change either way is written (`lib/newsletter-consent`).
+	const recordedConsent = recordedNewsletterConsent(checkout.newsletterConsent);
+	const [newsletterConsent, setNewsletterConsent] = useState(recordedConsent);
 	const [accountPassword, setAccountPassword] = useState("");
 
 	// ----- Address form state (for guests/new address) -----
@@ -737,12 +740,13 @@ export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, on
 				// fresh snapshot. B.4.3's shallow `?step=` no longer re-runs the RSC that used to refresh
 				// it incidentally. This runs only on a real save (after the mutations), never on a bare
 				// stepper jump — the shallow-routing property is preserved.
-				if (newsletterConsent) {
-					// Durable, auditable consent (checkout metadata -> order metadata). Never blocks
-					// the purchase: a failed save is logged, the checkout continues.
+				const consentToRecord = newsletterConsentToRecord(recordedConsent, newsletterConsent);
+				if (consentToRecord !== null) {
+					// Durable, auditable consent (checkout metadata -> order metadata), given or taken back. Never
+					// blocks the purchase: a failed save is logged, the checkout continues.
 					const consentResult = await updateNewsletterConsentAction({
 						checkoutId: checkout.id,
-						consent: true,
+						consent: consentToRecord,
 						market: checkout.channel.slug,
 						localeSlug: locale,
 					});
@@ -778,6 +782,7 @@ export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, on
 			t,
 			locale,
 			newsletterConsent,
+			recordedConsent,
 			b2b,
 			b2bValue,
 			validateCompany,

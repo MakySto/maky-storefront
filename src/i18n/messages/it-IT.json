@@ -720,6 +720,10 @@
 			"message": "Non è stato possibile trovare la sessione di acquisto. Potrebbe essere scaduta o già completata.",
 			"helpText": "Se pensi che sia un errore, aggiungi di nuovo i prodotti al carrello o contattaci."
 		},
+		"unavailable": {
+			"title": "La cassa non è al momento disponibile",
+			"message": "Il tuo carrello è stato salvato. Riprova tra un momento."
+		},
 		"meta": {
 			"title": "Checkout"
 		},

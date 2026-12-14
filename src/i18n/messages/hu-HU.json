@@ -720,6 +720,10 @@
 			"message": "A pénztári munkamenetet nem sikerült megtalálni. Lejárhatott vagy már befejeződött.",
 			"helpText": "Ha ez tévedés, tegye a termékeket újra a kosárba, vagy lépjen kapcsolatba velünk."
 		},
+		"unavailable": {
+			"title": "A pénztár átmenetileg nem érhető el",
+			"message": "A kosara megmaradt. Kérjük, próbálja újra egy pillanat múlva."
+		},
 		"meta": {
 			"title": "Pénztár"
 		},

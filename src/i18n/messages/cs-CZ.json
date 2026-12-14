@@ -720,6 +720,10 @@
 			"message": "Relaci objednávky se nepodařilo najít. Mohla vypršet nebo už byla dokončena.",
 			"helpText": "Pokud jde o chybu, přidejte položky do košíku znovu nebo nás kontaktujte."
 		},
+		"unavailable": {
+			"title": "Pokladna je dočasně nedostupná",
+			"message": "Váš košík zůstal uložený. Zkuste to prosím za chvíli znovu."
+		},
 		"meta": {
 			"title": "Pokladna"
 		},

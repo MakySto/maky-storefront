@@ -720,6 +720,10 @@
 			"message": "We couldn't find your checkout session. It may have expired or has already been completed.",
 			"helpText": "If you think this is a mistake, try adding the items to your cart again or contact support."
 		},
+		"unavailable": {
+			"title": "Checkout is temporarily unavailable",
+			"message": "Your cart is saved. Please try again in a moment."
+		},
 		"meta": {
 			"title": "Checkout"
 		},

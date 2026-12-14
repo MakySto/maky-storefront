@@ -720,6 +720,10 @@
 			"message": "Impossible de trouver votre session de commande. Elle a peut-être expiré ou la commande a déjà été finalisée.",
 			"helpText": "S'il s'agit d'une erreur, ajoutez de nouveau les articles au panier ou contactez-nous."
 		},
+		"unavailable": {
+			"title": "La caisse est temporairement indisponible",
+			"message": "Votre panier est conservé. Réessayez dans un instant."
+		},
 		"meta": {
 			"title": "Commande"
 		},

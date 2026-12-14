@@ -42,6 +42,8 @@ fragment CheckoutFragment on Checkout {
 	email
 	# MAKY-B2B-V1: the customer's company input (public metadata, input only — never proof of an exemption).
 	b2bInput: metafield(key: "maky.b2b.input.v1")
+	# The newsletter consent recorded on this checkout (`lib/newsletter-consent`): the box in the first step shows it.
+	newsletterConsent: metafield(key: "newsletter_consent")
 	discount {
 		...Money
 	}

@@ -8,6 +8,7 @@ import { type CheckoutFindQuery } from "@/gql/graphql";
 import { formatPrice } from "@/config/locale";
 import { pushEcommerceEvent } from "@/lib/analytics/ecommerce";
 import { cartLineAnalytics, cartPayload } from "@/lib/analytics/items";
+import type { CartSummary } from "@/lib/cart-summary";
 import { marketHref } from "@/lib/channel-map";
 import { compareAtLineTotal } from "@/lib/pricing";
 import { productHref } from "@/lib/product-url";
@@ -33,6 +34,11 @@ type CartDrawerProps = {
 	totalPrice: TaxedMoney | null;
 	subtotalPrice: TaxedMoney | null;
 	shippingPrice: TaxedMoney | null;
+	/**
+	 * The rows with a discount code or a gift card on the cart (`lib/cart-summary`), the same as the cart page
+	 * shows. Absent: the figures as Saleor sent them.
+	 */
+	summary?: CartSummary | null;
 	channel: string;
 	/** Each product's fit with the saved car, by Saleor product id; absent = say nothing. */
 	fitments?: Readonly<Record<string, CartLineFitment>>;
@@ -41,6 +47,7 @@ type CartDrawerProps = {
 
 function DrawerLine({
 	line,
+	shownTotal,
 	checkoutId,
 	channel,
 	currency,
@@ -48,6 +55,8 @@ function DrawerLine({
 	closeCart,
 }: {
 	line: CartLine;
+	/** What the line shows: with a discount code on the goods its own price, the code has a row under the lines. */
+	shownTotal: number;
 	checkoutId: string;
 	channel: string;
 	/** The cart's currency, for the line's item in the measurement. */
@@ -132,7 +141,7 @@ function DrawerLine({
 						</p>
 					) : null}
 					<p className="text-sm font-semibold tabular-nums">
-						{formatPrice(line.totalPrice.gross.amount, line.totalPrice.gross.currency, locale)}
+						{formatPrice(shownTotal, line.totalPrice.gross.currency, locale)}
 					</p>
 				</div>
 			</div>
@@ -146,18 +155,24 @@ export function CartDrawer({
 	totalPrice,
 	subtotalPrice,
 	shippingPrice,
+	summary = null,
 	channel,
 	fitments = {},
 	loadFailed = false,
 }: CartDrawerProps) {
 	const t = useTranslations("cart");
 	const tCheckout = useTranslations("checkout.common");
+	const tSummary = useTranslations("checkout.summary");
 	const tCommon = useTranslations("common");
 	const { locale, fallbackCurrency } = useLocale();
 	const { isOpen, closeCart } = useCart();
 	const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
 	const currency = totalPrice?.gross.currency ?? fallbackCurrency;
-	const subtotal = subtotalPrice?.gross.amount ?? 0;
+	const subtotal = summary?.subtotal ?? subtotalPrice?.gross.amount ?? 0;
+	const discount = summary?.discount ?? 0;
+	const giftCard = summary?.giftCard ?? 0;
+	const appliedDiscount = summary?.appliedDiscount ?? 0;
+	const voucherCode = summary?.voucherCode ?? null;
 	const total = totalPrice?.gross.amount ?? subtotal;
 	const shipping = shippingPrice?.gross.amount ?? 0;
 	const cartCurrency = totalPrice?.gross.currency ?? null;
@@ -218,10 +233,11 @@ export function CartDrawer({
 						</div>
 					) : checkoutId ? (
 						<ul role="list">
-							{lines.map((line) => (
+							{lines.map((line, index) => (
 								<DrawerLine
 									key={line.id}
 									line={line}
+									shownTotal={summary?.lineTotals?.[index] ?? line.totalPrice.gross.amount}
 									checkoutId={checkoutId}
 									channel={channel}
 									currency={cartCurrency}
@@ -248,12 +264,50 @@ export function CartDrawer({
 										: t("shippingAtCheckout")}
 								</span>
 							</div>
+							{/* A discount code and a gift card each have a row, as on the cart page: the rows above the
+							    total add up to it. */}
+							{discount > 0 ? (
+								<div
+									className="text-status-success flex items-center justify-between gap-4 text-sm"
+									data-testid="drawer-discount"
+								>
+									<span className="min-w-0 break-words">
+										{voucherCode ? tSummary("discountCode", { code: voucherCode }) : tSummary("discount")}
+									</span>
+									<span className="shrink-0 tabular-nums">−{formatPrice(discount, currency, locale)}</span>
+								</div>
+							) : null}
+							{giftCard > 0 ? (
+								<div
+									className="text-status-success flex items-center justify-between gap-4 text-sm"
+									data-testid="drawer-deduction"
+								>
+									<span>{tSummary("giftCard")}</span>
+									<span className="shrink-0 tabular-nums">−{formatPrice(giftCard, currency, locale)}</span>
+								</div>
+							) : null}
 							{/* Until a delivery is chosen the sum holds no shipping, and its label says so:
 							    "Celkom" under "Doprava: vypočíta sa v pokladni" read as the final price. */}
 							<div className="border-border flex items-center justify-between gap-4 border-t pt-3 text-base font-semibold">
 								<span>{shipping > 0 ? t("total") : t("totalWithoutShipping")}</span>
 								<span className="tabular-nums">{formatPrice(total, currency, locale)}</span>
 							</div>
+							{/* A discount that could not be taken out of the rows above is said, not subtracted again. */}
+							{appliedDiscount > 0 ? (
+								<div
+									className="text-status-success flex items-center justify-between gap-4 text-xs"
+									data-testid="drawer-discount-applied"
+								>
+									<span className="min-w-0 break-words">
+										{voucherCode
+											? tSummary("discountAppliedCode", { code: voucherCode })
+											: tSummary("discountApplied")}
+									</span>
+									<span className="shrink-0 tabular-nums">
+										{formatPrice(appliedDiscount, currency, locale)}
+									</span>
+								</div>
+							) : null}
 						</div>
 						<div className="space-y-3 px-5 pb-5 sm:px-6 sm:pb-6">
 							<Link

@@ -720,6 +720,10 @@
 			"message": "Nie udało się znaleźć sesji zamówienia. Mogła wygasnąć albo zamówienie zostało już złożone.",
 			"helpText": "Jeśli to błąd, dodaj produkty do koszyka ponownie lub skontaktuj się z nami."
 		},
+		"unavailable": {
+			"title": "Kasa jest chwilowo niedostępna",
+			"message": "Twój koszyk został zachowany. Spróbuj ponownie za chwilę."
+		},
 		"meta": {
 			"title": "Finalizacja zamówienia"
 		},

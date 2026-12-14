@@ -720,6 +720,10 @@
 			"message": "Nu am putut găsi sesiunea de comandă. Este posibil să fi expirat sau să fi fost deja finalizată.",
 			"helpText": "Dacă considerați că este o eroare, adăugați din nou produsele în coș sau contactați-ne."
 		},
+		"unavailable": {
+			"title": "Finalizarea comenzii este temporar indisponibilă",
+			"message": "Coșul dumneavoastră a rămas salvat. Încercați din nou în câteva momente."
+		},
 		"meta": {
 			"title": "Finalizarea comenzii"
 		},

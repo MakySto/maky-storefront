@@ -720,6 +720,10 @@
 			"message": "No se ha podido encontrar la sesión del pedido. Es posible que haya caducado o que el pedido ya se haya completado.",
 			"helpText": "Si crees que es un error, vuelve a añadir los productos al carrito o contáctanos."
 		},
+		"unavailable": {
+			"title": "La caja no está disponible temporalmente",
+			"message": "Tu cesta sigue guardada. Inténtalo de nuevo en un momento."
+		},
 		"meta": {
 			"title": "Finalizar compra"
 		},

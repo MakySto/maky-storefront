@@ -1684,6 +1684,22 @@
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
+		"checkout.unavailable.title": {
+			"source": "Checkout is temporarily unavailable",
+			"context": "h1 of the page shown instead of the checkout when Saleor did not answer the checkout read, or the checkout tree crashed while rendering. The cart still exists; the main action is to load the page again.",
+			"kind": "title",
+			"callSites": ["src/checkout/views/checkout-unavailable/checkout-unavailable.tsx:39"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.unavailable.message": {
+			"source": "Your cart is saved. Please try again in a moment.",
+			"context": "Paragraph under the 'temporarily unavailable' h1: reassures that the cart was not lost and asks for another try.",
+			"kind": "error",
+			"callSites": ["src/checkout/views/checkout-unavailable/checkout-unavailable.tsx:41"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
 		"checkout.payment.alreadyCompleted": {
 			"source": "This order has already been placed. You will find the confirmation in your email.",
 			"context": "Mapped from a Saleor checkoutComplete CHECKOUT_ALREADY_COMPLETED error (double submit) — reassuring tone.",
