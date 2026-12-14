@@ -80,6 +80,21 @@ export async function readTyreShelfOffer(channel: string): Promise<TyreShelfOffe
 }
 
 /**
+ * The shop's products (Saleor ids) that the list names for a size, among those the channel sells: what the size's page
+ * lists. The search asks here too when its words hold a size, so the page and the search answer with the same products.
+ */
+export function tyreSizeProductIds(offer: TyreShelfOffer, label: string): string[] {
+	const fitting = new Set(tyreSizeOffer(label, offer.onSale).codes);
+	return [...new Set(offer.products.filter(({ code }) => fitting.has(code)).map((p) => p.productId))];
+}
+
+/** The market's address of the shelf itself, or `null` for a market that does not sell it. */
+export function tyreShelfPath(marketOrChannel: string): string | null {
+	const market = REVERSE_MAP[marketOrChannel] ?? marketOrChannel;
+	return TYRE_SHELF_MARKETS.has(market) ? categoryUrlFor(marketOrChannel, TYRE_SHELF_SLUG) : null;
+}
+
+/**
  * The tyre pages of a market for its sitemap, as market-relative paths. Empty for a market that does not sell the
  * shelf. Throws when the shop cannot be asked; the sitemap decides what a fault costs.
  */

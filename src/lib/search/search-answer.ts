@@ -6,8 +6,16 @@ import { catalogLanguageForChannel } from "@/lib/catalog-content/language";
 import { marketHref } from "@/lib/channel-map";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { logUpstreamError, upstreamError } from "@/lib/saleor/resource-outcome";
-import { resolveTyreText } from "@/lib/tyre-size/size-lookup";
-import { tyreSizePagePath } from "@/lib/tyre-size/size-page-route";
+import { attachTyreFit } from "@/lib/tyre-size/card-fit";
+import { resolveTyreInput, resolveTyreText } from "@/lib/tyre-size/size-lookup";
+import { inTyrePageOrder } from "@/lib/tyre-size/size-page-order";
+import {
+	readTyreShelfOffer,
+	tyreShelfPath,
+	tyreSizePagePath,
+	tyreSizeProductIds,
+	type TyreShelfOffer,
+} from "@/lib/tyre-size/size-page-route";
 import { correctBrandTypos } from "./brand-typos";
 import { searchProducts, toSearchProducts } from "./saleor-provider";
 import {
@@ -31,7 +39,7 @@ import {
 } from "./shelf-index";
 import { readShelfIndex } from "./shelf-source";
 import { searchWords } from "./words";
-import type { SearchResult } from "./types";
+import type { SearchProduct, SearchResult } from "./types";
 import {
 	NO_VEHICLE,
 	type VehicleIntent,
@@ -47,9 +55,11 @@ import { type VehicleShortcut, readVehicleCatalog, vehicleShortcuts } from "./ve
  *
  * ## What the words mean
  *
- *   - a tyre size ("reťaze 205/55 R16") is answered with that size's page, where the chains that
- *     fit it are listed; the size is then left out of the product search, since no chain carries
- *     tyre sizes in its name;
+ *   - a tyre size ("205/55 R16", "reťaze 205 55 16") is answered from the makers' lists of sizes:
+ *     the products the size's own page shows, each card saying that it fits, and the link to that
+ *     page (`answerTyreSize`). Which chain fits a tyre is never read from text. Beside words that
+ *     ask for something else ("Thule 205/55 R16") the size is left out of the product search and
+ *     the link to its page stands above the answer;
  *   - a car ("nosič Kuga", "Dachträger VW Golf 7") is answered with the car's own page, where its
  *     roof-rack sets are chosen by roof and bar. Unless the words name another shelf: "nosič
  *     bicyklov octavia" is a bike carrier, and the car is left out of that search;
@@ -98,6 +108,12 @@ export interface SearchAnswer {
 	readonly askForVehicle: boolean;
 	/** The page of the tyre size the words hold. */
 	readonly tyre: { readonly label: string; readonly href: string } | null;
+	/**
+	 * A tyre size is all that was asked and the shop has nothing for it in this market: no product
+	 * the lists name for it is on sale here, or no list holds the size. The size, and the shelf to
+	 * look at instead. No product is listed: other chains would be an answer to another question.
+	 */
+	readonly tyreUnserved: { readonly label: string; readonly href: string } | null;
 }
 
 export interface SearchRequest {
@@ -147,6 +163,8 @@ export async function answerSearch(request: SearchRequest): Promise<SearchAnswer
 	const typed = await answerAsTyped(request);
 	const guessed = typed.result.products.length === 0 || typed.note === "closest";
 	if (request.cursor || typed.result.unavailable || typed.vehicles.length > 0 || !guessed) return typed;
+	// A tyre size the shop has nothing for is an answer, and none of its digits is a misspelt car.
+	if (typed.tyreUnserved) return typed;
 
 	const car = await carCorrected(request);
 	if (!car) return typed;
@@ -187,7 +205,28 @@ function forCorrectedCar(answer: SearchAnswer): SearchAnswer {
 	};
 }
 
+/**
+ * The answer to the words as typed. When they hold a tyre size of the lists, every snow chain and
+ * sock among the products says whether it fits that size, whichever search found it: the card, the
+ * product's page and the size's page then give one verdict, and a chain that fits is added to the
+ * cart with the size, as on the size's page.
+ */
 async function answerAsTyped(request: SearchRequest): Promise<SearchAnswer> {
+	const answer = await answerWords(request);
+	if (!answer.tyre || answer.result.products.length === 0) return answer;
+	return {
+		...answer,
+		result: { ...answer.result, products: withTyreFit(answer.result.products, answer.tyre.label) },
+	};
+}
+
+function withTyreFit(products: readonly SearchProduct[], size: string): SearchProduct[] {
+	return products.map((product) =>
+		product.card ? { ...product, card: attachTyreFit([product.card], size)[0] } : product,
+	);
+}
+
+async function answerWords(request: SearchRequest): Promise<SearchAnswer> {
 	const { query, channel, direction = "forward", sortBy = "relevance" } = request;
 	const locale = getLocaleFromChannel(channel);
 	const language = catalogLanguageForChannel(channel) ?? locale.split("-")[0]!.toLowerCase();
@@ -206,14 +245,39 @@ async function answerAsTyped(request: SearchRequest): Promise<SearchAnswer> {
 	const tyre = sizeLabel && sizePath ? { label: sizeLabel, href: marketHref(channel, sizePath) } : null;
 	let productQuery = tyre && sized && sized.rest ? sized.rest : query;
 
-	const [index, catalog] = await Promise.all([
-		readShelfIndex(channel),
-		// A car is a help beside the answer, never a reason to have none.
-		readVehicleCatalog(channel).catch((error: unknown) => {
-			console.warn("[search] vehicle names left out:", error instanceof Error ? error.message : error);
-			return null;
-		}),
-	]);
+	// A size no list holds, asked for alone and written as a size ("255/40 R19"; bare digits may be
+	// a code): the shop has nothing to offer for it, and says so. A size searched for as words is
+	// answered by the digits in a chain's text ("R16" listed the whole shelf, live 2026-12-13).
+	if (sized && !sizeLabel && !sized.rest && /[/r]/i.test(sized.text)) {
+		const unlisted = resolveTyreInput(sized.text);
+		const shelf = tyreShelfPath(channel);
+		if (unlisted && shelf) {
+			return {
+				vehicles: [],
+				askForVehicle: false,
+				tyre: null,
+				tyreUnserved: { label: unlisted.label, href: marketHref(channel, shelf) },
+				result: { products: [], pagination: { totalCount: 0 } },
+				shownQuery: query,
+				note: null,
+			};
+		}
+	}
+
+	// A car is a help beside the answer, never a reason to have none.
+	const catalogRead = readVehicleCatalog(channel).catch((error: unknown) => {
+		console.warn("[search] vehicle names left out:", error instanceof Error ? error.message : error);
+		return null;
+	});
+	const index = await readShelfIndex(channel);
+
+	// A later page of Saleor's answer continues what its first page chose, which was not this.
+	if (tyre && sized && cursor.kind !== "saleor") {
+		const fitted = await answerTyreSize(request, { tyre, rest: sized.rest }, index, named, language);
+		if (fitted) return fitted;
+	}
+
+	const catalog = await catalogRead;
 
 	// A car, and whether it is the roof racks that are wanted for it.
 	const intent: VehicleIntent = catalog
@@ -242,6 +306,7 @@ async function answerAsTyped(request: SearchRequest): Promise<SearchAnswer> {
 		vehicles,
 		askForVehicle: !carNamed && racksNamed,
 		tyre,
+		tyreUnserved: null,
 	};
 
 	const fromSaleor = async (variant: SaleorVariant, text: string, after?: string): Promise<SearchResult> => {
@@ -376,6 +441,150 @@ async function answerAsTyped(request: SearchRequest): Promise<SearchAnswer> {
 	if (closest.length > 0) return shelfAnswer(closest, true, offset);
 
 	return { ...frame, result: { products: [], pagination: { totalCount: 0 } }, shownQuery: query, note: null };
+}
+
+/** The list names a few dozen codes for a size at most; the size's own page reads as many in one answer. */
+const SIZE_PRODUCTS_LIMIT = 100;
+
+/**
+ * A search that holds a tyre size of the lists, answered from the lists: the products the size's
+ * own page shows.
+ *
+ * Which chain fits which tyre is the makers' lists' answer, never the text's. Saleor's search read
+ * the size as words: "205 55 r16" found nothing, and "205/55 R16" listed every chain of the shelf,
+ * half of the first page of them for other tyres (live, 2026-12-13, in the Czech and the German
+ * shop too). So:
+ *
+ *   - the size alone ("205/55 R16", "2055516", "205/55 R16 91V") lists the products the lists name
+ *     for it among those this market sells, in the order of the size's page;
+ *   - the size beside other words ("reťaze 205/55 R16", "König 205/55 R16") lists those of them the
+ *     other words find in the shop's own index. When the words find none of them they ask for
+ *     something else, and the answer is `null`: they are searched as before, beside the link to
+ *     the size's page.
+ *
+ * `null` too when the shelf cannot be read whole in this channel: nothing is claimed about the size.
+ * A later page of the answer comes here again with the same words, so it continues the same list.
+ */
+async function answerTyreSize(
+	request: SearchRequest,
+	size: { readonly tyre: NonNullable<SearchAnswer["tyre"]>; readonly rest: string },
+	index: ShelfIndex | null,
+	named: ReadonlySet<string>,
+	language: string,
+): Promise<SearchAnswer | null> {
+	const { query, channel, sortBy = "relevance" } = request;
+	const cursor = parseSearchCursor(request.cursor);
+	const offset = cursor.kind === "shelf" ? cursor.offset : 0;
+	const frame = {
+		vehicles: [],
+		askForVehicle: false,
+		tyre: size.tyre,
+		tyreUnserved: null,
+		shownQuery: query,
+		note: null,
+	} as const;
+	const nothing: SearchResult = { products: [], pagination: { totalCount: 0 } };
+
+	let offer: TyreShelfOffer | null;
+	try {
+		offer = await readTyreShelfOffer(channel);
+	} catch (error) {
+		console.warn("[search] tyre shelf not read:", error instanceof Error ? error.message : error);
+		// The size alone has no other answer, and "nothing fits" would be a claim: the shop could not be asked.
+		return size.rest ? null : { ...frame, result: { ...nothing, unavailable: true } };
+	}
+	if (!offer) return null;
+	const fitting = tyreSizeProductIds(offer, size.tyre.label);
+
+	if (!size.rest) {
+		if (fitting.length === 0) {
+			const shelf = tyreShelfPath(channel);
+			return {
+				...frame,
+				tyreUnserved: shelf ? { label: size.tyre.label, href: marketHref(channel, shelf) } : null,
+				result: nothing,
+			};
+		}
+		return { ...frame, result: await sizePage(channel, fitting, sortBy, language, offset) };
+	}
+
+	if (!index || fitting.length === 0) return null;
+	const found = new Set(searchShelf(index, size.rest, { preferRoots: named }).hits.map((hit) => hit.doc.id));
+	const asked = fitting.filter((id) => found.has(id));
+	if (asked.length === 0) return null;
+	return { ...frame, result: await sizePage(channel, asked, sortBy, language, offset) };
+}
+
+/**
+ * One page of a size's products, as cards read fresh from Saleor. All of them are read at once (a
+ * size has few) and put in the order of the size's page, which is by what a card says: chains
+ * before socks, the cheapest first. The other orders the page offers are by price and by name;
+ * "newest" has nothing to go by here and keeps the size page's order.
+ */
+async function sizePage(
+	channel: string,
+	productIds: readonly string[],
+	sortBy: ShelfSort,
+	language: string,
+	from: number,
+): Promise<SearchResult> {
+	const ids = productIds.slice(0, SIZE_PRODUCTS_LIMIT);
+	const result = await executePublicGraphQL(SearchProductsByIdsDocument, {
+		variables: {
+			ids,
+			channel,
+			first: ids.length,
+			lang: getLocaleConfigByLocale(getLocaleFromChannel(channel)).graphqlLanguageCode,
+		},
+		revalidate: 60,
+	});
+	if (!result.ok) {
+		logUpstreamError("search-cards", upstreamError(result), { channel });
+		return { products: [], pagination: { totalCount: 0 }, unavailable: true };
+	}
+
+	const { products } = toSearchProducts(
+		(result.data.products?.edges ?? []).map(({ node }) => node),
+		channel,
+	);
+	const sorted = sortSizeProducts(products, sortBy, language);
+	// Past the end (an old link, a shorter answer since): the last page there is.
+	const lastStart = Math.max(0, Math.floor((sorted.length - 1) / SEARCH_PAGE_SIZE) * SEARCH_PAGE_SIZE);
+	const offset = Math.min(Math.max(0, from), lastStart);
+
+	return {
+		products: sorted.slice(offset, offset + SEARCH_PAGE_SIZE),
+		pagination: {
+			totalCount: sorted.length,
+			hasNextPage: offset + SEARCH_PAGE_SIZE < sorted.length,
+			hasPreviousPage: offset > 0,
+			nextCursor: shelfCursor(offset + SEARCH_PAGE_SIZE),
+			prevCursor: shelfCursor(offset - SEARCH_PAGE_SIZE),
+		},
+	};
+}
+
+function sortSizeProducts(
+	products: readonly SearchProduct[],
+	sortBy: ShelfSort,
+	language: string,
+): SearchProduct[] {
+	switch (sortBy) {
+		case "price-asc":
+			return [...products].sort((a, b) => a.price - b.price);
+		case "price-desc":
+			return [...products].sort((a, b) => b.price - a.price);
+		case "name":
+			return [...products].sort((a, b) => a.name.localeCompare(b.name, language, { numeric: true }));
+		default:
+			return inTyrePageOrder(
+				products.map((product) => ({
+					product,
+					productCode: product.card?.productCode,
+					price: product.price,
+				})),
+			).map(({ product }) => product);
+	}
 }
 
 /** One page of the index's answer, as cards read fresh from Saleor in the index's order. */

@@ -18,7 +18,9 @@ import {
 	tyrePageCounterparts,
 	tyrePagePath,
 	tyreRouteOf,
+	tyreShelfPath,
 	tyreSizePagePath,
+	tyreSizeProductIds,
 } from "./size-page-route";
 import { tyrePageOf } from "./size-pages";
 
@@ -82,6 +84,27 @@ describe("what the channel sells", () => {
 		const offer = await readTyreShelfOffer("sk-eur");
 		expect(getShelfCodes).toHaveBeenCalledWith("snehove-retaze", "sk-eur");
 		expect([...(offer?.onSale ?? [])]).toEqual(["N16075", "N17143"]);
+	});
+
+	it("names the products of a size: the list's codes for it that the channel sells, each product once", async () => {
+		// N16075 and N17143 are listed for 205/60 R16; N16061 is a smaller size of the same chain.
+		getShelfCodes.mockResolvedValue([
+			...shelf("N16061", "N16075", "N17143"),
+			{ code: "N16075", productId: "gid-N16075", slug: "second-row-of-the-same-product" },
+		]);
+		const offer = (await readTyreShelfOffer("sk-eur"))!;
+		expect(tyreSizeProductIds(offer, "205/60 R16")).toEqual(["gid-N16075", "gid-N17143"]);
+		// A size no list holds, and a shop that sells none of the size's codes: nothing, never the shelf.
+		expect(tyreSizeProductIds(offer, "255/40 R19")).toEqual([]);
+		expect(
+			tyreSizeProductIds({ products: shelf("N16061"), onSale: new Set(["N16061"]) }, "205/60 R16"),
+		).toEqual([]);
+	});
+
+	it("knows the shelf's own address in a market that sells it", () => {
+		expect(tyreShelfPath("sk-eur")).toBe("/snehove-retaze");
+		expect(tyreShelfPath("cz")).toBe("/snehove-retezy");
+		expect(tyreShelfPath("us")).toBeNull();
 	});
 
 	it("lets a fault through as a fault, not as an empty shop", async () => {

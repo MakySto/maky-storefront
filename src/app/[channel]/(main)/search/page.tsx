@@ -89,6 +89,7 @@ async function SearchContent({
 	const t = await getTranslations({ locale, namespace: "search" });
 	const tPlp = await getTranslations({ locale, namespace: "plp" });
 	const tNav = await getTranslations({ locale, namespace: "nav" });
+	const tTyre = await getTranslations({ locale, namespace: "tyrePages" });
 
 	// Extract and validate query
 	const queryParam = searchParams.query;
@@ -191,7 +192,18 @@ async function SearchContent({
 					className="mb-6"
 				/>
 			) : null}
-			{answer.tyre ? (
+			{answer.tyreUnserved ? (
+				// A size alone, and nothing on sale for it here: said in the size page's own words, with
+				// the shelf to look at. Never the link to a size page that would list nothing.
+				<SearchSignpost
+					heading={tTyre("emptyTitle", { size: answer.tyreUnserved.label })}
+					help={tTyre("emptyBody")}
+					cta={tTyre("allChains")}
+					href={answer.tyreUnserved.href}
+					testId="search-tyre-unserved"
+					className="mb-6"
+				/>
+			) : answer.tyre ? (
 				<SearchSignpost
 					heading={t("tyreHeading", { size: answer.tyre.label })}
 					cta={t("tyreCta")}

@@ -11,7 +11,11 @@ const mocks = vi.hoisted(() => ({
 	searchProducts: vi.fn(),
 	executePublicGraphQL: vi.fn(),
 	resolveTyreText: vi.fn(),
+	resolveTyreInput: vi.fn(),
 	tyreSizePagePath: vi.fn(),
+	tyreShelfPath: vi.fn(),
+	readTyreShelfOffer: vi.fn(),
+	tyreSizeProductIds: vi.fn(),
 }));
 
 vi.mock("./shelf-source", () => ({ readShelfIndex: mocks.readShelfIndex }));
@@ -22,14 +26,32 @@ vi.mock("./vehicle-names", () => ({
 vi.mock("./saleor-provider", () => ({
 	searchProducts: mocks.searchProducts,
 	// The cards of a page, reduced to what these tests look at.
-	toSearchProducts: (nodes: readonly { id: string; name: string }[]) => ({
-		products: nodes.map((node) => ({ id: node.id, name: node.name })),
+	toSearchProducts: (nodes: readonly { id: string; name: string; price?: number; code?: string }[]) => ({
+		products: nodes.map((node) => ({
+			id: node.id,
+			name: node.name,
+			price: node.price ?? 0,
+			...(node.code ? { card: { productCode: node.code } } : {}),
+		})),
 		dropped: 0,
 	}),
 }));
 vi.mock("@/lib/graphql", () => ({ executePublicGraphQL: mocks.executePublicGraphQL }));
-vi.mock("@/lib/tyre-size/size-lookup", () => ({ resolveTyreText: mocks.resolveTyreText }));
-vi.mock("@/lib/tyre-size/size-page-route", () => ({ tyreSizePagePath: mocks.tyreSizePagePath }));
+vi.mock("@/lib/tyre-size/size-lookup", () => ({
+	resolveTyreText: mocks.resolveTyreText,
+	resolveTyreInput: mocks.resolveTyreInput,
+}));
+vi.mock("@/lib/tyre-size/size-page-route", () => ({
+	tyreSizePagePath: mocks.tyreSizePagePath,
+	tyreShelfPath: mocks.tyreShelfPath,
+	readTyreShelfOffer: mocks.readTyreShelfOffer,
+	tyreSizeProductIds: mocks.tyreSizeProductIds,
+}));
+// The verdict itself is `choice.ts`'s and tested there; here, that every card is asked for the size.
+vi.mock("@/lib/tyre-size/card-fit", () => ({
+	attachTyreFit: (cards: readonly object[], size: string) =>
+		cards.map((card) => ({ ...card, tyreFit: { size, kind: "fits" } })),
+}));
 
 import { answerSearch } from "./search-answer";
 
@@ -79,16 +101,22 @@ beforeEach(() => {
 	);
 	mocks.searchProducts.mockResolvedValue(NOTHING);
 	mocks.resolveTyreText.mockReturnValue(null);
+	mocks.resolveTyreInput.mockReturnValue(null);
 	mocks.tyreSizePagePath.mockReturnValue(null);
+	mocks.tyreShelfPath.mockReturnValue(null);
+	// A shelf that cannot be read whole: nothing is claimed about a size, the words are searched.
+	mocks.readTyreShelfOffer.mockResolvedValue(null);
+	mocks.tyreSizeProductIds.mockReturnValue([]);
 	// The cards of a page: whatever ids were asked for, in REVERSE, as Saleor answers in its own order.
 	mocks.executePublicGraphQL.mockImplementation(
 		async (_document, options: { variables: { ids: string[] } }) => ({
 			ok: true,
 			data: {
 				products: {
-					edges: [...options.variables.ids].reverse().map((id) => ({
-						node: { id, name: index.docs.find((doc) => doc.id === id)?.name ?? id },
-					})),
+					edges: [...options.variables.ids].reverse().map((id) => {
+						const doc = index.docs.find((candidate) => candidate.id === id);
+						return { node: { id, name: doc?.name ?? id, price: doc?.price ?? 0, code: doc?.codes?.[0] } };
+					}),
 				},
 			},
 		}),
@@ -601,6 +629,23 @@ describe("the roof racks named in a market whose shelf holds none of their parts
 });
 
 describe("a search that holds a tyre size", () => {
+	// The sample shelf's chains and sock, by Saleor id: DAC D1738 (37,90), SnowDrive N16063 (39,90),
+	// SnowDrive N16104 (85,90) and the sock N17143 (46,90).
+	const DAC = "27425";
+	const R9 = "27474";
+	const S16 = "27495";
+	const SOCK = "27524";
+	const OFFER = { products: [], onSale: new Set<string>() };
+
+	const sizeKnown = (fitting: readonly string[]) => {
+		mocks.resolveTyreText.mockReturnValue("205/55 R16");
+		mocks.tyreSizePagePath.mockReturnValue("/snehove-retaze/205-55-r16");
+		mocks.tyreShelfPath.mockReturnValue("/snehove-retaze");
+		mocks.readTyreShelfOffer.mockResolvedValue(OFFER);
+		mocks.tyreSizeProductIds.mockReturnValue([...fitting]);
+	};
+	const ids = (answer: { result: SearchResult }) => answer.result.products.map((product) => product.id);
+
 	it("offers the size's page and searches for the rest of the words", async () => {
 		mocks.resolveTyreText.mockReturnValue("205/55 R16");
 		mocks.tyreSizePagePath.mockReturnValue("/snehove-retaze/205-55-r16");
@@ -622,5 +667,129 @@ describe("a search that holds a tyre size", () => {
 		const answer = await answerSearch({ query: "reťaze 205/55 R61", channel: "sk-eur" });
 		expect(answer.tyre).toBeNull();
 		expect(saleorQueries()).toEqual(["reťaze 205/55 R61"]);
+	});
+
+	// Live, 2026-12-13: "205 55 r16" answered "No results" and "205/55 R16" every chain of the shelf.
+	it.each(["205 55 r16", "205/55 R16", "205/55r16", "2055516", "205/55 R16 91V"])(
+		"answers %s alone with the products the lists name for the size, in the size page's order",
+		async (query) => {
+			sizeKnown([SOCK, S16, DAC]);
+			const answer = await answerSearch({ query, channel: "sk-eur" });
+
+			expect(mocks.tyreSizeProductIds).toHaveBeenCalledWith(OFFER, "205/55 R16");
+			// Never the text: neither Saleor's search nor the index decides what fits a tyre.
+			expect(mocks.searchProducts).not.toHaveBeenCalled();
+			// Chains before the sock although the sock costs less than one of them, the cheaper chain
+			// first, whatever order Saleor returned the cards in.
+			expect(ids(answer)).toEqual([DAC, S16, SOCK]);
+			expect(answer.result.pagination).toMatchObject({ totalCount: 3, hasNextPage: false });
+			expect(answer.tyre).toEqual({ label: "205/55 R16", href: "/sk/snehove-retaze/205-55-r16" });
+			expect(answer.tyreUnserved).toBeNull();
+			expect(answer.note).toBeNull();
+			expect(answer.shownQuery).toBe(query);
+			// Each card is given the size, so it says that it fits and adds to the cart with it.
+			expect(answer.result.products.map((product) => product.card?.tyreFit)).toEqual(
+				Array.from({ length: 3 }, () => ({ size: "205/55 R16", kind: "fits" })),
+			);
+		},
+	);
+
+	it("lists the size's products the other words find, and not the rest of the shelf", async () => {
+		sizeKnown([DAC, SOCK, "a-roof-box"]);
+		const chains = await answerSearch({
+			query: "reťaze 205/55 R16",
+			channel: "sk-eur",
+			namedShelves: ["snehove-retaze"],
+		});
+		// Four products of the shelf carry the word; two of them are made for the size.
+		expect(ids(chains)).toEqual([DAC, SOCK]);
+		expect(chains.result.pagination.totalCount).toBe(2);
+		expect(chains.tyre?.label).toBe("205/55 R16");
+
+		const byMaker = await answerSearch({ query: "snowdrive 205/55 R16", channel: "sk-eur" });
+		expect(ids(byMaker)).toEqual([SOCK]);
+		expect(mocks.searchProducts).not.toHaveBeenCalled();
+	});
+
+	it("searches for words that ask for something else, beside the link to the size's page", async () => {
+		sizeKnown([DAC, R9]);
+		const answer = await answerSearch({ query: "thule 205/55 R16", channel: "sk-eur" });
+
+		expect(answer.tyre?.label).toBe("205/55 R16");
+		expect(answer.result.products.length).toBeGreaterThan(0);
+		expect(answer.result.products.every((product) => /thule/i.test(product.name))).toBe(true);
+		// A chain among them would say whether it fits: every card is asked for the size.
+		expect(answer.result.products.every((product) => !product.card || product.card.tyreFit)).toBe(true);
+	});
+
+	it("says that nothing is on sale for the size, lists nothing and corrects no car", async () => {
+		sizeKnown([]);
+		const answer = await answerSearch({ query: "205 55 r16", channel: "sk-eur" });
+
+		expect(answer.result.products).toEqual([]);
+		expect(answer.result.unavailable).toBeUndefined();
+		expect(answer.tyreUnserved).toEqual({ label: "205/55 R16", href: "/sk/snehove-retaze" });
+		expect(answer.note).toBeNull();
+		expect(mocks.searchProducts).not.toHaveBeenCalled();
+		expect(mocks.executePublicGraphQL).not.toHaveBeenCalled();
+	});
+
+	it("says so for a size no list holds when it is asked for alone and written as a size", async () => {
+		mocks.resolveTyreInput.mockReturnValue({ label: "255/40 R19", listed: false });
+		mocks.tyreShelfPath.mockReturnValue("/snehove-retaze");
+		const answer = await answerSearch({ query: "255/40r19", channel: "sk-eur" });
+
+		expect(answer.tyre).toBeNull();
+		expect(answer.tyreUnserved).toEqual({ label: "255/40 R19", href: "/sk/snehove-retaze" });
+		expect(answer.result.products).toEqual([]);
+		expect(mocks.searchProducts).not.toHaveBeenCalled();
+
+		// Bare digits may be a product's code, and a market without the shelf has nothing to say about tyres.
+		await answerSearch({ query: "2554019", channel: "sk-eur" });
+		mocks.tyreShelfPath.mockReturnValue(null);
+		await answerSearch({ query: "255/40 R19", channel: "us-usd" });
+		expect(saleorQueries()).toEqual(["2554019", "255/40 R19"]);
+	});
+
+	it("does not call an outage 'nothing fits': the size alone is unavailable, with words they are searched", async () => {
+		sizeKnown([DAC]);
+		mocks.readTyreShelfOffer.mockRejectedValue(new Error("shelf codes failed"));
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+		const alone = await answerSearch({ query: "205/55 R16", channel: "sk-eur" });
+		expect(alone.result.unavailable).toBe(true);
+		expect(alone.tyreUnserved).toBeNull();
+
+		const withWords = await answerSearch({ query: "reťaze 205/55 R16", channel: "sk-eur" });
+		expect(withWords.result.products).toHaveLength(4);
+		expect(withWords.tyre?.label).toBe("205/55 R16");
+		warn.mockRestore();
+	});
+
+	it("pages through a size with more products than a page, and sorts by what the page offers", async () => {
+		const many = Array.from({ length: 25 }, (_, i) => `chain-${String(i).padStart(2, "0")}`);
+		sizeKnown(many);
+		const first = await answerSearch({ query: "205/55 R16", channel: "sk-eur" });
+		expect(first.result.products).toHaveLength(20);
+		expect(first.result.pagination).toMatchObject({
+			totalCount: 25,
+			hasNextPage: true,
+			nextCursor: "shelf.20",
+		});
+
+		const second = await answerSearch({ query: "205/55 R16", channel: "sk-eur", cursor: "shelf.20" });
+		expect(second.result.products).toHaveLength(5);
+		expect(second.result.pagination).toMatchObject({
+			hasNextPage: false,
+			hasPreviousPage: true,
+			prevCursor: "shelf.0",
+		});
+		expect(new Set([...ids(first), ...ids(second)]).size).toBe(25);
+
+		sizeKnown([DAC, R9, S16, SOCK]);
+		const dearest = await answerSearch({ query: "205/55 R16", channel: "sk-eur", sortBy: "price-desc" });
+		expect(ids(dearest)).toEqual([S16, SOCK, R9, DAC]);
+		const cheapest = await answerSearch({ query: "205/55 R16", channel: "sk-eur", sortBy: "price-asc" });
+		expect(ids(cheapest)).toEqual([DAC, R9, SOCK, S16]);
 	});
 });
