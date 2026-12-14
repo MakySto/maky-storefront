@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { forwardPageCursor, listingCanonical } from "./listing-canonical";
+import {
+	BACKWARD_PAGE_ROBOTS,
+	forwardPageCursor,
+	isBackwardPage,
+	listingCanonical,
+} from "./listing-canonical";
 
 const BASE = "https://maky.store/sk/snehove-retaze";
 
@@ -66,5 +71,29 @@ describe("listingCanonical", () => {
 		expect(forwardPageCursor({ cursor: ["a", "b"] })).toBeNull();
 		expect(forwardPageCursor({ cursor: "" })).toBeNull();
 		expect(forwardPageCursor({ cursor: "abc" })).toBe("abc");
+	});
+});
+
+describe("isBackwardPage", () => {
+	it("is a page reached by previous: a cursor and direction=prev", () => {
+		expect(isBackwardPage({ cursor: "abc", direction: "prev" })).toBe(true);
+		expect(isBackwardPage({ cursor: "abc", direction: "prev", sort: "price-asc" })).toBe(true);
+	});
+
+	it("is not the first page, a next page, or a prev without a cursor", () => {
+		expect(isBackwardPage({})).toBe(false);
+		expect(isBackwardPage({ cursor: "abc", direction: "next" })).toBe(false);
+		expect(isBackwardPage({ cursor: "abc" })).toBe(false);
+		expect(isBackwardPage({ direction: "prev" })).toBe(false);
+		expect(isBackwardPage({ cursor: "", direction: "prev" })).toBe(false);
+		expect(isBackwardPage({ cursor: ["a", "b"], direction: "prev" })).toBe(false);
+	});
+
+	it("keeps the page out of the index and follows its links", () => {
+		expect(BACKWARD_PAGE_ROBOTS).toEqual({
+			index: false,
+			follow: true,
+			googleBot: { index: false, follow: true },
+		});
 	});
 });

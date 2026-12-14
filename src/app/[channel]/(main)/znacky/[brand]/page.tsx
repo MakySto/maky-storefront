@@ -4,10 +4,15 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
 import { brandConfig } from "@/config/brand";
-import { categoryUrlFor } from "@/config/category-routes";
 import { getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { ProductListPaginatedDocument } from "@/gql/graphql";
-import { brandCategoryList, brandTitle, getBrandCategories } from "@/lib/brands/brand-categories";
+import { brandAlternates } from "@/lib/brands/brand-alternates";
+import {
+	brandCategoryList,
+	brandCategoryPath,
+	brandTitle,
+	getBrandCategories,
+} from "@/lib/brands/brand-categories";
 import { getBrand, type Brand } from "@/lib/brands/catalog";
 import { marketHref, REVERSE_MAP } from "@/lib/channel-map";
 import { cmsMediaObjectPosition } from "@/lib/cms/blocks";
@@ -16,7 +21,12 @@ import { BRAND_ATTRIBUTE_SLUG } from "@/lib/listing/facet-params";
 import { logUpstreamError, upstreamError } from "@/lib/saleor/resource-outcome";
 import { resolveExactLocaleProducts } from "@/lib/saleor/exact-locale";
 import { buildCanonicalUrl } from "@/lib/seo/hreflang";
-import { listingCanonical } from "@/lib/seo/listing-canonical";
+import {
+	BACKWARD_PAGE_ROBOTS,
+	forwardPageCursor,
+	isBackwardPage,
+	listingCanonical,
+} from "@/lib/seo/listing-canonical";
 import { marketOpenGraph } from "@/lib/seo/metadata";
 import { getPaginatedListVariables } from "@/lib/utils";
 import { BrandMark } from "@/ui/components/brands/brand-mark";
@@ -57,22 +67,29 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
 	// What the maker sells here, by category: "Thule: Strešné nosiče, Strešné boxy" and the counts. The
 	// title was the maker's name alone and the description one sentence shared by every maker.
 	const categories = await getBrandCategories(channel, brand.slug);
+	const title = `${brandTitle(brand.name, categories)} | ${brandConfig.siteName}`;
+	const description =
+		brand.shortDescription ??
+		(categories.length > 0
+			? t("brandDescriptionCategories", {
+					brand: brand.name,
+					categories: brandCategoryList(categories, locale),
+				})
+			: t("brandDescription", { brand: brand.name }));
+	// A page reached by "previous" shows what a "next" page already shows: out of the index, links followed.
+	if (isBackwardPage(searchParams)) return { title, description, robots: BACKWARD_PAGE_ROBOTS };
+
+	const market = REVERSE_MAP[channel] || channel;
 	// A later page of the list is its own canonical (`listingCanonical`); a re-ordered one is not.
-	const canonical = listingCanonical(
-		buildCanonicalUrl(REVERSE_MAP[channel] || channel, `/znacky/${brand.slug}`),
-		searchParams,
-	);
+	const canonical = listingCanonical(buildCanonicalUrl(market, `/znacky/${brand.slug}`), searchParams);
+	// The maker in the other markets that sell it. Another market's page two holds other products, so a
+	// later page names none.
+	const languages =
+		forwardPageCursor(searchParams) === null ? await brandAlternates(market, brand.slug) : undefined;
 	return {
-		title: `${brandTitle(brand.name, categories)} | ${brandConfig.siteName}`,
-		description:
-			brand.shortDescription ??
-			(categories.length > 0
-				? t("brandDescriptionCategories", {
-						brand: brand.name,
-						categories: brandCategoryList(categories, locale),
-					})
-				: t("brandDescription", { brand: brand.name })),
-		alternates: { canonical },
+		title,
+		description,
+		alternates: { canonical, ...(languages ? { languages } : {}) },
 		openGraph: marketOpenGraph(channel, canonical),
 	};
 }
@@ -182,7 +199,7 @@ async function BrandContent({ params: paramsPromise, searchParams: searchParamsP
 						allLabel={brand.name}
 						chips={categories.map((category) => ({
 							id: category.id,
-							href: `${marketHref(channel, categoryUrlFor(channel, category.slug))}?brand=${brand.slug}`,
+							href: marketHref(channel, brandCategoryPath(channel, brand.slug, category)),
 							name: category.name,
 							label: category.name,
 							current: false,

@@ -45,6 +45,22 @@ describe("/feeds/[file]", () => {
 		expect(gunzipSync(body).toString()).toBe(xml);
 	});
 
+	it("is a 404 for a market that is live but not cleared for indexing, although its file is there", async () => {
+		vi.stubEnv("MAKY_LIVE_MARKETS", "sk,cz");
+		vi.stubEnv("MAKY_INDEXABLE_MARKETS", "sk");
+		writeFileSync(join(dir, "google-cz.xml.gz"), gzipSync("<rss/>"));
+		const res = await call("google-cz.xml.gz");
+		expect(res.status).toBe(404);
+		expect(res.headers.get("x-robots-tag")).toBe("noindex");
+	});
+
+	it("serves the feed of a market the moment it is cleared for indexing", async () => {
+		vi.stubEnv("MAKY_LIVE_MARKETS", "sk,cz");
+		vi.stubEnv("MAKY_INDEXABLE_MARKETS", "sk,cz");
+		writeFileSync(join(dir, "google-cz.xml.gz"), gzipSync("<rss/>"));
+		expect((await call("google-cz.xml.gz")).status).toBe(200);
+	});
+
 	it("is a 404 for a market whose feed has not been written, or is empty", async () => {
 		expect((await call("google-cz.xml.gz")).status).toBe(404);
 		writeFileSync(join(dir, "google-cz.xml.gz"), "");

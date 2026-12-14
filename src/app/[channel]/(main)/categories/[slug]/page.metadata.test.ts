@@ -239,14 +239,31 @@ describe("a later page of the listing", () => {
 		).toEqual([]);
 	});
 
-	it("still points at the category when the list is re-ordered, narrowed or walked backwards", async () => {
+	it("is out of the index, links followed, and names no canonical when it is reached by previous", async () => {
+		// A "next" page already shows it under another address; calling it a copy of page one was wrong, and
+		// `noindex` beside a canonical is two answers to one question (audit of 2026-12-13, M-08).
+		for (const searchParams of [
+			{ cursor: "abc", direction: "prev" },
+			{ cursor: "abc", direction: "prev", sort: "price-asc" },
+		]) {
+			const meta = await metaFor(searchParams);
+			expect(meta.robots, JSON.stringify(searchParams)).toEqual({
+				index: false,
+				follow: true,
+				googleBot: { index: false, follow: true },
+			});
+			expect(meta.alternates, JSON.stringify(searchParams)).toBeUndefined();
+		}
+	});
+
+	it("still points at the category when the list is re-ordered or narrowed", async () => {
 		const variants: Record<string, string>[] = [
 			{ sort: "price-asc" },
 			{ cursor: "abc", direction: "next", sort: "price-asc" },
 			{ cursor: "abc", direction: "next", brand: "thule" },
 			{ cursor: "abc", direction: "next", tyreSize: "205-55-16" },
-			{ cursor: "abc", direction: "prev" },
 			{ cursor: "", direction: "next" },
+			{ cursor: "", direction: "prev" },
 		];
 		for (const searchParams of variants) {
 			const meta = await metaFor(searchParams);

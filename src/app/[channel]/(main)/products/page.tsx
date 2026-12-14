@@ -12,6 +12,12 @@ import { resolveCategorySlugsToIds } from "@/ui/components/plp/filter-utils.serv
 import { ProductsPageClient } from "./products-client";
 import { brandConfig } from "@/config/brand";
 import { buildCanonicalUrl, productListingAlternates } from "@/lib/seo/hreflang";
+import {
+	BACKWARD_PAGE_ROBOTS,
+	forwardPageCursor,
+	isBackwardPage,
+	listingCanonical,
+} from "@/lib/seo/listing-canonical";
 import { getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { resolveExactLocaleProducts } from "@/lib/saleor/exact-locale";
 import {
@@ -38,15 +44,29 @@ import { baseNamesById } from "@/lib/analytics/base-names";
  *
  * The visible heading already used these two keys; only the metadata was English.
  */
-export async function generateMetadata(props: { params: Promise<{ channel: string }> }): Promise<Metadata> {
-	const { channel } = await props.params;
+export async function generateMetadata(props: {
+	params: Promise<{ channel: string }>;
+	searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+	const [{ channel }, searchParams] = await Promise.all([props.params, props.searchParams]);
 	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "plp" });
+	const title = `${t("allProducts")} | ${brandConfig.siteName}`;
+	const description = t("allProductsDescription");
 
-	const canonical = buildCanonicalUrl(REVERSE_MAP[channel] || channel, "/products");
-	const languages = productListingAlternates();
+	// A page reached by "previous" shows what a "next" page already shows: out of the index, no canonical.
+	if (isBackwardPage(searchParams)) return { title, description, robots: BACKWARD_PAGE_ROBOTS };
+
+	// A later page is its own canonical, as in a category (`listingCanonical`); a narrowed or re-ordered list
+	// still points at the bare address. This one said the first page for page two, which the category does not.
+	const canonical = listingCanonical(
+		buildCanonicalUrl(REVERSE_MAP[channel] || channel, "/products"),
+		searchParams,
+	);
+	// No hreflang on a later page: another market's page two holds other products.
+	const languages = forwardPageCursor(searchParams) === null ? productListingAlternates() : undefined;
 	return {
-		title: `${t("allProducts")} | ${brandConfig.siteName}`,
-		description: t("allProductsDescription"),
+		title,
+		description,
 		alternates: { canonical, ...(languages ? { languages } : {}) },
 		openGraph: marketOpenGraph(channel, canonical),
 	};
