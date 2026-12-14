@@ -720,6 +720,10 @@
 			"message": "Nepodarilo sa nám nájsť váš rozpracovaný nákup. Možno vypršal alebo už bol dokončený.",
 			"helpText": "Ak si myslíte, že ide o chybu, skúste pridať tovar do košíka znova alebo kontaktujte podporu."
 		},
+		"unavailable": {
+			"title": "Pokladňa je dočasne nedostupná",
+			"message": "Váš košík ostal uložený. Skúste to prosím o chvíľu znova."
+		},
 		"meta": {
 			"title": "Pokladňa"
 		},

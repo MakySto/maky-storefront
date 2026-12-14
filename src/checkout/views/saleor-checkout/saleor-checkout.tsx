@@ -8,10 +8,13 @@ import { ShippingStep } from "./shipping-step";
 import { PaymentStep } from "./payment-step";
 import { ConfirmationStep } from "./confirmation-step";
 import { useCheckout } from "@/checkout/hooks/use-checkout";
+import { useCheckoutData } from "@/checkout/providers/checkout-data";
 import { useUser } from "@/checkout/hooks/use-user";
 import { useCustomerAttach } from "@/checkout/hooks/use-customer-attach";
+import { CheckoutUnavailable } from "../checkout-unavailable";
 import { EmptyCartPage } from "../empty-cart-page";
 import { PageNotFound } from "../page-not-found";
+import { checkoutGate } from "./checkout-gate";
 import { CheckoutSkeleton } from "./checkout-skeleton";
 import { PaymentCompletingScreen } from "./payment-completing-screen";
 import { getCheckoutSteps } from "./flow";
@@ -31,7 +34,8 @@ import { useCheckoutMeasurement } from "@/checkout/hooks/use-checkout-measuremen
  * Layout: Full-width header, centered two-column content on gray background.
  */
 export const SaleorCheckout: FC = () => {
-	const { checkout, fetching: fetchingCheckout, hasCheckoutId } = useCheckout();
+	const { checkout, fetching: fetchingCheckout } = useCheckout();
+	const { loadState } = useCheckoutData();
 	const { loading: isAuthenticating } = useUser();
 
 	// Auto-attach logged-in user to checkout (runs once, persists across step changes)
@@ -51,22 +55,28 @@ export const SaleorCheckout: FC = () => {
 	// `begin_checkout` and `add_shipping_info` for the measurement (`lib/analytics/checkout-events.ts`).
 	useCheckoutMeasurement(checkout, currentStep.id);
 
-	// Checkout is invalid if: no checkout ID in URL, or fetching is done but no checkout data
-	const isCheckoutInvalid = !hasCheckoutId || (!fetchingCheckout && !checkout && !isAuthenticating);
-	const isEmptyCart = checkout && !checkout.lines.length;
+	// Why there is no checkout to show decides what is said (`checkout-gate`): an outage asks for another try,
+	// an empty cart is called empty, and only a checkout that does not exist is "not found".
+	const gate = checkoutGate({
+		loadState,
+		hasCheckout: Boolean(checkout),
+		lineCount: checkout?.lines.length ?? 0,
+		waiting: isAuthenticating || fetchingCheckout,
+	});
 
-	// Only show skeleton on initial load when we have no data yet
-	const showInitialSkeleton = !checkout && (isAuthenticating || fetchingCheckout);
+	if (gate === "unavailable") {
+		return <CheckoutUnavailable />;
+	}
 
-	if (isCheckoutInvalid) {
+	if (gate === "not-found") {
 		return <PageNotFound />;
 	}
 
-	if (showInitialSkeleton) {
+	if (gate === "skeleton") {
 		return <CheckoutSkeleton />;
 	}
 
-	if (isEmptyCart) {
+	if (gate === "empty") {
 		return <EmptyCartPage />;
 	}
 

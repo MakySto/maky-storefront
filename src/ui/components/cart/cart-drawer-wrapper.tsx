@@ -1,3 +1,4 @@
+import { cartSummary } from "@/lib/cart-summary";
 import * as Checkout from "@/lib/checkout";
 import { resolveCheckoutLocale } from "@/lib/checkout-locale";
 import { cartLineFitments } from "@/ui/components/fitment/cart-line-fitment";
@@ -28,6 +29,8 @@ export async function CartDrawerWrapper({ channel }: CartDrawerWrapperProps) {
 			totalPrice={checkout?.totalPrice ?? null}
 			subtotalPrice={checkout?.subtotalPrice ?? null}
 			shippingPrice={checkout?.shippingPrice ?? null}
+			// A discount code and a gift card as rows of their own, as on the cart page.
+			summary={checkout ? cartSummary(checkout) : null}
 			channel={channel}
 			fitments={fitments}
 			// An empty drawer and an unreachable one are different statements. Only

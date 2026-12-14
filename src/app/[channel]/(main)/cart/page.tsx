@@ -16,7 +16,7 @@ import { DataLayerEvent } from "@/ui/components/data-layer-event";
 import { CartLineActions } from "@/ui/components/cart/cart-line-actions";
 import { CartPromoCode } from "@/ui/components/cart/cart-promo-code";
 import { appliedPromoCodes } from "@/checkout/lib/promo-code";
-import { summaryAmounts } from "@/checkout/lib/summary-amounts";
+import { cartSummaryAmounts } from "@/lib/cart-summary";
 import { customerVariantName, getVariantDetails } from "@/ui/components/cart/variant-details";
 import { CartLineFit } from "@/ui/components/cart/cart-line-fit";
 import { cartLineFitments, type CartLineFitment } from "@/ui/components/fitment/cart-line-fitment";
@@ -222,21 +222,9 @@ async function CartContent({ channel }: { channel: string }) {
 	const shipping = checkout.shippingPrice.gross.amount;
 	const promo = appliedPromoCodes(checkout);
 	// A discount code is shown as a row of its own and the lines keep their prices; a gift card has its row too
-	// (`summary-amounts`). The figures above the total always add up to it.
-	const amounts = summaryAmounts({
-		subtotal: checkout.subtotalPrice.gross.amount,
-		shipping,
-		total: checkout.totalPrice.gross.amount,
-		discount: checkout.discount?.amount ?? 0,
-		hasGiftCard: promo.giftCards.length > 0,
-		lines: checkout.lines.map((line) => {
-			const unit = line.variant.pricing?.price?.gross.amount;
-			return {
-				total: line.totalPrice.gross.amount,
-				listTotal: typeof unit === "number" ? Math.round(unit * line.quantity * 100) / 100 : null,
-			};
-		}),
-	});
+	// (`summary-amounts`). The figures above the total always add up to it. The cart drawer shows the same rows
+	// (`lib/cart-summary`).
+	const amounts = cartSummaryAmounts(checkout);
 
 	return (
 		<div className="mt-3">

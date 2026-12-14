@@ -720,6 +720,10 @@
 			"message": "Ihre Checkout-Sitzung wurde nicht gefunden. Sie ist möglicherweise abgelaufen oder bereits abgeschlossen.",
 			"helpText": "Falls dies ein Fehler ist, legen Sie die Artikel erneut in den Warenkorb oder kontaktieren Sie uns."
 		},
+		"unavailable": {
+			"title": "Die Kasse ist vorübergehend nicht verfügbar",
+			"message": "Ihr Warenkorb bleibt gespeichert. Bitte versuchen Sie es gleich erneut."
+		},
 		"meta": {
 			"title": "Checkout"
 		},
