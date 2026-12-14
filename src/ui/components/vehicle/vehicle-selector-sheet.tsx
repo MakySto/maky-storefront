@@ -535,154 +535,171 @@ export function VehicleSelectorSheet({
 										backLabel={t("selector.back")}
 									/>
 
-									{!draft.makeId && (
-										<OptionList
-											legend={t("selector.chooseMake")}
-											options={step.makes.map((m) => ({ key: m.id, label: m.name }))}
-											onPick={(key, label) => pickMake(key, label)}
-											emptyLabel={t("selector.emptyStep")}
-										/>
-									)}
-
-									{draft.makeId && !draft.modelId && (
-										<OptionList
-											legend={t("selector.chooseModel")}
-											options={(step.models ?? []).map((m) => ({ key: m.id, label: m.name }))}
-											onPick={(key, label) => pickModel(key, label)}
-											emptyLabel={t("selector.emptyStep")}
-										/>
-									)}
-
-									{/* Year of MANUFACTURE, before any generation. It is the fact the
-								    shopper can read off their registration document; "B9" is not. */}
-									{draft.modelId && draft.year === undefined && (
-										<OptionList
-											legend={t("selector.chooseYear")}
-											hint={t("selector.yearHelp")}
-											options={(step.years ?? []).map((y) => ({ key: String(y), label: String(y) }))}
-											onPick={(key) => pickYear(Number(key))}
-											emptyLabel={t("selector.emptyStep")}
-											columns
-										/>
-									)}
-
-									{/* Only when one year genuinely names two generations. The question
-								    is answerable by looking at the car, never a bare internal code. */}
-									{step.generationCandidates && (
-										<OptionList
-											legend={t("selector.chooseVariant")}
-											hint={t("selector.variantHelp")}
-											options={step.generationCandidates.map((g) => ({
-												key: g.id,
-												label: candidateLabel(g, t, step.generationCandidates ?? []),
-											}))}
-											onPick={(key) => pickGenerationCandidate(key)}
-											emptyLabel={t("selector.emptyStep")}
-										/>
-									)}
-
-									{/* Said before the car is confirmed, not after: this year has no set of ours. The car can still be saved. */}
-									{generation && qualifiers?.noSetForYear && draft.year !== undefined && (
-										<p
-											role="status"
-											className="bg-status-info-bg text-status-info border-status-info-border rounded-md border px-3 py-2 text-sm"
-										>
-											{t("selector.yearNoSet", { year: draft.year })}{" "}
-											<LinkWithChannel
-												href="/kontakt"
-												onClick={() => onOpenChange(false)}
-												className="focus-visible:ring-ring rounded-xs font-medium text-inherit underline underline-offset-2 focus-visible:ring-2 focus-visible:outline-hidden"
-											>
-												{t("selector.roofMissingContact")}
-											</LinkWithChannel>
+									{/* `draft` changes at the click, `step` only when the server has answered. In between the
+									    lists below would read the previous step's data and say "no options" for a make that
+									    has plenty, so nothing of this step is drawn until its answer is in. */}
+									{loading ? (
+										<p role="status" className="text-text-tertiary flex items-center gap-2 text-sm">
+											<Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+											{t("selector.loading")}
 										</p>
-									)}
+									) : (
+										<>
+											{!draft.makeId && (
+												<OptionList
+													legend={t("selector.chooseMake")}
+													options={step.makes.map((m) => ({ key: m.id, label: m.name }))}
+													onPick={(key, label) => pickMake(key, label)}
+													emptyLabel={t("selector.emptyStep")}
+												/>
+											)}
 
-									{generation && qualifiers?.roofTypes && (
-										<RoofQuestion
-											roofTypes={qualifiers.roofTypes}
-											answer={draft.roofAnswer}
-											onAnswer={(answer) => setDraft((d) => ({ ...d, roofAnswer: answer }))}
-											guidePath={roofGuidePath}
-											onLeave={() => onOpenChange(false)}
-											t={t}
-										/>
-									)}
+											{draft.makeId && !draft.modelId && (
+												<OptionList
+													legend={t("selector.chooseModel")}
+													options={(step.models ?? []).map((m) => ({ key: m.id, label: m.name }))}
+													onPick={(key, label) => pickModel(key, label)}
+													emptyLabel={t("selector.emptyStep")}
+												/>
+											)}
 
-									{generation && qualifiers?.glassRoof && (
-										<VariantQuestion
-											legend={t("selector.glassRoofLegend")}
-											help={t("selector.glassRoofHelp")}
-											yes={{ value: "with", label: t("selector.glassRoofYes") }}
-											no={{ value: "without", label: t("selector.glassRoofNo") }}
-											answer={draft.glassRoofAnswer}
-											onAnswer={(answer) => setDraft((d) => ({ ...d, glassRoofAnswer: answer }))}
-											unsureLabel={t("selector.variantUnsure")}
-											unsureHelp={t("selector.variantUnsureHelp")}
-										/>
-									)}
+											{/* Year of MANUFACTURE, before any generation. It is the fact the
+								    shopper can read off their registration document; "B9" is not. */}
+											{draft.modelId && draft.year === undefined && (
+												<OptionList
+													legend={t("selector.chooseYear")}
+													hint={t("selector.yearHelp")}
+													options={(step.years ?? []).map((y) => ({ key: String(y), label: String(y) }))}
+													onPick={(key) => pickYear(Number(key))}
+													emptyLabel={t("selector.emptyStep")}
+													columns
+												/>
+											)}
 
-									{generation && qualifiers?.roofHeight && (
-										<VariantQuestion
-											legend={t("selector.roofHeightLegend")}
-											help={t("selector.roofHeightHelp")}
-											yes={{ value: "high", label: t("selector.roofHeightYes") }}
-											no={{ value: "standard", label: t("selector.roofHeightNo") }}
-											answer={draft.roofHeightAnswer}
-											onAnswer={(answer) => setDraft((d) => ({ ...d, roofHeightAnswer: answer }))}
-											unsureLabel={t("selector.variantUnsure")}
-											unsureHelp={t("selector.variantUnsureHelp")}
-										/>
-									)}
+											{/* Only when one year genuinely names two generations. The question
+								    is answerable by looking at the car, never a bare internal code. */}
+											{step.generationCandidates && (
+												<OptionList
+													legend={t("selector.chooseVariant")}
+													hint={t("selector.variantHelp")}
+													options={step.generationCandidates.map((g) => ({
+														key: g.id,
+														label: candidateLabel(g, t, step.generationCandidates ?? []),
+													}))}
+													onPick={(key) => pickGenerationCandidate(key)}
+													emptyLabel={t("selector.emptyStep")}
+												/>
+											)}
 
-									{generation && qualifiers?.bodyTypes && (
-										<OptionList
-											legend={t("selector.chooseBodyType")}
-											selected={draft.bodyType}
-											options={qualifiers.bodyTypes.map((b) => ({ key: b, label: t(BODY_LABEL_KEYS[b]) }))}
-											onPick={(key) => setDraft((d) => ({ ...d, bodyType: key as BodyType }))}
-											emptyLabel={t("selector.emptyStep")}
-										/>
-									)}
+											{/* Said before the car is confirmed, not after: this year has no set of ours. The car can still be saved. */}
+											{generation && qualifiers?.noSetForYear && draft.year !== undefined && (
+												<p
+													role="status"
+													className="bg-status-info-bg text-status-info border-status-info-border rounded-md border px-3 py-2 text-sm"
+												>
+													{t("selector.yearNoSet", { year: draft.year })}{" "}
+													<LinkWithChannel
+														href="/kontakt"
+														onClick={() => onOpenChange(false)}
+														className="focus-visible:ring-ring rounded-xs font-medium text-inherit underline underline-offset-2 focus-visible:ring-2 focus-visible:outline-hidden"
+													>
+														{t("selector.roofMissingContact")}
+													</LinkWithChannel>
+												</p>
+											)}
 
-									{generation && qualifiers?.doors && (
-										<OptionList
-											legend={t("selector.chooseDoors")}
-											selected={draft.doors === undefined ? undefined : String(draft.doors)}
-											options={qualifiers.doors.map((d) => ({ key: String(d), label: String(d) }))}
-											onPick={(key) => setDraft((d) => ({ ...d, doors: Number(key) }))}
-											emptyLabel={t("selector.emptyStep")}
-											columns
-										/>
-									)}
+											{generation && qualifiers?.roofTypes && (
+												<RoofQuestion
+													roofTypes={qualifiers.roofTypes}
+													answer={draft.roofAnswer}
+													onAnswer={(answer) => setDraft((d) => ({ ...d, roofAnswer: answer }))}
+													guidePath={roofGuidePath}
+													onLeave={() => onOpenChange(false)}
+													t={t}
+												/>
+											)}
 
-									{/* Asked only when it decides something, and answerable with "I don't
+											{generation && qualifiers?.glassRoof && (
+												<VariantQuestion
+													legend={t("selector.glassRoofLegend")}
+													help={t("selector.glassRoofHelp")}
+													yes={{ value: "with", label: t("selector.glassRoofYes") }}
+													no={{ value: "without", label: t("selector.glassRoofNo") }}
+													answer={draft.glassRoofAnswer}
+													onAnswer={(answer) => setDraft((d) => ({ ...d, glassRoofAnswer: answer }))}
+													unsureLabel={t("selector.variantUnsure")}
+													unsureHelp={t("selector.variantUnsureHelp")}
+												/>
+											)}
+
+											{generation && qualifiers?.roofHeight && (
+												<VariantQuestion
+													legend={t("selector.roofHeightLegend")}
+													help={t("selector.roofHeightHelp")}
+													yes={{ value: "high", label: t("selector.roofHeightYes") }}
+													no={{ value: "standard", label: t("selector.roofHeightNo") }}
+													answer={draft.roofHeightAnswer}
+													onAnswer={(answer) => setDraft((d) => ({ ...d, roofHeightAnswer: answer }))}
+													unsureLabel={t("selector.variantUnsure")}
+													unsureHelp={t("selector.variantUnsureHelp")}
+												/>
+											)}
+
+											{generation && qualifiers?.bodyTypes && (
+												<OptionList
+													legend={t("selector.chooseBodyType")}
+													selected={draft.bodyType}
+													options={qualifiers.bodyTypes.map((b) => ({
+														key: b,
+														label: t(BODY_LABEL_KEYS[b]),
+													}))}
+													onPick={(key) => setDraft((d) => ({ ...d, bodyType: key as BodyType }))}
+													emptyLabel={t("selector.emptyStep")}
+												/>
+											)}
+
+											{generation && qualifiers?.doors && (
+												<OptionList
+													legend={t("selector.chooseDoors")}
+													selected={draft.doors === undefined ? undefined : String(draft.doors)}
+													options={qualifiers.doors.map((d) => ({ key: String(d), label: String(d) }))}
+													onPick={(key) => setDraft((d) => ({ ...d, doors: Number(key) }))}
+													emptyLabel={t("selector.emptyStep")}
+													columns
+												/>
+											)}
+
+											{/* Asked only when it decides something, and answerable with "I don't
 								    know" — which yields NEEDS_DETAIL, not a guess in either direction. */}
-									{generation && needsMonth && (
-										<OptionList
-											legend={t("selector.chooseMonth")}
-											hint={t("selector.monthHelp")}
-											selected={
-												draft.monthAnswer === undefined
-													? undefined
-													: draft.monthAnswer.kind === "unknown"
-														? "unknown"
-														: String(draft.monthAnswer.month)
-											}
-											options={[
-												...monthOptions(locale),
-												{ key: "unknown", label: t("selector.monthUnknown") },
-											]}
-											onPick={(key) =>
-												setDraft((d) => ({
-													...d,
-													monthAnswer:
-														key === "unknown" ? { kind: "unknown" } : { kind: "month", month: Number(key) },
-												}))
-											}
-											emptyLabel={t("selector.emptyStep")}
-											columns
-										/>
+											{generation && needsMonth && (
+												<OptionList
+													legend={t("selector.chooseMonth")}
+													hint={t("selector.monthHelp")}
+													selected={
+														draft.monthAnswer === undefined
+															? undefined
+															: draft.monthAnswer.kind === "unknown"
+																? "unknown"
+																: String(draft.monthAnswer.month)
+													}
+													options={[
+														...monthOptions(locale),
+														{ key: "unknown", label: t("selector.monthUnknown") },
+													]}
+													onPick={(key) =>
+														setDraft((d) => ({
+															...d,
+															monthAnswer:
+																key === "unknown"
+																	? { kind: "unknown" }
+																	: { kind: "month", month: Number(key) },
+														}))
+													}
+													emptyLabel={t("selector.emptyStep")}
+													columns
+												/>
+											)}
+										</>
 									)}
 								</div>
 							)}

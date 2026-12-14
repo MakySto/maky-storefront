@@ -51,11 +51,11 @@ export async function HeroProductCard({
 		<Link
 			href={product.href}
 			// A caption to the photo, not a second hero (owner, 2026-09-24/25): small and light — only
-			// its ground is see-through, the name and the price stay opaque — and low on the right,
+			// its ground is see-through (90 %: at 75 % the small grey caption fell under the contrast a reader needs, on a bright photo), the name and the price stay opaque — and low on the right,
 			// below the roof box it names, so the box and most of the car stay in view at every
 			// width. Two lines for the name at most (a `block` beside the clamp used to switch it
 			// off, and the card ran to four), no category line: "Strešný box" is in the name.
-			className="group bg-surface-card/75 text-text-primary hover:bg-surface-card/90 focus-visible:ring-text-inverse absolute right-6 bottom-36 hidden w-[21rem] items-center gap-3 rounded-sm border border-white/50 p-2 pr-3.5 shadow-xl transition-colors focus-visible:ring-2 focus-visible:outline-hidden lg:flex xl:right-8"
+			className="group bg-surface-card/90 text-text-primary hover:bg-surface-card/95 focus-visible:ring-text-inverse absolute right-6 bottom-36 hidden w-[21rem] items-center gap-3 rounded-sm border border-white/50 p-2 pr-3.5 shadow-xl transition-colors focus-visible:ring-2 focus-visible:outline-hidden lg:flex xl:right-8"
 		>
 			<span className="relative h-16 w-24 shrink-0">
 				{product.image && (
@@ -63,7 +63,7 @@ export async function HeroProductCard({
 				)}
 			</span>
 			<span className="min-w-0 flex-1">
-				<span className="text-text-secondary block text-[0.6875rem] font-semibold tracking-[0.14em] uppercase">
+				<span className="text-text-primary block text-[0.6875rem] font-semibold tracking-[0.14em] uppercase">
 					{showsProduct ? t("heroPhotoCaption") : t("heroRecommended")}
 				</span>
 				<span className="mt-0.5 line-clamp-2 text-sm leading-snug font-bold">{product.name}</span>

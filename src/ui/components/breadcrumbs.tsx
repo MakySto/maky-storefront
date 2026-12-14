@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BreadcrumbNav } from "./breadcrumb-nav";
 import { ChevronRight } from "lucide-react";
 import { buildBreadcrumbJsonLd, jsonLdScriptProps } from "@/lib/seo";
 import { BreadcrumbScroller } from "./breadcrumb-scroller";
@@ -47,7 +48,7 @@ export function Breadcrumbs({ items, tone = "default", jsonLd = true, className 
 	return (
 		<>
 			{jsonLdProps && <script {...jsonLdProps} />}
-			<nav aria-label="Breadcrumb" className={className}>
+			<BreadcrumbNav className={className}>
 				<BreadcrumbScroller
 					className={`scrollbar-hide flex items-center gap-1.5 overflow-x-auto text-sm ${muted}`}
 				>
@@ -81,7 +82,7 @@ export function Breadcrumbs({ items, tone = "default", jsonLd = true, className 
 						);
 					})}
 				</BreadcrumbScroller>
-			</nav>
+			</BreadcrumbNav>
 		</>
 	);
 }

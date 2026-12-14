@@ -6,10 +6,8 @@ import { useTranslations } from "next-intl";
 import { throttle } from "lodash-es";
 import { Button } from "@/ui/components/ui/button";
 import { cn } from "@/lib/utils";
+import { MAIN_BUY_BUTTON_SELECTOR, stickyBarShouldShow } from "./sticky-bar-visibility";
 import { GateIcon, gateButtonKey, gateButtonLook, HELD_BACK_LABEL, useTyreSizeGate } from "./tyre-fit-box";
-
-/** Scroll threshold (in pixels) before showing the sticky bar */
-const SCROLL_THRESHOLD = 500;
 
 function subscribeToScroll(callback: () => void) {
 	const handler = throttle(callback, 100);
@@ -21,7 +19,8 @@ function subscribeToScroll(callback: () => void) {
 }
 
 function getScrollSnapshot() {
-	return window.scrollY > SCROLL_THRESHOLD;
+	const mainButton = document.querySelector(MAIN_BUY_BUTTON_SELECTOR);
+	return stickyBarShouldShow(mainButton ? mainButton.getBoundingClientRect().bottom : null);
 }
 
 function getServerScrollSnapshot() {
@@ -98,6 +97,9 @@ export function StickyBar({ productName, price, show = false }: StickyBarProps) 
 				"mb-0!",
 				isVisible ? "translate-y-0" : "translate-y-full",
 			)}
+			// Off screen is also out of reach: a hidden bar took keyboard focus and was read out to a screen reader.
+			inert={!isVisible}
+			aria-hidden={!isVisible}
 		>
 			<div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
 				<div className="min-w-0 flex-1">

@@ -239,8 +239,13 @@ const CarouselNext = React.forwardRef<HTMLButtonElement, React.ComponentProps<ty
 );
 CarouselNext.displayName = "CarouselNext";
 
-const CarouselDots = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-	({ className, ...props }, ref) => {
+type CarouselDotsProps = React.HTMLAttributes<HTMLDivElement> & {
+	/** The words for the button of slide `index` (counted from 0), in the page's language. Without it the button says its number. */
+	labelFor?: (index: number) => string;
+};
+
+const CarouselDots = React.forwardRef<HTMLDivElement, CarouselDotsProps>(
+	({ className, labelFor, ...props }, ref) => {
 		const { selectedIndex, scrollTo, slideCount } = useCarousel();
 
 		if (slideCount <= 1) return null;
@@ -257,7 +262,7 @@ const CarouselDots = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLD
 						type="button"
 						onClick={() => scrollTo(index)}
 						className="flex h-6 w-6 items-center justify-center rounded-full"
-						aria-label={`Go to slide ${index + 1}`}
+						aria-label={labelFor ? labelFor(index) : String(index + 1)}
 						aria-current={selectedIndex === index ? "true" : undefined}
 					>
 						<span
