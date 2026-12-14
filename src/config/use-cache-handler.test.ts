@@ -99,7 +99,14 @@ describe("the production use cache handler", () => {
 		expect(await cache.get("a", [])).toMatchObject({ revalidate: -1 });
 		expect(await cache.getExpiration([tag])).toBe(await next.getExpiration([tag]));
 		await cache.updateTags([tag]);
-		expect(await next.getExpiration([tag])).toBeGreaterThan(original.timestamp);
+		const expiredAt = await next.getExpiration([tag]);
+		expect(expiredAt).toBeGreaterThan(original.timestamp);
+		// Next writes the expiry as a whole millisecond (`Math.round`) and compares it with a clock that has
+		// fractions, so for up to half a millisecond a tag expired just now is not expired yet, with Next's own
+		// handler as with this one. Read once the clock has passed the moment Next wrote.
+		while (performance.timeOrigin + performance.now() < expiredAt) {
+			await new Promise((resolve) => setTimeout(resolve, 1));
+		}
 		expect(await read(cache, "a")).toBeUndefined();
 	});
 
