@@ -4,6 +4,7 @@ import { PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from "next/constants.
 import createNextIntlPlugin from "next-intl/plugin";
 
 import { main as guardLiveBuild } from "./scripts/ops/guard-live-build.mjs";
+import { CACHE_BYTES_PER_STORE } from "./src/config/cache-size.js";
 import { CMS_MEDIA_BASE_URL } from "./src/config/cms-media.js";
 import { HTML_LIMITED_BOTS } from "./src/config/html-limited-bots.js";
 
@@ -14,9 +15,9 @@ const cmsMediaBaseUrl = new URL(CMS_MEDIA_BASE_URL);
  * How much of the page cache the running server keeps in memory, and what it is allowed to write to
  * disk. The handler is `cache-handler.mjs`; read the long comment there first.
  *
- * `cacheMaxMemorySize` sizes the in-memory LRU of BOTH of Next's page-side caches: the incremental
- * cache (rendered pages and `fetch` results, which now holds every page the build did not make) and
- * the `"use cache"` store. Next's default is 50 MB each.
+ * The incremental cache (pages and fetches) and "use cache" (functions and components)
+ * each get CACHE_BYTES_PER_STORE. The latter stores bytes so request contexts cannot
+ * outlive the response via a cached stream. Both public cache kinds share that store.
  *
  * Why 256 MB: a page the handler no longer keeps on disk lives only in that LRU, and one pushed out
  * of it before it expires (an hour, `cacheLife("minutes")`) is rendered again on its next visit,
@@ -34,9 +35,11 @@ const cmsMediaBaseUrl = new URL(CMS_MEDIA_BASE_URL);
  * stock cache had a median of 2.5 GB and a maximum of 2.9 GB. It must never be 0: that switches the
  * memory cache off, and with it every page the handler no longer writes to disk.
  */
+const useCacheHandler = fileURLToPath(new URL("./use-cache-handler.mjs", import.meta.url));
 const pageCache = {
 	cacheHandler: fileURLToPath(new URL("./cache-handler.mjs", import.meta.url)),
-	cacheMaxMemorySize: 256 * 1024 * 1024,
+	cacheMaxMemorySize: CACHE_BYTES_PER_STORE,
+	cacheHandlers: { default: useCacheHandler, remote: useCacheHandler },
 };
 
 /**
