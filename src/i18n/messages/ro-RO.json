@@ -911,11 +911,9 @@
 		"volumeOver": "Peste {min} l"
 	},
 	"cookieConsent": {
-		"title": "Ne pasă de confidențialitatea ta",
-		"description": "Folosim cookie-uri pentru funcționarea magazinului, măsurarea traficului și — cu acordul tău — pentru publicitate mai relevantă. Îți poți schimba alegerea oricând.",
+		"description": "Folosim cookie-uri pentru funcționarea magazinului și, cu acordul tău, și pentru măsurarea traficului și publicitate. Îți poți ajusta alegerea și o poți schimba oricând din <settings>setări</settings>.",
 		"acceptAll": "Acceptă toate",
 		"rejectAll": "Respinge toate",
-		"settings": "Setări",
 		"manageTitle": "Setări de confidențialitate",
 		"savePreferences": "Salvează preferințele",
 		"alwaysOn": "Întotdeauna active",

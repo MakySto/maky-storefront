@@ -911,11 +911,9 @@
 		"volumeOver": "{min} l felett"
 	},
 	"cookieConsent": {
-		"title": "Fontos számunkra az adatvédelme",
-		"description": "Sütiket használunk a webáruház működéséhez, a látogatottság méréséhez és — az Ön hozzájárulásával — relevánsabb hirdetésekhez. Választását bármikor módosíthatja.",
+		"description": "Sütiket használunk a webáruház működéséhez, az Ön hozzájárulásával pedig a látogatottság méréséhez és hirdetésekhez is. Választását a <settings>beállításokban</settings> testre szabhatja és bármikor módosíthatja.",
 		"acceptAll": "Összes elfogadása",
 		"rejectAll": "Összes elutasítása",
-		"settings": "Beállítások",
 		"manageTitle": "Adatvédelmi beállítások",
 		"savePreferences": "Választás mentése",
 		"alwaysOn": "Mindig aktív",
