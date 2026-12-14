@@ -10,6 +10,12 @@
  * Counted per wire attempt (a retry is a request too), by the operation's name, in numbers only: nothing
  * here reads a variable, a slug, a token or a response. State lives on `globalThis`, because the pages and
  * the route handlers are separate module graphs (`@/lib/async/detached`) and each sends requests of its own.
+ *
+ * Since 2026-12-14 the line also says what the request queues did (`@/lib/graphql`): how many requests had
+ * to wait for a slot and for how long, how many gave up waiting because their deadline passed, and the
+ * longest line of waiters. The limit of the queue was made to hold that day (it had let every request
+ * started in one tick through), and whether six slots are then too few is a question for these numbers
+ * and not for a guess. A minute in which nothing waited prints the line as it always was.
  */
 
 interface Entry {
@@ -22,6 +28,57 @@ interface Entry {
 const TRAFFIC = Symbol.for("maky.saleor-traffic");
 const scope = globalThis as typeof globalThis & { [TRAFFIC]?: Map<string, Entry> };
 const table = (): Map<string, Entry> => (scope[TRAFFIC] ??= new Map());
+
+/** What the queues did since the last line, all module graphs together. */
+export interface QueueWaits {
+	/** Requests that found every slot taken and were given one later. */
+	waited: number;
+	/** The time those spent waiting, summed, and the longest single wait. */
+	waitMs: number;
+	maxWaitMs: number;
+	/** Requests whose deadline passed while they waited: nothing of them reached Saleor. */
+	gaveUp: number;
+	/** The most requests waiting at one moment in one queue. */
+	peakWaiting: number;
+}
+
+const QUEUE_WAITS = Symbol.for("maky.saleor-queue-waits");
+const queueScope = globalThis as typeof globalThis & { [QUEUE_WAITS]?: QueueWaits };
+const noWaits = (): QueueWaits => ({ waited: 0, waitMs: 0, maxWaitMs: 0, gaveUp: 0, peakWaiting: 0 });
+const waits = (): QueueWaits => (queueScope[QUEUE_WAITS] ??= noWaits());
+
+/** One request that had to wait for a slot: given one after `ms` (`admitted`), or gone when its deadline passed. */
+export function recordSaleorQueueWait(ms: number, admitted: boolean): void {
+	try {
+		const entry = waits();
+		if (admitted) {
+			entry.waited += 1;
+			entry.waitMs += ms;
+		} else {
+			entry.gaveUp += 1;
+		}
+		if (ms > entry.maxWaitMs) entry.maxWaitMs = ms;
+	} catch {
+		// A counter must never break a request.
+	}
+}
+
+/** How many requests wait in a queue right now; the line keeps the most it was told. */
+export function recordSaleorQueueDepth(waiting: number): void {
+	try {
+		const entry = waits();
+		if (waiting > entry.peakWaiting) entry.peakWaiting = waiting;
+	} catch {
+		// A counter must never break a request.
+	}
+}
+
+/** What the queues did since the last call, and the counters emptied. */
+export function takeSaleorQueueWaits(): QueueWaits {
+	const taken = { ...waits() };
+	queueScope[QUEUE_WAITS] = noWaits();
+	return taken;
+}
 
 /** A request slower than this counts as slow in the line. */
 const SLOW_MS = 2_000;
@@ -55,7 +112,12 @@ export function takeSaleorTraffic(): Map<string, Entry> {
 	return taken;
 }
 
-export function formatTrafficLine(taken: Map<string, Entry>, at: Date, seconds: number): string | null {
+export function formatTrafficLine(
+	taken: Map<string, Entry>,
+	at: Date,
+	seconds: number,
+	queue?: QueueWaits,
+): string | null {
 	let total = 0;
 	let failed = 0;
 	let slow = 0;
@@ -64,7 +126,16 @@ export function formatTrafficLine(taken: Map<string, Entry>, at: Date, seconds: 
 		failed += entry.failed;
 		slow += entry.slow;
 	}
-	if (total === 0) return null;
+	// Requests that all gave up in the queue sent nothing, and that minute is the one to see.
+	const queued = queue && (queue.waited > 0 || queue.gaveUp > 0) ? queue : null;
+	if (total === 0 && !queued) return null;
+	const queueNote = queued
+		? ` | queue waited=${queued.waited}` +
+			(queued.waited ? `(avg ${Math.round(queued.waitMs / queued.waited)}ms)` : "") +
+			` gave_up=${queued.gaveUp} max_wait=${Math.round(queued.maxWaitMs)}ms peak_waiting=${
+				queued.peakWaiting
+			}`
+		: "";
 	const ranked = [...taken.entries()].sort((a, b) => b[1].count - a[1].count);
 	const listed = ranked
 		.slice(0, LISTED)
@@ -77,7 +148,7 @@ export function formatTrafficLine(taken: Map<string, Entry>, at: Date, seconds: 
 	const rest = ranked.slice(LISTED).reduce((sum, [, e]) => sum + e.count, 0);
 	return (
 		`[saleor-traffic] t=${at.toISOString()} window=${seconds}s total=${total} failed=${failed} slow=${slow}` +
-		` | ${listed.join(" ")}${rest ? ` | other=${rest}` : ""}`
+		`${listed.length ? ` | ${listed.join(" ")}` : ""}${rest ? ` | other=${rest}` : ""}${queueNote}`
 	);
 }
 
@@ -91,7 +162,7 @@ export function startSaleorTrafficLog(
 	if (stopRunning) return stopRunning;
 	const emit = (): void => {
 		try {
-			const line = formatTrafficLine(takeSaleorTraffic(), new Date(), seconds);
+			const line = formatTrafficLine(takeSaleorTraffic(), new Date(), seconds, takeSaleorQueueWaits());
 			if (line) log(line);
 		} catch {
 			// Nothing to do about it here, and nothing it may break.

@@ -1,7 +1,7 @@
 import { type TypedDocumentString } from "../gql/graphql";
 import { isWriteOperation } from "@/lib/graphql-operation";
 import { saleorWriteDecision } from "@/lib/saleor/write-policy";
-import { recordSaleorWire } from "@/lib/saleor-traffic";
+import { recordSaleorQueueDepth, recordSaleorQueueWait, recordSaleorWire } from "@/lib/saleor-traffic";
 
 // ============================================================================
 // Result Types - Explicit error handling without exceptions
@@ -161,8 +161,8 @@ class RequestQueue {
 	}
 
 	async enqueue<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-		await this.waitForSlot(signal);
-		this.activeRequests++;
+		// The slot is this job's from here on, and `release` gives it back whatever happens below.
+		await this.acquireSlot(signal);
 
 		try {
 			// The slot can come free in the same tick the deadline passes. Starting the job
@@ -177,13 +177,19 @@ class RequestQueue {
 			const [result] = await Promise.all([fn(), sleep(this.minDelayMs)]);
 			return result;
 		} finally {
-			this.activeRequests--;
-			this.processQueue();
+			this.releaseSlot();
 		}
 	}
 
 	/**
-	 * A free slot, or the caller's deadline — whichever comes first.
+	 * A slot, held from the moment this resolves, or the caller's deadline — whichever comes first.
+	 *
+	 * The slot is counted HERE, in the same synchronous step that found it free. It used to be
+	 * counted by `enqueue` after an `await`: every job started in one tick (a `Promise.all` over
+	 * forty categories, a page's parallel reads) looked at the count before any of them had raised
+	 * it, found a slot free, and all of them went to Saleor past a limit of six. The limit held
+	 * only between jobs that arrived one at a time, which is not how a render asks (external code
+	 * review 2026-12-12, PERF-02; the frontend audit of 2026-12-13 found it again as M-04).
 	 *
 	 * The wait used to be unbounded: with every slot held by a slow Saleor, a query carrying a
 	 * 1.5 s deadline sat in this queue for as long as the slow ones took, and only noticed its
@@ -191,31 +197,40 @@ class RequestQueue {
 	 * 43.8 s that way. A caller that gave up leaves the queue at once; one without a deadline
 	 * waits as before.
 	 */
-	private waitForSlot(signal?: AbortSignal): Promise<void> {
+	private acquireSlot(signal?: AbortSignal): Promise<void> {
 		if (this.activeRequests < this.maxConcurrent) {
+			this.activeRequests++;
 			return Promise.resolve();
 		}
 		if (signal?.aborted) return Promise.reject(new QueueWaitAbort(abortReason(signal)));
+		const waitingSince = performance.now();
 		return new Promise((resolve, reject) => {
 			const onAbort = () => {
 				const index = this.queue.indexOf(admit);
 				if (index !== -1) this.queue.splice(index, 1);
+				recordSaleorQueueWait(performance.now() - waitingSince, false);
 				reject(new QueueWaitAbort(abortReason(signal!)));
 			};
 			const admit = () => {
 				signal?.removeEventListener("abort", onAbort);
+				recordSaleorQueueWait(performance.now() - waitingSince, true);
 				resolve();
 			};
 			signal?.addEventListener("abort", onAbort, { once: true });
 			this.queue.push(admit);
+			recordSaleorQueueDepth(this.queue.length);
 		});
 	}
 
-	private processQueue(): void {
-		if (this.queue.length > 0 && this.activeRequests < this.maxConcurrent) {
-			const next = this.queue.shift();
-			next?.();
-		}
+	/**
+	 * A finished job's slot goes straight to the job that has waited longest: the count does not
+	 * drop in between, so a job that arrives in that instant cannot take the slot ahead of it.
+	 * Only when nobody waits does the slot come free.
+	 */
+	private releaseSlot(): void {
+		const next = this.queue.shift();
+		if (next) next();
+		else this.activeRequests--;
 	}
 }
 
@@ -347,6 +362,17 @@ export function saleorQueueSettings(): { maxConcurrent: number; minDelayMs: numb
 	return { ...SALEOR_QUEUE };
 }
 
+/**
+ * One queue per module graph, on purpose. The pages, the route handlers, the proxy and the
+ * instrumentation are separate bundles of one process, each with its own copy of this module and
+ * so its own slots: the process can have `maxConcurrent` requests at Saleor from each of them at
+ * once. One queue for the whole process was considered when the limit was made to hold
+ * (2026-12-14) and left out: a sitemap walk or a warm-up after a restart keeps every slot busy
+ * for minutes, and a product read with a 1.5 s deadline would then wait behind it. With fewer
+ * slots that is what happened (281 and 288 product-presence deadlines starved in the queue of a
+ * bridge that had 3 and 4, 2026-11-28). What the queues do together is in the `[saleor-traffic]`
+ * line, which is the place to decide it from.
+ */
 const requestQueue = new RequestQueue(SALEOR_QUEUE.maxConcurrent, SALEOR_QUEUE.minDelayMs);
 
 function getRetryConfig() {
@@ -516,7 +542,14 @@ async function fetchWithRetry(
 				response = await fetchWithTimeout(url, input, timeoutMs);
 			}
 
-			recordSaleorWire(operationName, performance.now() - wireStarted, response.status < 500);
+			// A 429 is Saleor (or what stands before it) refusing the request: it is retried below
+			// like a 5xx, and it was counted as a success in the traffic line (frontend audit
+			// 2026-12-13, M-22), so a throttled minute read as a healthy one.
+			recordSaleorWire(
+				operationName,
+				performance.now() - wireStarted,
+				response.status < 500 && response.status !== 429,
+			);
 
 			// Retry on 429 (rate limit) or 5xx (server errors)
 			if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
