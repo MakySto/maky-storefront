@@ -189,7 +189,12 @@ export function ImageCarousel({
 
 					{/* Mobile dots */}
 					{/* Dots only while they can be told apart; past eight the "3 / 18" counter says it. */}
-					{showDots && images.length > 1 && images.length <= 8 && <CarouselDots className="mt-2 md:hidden" />}
+					{showDots && images.length > 1 && images.length <= 8 && (
+						<CarouselDots
+							className="mt-2 md:hidden"
+							labelFor={(index) => imageNavigationLabel(images[index], productName, index)}
+						/>
+					)}
 				</Carousel>
 
 				{/* Thumbnails */}

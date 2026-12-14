@@ -3,6 +3,7 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 const Sheet = DialogPrimitive.Root;
@@ -105,22 +106,26 @@ SheetDescription.displayName = DialogPrimitive.Description.displayName;
 const SheetCloseButton = React.forwardRef<
 	React.ComponentRef<typeof DialogPrimitive.Close>,
 	React.ComponentPropsWithoutRef<typeof DialogPrimitive.Close> & { label?: string }
->(({ className, label = "Close", ...props }, ref) => (
-	<DialogPrimitive.Close
-		ref={ref}
-		className={cn(
-			"rounded-md border-none bg-transparent p-2 opacity-70 shadow-none outline-hidden transition-opacity",
-			"hover:bg-accent hover:opacity-100",
-			"focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2",
-			"disabled:pointer-events-none",
-			className,
-		)}
-		{...props}
-	>
-		<X className="h-5 w-5" />
-		<span className="sr-only">{label}</span>
-	</DialogPrimitive.Close>
-));
+>(({ className, label, ...props }, ref) => {
+	// Said in the page's language: the default used to be the English word, read out as such on every Slovak or German page.
+	const tCommon = useTranslations("common");
+	return (
+		<DialogPrimitive.Close
+			ref={ref}
+			className={cn(
+				"rounded-md border-none bg-transparent p-2 opacity-70 shadow-none outline-hidden transition-opacity",
+				"hover:bg-accent hover:opacity-100",
+				"focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2",
+				"disabled:pointer-events-none",
+				className,
+			)}
+			{...props}
+		>
+			<X className="h-5 w-5" />
+			<span className="sr-only">{label ?? tCommon("close")}</span>
+		</DialogPrimitive.Close>
+	);
+});
 SheetCloseButton.displayName = "SheetCloseButton";
 
 export {

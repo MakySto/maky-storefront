@@ -5,21 +5,18 @@ import { useTranslations } from "next-intl";
 
 import {
 	CONSENT_STORAGE_KEY,
+	consentFromToggles,
 	readStoredConsent,
-	type ConsentValue,
+	togglesFromStored,
 	type StoredConsent,
 } from "@/lib/consent/stored-consent";
 
-function buildConsent(analytics: boolean, marketing: boolean) {
-	const a: ConsentValue = analytics ? "granted" : "denied";
-	const m: ConsentValue = marketing ? "granted" : "denied";
-	return {
-		analytics_storage: a,
-		ad_storage: m,
-		ad_user_data: m,
-		ad_personalization: m,
-		personalization_storage: m,
-	};
+function readSaved(): StoredConsent | null {
+	try {
+		return readStoredConsent(localStorage);
+	} catch {
+		return null;
+	}
 }
 
 export function CookieConsent() {
@@ -32,12 +29,7 @@ export function CookieConsent() {
 	useEffect(() => {
 		// A choice older than twelve months no longer counts (`lib/consent/stored-consent.ts`): the banner asks again,
 		// with nothing switched on.
-		let saved: StoredConsent | null = null;
-		try {
-			saved = readStoredConsent(localStorage);
-		} catch {
-			saved = null;
-		}
+		const saved = readSaved();
 
 		// Client-only mount: read persisted consent once and set the initial UI state.
 		// SSR-safe (server renders nothing; the banner/toggles are decided after mount) — the
@@ -46,12 +38,18 @@ export function CookieConsent() {
 		if (!saved) {
 			setVisible(true);
 		} else {
-			setAnalytics(saved.consent?.analytics_storage === "granted");
-			setMarketing(saved.consent?.ad_storage === "granted");
+			const toggles = togglesFromStored(saved);
+			setAnalytics(toggles.analytics);
+			setMarketing(toggles.marketing);
 		}
 		/* eslint-enable react-hooks/set-state-in-effect */
 
 		const open = () => {
+			// The switches show the choice that is kept, read again now: opened from the footer after a choice was made
+			// on this page, they would otherwise show what the panel held before it.
+			const toggles = togglesFromStored(readSaved());
+			setAnalytics(toggles.analytics);
+			setMarketing(toggles.marketing);
 			setShowSettings(true);
 			setVisible(true);
 		};
@@ -60,7 +58,10 @@ export function CookieConsent() {
 	}, []);
 
 	function persistAndApply(nextAnalytics: boolean, nextMarketing: boolean) {
-		const consent = buildConsent(nextAnalytics, nextMarketing);
+		const consent = consentFromToggles({ analytics: nextAnalytics, marketing: nextMarketing });
+		// What is kept is what the switches show next time, whichever button kept it.
+		setAnalytics(nextAnalytics);
+		setMarketing(nextMarketing);
 		try {
 			localStorage.setItem(
 				CONSENT_STORAGE_KEY,
@@ -99,11 +100,13 @@ export function CookieConsent() {
 		<div
 			role="dialog"
 			aria-label={t("manageTitle")}
-			className="border-sand-300 fixed inset-x-0 bottom-0 z-[var(--z-consent)] border-t bg-white/95 shadow-[0_-4px_24px_rgba(0,0,0,0.07)] backdrop-blur-sm print:hidden"
+			className="border-sand-300 fixed inset-x-0 bottom-0 z-[var(--z-consent)] flex max-h-dvh flex-col border-t bg-white/95 shadow-[0_-4px_24px_rgba(0,0,0,0.07)] backdrop-blur-sm print:hidden"
 		>
-			<div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+			{/* The panel never grows past the screen: on a phone held sideways the settings scroll inside it and the
+			    buttons stay in reach. */}
+			<div className="mx-auto flex min-h-0 w-full max-w-7xl flex-col px-4 py-4 sm:px-6 lg:px-8">
 				{!showSettings ? (
-					<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+					<div className="flex min-h-0 flex-col gap-4 overflow-y-auto lg:flex-row lg:items-center lg:justify-between">
 						<div className="lg:max-w-2xl">
 							<p className="text-sm font-semibold text-gray-900">{t("title")}</p>
 							<p className="mt-1 text-sm leading-relaxed text-gray-600">{t("description")}</p>
@@ -125,9 +128,9 @@ export function CookieConsent() {
 						</div>
 					</div>
 				) : (
-					<div>
+					<div className="flex min-h-0 flex-col">
 						<p className="mb-3 text-sm font-semibold text-gray-900">{t("manageTitle")}</p>
-						<div className="space-y-3">
+						<div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain">
 							<div className="border-sand-200 bg-sand-50 flex items-start justify-between gap-4 rounded-sm border p-3">
 								<div>
 									<p className="text-sm font-medium text-gray-900">{t("necessary")}</p>
@@ -153,7 +156,7 @@ export function CookieConsent() {
 							</div>
 						</div>
 
-						<div className="mt-4 flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+						<div className="mt-4 flex shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-3">
 							<button type="button" onClick={rejectAll} className={btnSecondary}>
 								{t("rejectAll")}
 							</button>

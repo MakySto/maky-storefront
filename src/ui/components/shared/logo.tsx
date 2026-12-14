@@ -15,14 +15,17 @@ export const Logo = ({ className, inverted = false, showSlogan = false, slogan }
 				alt=""
 				width={44}
 				height={44}
-				className={`h-7 w-7 shrink-0 sm:h-11 sm:w-11 lg:h-12 lg:w-12 ${
+				// Under 360px the row leaves the lockup less than the wordmark and the deer need together (at 320px: 104px
+				// for 36px of deer and a 104px wordmark), so the wordmark was cut to "MAKY.ST…". The name matters more than the
+				// mark, so the mark gives way and the name is a touch smaller.
+				className={`h-7 w-7 shrink-0 max-[359px]:hidden sm:h-11 sm:w-11 lg:h-12 lg:w-12 ${
 					inverted ? "brightness-0 invert" : ""
 				}`}
 				priority
 			/>
 			<div className="flex min-w-0 flex-col">
 				<span
-					className={`truncate text-base leading-tight font-bold tracking-tight sm:text-xl lg:text-[1.375rem] ${
+					className={`truncate text-[0.9375rem] leading-tight font-bold tracking-tight min-[360px]:text-base sm:text-xl lg:text-[1.375rem] ${
 						inverted ? "text-white" : "text-copper-600"
 					}`}
 				>

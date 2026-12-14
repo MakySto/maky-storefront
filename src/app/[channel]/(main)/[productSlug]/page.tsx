@@ -273,7 +273,7 @@ async function ProductContent({
 			    body ran the full width while the header and footer stopped 80px short
 			    on each side — and the loading skeleton next door is max-w-7xl too, so
 			    the page also jumped 160px wider the moment the content arrived. */}
-			<main className="max-w-page mx-auto w-full flex-1 px-4 pt-4 pb-16 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8 lg:pb-20">
+			<div className="max-w-page mx-auto w-full flex-1 px-4 pt-4 pb-16 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8 lg:pb-20">
 				{/* The way back to the shelf: through the car the set is made for, or through the shelves. Its own
 				    boundary, because the car comes from the catalogue release and the product must never wait for
 				    it; until it arrives the line is held empty, so nothing moves and nothing wrong is shown. */}
@@ -392,7 +392,7 @@ async function ProductContent({
 						<PdpVehicleApplications saleorProductId={product.id} />
 					</Suspense>
 				</div>
-			</main>
+			</div>
 		</div>
 	);
 }
@@ -438,7 +438,7 @@ async function ProductTemporarilyUnavailable({
 		"inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 	return (
-		<main className="mx-auto flex min-h-[50vh] w-full max-w-7xl flex-1 flex-col items-center justify-center px-4 py-16 text-center">
+		<div className="mx-auto flex min-h-[50vh] w-full max-w-7xl flex-1 flex-col items-center justify-center px-4 py-16 text-center">
 			<h1 className="text-text-primary mb-6 text-2xl font-bold tracking-tight">{tCommon("error")}</h1>
 			<div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
 				<a
@@ -454,7 +454,7 @@ async function ProductTemporarilyUnavailable({
 					{tProduct("goHome")}
 				</a>
 			</div>
-		</main>
+		</div>
 	);
 }
 
@@ -465,7 +465,7 @@ async function ProductTemporarilyUnavailable({
 function ProductPageSkeleton() {
 	return (
 		<div className="animate-skeleton-delayed bg-background flex min-h-screen flex-col opacity-0">
-			<main className="max-w-page mx-auto w-full flex-1 px-4 pt-4 pb-16 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
+			<div className="max-w-page mx-auto w-full flex-1 px-4 pt-4 pb-16 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
 				<div className="bg-secondary mb-6 hidden h-4 w-64 animate-pulse rounded sm:block" />
 				<div className="grid gap-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-12 xl:gap-16">
 					<div className="bg-secondary aspect-square animate-pulse rounded-lg" />
@@ -479,7 +479,7 @@ function ProductPageSkeleton() {
 						<div className="bg-secondary mt-4 h-12 w-full animate-pulse rounded" />
 					</div>
 				</div>
-			</main>
+			</div>
 		</div>
 	);
 }
