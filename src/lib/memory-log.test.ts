@@ -83,6 +83,38 @@ describe("the timer", () => {
 		expect(lines.every((line) => line.startsWith("[memory] t="))).toBe(true);
 	});
 
+	it("warns once after sustained heap pressure and re-arms after recovery", () => {
+		vi.useFakeTimers();
+		const warn = vi.fn();
+		let percent = 80;
+		startMemoryLog(60, {
+			log: vi.fn(),
+			warn,
+			sample: () => ({ ...SAMPLE, heapUsed: (SAMPLE.heapLimit * percent) / 100 }),
+		});
+		const tick = (usage: number, minutes = 1) => {
+			percent = usage;
+			vi.advanceTimersByTime(minutes * 60_000);
+		};
+		tick(85);
+		tick(74);
+		tick(75, 2);
+		expect(warn).not.toHaveBeenCalled();
+		tick(80);
+		expect(warn).toHaveBeenCalledWith(
+			expect.stringContaining(
+				`node=${process.version} pid=${process.pid} heapPercent=80 samples=3 intervalSeconds=60`,
+			),
+		);
+		tick(92, 10);
+		tick(72);
+		tick(80, 3);
+		expect(warn).toHaveBeenCalledTimes(1);
+		tick(60);
+		tick(85, 3);
+		expect(warn).toHaveBeenCalledTimes(2);
+	});
+
 	it("is one timer however often it is started", () => {
 		vi.useFakeTimers();
 		const lines: string[] = [];
