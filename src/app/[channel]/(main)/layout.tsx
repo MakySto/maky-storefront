@@ -79,28 +79,28 @@ export async function generateMetadata({
  */
 function HeaderSkeleton() {
 	return (
-		<header className="border-border-subtle bg-surface-card sticky top-0 z-[var(--z-header)] border-b print:hidden">
+		<header className="border-border-subtle bg-surface-card sticky top-0 z-[var(--z-header)] border-b shadow-sm print:hidden">
 			<div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8">
-				<div className="flex h-16 items-center gap-2 sm:gap-4 lg:h-[4.5rem] lg:gap-8">
+				<div className="-mx-2 flex h-16 items-center gap-1 min-[400px]:gap-2 sm:mx-0 sm:gap-4 lg:h-[4.5rem] lg:gap-7 xl:gap-10">
 					{/* hamburger — mobile and tablet only */}
-					<div className="bg-surface-secondary h-10 w-10 shrink-0 animate-pulse rounded-xs lg:hidden" />
-					<div className="flex shrink-0 items-center">
+					<div className="bg-surface-secondary h-11 w-11 shrink-0 animate-pulse rounded-xs lg:hidden" />
+					<div className="flex min-w-0 items-center">
 						<Logo className="h-7 w-auto" />
 					</div>
 					{/* inline search — desktop only */}
-					<div className="hidden flex-1 justify-center lg:flex">
-						<div className="bg-surface-secondary h-12 w-full max-w-3xl animate-pulse rounded-xs" />
+					<div className="hidden min-w-0 flex-1 justify-center lg:flex">
+						<div className="bg-surface-secondary h-12 w-full max-w-3xl animate-pulse rounded-md" />
 					</div>
 					<div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1 lg:ml-0 lg:gap-2">
-						<div className="bg-surface-secondary h-10 w-10 animate-pulse rounded-xs lg:h-14 lg:w-16" />
-						<div className="bg-surface-secondary h-10 w-10 animate-pulse rounded-xs lg:h-14 lg:w-16" />
-						<div className="bg-surface-secondary h-10 w-10 animate-pulse rounded-xs lg:h-14 lg:w-16" />
+						<div className="bg-surface-secondary h-11 w-11 animate-pulse rounded-xs lg:h-14 lg:w-16" />
+						<div className="bg-surface-secondary h-11 w-11 animate-pulse rounded-xs lg:h-14 lg:w-16" />
+						<div className="bg-surface-secondary h-11 w-11 animate-pulse rounded-xs lg:h-14 lg:w-16" />
 					</div>
 				</div>
 
 				{/* search row — mobile and tablet only: the field and the 44px vehicle square */}
-				<div className="flex items-center gap-2 pb-3 lg:hidden">
-					<div className="bg-surface-secondary h-11 min-w-0 flex-1 animate-pulse rounded-xs" />
+				<div className="flex items-center gap-2 pb-2 lg:hidden">
+					<div className="bg-surface-secondary h-12 min-w-0 flex-1 animate-pulse rounded-md" />
 					<div className="bg-surface-secondary h-11 w-11 shrink-0 animate-pulse rounded-xs" />
 				</div>
 			</div>

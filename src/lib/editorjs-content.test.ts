@@ -237,6 +237,23 @@ describe("each role is drawn as itself", () => {
 		expect(count(html, /maky-ico-package/g)).toBe(2);
 	});
 
+	it("omits a separating dash only before a benefit's description", () => {
+		const item = "<strong>Nosnosť</strong> – až <em>60 kg</em> – spolu.";
+		const html = htmlOf(
+			doc([
+				list("maky:benefits", [item, "<b>Rozsah</b> –20 °C", "Bez názvu – s pomlčkou."]),
+				list("maky:inbox", [item]),
+				list("maky:steps", [item], "ordered"),
+			]),
+		);
+		expect(html).toContain(
+			'<strong class="maky-t">Nosnosť</strong><span class="maky-d">až <em>60 kg</em> – spolu.</span>',
+		);
+		expect(html).toContain('<span class="maky-d">–20 °C</span>');
+		expect(html).toContain('<strong class="maky-t">Bez názvu – s pomlčkou.</strong>');
+		expect(count(html, /class="maky-d">– až/g)).toBe(2);
+	});
+
 	it("a benefit without a leading title is all title, set as the titles of the others are", () => {
 		const html = htmlOf(
 			doc([
@@ -442,13 +459,48 @@ describe("each role is drawn as itself", () => {
 			]),
 		);
 		expect(html).toContain(
-			'<section class="maky-blk not-prose"><h3 class="maky-h">Prečo si ju vybrať</h3><ul class="maky-benefits">',
+			'<section class="maky-blk not-prose"><h2 class="maky-h">Prečo si ju vybrať</h2><ul class="maky-benefits">',
 		);
 		// A heading above a plain paragraph is that paragraph's heading and stays one.
 		expect(html).toContain("<h2>Nadpis nad odsekom</h2>\n<p>Obyčajný odsek.</p>");
 		// A heading with a paragraph between it and the block is not the block's title.
 		expect(html).toContain("<h2>Iný nadpis</h2>");
 		expect(html).toContain('<section class="maky-blk not-prose"><ul class="maky-inbox">');
+	});
+
+	it.each([2, 3, 4, 5, 6, "2"])("keeps a benefits heading at the explicit level %s", (level) => {
+		const html = htmlOf(
+			doc([
+				{ type: "header", data: { text: "Prečo si vybrať <strong>Epos</strong>", level } },
+				list("maky:benefits", ["<strong>A</strong> a"]),
+			]),
+		);
+		expect(html).toContain(
+			`<h${level} class="maky-h">Prečo si vybrať <strong>Epos</strong></h${level}><ul class="maky-benefits">`,
+		);
+		expect(html.match(/Prečo si vybrať/g)).toHaveLength(1);
+		expect(sanitizeBlock(html)).toBe(html);
+	});
+
+	it.each([undefined, null, 1, 2.5, 7, '2 class="other"'])(
+		"keeps the legacy h3 for a benefits heading with missing or invalid level %s",
+		(level) => {
+			const html = htmlOf(
+				doc([
+					{ type: "header", data: { text: "Výhody", level } },
+					list("maky:benefits", ["<strong>A</strong> a"]),
+				]),
+			);
+			expect(html).toContain('<h3 class="maky-h">Výhody</h3><ul class="maky-benefits">');
+		},
+	);
+
+	it("does not give a new heading level arbitrary classes or attributes", () => {
+		for (const tag of ["h2", "h5", "h6"]) {
+			const html = sanitizeBlock(`<${tag} class="maky-h custom" onclick="bad()">Výhody</${tag}>`);
+			expect(html).not.toContain("custom");
+			expect(html).not.toContain("onclick");
+		}
 	});
 });
 

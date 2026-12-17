@@ -245,7 +245,7 @@ describe("a roof-rack set's page", async () => {
 		expect(html).toContain('<section id="technical-parameters"');
 		expect(html).toContain('href="#technical-parameters"');
 		// The sheet's rows are the document's, once: not in the description's card as well.
-		expect(rowValue(html, "Nosnosť")).toBe("do 75 kg (zostavy)");
+		expect(rowValue(html, "Nosnosť")).toBe(`do 75${NBSP}kg (zostavy)`);
 		expect(rowValue(html, "Typ upevnenia")).toBe("na klasické lyžiny");
 		expect(html.match(/<dt>Nosnosť<\/dt>/g)).toHaveLength(1);
 		// The rest of the document stays in the description.
@@ -445,7 +445,7 @@ describe("a bike carrier's page (Pro-USER Diamant FG3)", async () => {
 		expect(sheet.match(/<dt[^>]*>Počet bicyklov<\/dt>/g)).toHaveLength(1);
 		expect(rowValue(sheet, "Počet bicyklov")).toBe("3 (+1 s rozšírením TK91749)");
 		expect(sheet.match(/<dt[^>]*>Max\. nosnosť<\/dt>/g)).toHaveLength(1);
-		expect(rowValue(sheet, "Max. nosnosť")).toBe("60 kg");
+		expect(rowValue(sheet, "Max. nosnosť")).toBe(`60${NBSP}kg`);
 		expect(sheet.match(/<dt[^>]*>Vhodný pre e-bike<\/dt>/g)).toHaveLength(1);
 		// What the sheet does not say is kept: the maker is the product's own.
 		expect(rowValue(sheet, "Výrobca")).toBe("Pro-USER");
@@ -489,7 +489,8 @@ describe("a bike carrier's page (Pro-USER Diamant FG3)", async () => {
 		const card = html.slice(html.indexOf('<article id="product-description"'), html.indexOf("</article>"));
 		expect(sections.facts).toBeNull();
 		expect(card).toContain("maky-tiles");
-		for (const value of ["3 bicykle (+1)", "135 cm", "8 cm", "35 cm", "23 cm"]) expect(card).toContain(value);
+		expect(card).toContain("3 bicykle (+1)");
+		for (const size of [135, 8, 35, 23]) expect(card).toContain(`${size}${NBSP}cm`);
 		expect(card.indexOf("Aké bicykle na nosič naložíte")).toBeLessThan(card.indexOf("maky-tiles"));
 	});
 
@@ -559,11 +560,12 @@ describe("a Kargo set's page", async () => {
 		const html = await page();
 		expect(html).toContain('id="product-description" aria-label="Popis produktu"');
 		expect(html.match(/id="product-description"/g)).toHaveLength(1);
-		// One raised card for the description; a hairline and a gap between its sections, not a card each.
+		// One card for the whole description. Only named sections get a divider above their kicker.
 		const card = html.slice(html.indexOf('<article id="product-description"'), html.indexOf("</article>"));
 		// The fixed words are no heading any more (the other cards keep theirs): the card is named by a label.
 		expect(card).not.toContain("product-description-heading");
-		expect(card.match(/<section class="[^"]*border-t/g)?.length).toBeGreaterThan(5);
+		expect(card.match(/<section class="[^"]*border-t/g)).toHaveLength(4);
+		expect(card.match(/<section class="[^"]*mt-9/g)?.length).toBeGreaterThan(1);
 		expect(card).toContain("<h3>Čo dostanete v balení</h3>");
 		// The questions and the closing stand in cards of their own, after the parameters.
 		expect(html.indexOf('id="technical-parameters"')).toBeLessThan(html.indexOf('id="product-faq"'));
@@ -612,7 +614,8 @@ describe("a Kargo set's page", async () => {
 				locale: SK,
 			}),
 		);
-		expect(rows).toContain("sm:grid-cols-2 xl:grid-cols-3");
+		expect(rows).toContain("sm:grid-cols-2");
+		expect(rows).not.toContain("xl:grid-cols-3");
 	});
 
 	it("sets a section with pictures under its small headings as pairs, one picture for each", async () => {
@@ -709,6 +712,46 @@ describe("the title of a description", () => {
 	const page = (descriptionHtml: string[], locale = SK) =>
 		render(ProductSpecs({ descriptionHtml, attributes: [], locale }));
 
+	it("keeps the unit on the same line without changing link attributes or the source markup", async () => {
+		const link = '<a href="/p/epos" title="60 kg">60 kg</a>';
+		const html = card(
+			await page([`<p>${link}, 2,5 cm, 20 až <strong>90 mm</strong>, 130 km/h, 3 modely.</p>`]),
+		);
+		expect(html).toContain(`<a href="/p/epos" title="60 kg">60${NBSP}kg</a>`);
+		expect(html).toContain(`2,5${NBSP}cm, 20 až <strong>90${NBSP}mm</strong>, 130${NBSP}km/h, 3 modely.`);
+	});
+
+	it("keeps the introduction, benefits and first subheading in order with each photo next to its explanation", async () => {
+		const html = await render(
+			ProductSpecs({
+				descriptionHtml: [
+					"<h2>Nosič Epos</h2>",
+					"<p>Úvod.</p>",
+					"<p>Ďalší odsek.</p>",
+					'<figure><img src="/intro.jpg" alt="Nosič"></figure>',
+					'<section class="maky-blk not-prose"><h2 class="maky-h">Výhody</h2><ul class="maky-benefits"><li>Výhoda</li></ul></section>',
+					"<h2>Ako funguje v praxi</h2>",
+					"<h3>Kam uchytiť bicykel</h3>",
+					"<p>Za rám.</p>",
+					'<figure><img src="/frame.jpg" alt="Rám"></figure>',
+					"<p>Za koleso.</p>",
+					'<figure><img src="/wheel.jpg" alt="Koleso"></figure>',
+					'<a class="maky-video-a" href="https://www.youtube.com/watch?v=abcdefghijk">Video</a>',
+				],
+				template: { ...templateFor("nosic-bicyklov"), sections: true },
+				attributes: [],
+				locale: SK,
+			}),
+		);
+		const description = card(html);
+		expect(description.match(/Nosič Epos/g)).toHaveLength(1);
+		expect(description).toContain("<div><p>Úvod.</p></div><div><p>Ďalší odsek.</p></div>");
+		expect(description.indexOf("intro.jpg")).toBeLessThan(description.indexOf("Výhody"));
+		expect(description).toContain("<h2>Ako funguje v praxi</h2></div><div><h3>Kam uchytiť bicykel</h3>");
+		expect(description).toMatch(/Za rám\.[\s\S]+frame\.jpg[\s\S]+Za koleso\.[\s\S]+wheel\.jpg/);
+		expect(html.match(/id="video-click-to-play"/g)).toHaveLength(1);
+	});
+
 	it("is the heading of the card, once, and the fixed words are not said", async () => {
 		const html = await page([
 			"<h2>Snehové reťaze na diskoch R14 až R19: zosilnené články, montáž zvonka</h2>",
@@ -719,7 +762,7 @@ describe("the title of a description", () => {
 		const description = card(html);
 		expect(description).toContain('aria-labelledby="product-description-heading"');
 		expect(description).toContain(
-			'<h2 id="product-description-heading" class="text-text-primary mb-5 text-2xl font-extrabold tracking-[-0.025em] sm:text-[1.875rem]">Snehové reťaze na diskoch R14 až R19: zosilnené články, montáž zvonka</h2>',
+			'<h2 id="product-description-heading" class="maky-title">Snehové reťaze na diskoch R14 až R19: zosilnené články, montáž zvonka</h2>',
 		);
 		expect(description.match(/Snehové reťaze na diskoch R14 až R19/g)).toHaveLength(1);
 		expect(description).not.toContain("Popis produktu");

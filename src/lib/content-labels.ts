@@ -31,6 +31,7 @@ export async function getContentLabels(locale: string, channel: string): Promise
 		},
 		viewPart: t("content.viewPart"),
 		viewAccessory: t("content.viewAccessory"),
+		navDocuments: t("content.navDocuments"),
 		...(phrase ? { configurator: { phrase, href: marketHref(channel, "/konfigurator") } } : {}),
 	};
 }

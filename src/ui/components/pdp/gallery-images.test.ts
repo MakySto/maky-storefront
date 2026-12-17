@@ -32,6 +32,18 @@ describe("getGalleryImages", () => {
 		expect(gallery.map((row) => row.alt)).toEqual(["Obrázok 1", "Obrázok 2", "Obrázok 3"]);
 	});
 
+	it("keeps every preview paired with its original and ALT after sorting, including Discovery positions 6 and 9", () => {
+		const media = Array.from({ length: 9 }, (_, i) => ({
+			...image(i + 1),
+			photo: `https://cdn.example/1024/${i + 1}.webp`,
+		}));
+		const expected = media.map(({ id, photo, url, alt }) => ({ id, url: photo, originalUrl: url, alt }));
+
+		expect(getGalleryImages({ media: media.toReversed() }, null)).toEqual(expected);
+		const variant = { media: [media[8], media[5]] };
+		expect(getGalleryImages({ media, variants: [variant, {}] }, variant)).toEqual([expected[5], expected[8]]);
+	});
+
 	it("sorts by Saleor sortOrder and keeps equal or missing positions stable", () => {
 		const media = [image(5, null), image(3, 1), image(4, 1), image(2, 0), image(6, null)];
 
@@ -124,6 +136,14 @@ describe('getGalleryImages never publishes the grey "no image" GIF', () => {
 	it("drops it from a gallery that also has real photos", () => {
 		const gallery = getGalleryImages({ media: [placeholder(1), image(2), image(3)], variants: [{}] }, null);
 		expect(gallery.map((row) => row.url)).toEqual([image(2).url, image(3).url]);
+	});
+
+	it("checks the stored file when the preview URL has no content hash yet", () => {
+		const media = [
+			{ ...placeholder(1), photo: "https://api.maky.store/thumbnail/media-id/1024/WEBP/" },
+			{ ...image(2), photo: PLACEHOLDER },
+		];
+		expect(getGalleryImages({ media }, null)).toEqual([]);
 	});
 
 	it("falls through to a real thumbnail when the placeholder was the only media", () => {

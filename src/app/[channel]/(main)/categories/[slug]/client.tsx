@@ -255,18 +255,18 @@ export function CategoryPageClient({
 		: null;
 
 	return (
-		<div className="max-w-page mx-auto w-full px-4 pt-6 pb-16 sm:px-6 lg:px-8">
+		<div className="max-w-page mx-auto w-full px-4 pt-4 pb-16 sm:px-6 lg:px-8 lg:pt-6">
 			<div
 				className={
 					hasPanel
-						? "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[16.5rem_minmax(0,1fr)] xl:gap-10"
+						? "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-8"
 						: ""
 				}
 			>
 				{panel && (
 					<aside className="hidden lg:block">
 						{/* Below the sticky header, never under it. */}
-						<div className="border-border-subtle bg-surface-card sticky top-[calc(var(--header-offset)+1.25rem)] rounded-sm border px-5 pt-5 pb-1 shadow-xs">
+						<div className="border-border-default bg-surface-card sticky top-[calc(var(--header-offset)+1.25rem)] rounded-md border px-5 pt-5 pb-1 shadow-xs">
 							<ListingFilterPanel {...panel} />
 						</div>
 					</aside>

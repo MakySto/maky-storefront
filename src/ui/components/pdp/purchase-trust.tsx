@@ -51,23 +51,23 @@ export async function PurchaseTrust({
 
 	const body = (Icon: typeof ShieldCheck, title: string, text: string, linked: boolean) => (
 		<>
-			<Icon className="text-brand h-8 w-8 shrink-0" strokeWidth={2} aria-hidden />
+			<Icon className="text-brand mt-px size-5 shrink-0 sm:size-6" strokeWidth={1.8} aria-hidden />
 			<span className="min-w-0">
 				<span
 					className={
-						"text-text-primary block text-[0.8125rem] leading-snug font-bold" +
+						"text-text-primary block text-[0.8125rem] leading-snug font-bold sm:text-sm" +
 						(linked ? " underline-offset-4 group-hover:underline" : "")
 					}
 				>
 					{title}
 				</span>
-				<span className="text-text-secondary block text-xs leading-snug">{text}</span>
+				<span className="text-text-secondary mt-0.5 block text-[0.8125rem] leading-snug">{text}</span>
 			</span>
 		</>
 	);
 
 	return (
-		<ul className="border-border-subtle grid grid-cols-2 gap-x-4 gap-y-5 border-t pt-6 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+		<ul className="border-border-default grid grid-cols-2 gap-x-3 gap-y-4 border-t pt-5 [overflow-wrap:anywhere] sm:gap-x-5 lg:border-0 lg:pt-0">
 			{items.map(({ icon: Icon, title, text, href }) => (
 				<li key={title}>
 					{href ? (
@@ -78,14 +78,12 @@ export async function PurchaseTrust({
 							// costs four or five segment requests, competing with the LCP image for a
 							// policy page almost nobody opens from here. The footer links them too.
 							prefetch={false}
-							className="group flex items-start gap-2.5 xl:flex-col xl:gap-2"
+							className="group flex items-start gap-2 sm:gap-3"
 						>
 							{body(Icon, title, text, true)}
 						</Link>
 					) : (
-						<span className="flex items-start gap-2.5 xl:flex-col xl:gap-2">
-							{body(Icon, title, text, false)}
-						</span>
+						<span className="flex items-start gap-2 sm:gap-3">{body(Icon, title, text, false)}</span>
 					)}
 				</li>
 			))}

@@ -265,38 +265,40 @@ export function layoutFor(
 	template: ProductTemplate,
 	blocks: readonly ProductContentBlock[],
 ): ProductTemplate {
-	if (!template.sectionsWhenPictured || !hasOwnPictures(blocks)) return template;
+	// Ski carriers arrive as plain Editor.js. A titled, illustrated description
+	// already has an opening photo and chapters, so don't add a second gallery image.
+	const plainChapters =
+		template.id === "generic" &&
+		TITLE_BLOCK.test(blocks[0]?.html ?? "") &&
+		blocks.slice(1).some(({ html }) => TITLE_BLOCK.test(html));
+	if ((!template.sectionsWhenPictured && !plainChapters) || !hasOwnPictures(blocks)) return template;
 	return { ...template, sections: true };
 }
 
-/** A block that opens a section: a plain heading, or a role that carries its heading (`maky-h`). */
-const SECTION_START = /^(?:<h3[\s>]|<section class="maky-blk[^"]*"><h3 class="maky-h">)/;
+/** The level of a plain heading or a role's own heading inside its wrapper. */
+const SECTION_START = /^(?:<section class="maky-blk[^"]*">)?<h([23])[\s>]/;
 
 /**
- * The roles that carry out what the section before them describes, under a heading of their own: the
- * strengths a text has just introduced, the steps of a procedure, the documents of an assembly. They
- * stay in that section, under their own heading, and are not a section of one short list.
+ * Under an h3 these lists belong to the preceding introduction or procedure. An h2 benefits
+ * block opens its own section, so the introduction's photo stays alongside the introduction.
  */
 const FOLLOWS_PREVIOUS =
 	/^<section class="maky-blk[^"]*"><h3 class="maky-h">[\s\S]*?<(?:ul|ol) class="maky-(?:benefits|steps|docs)"/;
 
 /**
- * The description's blocks cut into sections, in document order: a new section starts at every
- * heading the producer wrote (`h3`), and whatever stands before the first heading is a section of
- * its own. Nothing is dropped or reordered.
+ * Group the description by chapter and subchapter. If a plain h2 goes straight into an h3,
+ * keep both with the first subchapter's text and pictures. A titled role already has a body.
  */
 export function descriptionSections(blocks: readonly string[]): string[][] {
 	const sections: string[][] = [];
 	for (const html of blocks) {
-		if (sections.length === 0 || SECTION_START.test(html)) sections.push([html]);
-		else sections[sections.length - 1].push(html);
+		const previous = sections.at(-1);
+		const level = SECTION_START.exec(html)?.[1];
+		const firstSubheading = level === "3" && previous?.length === 1 && /^<h2[\s>]/.test(previous[0]);
+		if (!previous || (level && !firstSubheading && !FOLLOWS_PREVIOUS.test(html))) sections.push([html]);
+		else previous.push(html);
 	}
-	return sections.reduce<string[][]>((merged, section) => {
-		const previous = merged[merged.length - 1];
-		if (previous && FOLLOWS_PREVIOUS.test(section[0])) previous.push(...section);
-		else merged.push(section);
-		return merged;
-	}, []);
+	return sections;
 }
 
 /**

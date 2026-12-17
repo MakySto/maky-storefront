@@ -14,8 +14,7 @@ import { cn } from "@/lib/utils";
  *
  * One list, three settings, as the approved pages place it:
  *
- * - `hero` — laid over the foot of the homepage photo on a desktop, a light band under it on a
- *   phone;
+ * - `hero` — the homepage service strip next to the makers;
  * - `banner` — the foot of a category banner, desktop only (a phone's banner has no room);
  * - `band` — the warm strip that closes a listing, the brown icons drawn without a ring.
  */
@@ -62,13 +61,19 @@ export async function HeroBenefits({
 		<ul
 			className={cn(
 				"grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4 lg:gap-8",
-				variant === "hero" && "max-w-page mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:pt-0 lg:pb-9",
+				variant === "hero" && "max-w-page mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-8",
 				variant === "banner" && "mt-8 hidden lg:grid",
 				variant === "band" && "max-w-page mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-7",
 			)}
 		>
 			{items.map(({ icon: Icon, title, text }) => (
-				<li key={title} className="flex min-w-0 items-center gap-3">
+				<li
+					key={title}
+					className={cn(
+						"flex min-w-0 items-center gap-3",
+						variant === "hero" && "max-sm:flex-col max-sm:items-start",
+					)}
+				>
 					{variant === "band" ? (
 						<Icon className="text-brand h-8 w-8 shrink-0" strokeWidth={2} aria-hidden="true" />
 					) : (
@@ -76,7 +81,7 @@ export async function HeroBenefits({
 							className={cn(
 								"flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2",
 								variant === "hero"
-									? "border-brand/30 text-brand lg:border-text-inverse/70 lg:text-text-inverse lg:bg-scrim/25 lg:backdrop-blur-sm"
+									? "bg-surface-muted text-brand border-0"
 									: "border-copper-300/80 text-text-inverse bg-scrim/25 backdrop-blur-sm",
 							)}
 						>
@@ -87,7 +92,7 @@ export async function HeroBenefits({
 						<span
 							className={cn(
 								"block text-sm leading-tight font-bold",
-								variant === "hero" && "text-text-primary lg:text-text-inverse",
+								variant === "hero" && "text-text-primary",
 								variant === "banner" && "text-text-inverse",
 								variant === "band" && "text-text-primary sm:text-[0.9375rem]",
 							)}
@@ -97,7 +102,7 @@ export async function HeroBenefits({
 						<span
 							className={cn(
 								"mt-0.5 block text-xs leading-snug sm:text-[0.8125rem]",
-								variant === "hero" && "text-text-secondary lg:text-text-inverse/75",
+								variant === "hero" && "text-text-secondary",
 								variant === "banner" && "text-text-inverse/80",
 								variant === "band" && "text-text-secondary",
 							)}
@@ -114,8 +119,7 @@ export async function HeroBenefits({
 	return (
 		<div
 			className={cn(
-				variant === "hero" &&
-					"border-border-subtle bg-surface-card border-b lg:absolute lg:inset-x-0 lg:bottom-0 lg:border-0 lg:bg-transparent",
+				variant === "hero" && "border-border-default bg-surface-card border-y",
 				variant === "band" && "bg-surface-muted border-border-subtle border-y print:hidden",
 			)}
 		>

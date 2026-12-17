@@ -90,6 +90,7 @@
 		"reviewCount": "{count, plural, =0 {Nicio recenzie} one {# recenzie} few {# recenzii} other {# recenzii}}",
 		"sku": "Cod produs",
 		"ean": "EAN",
+		"gtin": "GTIN",
 		"componentEans": "EAN piese",
 		"setParts": "Setul este format din aceste piese:",
 		"brand": "Marcă",

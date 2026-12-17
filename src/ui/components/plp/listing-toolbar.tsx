@@ -57,19 +57,22 @@ export function ListingToolbar({
 	const [open, setOpen] = useState(false);
 
 	return (
-		<div className="mb-5">
+		<div className="mb-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<p className="text-text-primary text-[0.9375rem] font-semibold" aria-live="polite">
+				<p
+					className="text-text-primary before:bg-brand flex items-center gap-2.5 text-base font-bold tracking-tight before:h-0.5 before:w-6 before:rounded-full sm:text-lg"
+					aria-live="polite"
+				>
 					{t("productCount", { count: resultCount })}
 				</p>
 
-				<div className="flex items-center gap-2">
+				<div className="flex min-w-0 items-center gap-2 max-sm:w-full">
 					{panel && (
 						<Sheet open={open} onOpenChange={setOpen}>
 							<SheetTrigger asChild>
 								<button
 									type="button"
-									className="border-border-default bg-surface-card text-text-primary hover:border-text-tertiary focus-visible:ring-ring inline-flex h-10 items-center gap-2 rounded-xs border px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden lg:hidden"
+									className="border-border-default bg-surface-card text-text-primary hover:border-text-tertiary focus-visible:ring-ring inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-sm border px-4 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden lg:hidden"
 								>
 									<SlidersHorizontalIcon className="h-4 w-4" aria-hidden="true" />
 									{tCommon("filters")}
@@ -112,14 +115,14 @@ export function ListingToolbar({
 
 					<ListingViewSwitch />
 
-					<label className="relative flex items-center gap-2">
-						<span className="text-text-secondary hidden text-sm sm:inline">{tCommon("sortBy")}</span>
-						<span className="relative">
+					<label className="relative flex min-w-0 items-center gap-2 max-sm:flex-1">
+						<span className="text-text-secondary hidden text-sm md:inline">{tCommon("sortBy")}</span>
+						<span className="relative min-w-0 max-sm:w-full">
 							<select
 								value={sortValue}
 								onChange={(event) => onSortChange(event.target.value as SortOption)}
 								aria-label={tCommon("sortBy")}
-								className="border-border-default bg-surface-card text-text-primary hover:border-text-tertiary focus:border-brand focus:ring-brand h-10 appearance-none rounded-xs border py-0 pr-9 pl-3.5 text-sm font-semibold transition-colors focus:ring-1 focus:outline-hidden"
+								className="border-border-default bg-surface-card text-text-primary hover:border-text-tertiary focus:border-brand focus:ring-brand h-11 max-w-full appearance-none rounded-sm border py-0 pr-9 pl-3.5 text-sm font-semibold transition-colors focus:ring-1 focus:outline-hidden max-sm:w-full"
 							>
 								{SORTS.map((sort) => (
 									<option key={sort.value} value={sort.value}>

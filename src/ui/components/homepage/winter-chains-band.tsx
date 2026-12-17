@@ -12,10 +12,10 @@ import { offeredTyreRims } from "@/lib/tyre-size/size-pages";
 import { TyreSizeLauncher } from "@/ui/components/vehicle/tyre-size-launcher";
 
 const CHIP =
-	"border-promo-border bg-surface-card text-text-primary hover:border-action-primary hover:text-action-primary inline-flex h-10 min-w-14 items-center justify-center rounded-xs border px-3 text-[0.9375rem] font-bold tabular-nums transition-colors";
+	"border-border-default bg-surface-card text-text-primary hover:border-action-primary hover:text-action-primary inline-flex min-h-11 min-w-12 items-center justify-center rounded-sm border px-2.5 text-sm sm:min-w-14 font-bold tabular-nums transition-colors";
 
 /**
- * The winter band under the hero: "Snehové reťaze podľa rozmeru pneumatík", the rims as links to their
+ * The seasonal band under the categories: "Snehové reťaze podľa rozmeru pneumatík", the rims as links to their
  * pages, the size entered in the vehicle window's tyres tab, and the whole shelf (proposal of
  * 2026-11-28, PR 2).
  *
@@ -64,22 +64,22 @@ export async function WinterChainsBand({
 			data-testid="winter-chains-band"
 			className="max-w-page mx-auto px-4 pt-8 sm:px-6 sm:pt-10 lg:px-8"
 		>
-			<div className="border-promo-border bg-promo-bg grid overflow-hidden rounded-sm border sm:grid-cols-[13rem_1fr] lg:grid-cols-[15rem_1fr]">
+			<div className="border-border-default bg-promo-bg grid overflow-hidden rounded-md border sm:grid-cols-[10rem_1fr] lg:grid-cols-[13rem_1fr]">
 				{photo && (
-					<div className="relative h-32 sm:h-auto">
+					<div className="relative hidden sm:block">
 						<Image
 							src={photo.url}
 							alt=""
 							fill
-							sizes="(min-width: 1024px) 15rem, (min-width: 640px) 13rem, 100vw"
+							sizes="(min-width: 1024px) 13rem, 10rem"
 							style={{ objectPosition: photo.position }}
-							className="object-cover"
+							className="object-cover mix-blend-multiply"
 						/>
 					</div>
 				)}
 				<div className={photo ? "p-5 sm:p-6" : "p-5 sm:col-span-2 sm:p-6"}>
 					<div className="flex items-center gap-2.5">
-						<SnowflakeIcon className="text-promo h-6 w-6 shrink-0" strokeWidth={2} aria-hidden="true" />
+						<SnowflakeIcon className="text-promo size-6 shrink-0" strokeWidth={2} aria-hidden="true" />
 						<h2
 							id="winter-chains"
 							className="text-text-primary text-xl font-extrabold tracking-[-0.02em] sm:text-2xl"
@@ -97,14 +97,14 @@ export async function WinterChainsBand({
 							</li>
 						))}
 					</ul>
-					<div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+					<div className="mt-3 flex flex-wrap items-center gap-x-5 text-sm">
 						<TyreSizeLauncher
 							label={tSize("fitEnter")}
-							className="text-text-link hover:text-text-link-hover font-semibold"
+							className="text-text-link hover:text-text-link-hover min-h-10 font-semibold"
 						/>
 						<Link
 							href={marketHref(channel, categoryUrlFor(channel, TYRE_SHELF_SLUG))}
-							className="text-text-primary hover:text-brand group inline-flex items-center gap-1.5 font-semibold transition-colors"
+							className="text-text-primary hover:text-brand group inline-flex min-h-10 items-center gap-1.5 font-semibold transition-colors"
 						>
 							{tPages("allChains")}
 							<ArrowRightIcon

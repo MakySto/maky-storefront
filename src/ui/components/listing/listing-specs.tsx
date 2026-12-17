@@ -36,7 +36,7 @@ export function ListingSpecs({ specs, className }: { specs: readonly ListingSpec
 	return (
 		<dl
 			className={cn(
-				"grid grid-cols-1 gap-y-1 text-[0.8125rem] leading-snug group-data-[view=list]/lv:sm:flex group-data-[view=list]/lv:sm:flex-wrap group-data-[view=list]/lv:sm:gap-x-6",
+				"grid grid-cols-1 gap-y-1.5 text-[0.8125rem] leading-snug group-data-[view=list]/lv:sm:flex group-data-[view=list]/lv:sm:flex-wrap group-data-[view=list]/lv:sm:gap-x-6",
 				className,
 			)}
 			data-testid="listing-specs"
@@ -44,16 +44,14 @@ export function ListingSpecs({ specs, className }: { specs: readonly ListingSpec
 			{specs.map((spec) => (
 				<div
 					key={spec.key}
-					// In a narrow card a pair that does not fit on one line puts the value on the next one,
-					// at the right edge, with both in whole words. It used to keep the label in one piece
-					// (`shrink-0`) and cut the value inside a word to fit beside it: "Flügelprofi / l" in the
-					// German listing (2026-11-27). `break-words` stays for a single word wider than the card.
-					className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 group-data-[view=list]/lv:sm:flex-nowrap group-data-[view=list]/lv:sm:justify-start group-data-[view=list]/lv:sm:gap-1.5"
+					// Keep short values beside a wrapped label, and let either side break a
+					// long word if it would otherwise run off the card.
+					className="grid min-w-0 grid-cols-[minmax(0,1fr)_fit-content(52%)] items-baseline gap-x-2 group-data-[view=list]/lv:sm:flex group-data-[view=list]/lv:sm:gap-1.5"
 				>
-					<dt className="text-text-tertiary max-w-full break-words group-data-[view=list]/lv:sm:shrink-0">
+					<dt className="text-text-secondary max-w-full break-words group-data-[view=list]/lv:sm:shrink-0">
 						{spec.label}
 					</dt>
-					<dd className="text-text-primary ml-auto max-w-full text-right font-medium break-words group-data-[view=list]/lv:sm:ml-0 group-data-[view=list]/lv:sm:min-w-0 group-data-[view=list]/lv:sm:text-left">
+					<dd className="text-text-primary max-w-full min-w-0 text-right font-semibold [overflow-wrap:anywhere] group-data-[view=list]/lv:sm:text-left">
 						{spec.value}
 					</dd>
 				</div>

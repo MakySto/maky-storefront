@@ -1,11 +1,12 @@
 "use client";
 
-import { type CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
-import { ArrowRightIcon } from "lucide-react";
+import { CategoryIcon } from "@/ui/components/shared/category-icons";
+import { HomeHeading } from "./home-heading";
+import { ArrowUpRightIcon } from "lucide-react";
 import { marketHref } from "@/lib/channel-map";
 import { categoriesFor } from "@/config/categories";
 import { categoryUrlFor } from "@/config/category-routes";
@@ -36,18 +37,8 @@ const TAGLINES: Readonly<Record<string, string>> = {
 	snowChains: "tileSnowChains",
 };
 
-/**
- * The main categories as photographic tiles (premium redesign 2026-09; seven since the snow chains
- * joined on 2026-11-08).
- *
- * The photo fills the tile and the name sits over a dark fade at its foot. On a wide desktop they
- * stand in one row (six, or seven when the market sells the chains too) — short visual entries,
- * not product cards — three on a tablet, two on a phone.
- *
- * `photos` is `null` while it streams in or when it could not be read; every tile keeps its name,
- * its link and its size either way, so the swap moves nothing. Names come from the same `nav`
- * labels as the menu; the picture is decorative (`alt=""`), because the link text names it.
- */
+/** Keep the labels on a solid surface. Photos, studio cutouts and the icon fallback
+ * occupy the same space so deferred photos never move the catalogue. */
 export function CategoryGrid({
 	photos,
 	offered,
@@ -68,89 +59,79 @@ export function CategoryGrid({
 	// Every count fills its rows (`tileLayout`). Seven tiles share one row from xl, each about 180px
 	// wide: the name steps down a size so that "Autochladničky" stays inside its tile.
 	const layout = tileLayout(categories.length);
-	const crowded = layout.crowded;
-
-	// One tile is not a choice between categories: a market that sells a single shelf reaches it
-	// from the hero, the menu and the vehicle block, and the section would stand there as a lone
-	// card under a "shop by category" heading.
 	if (categories.length < 2) return null;
 
 	return (
-		<section id="categories" className="max-w-page mx-auto px-4 pt-12 pb-10 sm:px-6 sm:pt-16 lg:px-8">
-			<h2 className="text-text-primary text-2xl font-extrabold tracking-[-0.025em] sm:text-[1.875rem]">
-				{th("categoriesTitle")}
-			</h2>
-			<ul role="list" className={cn("mt-6 grid gap-3 sm:gap-4", layout.grid)}>
+		<section id="categories" className="max-w-page mx-auto scroll-mt-0 px-4 pt-8 sm:px-6 sm:pt-12 lg:px-8">
+			<HomeHeading>{th("categoriesTitle")}</HomeHeading>
+			<ul role="list" className={cn("mt-5 grid gap-3 sm:mt-6 sm:gap-4", layout.grid)}>
 				{categories.map((category, index) => {
 					const photo = photos?.[category.slug];
 					const tagline = TAGLINES[category.key];
+					// In a two-column layout a final unpaired shelf takes the entire last row.
+					const lastOdd = categories.length % 2 === 1 && index === categories.length - 1;
 					return (
-						<li key={category.key}>
+						<li key={category.key} className={cn("min-w-0", lastOdd && "col-span-2 md:col-span-1")}>
 							<Link
 								href={marketHref(channel, categoryUrlFor(channel, category.slug))}
 								className={cn(
-									"group relative isolate flex flex-col justify-end overflow-hidden rounded-sm shadow-sm transition-shadow duration-300 hover:shadow-xl",
-									layout.tile,
-									"focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden",
-									photo?.kind === "scene" ? "bg-scrim" : "from-surface-muted to-sand-400 bg-linear-to-b",
+									"group border-border-default bg-surface-card hover:border-brand/50 focus-visible:ring-ring flex h-full flex-col overflow-hidden rounded-md border transition-[box-shadow,border-color] hover:shadow-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden",
+									lastOdd && "max-md:flex-row max-md:items-center",
 								)}
 							>
-								{/* A studio picture stands on the warm ground with the mountains drawn behind it,
-								    so the tile reads as designed rather than as a cut-out on white. */}
-								{photo?.kind === "studio" && (
-									<div
-										aria-hidden="true"
-										className="art-mountains bg-sand-500/45 absolute inset-x-0 top-[12%] -z-10 h-1/2"
-									/>
-								)}
-								{photo && (
-									<Image
-										src={photo.url}
-										alt=""
-										fill
-										// The first row of a phone is on the first screen.
-										loading={index < 2 ? "eager" : "lazy"}
-										sizes={layout.sizes}
-										style={{ "--tile-pos": photo.position } as CSSProperties}
-										className={cn(
-											"-z-10 transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.06]",
-											photo.kind === "scene"
-												? "object-cover object-[var(--tile-pos)]"
-												: "object-contain px-4 pt-5 pb-20 mix-blend-multiply",
-										)}
-									/>
-								)}
 								<div
-									aria-hidden="true"
 									className={cn(
-										"absolute inset-x-0 bottom-0 -z-10 bg-linear-to-t to-transparent",
-										photo?.kind === "scene"
-											? "from-scrim/90 via-scrim/35 h-3/4"
-											: "from-scrim/85 via-scrim/25 h-1/2",
+										"bg-surface-muted relative isolate w-full overflow-hidden",
+										layout.tile,
+										"max-md:aspect-[4/3]",
+										categories.length > 3 && "md:aspect-[4/3] xl:aspect-[6/5]",
+										lastOdd && "max-md:w-[48%] max-md:shrink-0",
 									)}
-								/>
-								{/* One text block of the same shape on every tile: two lines kept for the name,
-								    set on the lower one, and two for the line under it. A name that wraps
-								    ("Nosiče bicyklov") no longer lifts its tile's words above its neighbours'. */}
-								<div className="flex items-end justify-between gap-2 p-3.5 sm:p-4">
-									<span className="min-w-0">
-										<span
+								>
+									{photo?.kind !== "scene" && (
+										<div
+											aria-hidden
+											className="art-mountains bg-sand-500/40 absolute inset-x-0 bottom-0 h-3/4"
+										/>
+									)}
+									{photo ? (
+										<Image
+											src={photo.url}
+											alt=""
+											fill
+											loading={index < 2 ? "eager" : "lazy"}
+											sizes={layout.sizes}
+											style={{ objectPosition: photo.position }}
 											className={cn(
-												"text-text-inverse flex min-h-[2lh] items-end text-base leading-tight font-extrabold tracking-[-0.01em] break-words sm:text-lg",
-												crowded ? "xl:text-[1.0625rem]" : "xl:text-xl",
+												"motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover:scale-105",
+												photo.kind === "scene" ? "object-cover" : "object-contain p-2.5 mix-blend-multiply",
 											)}
-										>
-											{t(category.key)}
-										</span>
-										{tagline && (
-											<span className="text-text-inverse/80 mt-1 hidden min-h-[2lh] text-[0.8125rem] leading-snug sm:line-clamp-2">
-												{th(tagline)}
-											</span>
+										/>
+									) : (
+										<CategoryIcon
+											categoryKey={category.key}
+											className="text-brand absolute inset-0 m-auto w-2/5"
+										/>
+									)}
+								</div>
+								<div className="relative flex min-w-0 flex-1 flex-col p-3 sm:p-4 xl:p-3.5">
+									<span
+										className={cn(
+											"text-text-primary group-hover:text-brand text-[0.9375rem] leading-tight font-bold tracking-[-0.02em] break-words transition-colors sm:text-lg",
+											layout.crowded && "xl:text-base",
 										)}
+									>
+										{t(category.key)}
 									</span>
-									<ArrowRightIcon
-										className="text-text-inverse h-4 w-4 shrink-0 opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:opacity-100"
-										aria-hidden="true"
+									{tagline && (
+										<span className="text-text-secondary mt-1.5 text-[0.8125rem] leading-snug text-pretty break-words">
+											{th(tagline)}
+										</span>
+									)}
+									<ArrowUpRightIcon
+										aria-hidden
+										strokeWidth={2}
+										className="text-brand bg-surface-card absolute -top-8 right-2 hidden size-7 translate-y-1 rounded-full p-1.5 opacity-0 shadow-xs transition-all group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:transition-none md:block"
 									/>
 								</div>
 							</Link>

@@ -31,12 +31,22 @@ import {
 } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Check, ChevronLeft, Loader2 } from "lucide-react";
+import {
+	CarFront,
+	Check,
+	ChevronLeft,
+	ChevronRight,
+	CircleDot,
+	Loader2,
+	Search,
+	Warehouse,
+} from "lucide-react";
 
 import { Button } from "@/ui/components/ui/button";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetCloseButton } from "@/ui/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { foldText } from "@/lib/search/words";
 import {
 	type BodyType,
 	type GlassRoof,
@@ -464,18 +474,20 @@ export function VehicleSelectorSheet({
 						opener.focus();
 					}
 				}}
-				className="flex w-full flex-col p-0 sm:max-w-md"
+				className="bg-surface-card flex w-full flex-col gap-0 border-0 p-0 sm:max-w-md"
 			>
-				<SheetHeader className="border-border-default flex-row items-center justify-between border-b px-4 py-4">
-					<SheetTitle>{tt("selectorTitle")}</SheetTitle>
-					<SheetCloseButton />
+				<SheetHeader className="shrink-0 justify-between gap-2 px-4 py-3 sm:px-5 sm:py-4">
+					<SheetTitle className="text-text-primary before:bg-brand flex items-center gap-3 text-xl leading-tight font-extrabold tracking-[-0.025em] before:h-0.5 before:w-6 before:shrink-0">
+						{tt("selectorTitle")}
+					</SheetTitle>
+					<SheetCloseButton className="bg-surface-primary hover:bg-surface-muted grid size-11 shrink-0 place-items-center rounded-sm opacity-100" />
 				</SheetHeader>
 
 				<div
 					role="tablist"
 					aria-label={tt("tabsLabel")}
 					onKeyDown={onTabKeyDown}
-					className="border-border-default flex shrink-0 border-b px-4"
+					className="bg-surface-muted border-border-default mx-4 mb-1 flex shrink-0 gap-1 rounded-md border p-1 sm:mx-5"
 				>
 					{TABS.map((id) => (
 						<button
@@ -488,12 +500,17 @@ export function VehicleSelectorSheet({
 							tabIndex={tab === id ? 0 : -1}
 							onClick={() => showTab(id)}
 							className={cn(
-								"focus-visible:ring-ring -mb-px h-11 flex-1 border-b-2 px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
+								"focus-visible:ring-ring flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-sm px-1 py-2 text-sm leading-tight font-semibold [overflow-wrap:anywhere] transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
 								tab === id
-									? "border-action-primary text-text-primary font-semibold"
-									: "text-text-secondary hover:text-text-primary border-transparent font-medium",
+									? "bg-surface-card text-brand shadow-xs"
+									: "text-text-secondary hover:text-text-primary",
 							)}
 						>
+							{id === "vehicle" ? (
+								<CarFront className="size-[1.125rem] shrink-0" aria-hidden />
+							) : (
+								<CircleDot className="size-[1.125rem] shrink-0" aria-hidden />
+							)}
 							{id === "vehicle" ? tt("tabVehicle") : tt("tabTyres")}
 						</button>
 					))}
@@ -507,12 +524,12 @@ export function VehicleSelectorSheet({
 						className="flex min-h-0 flex-1 flex-col"
 					>
 						{step?.isFixture && (
-							<p className="bg-fitment-unconfirmed-bg text-fitment-unconfirmed border-b border-current/20 px-4 py-2 text-xs">
+							<p className="bg-fitment-unconfirmed-bg text-fitment-unconfirmed mx-4 mt-2 rounded-sm px-3 py-2 text-xs sm:mx-5">
 								{t("demoNotice")}
 							</p>
 						)}
 
-						<div className="flex-1 overflow-y-auto px-4 py-4">
+						<div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
 							{loading && !step && (
 								<p className="text-text-tertiary flex items-center gap-2 text-sm">
 									<Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -527,7 +544,7 @@ export function VehicleSelectorSheet({
 							)}
 
 							{step && !step.unavailable && (
-								<div className="space-y-6">
+								<div className="space-y-4">
 									<Breadcrumb
 										draft={draft}
 										generationName={generation?.name ?? null}
@@ -548,6 +565,7 @@ export function VehicleSelectorSheet({
 											{!draft.makeId && (
 												<OptionList
 													legend={t("selector.chooseMake")}
+													searchable
 													options={step.makes.map((m) => ({ key: m.id, label: m.name }))}
 													onPick={(key, label) => pickMake(key, label)}
 													emptyLabel={t("selector.emptyStep")}
@@ -557,6 +575,7 @@ export function VehicleSelectorSheet({
 											{draft.makeId && !draft.modelId && (
 												<OptionList
 													legend={t("selector.chooseModel")}
+													searchable
 													options={(step.models ?? []).map((m) => ({ key: m.id, label: m.name }))}
 													onPick={(key, label) => pickModel(key, label)}
 													emptyLabel={t("selector.emptyStep")}
@@ -568,6 +587,7 @@ export function VehicleSelectorSheet({
 											{draft.modelId && draft.year === undefined && (
 												<OptionList
 													legend={t("selector.chooseYear")}
+													advances
 													hint={t("selector.yearHelp")}
 													options={(step.years ?? []).map((y) => ({ key: String(y), label: String(y) }))}
 													onPick={(key) => pickYear(Number(key))}
@@ -581,6 +601,7 @@ export function VehicleSelectorSheet({
 											{step.generationCandidates && (
 												<OptionList
 													legend={t("selector.chooseVariant")}
+													advances
 													hint={t("selector.variantHelp")}
 													options={step.generationCandidates.map((g) => ({
 														key: g.id,
@@ -714,14 +735,14 @@ export function VehicleSelectorSheet({
 							)}
 						</div>
 
-						<div className="border-border-default border-t px-4 py-4">
+						<div className="border-border-subtle shrink-0 border-t px-4 pt-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:px-5">
 							<Button
 								type="button"
 								onClick={confirm}
 								disabled={!canConfirm || saving}
 								// Brand action colour, not the purchase CTA and not the compatibility
 								// green: confirming a vehicle is neither a purchase nor a fit claim.
-								className="bg-action-primary text-action-primary-text hover:bg-action-primary-hover w-full"
+								className="bg-action-primary text-action-primary-text hover:bg-action-primary-hover disabled:bg-surface-muted disabled:text-text-secondary h-auto min-h-12 w-full rounded-sm text-base leading-tight font-semibold whitespace-normal disabled:opacity-100"
 							>
 								{saving ? (
 									<Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -744,8 +765,9 @@ export function VehicleSelectorSheet({
 							<LinkWithChannel
 								href="/garage"
 								onClick={() => onOpenChange(false)}
-								className="text-text-secondary hover:text-text-primary mt-3 block text-center text-sm underline underline-offset-4"
+								className="text-brand hover:text-brand-strong focus-visible:ring-ring flex min-h-11 items-center justify-center gap-2 rounded-sm text-sm font-semibold focus-visible:ring-2 focus-visible:outline-hidden"
 							>
+								<Warehouse aria-hidden className="size-4" />
 								{t("myGarage")}
 							</LinkWithChannel>
 						</div>
@@ -807,8 +829,10 @@ function VariantQuestion<T extends GlassRoof | RoofHeight>({
 	const selected = answer === undefined ? undefined : answer.kind === "value" ? answer.value : "unsure";
 	return (
 		<fieldset>
-			<legend className="text-text-primary mb-1 text-sm font-medium">{legend}</legend>
-			<p className="text-text-tertiary mb-2 text-xs">{help}</p>
+			<legend className="text-text-primary mb-1 text-lg leading-snug font-bold tracking-[-0.02em]">
+				{legend}
+			</legend>
+			<p className="text-text-secondary mb-3 text-sm">{help}</p>
 			<div className="flex flex-col gap-2">
 				{[yes, no].map((option) => (
 					<RoofChoice
@@ -843,11 +867,12 @@ function RoofChoice({ label, active, onClick }: { label: string; active: boolean
 			aria-pressed={active}
 			onClick={onClick}
 			className={cn(
-				"border-border-default text-text-primary hover:bg-surface-muted focus-visible:ring-ring rounded-md border px-3 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
-				active && "border-action-primary bg-surface-muted font-medium",
+				"border-border-default text-text-primary hover:bg-surface-primary focus-visible:ring-ring flex min-h-12 items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
+				active && "border-brand text-brand bg-surface-primary font-semibold",
 			)}
 		>
 			{label}
+			{active && <Check className="size-4 shrink-0" aria-hidden />}
 		</button>
 	);
 }
@@ -873,12 +898,20 @@ function Breadcrumb({
 	].filter(Boolean);
 	if (parts.length === 0) return null;
 	return (
-		<div className="flex items-center gap-2">
-			<Button type="button" variant="ghost" size="sm" onClick={onBack} className="h-8 px-2">
+		<div className="border-border-subtle flex items-center gap-3 border-b pb-2">
+			<Button
+				type="button"
+				variant="ghost"
+				size="sm"
+				onClick={onBack}
+				className="text-brand hover:text-brand-strong hover:bg-surface-primary -ml-2 h-11 shrink-0 gap-1 px-2 font-semibold"
+			>
 				<ChevronLeft className="h-4 w-4" aria-hidden="true" />
 				{backLabel}
 			</Button>
-			<p className="text-text-tertiary truncate text-sm">{parts.join(" · ")}</p>
+			<p className="text-text-secondary min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
+				{parts.join(" · ")}
+			</p>
 		</div>
 	);
 }
@@ -891,6 +924,8 @@ function OptionList({
 	emptyLabel,
 	selected,
 	columns = false,
+	searchable = false,
+	advances = searchable,
 }: {
 	legend: string;
 	hint?: string;
@@ -899,27 +934,69 @@ function OptionList({
 	emptyLabel: string;
 	selected?: string;
 	columns?: boolean;
+	/** Filter a long list of makes or models locally. Only the server's own options can be picked. */
+	searchable?: boolean;
+	/** The answer opens the next question instead of remaining selected on this one. */
+	advances?: boolean;
 }) {
+	const common = useTranslations("common");
+	const locale = useLocale();
+	const [query, setQuery] = useState("");
+	const showSearch = searchable && options.length > 8;
+	const needle = showSearch ? foldText(query.trim(), locale) : "";
+	const visible = needle ? options.filter(({ label }) => foldText(label, locale).includes(needle)) : options;
 	return (
-		<fieldset>
-			<legend className="text-text-primary mb-1 text-sm font-medium">{legend}</legend>
-			{hint && <p className="text-text-tertiary mb-2 text-xs">{hint}</p>}
-			{options.length === 0 ? (
-				<p className="text-text-tertiary text-sm">{emptyLabel}</p>
+		<fieldset className="min-w-0">
+			<legend className="text-text-primary mb-3 text-lg leading-snug font-bold tracking-[-0.02em]">
+				{legend}
+			</legend>
+			{hint && <p className="text-text-secondary -mt-2 mb-3 text-sm">{hint}</p>}
+			{showSearch && (
+				<label className="border-border-default bg-surface-primary focus-within:ring-brand/20 focus-within:border-brand mb-2 flex min-h-12 items-center gap-2 rounded-sm border px-3 focus-within:ring-4">
+					<Search className="text-text-secondary size-[1.125rem] shrink-0" aria-hidden />
+					<span className="sr-only">{common("search")}</span>
+					<input
+						type="search"
+						autoComplete="off"
+						value={query}
+						onChange={(event) => setQuery(event.target.value)}
+						placeholder={common("search")}
+						className="text-text-primary placeholder:text-text-secondary min-w-0 flex-1 border-0 bg-transparent p-0 text-base focus:ring-0 focus:outline-hidden"
+					/>
+				</label>
+			)}
+			{visible.length === 0 ? (
+				<p role="status" className="text-text-secondary py-3 text-sm">
+					{needle ? common("noResults") : emptyLabel}
+				</p>
 			) : (
-				<div className={cn("gap-2", columns ? "grid grid-cols-3" : "flex flex-col")}>
-					{options.map((option) => (
+				<div
+					className={cn(
+						columns ? "grid grid-cols-3 gap-2" : "flex flex-col",
+						!columns && (advances ? "divide-border-subtle divide-y" : "gap-2"),
+					)}
+				>
+					{visible.map((option) => (
 						<button
 							key={option.key}
 							type="button"
-							aria-pressed={selected === option.key}
+							aria-pressed={advances ? undefined : selected === option.key}
 							onClick={() => onPick(option.key, option.label)}
 							className={cn(
-								"border-border-default text-text-primary hover:bg-surface-muted focus-visible:ring-ring rounded-md border px-3 py-2 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
-								selected === option.key && "border-action-primary bg-surface-muted font-medium",
+								"text-text-primary hover:bg-surface-primary hover:text-brand focus-visible:ring-ring flex min-h-12 min-w-0 items-center gap-2 py-2 text-[0.9375rem] font-medium [overflow-wrap:anywhere] transition-colors focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
+								columns
+									? "border-border-default justify-center rounded-sm border px-1 text-center tabular-nums"
+									: advances
+										? "justify-between px-1 text-left"
+										: "border-border-default justify-between rounded-sm border px-3 text-left",
+								selected === option.key && "border-brand text-brand bg-surface-primary font-semibold",
 							)}
 						>
 							{option.label}
+							{advances && !columns && (
+								<ChevronRight className="text-text-tertiary size-4 shrink-0" aria-hidden />
+							)}
+							{selected === option.key && <Check className="size-4 shrink-0" aria-hidden />}
 						</button>
 					))}
 				</div>

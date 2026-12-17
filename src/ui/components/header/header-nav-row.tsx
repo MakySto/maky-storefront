@@ -27,10 +27,10 @@ export async function HeaderNavRow({ channel }: { channel: string }) {
 	}));
 
 	return (
-		<div className="flex h-[3.25rem] items-center justify-between gap-4 xl:gap-6">
+		<div className="flex h-[3.25rem] items-center justify-between gap-3 xl:gap-4">
 			{/* Takes the row's width left over by the vehicle button, and no more — the nav inside
 			    measures exactly that, so nothing can run under the button. */}
-			<div className="flex h-full min-w-0 flex-1 items-center gap-3 xl:gap-5">
+			<div className="flex h-full min-w-0 flex-1 items-center gap-2.5 xl:gap-4">
 				<AllCategoriesTrigger label={t("allCategories")} items={allCategories} links={secondary} />
 
 				<Suspense>
@@ -42,7 +42,7 @@ export async function HeaderNavRow({ channel }: { channel: string }) {
 			    the categories and the vehicle, as the approved header draws it. The button has one
 			    fixed width from xl, and its fallback the same, so the row never re-flows when the
 			    saved car streams in. */}
-			<div className="flex shrink-0 items-center gap-2">
+			<div className="flex shrink-0 items-center gap-2 empty:hidden">
 				<Suspense fallback={<ActiveVehicleLauncherSkeleton variant="header" />}>
 					<ActiveVehicleLauncher variant="header" />
 				</Suspense>

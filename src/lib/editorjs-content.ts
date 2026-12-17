@@ -114,6 +114,8 @@ export interface ContentLabels {
 	viewPart?: string;
 	/** The same for an accessory (`maky:inbox:accessories`): "Pozrieť doplnok". */
 	viewAccessory?: string;
+	/** The local heading used by plain descriptions with a final list of PDFs. */
+	navDocuments?: string;
 }
 
 /** What the catalogue answered for a product a document names. */
@@ -240,6 +242,10 @@ const ico = (name: IconName): string => `<span class="maky-ico maky-ico-${name}"
 /** The title and the text of an item, as the parts every item-built role shares. */
 function textParts(content: string, extra = ""): string {
 	const { title, text } = splitTitle(content);
+	return itemText(title, text, extra);
+}
+
+function itemText(title: string, text: string, extra = ""): string {
 	return (
 		`<span class="maky-txt">${title ? `<strong class="maky-t">${title}</strong>` : ""}` +
 		`${text ? `<span class="maky-d">${text}</span>` : ""}${extra}</span>`
@@ -336,9 +342,9 @@ function calloutBody(block: ContentBlock, kind: string | null, title: string, la
  * as the small grey text that follows a title.
  */
 function benefitText(content: string): string {
-	return LEADING_STRONG.test(content)
-		? textParts(content)
-		: `<span class="maky-txt"><strong class="maky-t">${sanitizeInline(content)}</strong></span>`;
+	const { title, text } = splitTitle(content);
+	// The separate lines already distinguish the title from its description.
+	return title ? itemText(title, text.replace(/^–\s+/, "")) : itemText(text, "");
 }
 
 function benefitsBody(items: Item[]): Body {
@@ -674,14 +680,19 @@ interface RenderedRole {
 
 type RoleOutcome = RenderedRole | { problem: string };
 
+/** A benefits list can introduce a chapter or sit inside one. Older lists default to h3. */
+function benefitsHeadingLevel(level: unknown): number {
+	const value = typeof level === "string" ? Number(level) : level;
+	return typeof value === "number" && Number.isInteger(value) && value >= 2 && value <= 6 ? value : 3;
+}
+
 /**
  * Render a block that carries a role marker, with the unmarked heading directly above it (if
  * there is one) as its title. Answers `{ problem }` when the block cannot be drawn as its role;
  * the caller then renders it as the standard block it is, so no text is lost.
  *
- * A callout holds its title inside the box. Every other role is a titled section whose heading is
- * an `h3`: the description sits under the page's own "Product description" heading, so the level
- * is the page's to choose and the producer's heading level is not used.
+ * A callout holds its title inside the box. Benefits keep their heading level from Editor.js.
+ * Other titled roles retain the template's h3 inside the description.
  */
 export function renderRole(
 	block: ContentBlock,
@@ -749,11 +760,11 @@ export function renderRole(
 		}
 	}
 	if ("problem" in body) return body;
+	const level = marker.role === "benefits" ? benefitsHeadingLevel(header?.data?.level) : 3;
+	const heading = title ? `<h${level} class="maky-h">${title}</h${level}>` : "";
 	return {
 		role: marker.role,
-		html: `<section class="maky-blk not-prose">${title ? `<h3 class="maky-h">${title}</h3>` : ""}${
-			body.html
-		}</section>`,
+		html: `<section class="maky-blk not-prose">${heading}${body.html}</section>`,
 		title,
 		body: body.html,
 		...(body.facts ? { facts: body.facts } : {}),

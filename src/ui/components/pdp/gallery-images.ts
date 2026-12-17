@@ -3,7 +3,10 @@ import { isPlaceholderProductImage } from "@/lib/product-image";
 export type GalleryMedia = {
 	/** Saleor's ProductMedia id — stable across reordering and re-import. */
 	id?: string | null;
+	/** Stored file. Its path includes the content hash used to identify placeholders. */
 	url: string;
+	/** Saleor's 1024 px WebP for the gallery and description. */
+	photo?: string | null;
 	alt?: string | null;
 	type?: string | null;
 	sortOrder?: number | null;
@@ -16,6 +19,7 @@ export const ILLUSTRATIVE_KEY = "cfm_illustrative";
 export type GalleryImage = {
 	id?: string | null;
 	url: string;
+	originalUrl?: string;
 	alt: string | null | undefined;
 	/** The picture is an illustration of the system, not of this product: the gallery says so on it. */
 	illustrative?: boolean;
@@ -35,7 +39,12 @@ type GalleryVariant = { media?: readonly GalleryMedia[] | null } | null | undefi
 const images = (media: readonly GalleryMedia[] | null | undefined): GalleryImage[] =>
 	(media ?? [])
 		.map((item, index) => ({ item, index }))
-		.filter(({ item }) => item.type === "IMAGE" && !isPlaceholderProductImage(item.url))
+		.filter(
+			({ item }) =>
+				item.type === "IMAGE" &&
+				!isPlaceholderProductImage(item.url) &&
+				!isPlaceholderProductImage(item.photo),
+		)
 		.sort((a, b) => {
 			const aHasOrder = typeof a.item.sortOrder === "number";
 			const bHasOrder = typeof b.item.sortOrder === "number";
@@ -49,7 +58,8 @@ const images = (media: readonly GalleryMedia[] | null | undefined): GalleryImage
 		})
 		.map(({ item }) => ({
 			id: item.id,
-			url: item.url,
+			url: item.photo || item.url,
+			...(item.photo && item.photo !== item.url ? { originalUrl: item.url } : {}),
 			alt: item.alt,
 			...(item.metadata?.some(
 				(row) => row.key === ILLUSTRATIVE_KEY && row.value.trim().toLowerCase() === "true",

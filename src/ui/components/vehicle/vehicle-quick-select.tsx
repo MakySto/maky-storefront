@@ -4,7 +4,7 @@ import { useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowRightIcon, ChevronsUpDownIcon, Loader2 } from "lucide-react";
+import { ArrowRightIcon, ChevronDownIcon, ChevronsUpDownIcon, Loader2 } from "lucide-react";
 
 import { SheetTrigger } from "@/ui/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -56,8 +56,7 @@ export function VehicleQuickSelect({
 	activeHref?: string | null;
 	/**
 	 * `block` — a panel of its own; `bar` — one row above a listing; `hero` — inside the homepage hero's
-	 * panel: the three fields in a row and the button under them across the panel, the labels read by a
-	 * screen reader only (each field's first option already names it).
+	 * panel: one row on desktop, with the button below the three fields on tablets.
 	 */
 	layout?: "block" | "bar" | "hero";
 	/**
@@ -182,17 +181,20 @@ export function VehicleQuickSelect({
 
 	const bar = layout === "bar";
 	const hero = layout === "hero";
+	const Indicator = hero ? ChevronDownIcon : ChevronsUpDownIcon;
 	const fieldClass = cn(
 		"border-border-default bg-surface-card text-text-primary hover:border-text-tertiary focus:border-cta focus:ring-cta w-full appearance-none rounded-xs border pr-10 pl-3.5 text-sm transition-colors focus:ring-1 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-60",
 		bar ? "h-11" : "h-12",
+		hero &&
+			"h-13 rounded-sm bg-none bg-surface-primary font-medium pr-8 pl-3 disabled:bg-surface-muted disabled:text-text-secondary disabled:opacity-100 xl:pl-4 xl:text-[0.9375rem]",
 	);
 	const labelClass = hero ? "sr-only" : "text-text-primary mb-1.5 block text-[0.8125rem] font-semibold";
 	const buttonClass = cn(
 		"bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-cta inline-flex w-full items-center justify-center gap-2.5 rounded-xs px-6 text-[0.9375rem] font-semibold whitespace-nowrap shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:opacity-70 lg:w-auto",
 		bar ? "h-11" : "h-12",
-		// In the hero the button spans the panel at every width; on a narrow phone a long label
-		// ("Afișează produsele compatibile") takes a second line instead of running out of it.
-		hero && "h-auto min-h-12 py-2.5 text-center leading-snug whitespace-normal lg:w-full",
+		// Translated calls to action can take a second line within the grid.
+		hero &&
+			"h-auto min-h-13 rounded-sm text-sm xl:text-[0.9375rem] px-3 py-2.5 text-center leading-snug text-balance whitespace-normal lg:w-full xl:px-4",
 	);
 	const busy = loading || saving;
 	const buttonIcon = busy ? (
@@ -219,16 +221,16 @@ export function VehicleQuickSelect({
 					value={value}
 					onChange={(event) => onChange(event.target.value)}
 					disabled={options === null}
-					className={cn(fieldClass, !value && "text-text-tertiary")}
+					className={cn(fieldClass, !value && (hero ? "text-text-secondary" : "text-text-tertiary"))}
 				>
-					<option value="">{placeholder}</option>
+					<option value="">{hero ? label : placeholder}</option>
 					{options?.map((option) => (
 						<option key={option.value} value={option.value} className="text-text-primary">
 							{option.label}
 						</option>
 					))}
 				</select>
-				<ChevronsUpDownIcon
+				<Indicator
 					className="text-text-tertiary pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2"
 					aria-hidden="true"
 				/>
@@ -285,7 +287,7 @@ export function VehicleQuickSelect({
 				className={cn(
 					"grid gap-3",
 					hero
-						? "sm:grid-cols-3"
+						? "sm:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.84fr)_minmax(0,1.65fr)] lg:items-center"
 						: bar
 							? "sm:grid-cols-3 lg:grid-cols-[repeat(3,minmax(0,11rem))_auto] lg:items-end"
 							: "sm:grid-cols-3 lg:grid-cols-[repeat(3,minmax(0,13rem))_auto] lg:items-end lg:gap-4",
@@ -315,7 +317,7 @@ export function VehicleQuickSelect({
 					t("vehiclePickYear"),
 					modelId && years ? years.map((y) => ({ value: String(y), label: String(y) })) : null,
 				)}
-				<div className={cn("sm:col-span-3", !hero && "lg:col-span-1")}>{action}</div>
+				<div className="sm:col-span-3 lg:col-span-1">{action}</div>
 			</div>
 			<p className="sr-only" aria-live="polite">
 				{loading ? tFitment("selector.loading") : ""}

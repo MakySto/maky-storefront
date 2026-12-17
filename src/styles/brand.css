@@ -1058,7 +1058,102 @@
 		line-height: 1.25;
 		color: var(--text-primary);
 	}
+}
 
+/* The typography plugin registers .prose in the utilities layer. Keep these
+   overrides in the same layer so plain and typed headings share one scale. */
+@layer utilities {
+	.maky-title,
+	.maky-prose :is(h2, h3, h4) {
+		margin: 0 0 1rem;
+		color: var(--text-primary);
+		font-size: 1.5rem;
+		font-weight: 800;
+		line-height: 1.22;
+		letter-spacing: -0.025em;
+		text-wrap: balance;
+		break-after: avoid;
+	}
+
+	.maky-prose h3 {
+		margin-bottom: 0.625rem;
+		font-size: 1.1875rem;
+		font-weight: 650;
+		line-height: 1.32;
+		letter-spacing: -0.015em;
+	}
+
+	.maky-prose h4 {
+		margin-bottom: 0.5rem;
+		font-size: 1.125rem;
+		font-weight: 650;
+		letter-spacing: -0.01em;
+	}
+
+	/* Only chapters get a rule. The first subheading always follows the
+	   chapter directly, including in the uninterrupted, single-column layout. */
+	.maky-chapters h2::before {
+		content: "";
+		display: block;
+		width: 2.5rem;
+		height: 3px;
+		margin-bottom: 0.875rem;
+		border-radius: 2px;
+		background: var(--brand);
+	}
+
+	.maky-prose > div + div > h2,
+	.maky-prose > div:not(:has(> h2)) + div > h3 {
+		margin-top: 2.25rem;
+	}
+
+	.maky-prose > div > :is(p, ul, ol) {
+		max-width: 65ch;
+		margin-block: 0;
+		text-wrap: pretty;
+	}
+
+	.maky-prose > div + div > :is(p, ul, ol) {
+		margin-top: 1rem;
+	}
+
+	.maky-prose > div:has(> :is(h3, h4)) + div > :is(p, ul, ol) {
+		margin-top: 0;
+	}
+
+	.maky-intro > div:first-child > p,
+	.maky-intro > div:first-child:has(> .maky-sec-intro) + div > p {
+		font-size: 1.0625rem;
+		font-weight: 500;
+		line-height: 1.6;
+		color: var(--text-primary);
+	}
+
+	.maky-benefits .maky-d {
+		margin-top: 0.25rem;
+		font-size: 1rem;
+		line-height: 1.6;
+		text-wrap: pretty;
+	}
+
+	@media (min-width: 40rem) {
+		.maky-title,
+		.maky-prose h2 {
+			font-size: 1.75rem;
+		}
+
+		.maky-prose h3 {
+			font-size: 1.375rem;
+		}
+
+		.maky-intro > div:first-child > p,
+		.maky-intro > div:first-child:has(> .maky-sec-intro) + div > p {
+			font-size: 1.125rem;
+		}
+	}
+}
+
+@layer components {
 	/* The parts items are built from. */
 	.maky-txt {
 		display: block;
@@ -1551,13 +1646,15 @@
 		mix-blend-mode: multiply;
 	}
 
-	.maky-figs figcaption {
+	.maky-figs figcaption,
+	.maky-prose figure figcaption {
 		grid-row: 2;
 		max-width: 60ch;
 		padding-inline: 0.25rem;
-		font-size: 0.84375rem;
+		font-size: 0.875rem;
 		line-height: 1.5;
 		color: var(--text-secondary);
+		text-wrap: pretty;
 	}
 
 	/* Facts as tiles (compatibility, and the key facts where a page does not lift them): the name
@@ -2026,6 +2123,24 @@
 		}
 		100% {
 			transform: scale(1);
+		}
+	}
+}
+
+/* A subcategory marks its parent in the desktop navigation. The product and
+   category URLs share a namespace, so a slug prefix would also match products.
+   Only an exact page link carries aria-current. */
+@layer utilities {
+	@media (min-width: 64rem) {
+		body:has([data-parent-shelf="roofRacks"]) header [data-shelf="roofRacks"],
+		body:has([data-parent-shelf="roofBoxes"]) header [data-shelf="roofBoxes"],
+		body:has([data-parent-shelf="bikeCarriers"]) header [data-shelf="bikeCarriers"],
+		body:has([data-parent-shelf="skiCarriers"]) header [data-shelf="skiCarriers"],
+		body:has([data-parent-shelf="snowChains"]) header [data-shelf="snowChains"],
+		body:has([data-parent-shelf="roofTents"]) header [data-shelf="roofTents"],
+		body:has([data-parent-shelf="carFridges"]) header [data-shelf="carFridges"] {
+			color: var(--brand);
+			&::after { scale: 1 1; }
 		}
 	}
 }

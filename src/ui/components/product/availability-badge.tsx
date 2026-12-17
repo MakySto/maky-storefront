@@ -147,12 +147,18 @@ export function AvailabilityBadge({
 		const Icon =
 			resolved.tone === "success" ? CircleCheckIcon : resolved.tone === "info" ? Clock3Icon : CircleSlashIcon;
 		return (
-			<span className={cn("flex items-start gap-2.5", className)}>
+			<span
+				className={cn(
+					"inline-flex min-w-0 items-start gap-1.5 rounded-sm px-2.5 py-2 sm:gap-2 sm:px-3",
+					resolved.tone === "success" ? "bg-status-success-bg" : "bg-surface-muted",
+					className,
+				)}
+			>
 				<Icon
 					aria-hidden
 					strokeWidth={2.25}
 					className={cn(
-						"mt-px h-[1.375rem] w-[1.375rem] shrink-0",
+						"size-[1.125rem] shrink-0 sm:size-5",
 						resolved.tone === "success"
 							? "text-status-success"
 							: resolved.tone === "info"
@@ -163,7 +169,7 @@ export function AvailabilityBadge({
 				<span className="min-w-0">
 					<span
 						className={cn(
-							"block text-[0.9375rem] leading-tight font-bold",
+							"block text-sm leading-tight font-bold sm:text-[0.9375rem]",
 							resolved.tone === "success" ? "text-status-success" : "text-text-primary",
 						)}
 					>
@@ -175,6 +181,23 @@ export function AvailabilityBadge({
 						</span>
 					)}
 				</span>
+			</span>
+		);
+	}
+
+	if (short) {
+		const Icon =
+			resolved.tone === "success" ? CircleCheckIcon : resolved.tone === "info" ? Clock3Icon : CircleSlashIcon;
+		return (
+			<span
+				className={cn(
+					"inline-flex min-w-0 items-center gap-1.5 text-sm font-medium",
+					resolved.tone === "success" ? "text-status-success" : "text-text-secondary",
+					className,
+				)}
+			>
+				<Icon className={cn("size-4 shrink-0", resolved.tone === "info" && "text-brand")} aria-hidden />
+				{label(key)}
 			</span>
 		);
 	}

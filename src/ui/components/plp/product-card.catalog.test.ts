@@ -92,3 +92,40 @@ describe("ProductCard of a category that asks for a quote instead of a price", (
 		expect(html).toContain("This product is not available to order right now.");
 	});
 });
+
+describe("catalogue titles", () => {
+	it("keeps model and explanation together in the accessible heading and prints the code once", () => {
+		const html = renderToStaticMarkup(
+			createElement(ProductCard, {
+				product: {
+					...catalogOnlyProduct,
+					name: "Thule Epos 2 – skladací nosič pre dva bicykle",
+					brand: "Thule",
+					category: { id: "c", name: "Nosiče bicyklov", slug: "nosice-bicyklov" },
+					productCode: "TH978100",
+				},
+				purchase: "button",
+			}),
+		);
+		const heading = html.match(/<h2.*?<\/h2>/)?.[0];
+		expect(heading?.replace(/<[^>]+>/g, "").replace(/\s+/g, " ")).toBe(
+			"Thule Epos 2 – skladací nosič pre dva bicykle",
+		);
+		expect(html).not.toContain("Nosiče bicyklov");
+		expect(html.split("TH978100")).toHaveLength(2);
+	});
+
+	it("keeps a hyphenated name and its separate category", () => {
+		const html = renderToStaticMarkup(
+			createElement(ProductCard, {
+				product: {
+					...catalogOnlyProduct,
+					name: "Pro-USER",
+					category: { id: "c", name: "Nosiče bicyklov", slug: "nosice-bicyklov" },
+				},
+			}),
+		);
+		expect(html).toContain("Pro-USER");
+		expect(html).toContain("Nosiče bicyklov");
+	});
+});

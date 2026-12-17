@@ -9,9 +9,10 @@ import { informativeNetPrice } from "@/lib/informative-net-price";
 import { type ProductDetailsQuery } from "@/gql/graphql";
 
 import Link from "next/link";
+import { Download } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
-import { baseSlugForCategoryId, baseSlugOfCategory, categoryUrlFor } from "@/config/category-routes";
+import { baseSlugOfCategory, categoryUrlFor } from "@/config/category-routes";
 import { TYRE_SHELF_SLUG } from "@/config/tyre-shelves";
 import { marketHref } from "@/lib/channel-map";
 import { AddToCart } from "./add-to-cart";
@@ -52,6 +53,8 @@ interface VariantSectionDynamicProps {
 	product: Product & { baseName?: string; baseCategoryName?: string | null };
 	channel: string;
 	searchParams: Promise<{ variant?: string }>;
+	/** ProductSpecs renders the documents anchor only for a separate documents section. */
+	hasDocuments: boolean;
 	/** The product's own warranty in years when it is longer than the statutory two (`extendedWarrantyYears`). */
 	warrantyYears?: number | null;
 }
@@ -131,6 +134,7 @@ export async function VariantSectionDynamic({
 	product,
 	channel,
 	searchParams,
+	hasDocuments,
 	warrantyYears,
 }: VariantSectionDynamicProps) {
 	const { variant: variantParam } = await searchParams;
@@ -171,7 +175,7 @@ export async function VariantSectionDynamic({
 	// Format prices
 	const price = selectedVariant?.pricing?.price?.gross
 		? selectedVariant.pricing.price.gross.amount === 0
-			? "FREE"
+			? tCommon("free")
 			: formatMoney(
 					selectedVariant.pricing.price.gross.amount,
 					selectedVariant.pricing.price.gross.currency,
@@ -383,30 +387,35 @@ export async function VariantSectionDynamic({
 	return (
 		<>
 			{viewItem ? <DataLayerEvent event="view_item" eventKey={viewedVariant!.id} payload={viewItem} /> : null}
-			{/* Category + Sale badge row - order:1 so it appears ABOVE the h1, the heart at its end:
-			    the product goes to this browser's favourites (`lib/wishlist`). */}
-			<div className="order-1 flex items-center gap-2">
-				<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-					{/* The shelf the product is on, which for a set is its maker's ("Nordrive strešné nosiče"): the
-					    trail above goes through the car, so the maker's own shelf is one click from here. */}
-					{product.category && (
-						<Link
-							href={marketHref(
-								channel,
-								categoryUrlFor(channel, baseSlugForCategoryId(product.category.id) ?? product.category.slug),
-							)}
-							className="bg-surface-muted text-brand hover:text-brand-strong rounded-2xs px-3 py-1.5 text-[0.8125rem] font-semibold transition-colors"
-						>
-							{product.category.name}
-						</Link>
-					)}
+			{/* The maker, any offer and the save action frame the full product name. */}
+			<div className="order-1 flex items-center justify-between gap-2">
+				<div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 [overflow-wrap:anywhere]">
+					{manufacturer && <span aria-hidden className="bg-brand h-0.5 w-7 rounded-full" />}
+					{manufacturer &&
+						(manufacturerHref ? (
+							<Link
+								href={manufacturerHref}
+								className="text-brand hover:text-brand-strong text-sm font-extrabold tracking-[0.12em] uppercase underline-offset-4 hover:underline"
+							>
+								{manufacturer}
+							</Link>
+						) : (
+							<span className="text-brand text-sm font-extrabold tracking-[0.12em] uppercase">
+								{manufacturer}
+							</span>
+						))}
 					{isOnSale && (
 						<Badge variant="destructive" className="text-xs">
 							{tCommon("sale")}
 						</Badge>
 					)}
 				</div>
-				<WishlistButton productId={product.id} productName={product.name} size="large" className="shrink-0" />
+				<WishlistButton
+					productId={product.id}
+					productName={product.name}
+					size="large"
+					className="size-11 shrink-0"
+				/>
 			</div>
 
 			{/* Stars only when the catalogue carries a rating — Saleor's own `Product.rating`, null
@@ -419,29 +428,29 @@ export async function VariantSectionDynamic({
 				/>
 			)}
 
-			{/* Manufacturer · SKU · EAN - order:3, directly under the h1 and its summary. */}
-			<div className="order-3 mt-4 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
-				{manufacturer &&
-					(manufacturerHref ? (
-						<Link
-							href={manufacturerHref}
-							className="text-brand decoration-brand/40 hover:decoration-brand text-sm font-bold tracking-[0.06em] uppercase underline underline-offset-4 transition-colors"
-						>
-							{manufacturer}
-						</Link>
-					) : (
-						<span className="text-brand text-sm font-bold tracking-[0.06em] uppercase">{manufacturer}</span>
-					))}
-				{productCode && (
-					<span className="text-text-tertiary min-w-0 text-xs">
+			{/* Codes and documents follow the summary. On phones the buy controls come first. */}
+			<div className="order-7 mt-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 empty:hidden lg:order-3 lg:mt-4">
+				{productCode && productCode !== ean && (
+					<span className="text-text-secondary min-w-0 text-[0.8125rem]">
 						{tProduct("sku")}:{" "}
 						<span className="font-medium [overflow-wrap:anywhere] tabular-nums">{productCode}</span>
 					</span>
 				)}
 				{ean && (
-					<span className="text-text-tertiary min-w-0 text-xs">
-						{tProduct("ean")}: <span className="font-medium tabular-nums">{ean}</span>
+					<span className="text-text-secondary text-[0.8125rem] whitespace-nowrap">
+						{productCode === ean && `${tProduct("sku")} / `}
+						{tProduct(ean.length === 8 || ean.length === 13 ? "ean" : "gtin")}:{" "}
+						<span className="font-medium tabular-nums">{ean}</span>
 					</span>
+				)}
+				{hasDocuments && (
+					<a
+						href="#product-documents"
+						className="text-brand hover:text-brand-strong focus-visible:ring-ring inline-flex min-h-7 items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline focus-visible:ring-2"
+					>
+						<Download className="size-4" aria-hidden />
+						{tProduct("content.navDocuments")}
+					</a>
 				)}
 				{componentEans.length > 0 && tParts && (
 					<SetParts
@@ -482,8 +491,11 @@ export async function VariantSectionDynamic({
 				className="order-4 mt-5"
 			/>
 
-			{/* Rest of variant section - order:5 so it appears BELOW the meta row */}
-			<CartForm action={addToCart} className="order-5 mt-6 space-y-6">
+			{/* Use gap, not sibling margins: the sticky bar is fixed and consumes no space. */}
+			<CartForm
+				action={addToCart}
+				className="border-border-default bg-surface-card order-5 mt-4 flex min-w-0 flex-col gap-4 rounded-md border p-3.5 shadow-sm max-[340px]:px-2.5 sm:mt-5 sm:gap-5 sm:p-5 xl:p-6"
+			>
 				{/* Variant Selectors */}
 				<VariantSelectionSection
 					variants={variantsForClient}
@@ -517,9 +529,9 @@ export async function VariantSectionDynamic({
 				)}
 			</CartForm>
 
-			{/* Purchase confidence - order:6, outside the form (nothing submittable). */}
+			{/* Purchase terms stay outside the form. */}
 			{isPurchasable ? (
-				<div className="order-7 mt-7">
+				<div className="order-8 mt-5 sm:mt-6">
 					<PurchaseTrust channel={channel} warrantyYears={warrantyYears} />
 				</div>
 			) : null}
@@ -557,32 +569,23 @@ async function withShopOffer(
 export function VariantSectionSkeleton() {
 	return (
 		<>
-			{/* Category skeleton - order:1, delayed visibility.
+			{/* Manufacturer skeleton - order:1, delayed visibility.
 			    The delay and the shimmer sit on different elements on purpose: both
 			    are `animation`, so on one element the later rule in the generated
 			    sheet silently wins and the other is simply lost. */}
-			<div className="animate-skeleton-delayed order-1 opacity-0">
+			<div className="animate-skeleton-delayed order-1 flex h-11 items-center opacity-0">
 				<div className="bg-muted h-4 w-20 animate-pulse rounded" />
 			</div>
 
-			{/* Variant section skeleton - order:3, delayed visibility */}
-			<div className="animate-skeleton-delayed order-3 mt-4 opacity-0">
-				<div className="animate-pulse space-y-6">
-					{/* Variant selector skeleton */}
-					<div className="space-y-4">
-						<div className="bg-muted h-4 w-16 rounded" />
-						<div className="flex gap-2">
-							<div className="bg-muted h-10 w-16 rounded" />
-							<div className="bg-muted h-10 w-16 rounded" />
-							<div className="bg-muted h-10 w-16 rounded" />
-						</div>
+			{/* Reserve the price and buy controls at the same place as the streamed form. */}
+			<div className="animate-skeleton-delayed border-border-subtle bg-surface-card order-5 mt-4 rounded-md border p-3.5 opacity-0 max-[340px]:px-2.5 sm:mt-5 sm:p-5 xl:p-6">
+				<div className="animate-pulse space-y-4 sm:space-y-5">
+					<div className="flex items-center justify-between">
+						<div className="bg-muted h-9 w-36 rounded-sm" />
+						<div className="bg-muted h-8 w-20 rounded-sm" />
 					</div>
-
-					{/* Price skeleton */}
-					<div className="bg-muted h-8 w-24 rounded" />
-
-					{/* Add to cart button skeleton */}
-					<div className="bg-muted h-12 w-full rounded" />
+					<div className="bg-muted h-3 w-48 rounded" />
+					<div className="bg-muted h-14 rounded-sm" />
 				</div>
 			</div>
 		</>

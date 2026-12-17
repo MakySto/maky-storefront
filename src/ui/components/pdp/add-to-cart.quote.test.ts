@@ -114,6 +114,19 @@ describe("a product that cannot be ordered in the market", () => {
 });
 
 describe("a product that can be ordered", () => {
+	it("keeps the original and net amounts distinct from the current price, before the quantity and action", () => {
+		const html = render("sk-SK", {
+			price: "80,00 €",
+			netPrice: "65,04 €",
+			compareAtPrice: "100,00 €",
+			discountPercent: 20,
+			availability: "Skladom",
+		});
+		expect(html).toMatch(
+			/80,00 €.*<s [^>]+>100,00 €<\/s>.*−20 %.*Skladom.*Cena s DPH.*Cena bez DPH: 65,04 €.*name="quantity".*Pridať do košíka/,
+		);
+	});
+
 	it("keeps its stepper and its buy button, and offers no quote", () => {
 		for (const locale of LOCALES) {
 			const messages = load(locale);

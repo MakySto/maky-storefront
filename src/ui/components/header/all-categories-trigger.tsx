@@ -1,14 +1,13 @@
 "use client";
 
-import { BookOpenIcon, ChevronDownIcon, ChevronRightIcon, LayoutGridIcon, TagsIcon } from "lucide-react";
-import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
-import { CategoryIcon } from "@/ui/components/shared/category-icons";
+import { ChevronDownIcon, LayoutGridIcon } from "lucide-react";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@/ui/components/ui/dropdown-menu";
+import { MenuDestination } from "./menu-destination";
 
 export type CategoryMenuItem = {
 	readonly key: string;
@@ -16,17 +15,16 @@ export type CategoryMenuItem = {
 	readonly label: string;
 };
 
-/**
- * "Všetky kategórie" — the brand-coloured button that opens the full category list.
- *
- * From 2026-03-21 until this change it was a styled <button> with a chevron and no handler:
- * the most prominent control in the desktop header did nothing, and the roof tents and car
- * fridges had no link in the header at all. Labels and localized hrefs are resolved on the
- * server (`header-nav-row.tsx`) and passed in, so this needs no translations of its own.
- */
-/** The secondary links' icons, by nav key: the makers and the advice pages. */
-const SECONDARY_ICON: Readonly<Record<string, typeof TagsIcon>> = { brands: TagsIcon, advice: BookOpenIcon };
+/** The item label also drives Radix's type-ahead navigation. */
+function destination(item: CategoryMenuItem) {
+	return (
+		<DropdownMenuItem key={item.key} textValue={item.label} asChild>
+			<MenuDestination itemKey={item.key} label={item.label} href={item.href} />
+		</DropdownMenuItem>
+	);
+}
 
+/** Localized destinations are resolved on the server in HeaderNavRow. */
 export function AllCategoriesTrigger({
 	label,
 	items,
@@ -34,10 +32,7 @@ export function AllCategoriesTrigger({
 }: {
 	label: string;
 	items: readonly CategoryMenuItem[];
-	/**
-	 * "Značky" and "Poradňa", under the categories. In the desktop row they are the first links to
-	 * give way when it is short of width (`header.config.ts`); here they stay at every width.
-	 */
+	/** Secondary destinations stay available here even when they no longer fit in the row. */
 	links?: readonly CategoryMenuItem[];
 }) {
 	return (
@@ -45,12 +40,12 @@ export function AllCategoriesTrigger({
 			<DropdownMenuTrigger asChild>
 				<button
 					type="button"
-					className="group bg-brand hover:bg-brand-strong data-[state=open]:bg-brand-strong text-brand-text focus-visible:ring-ring inline-flex h-10 shrink-0 items-center gap-2.5 rounded-xs pr-3 pl-3.5 text-sm font-semibold shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden xl:min-w-[12.5rem] xl:text-[0.9375rem]"
+					className="group bg-brand hover:bg-brand-strong data-[state=open]:bg-brand-strong text-brand-text focus-visible:ring-ring inline-flex h-11 shrink-0 items-center gap-2.5 rounded-sm pr-3 pl-3.5 text-sm font-semibold shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden xl:min-w-[12.5rem] xl:text-[0.9375rem]"
 				>
-					<LayoutGridIcon className="h-[1.125rem] w-[1.125rem]" aria-hidden />
+					<LayoutGridIcon className="size-[1.125rem]" aria-hidden />
 					<span className="flex-1 text-left">{label}</span>
 					<ChevronDownIcon
-						className="h-4 w-4 opacity-80 transition-transform duration-200 group-data-[state=open]:rotate-180"
+						className="size-4 opacity-90 duration-200 group-data-[state=open]:rotate-180 motion-safe:transition-transform"
 						aria-hidden
 					/>
 				</button>
@@ -58,43 +53,14 @@ export function AllCategoriesTrigger({
 			<DropdownMenuContent
 				align="start"
 				sideOffset={10}
-				className="border-border-subtle w-[32rem] rounded-sm p-2 shadow-xl"
+				collisionPadding={12}
+				aria-label={label}
+				className="border-border-default max-h-[var(--radix-dropdown-menu-content-available-height)] w-[23rem] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-md p-2 shadow-xl"
 			>
-				<div className="grid grid-cols-2 gap-1">
-					{items.map((item) => (
-						<DropdownMenuItem key={item.key} asChild>
-							<LinkWithChannel
-								href={item.href}
-								className="group/item text-text-primary focus:bg-surface-secondary flex cursor-pointer items-center gap-3 rounded-xs p-2.5 text-[0.9375rem] font-medium"
-							>
-								<span className="bg-surface-secondary text-brand group-focus/item:bg-surface-card flex h-10 w-10 shrink-0 items-center justify-center rounded-xs transition-colors">
-									<CategoryIcon categoryKey={item.key} className="h-5 w-5" />
-								</span>
-								<span className="flex-1">{item.label}</span>
-								<ChevronRightIcon
-									className="text-text-tertiary group-focus/item:text-brand h-4 w-4 transition-transform group-focus/item:translate-x-0.5"
-									aria-hidden
-								/>
-							</LinkWithChannel>
-						</DropdownMenuItem>
-					))}
-				</div>
+				{items.map(destination)}
 				{links.length > 0 && (
-					<div className="border-border-subtle mt-2 grid grid-cols-2 gap-1 border-t pt-2">
-						{links.map((item) => {
-							const Icon = SECONDARY_ICON[item.key] ?? ChevronRightIcon;
-							return (
-								<DropdownMenuItem key={item.key} asChild>
-									<LinkWithChannel
-										href={item.href}
-										className="group/item text-text-primary focus:bg-surface-secondary flex cursor-pointer items-center gap-3 rounded-xs px-2.5 py-2 text-[0.9375rem] font-medium"
-									>
-										<Icon className="text-brand h-5 w-5 shrink-0" strokeWidth={2} aria-hidden />
-										<span className="flex-1">{item.label}</span>
-									</LinkWithChannel>
-								</DropdownMenuItem>
-							);
-						})}
+					<div className="border-border-default mt-2 grid auto-cols-fr grid-flow-col gap-1 border-t pt-2">
+						{links.map(destination)}
 					</div>
 				)}
 			</DropdownMenuContent>

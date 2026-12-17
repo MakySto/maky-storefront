@@ -2,7 +2,8 @@
 
 import { ShoppingBagIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { headerActionClass } from "@/ui/components/header/header-action";
+import { cn } from "@/lib/utils";
+import { headerActionClass, headerActionLabelClass } from "@/ui/components/header/header-action";
 import { useCart } from "./cart-context";
 
 interface CartButtonProps {
@@ -20,7 +21,10 @@ export function CartButton({ itemCount }: CartButtonProps) {
 			onClick={openCart}
 			data-testid="CartNavItem"
 			aria-label={t("yourCart")}
-			className={headerActionClass}
+			className={cn(
+				headerActionClass,
+				"bg-surface-muted hover:bg-surface-accent text-brand rounded-full lg:rounded-sm xl:ml-2 xl:px-4",
+			)}
 		>
 			<span className="relative">
 				<ShoppingBagIcon className="h-5 w-5 lg:h-[1.375rem] lg:w-[1.375rem]" aria-hidden="true" />
@@ -34,10 +38,7 @@ export function CartButton({ itemCount }: CartButtonProps) {
 					</span>
 				)}
 			</span>
-			<span
-				aria-hidden="true"
-				className="hidden lg:block lg:text-xs lg:leading-none lg:font-medium lg:whitespace-nowrap"
-			>
+			<span aria-hidden="true" className={headerActionLabelClass}>
 				{tNav("cart")}
 			</span>
 			<span className="sr-only">{t("items", { count: itemCount })}</span>

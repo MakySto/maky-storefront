@@ -20,6 +20,7 @@ export interface ShelfSourceCategory {
 }
 
 export interface ShelfSourceProduct {
+	readonly slug?: string;
 	readonly id: string;
 	readonly name: string;
 	readonly created?: string | null;
@@ -113,6 +114,7 @@ export function toShelfDoc(
 
 	return {
 		id: product.id,
+		slug: product.slug,
 		name: product.name,
 		brand,
 		categorySlug: baseSlugs[0] ?? null,

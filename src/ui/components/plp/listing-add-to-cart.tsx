@@ -38,14 +38,16 @@ export function AddButton({ withIcon }: { withIcon: boolean }) {
 		<Button
 			type="submit"
 			disabled={pending}
-			className="h-11 min-w-0 flex-1 gap-2 rounded-xs px-2.5 text-sm font-semibold shadow-none"
+			className="hover:bg-cta-hover h-auto min-h-11 min-w-0 flex-1 gap-2 rounded-sm px-2 text-sm leading-tight font-bold whitespace-normal shadow-none transition-colors"
 		>
 			<Icon
 				className={cn("h-4 w-4 shrink-0", !withIcon && !added && "lg:hidden")}
 				strokeWidth={added ? 3 : 2.25}
 				aria-hidden
 			/>
-			<span className="truncate">{added ? tCommon("addedShort") : tCommon("addToCartShort")}</span>
+			<span className="text-balance [overflow-wrap:anywhere]">
+				{added ? tCommon("addedShort") : tCommon("addToCartShort")}
+			</span>
 		</Button>
 	);
 }

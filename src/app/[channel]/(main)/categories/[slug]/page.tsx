@@ -385,7 +385,11 @@ async function CategoryContent({
 	const category = outcome.resource;
 	const article = readCategoryArticle(category.description);
 	const plainDescription = article ? article.heroText : parseEditorJSToText(category.description);
-	const tHome = await getTranslations({ locale: getLocaleFromChannel(params.channel), namespace: "home" });
+	const locale = getLocaleFromChannel(params.channel);
+	const [tHome, tCommon] = await Promise.all([
+		getTranslations({ locale, namespace: "home" }),
+		getTranslations({ locale, namespace: "common" }),
+	]);
 	const tagline = CATEGORY_TAGLINES[STOREFRONT_CATEGORIES.find((c) => c.slug === baseSlug)?.key ?? ""];
 
 	// From the shelf down, as a product's trail goes (`lib/product-trail.server.ts`), and without "Domov": the
@@ -410,8 +414,10 @@ async function CategoryContent({
 			<CategoryHero
 				title={category.name}
 				description={plainDescription}
-				// A main category's own line from the homepage tile; a sub-category, its family's name.
-				eyebrow={navigation?.parent ? navigation.parent.name : tagline ? tHome(tagline) : null}
+				// A subcategory already names the parent in its breadcrumb.
+				eyebrow={!navigation?.parent && tagline ? tHome(tagline) : null}
+				parentKey={STOREFRONT_CATEGORIES.find((c) => c.slug === navigation?.parent?.baseSlug)?.key}
+				disclosure={{ more: tCommon("showMore"), less: tCommon("showLess") }}
 				compact
 				photo={
 					scenery?.banners[baseSlug] ??
@@ -421,7 +427,7 @@ async function CategoryContent({
 				breadcrumbs={breadcrumbs}
 			/>
 			{navigation?.chips && (
-				<div className="max-w-page mx-auto w-full px-4 pt-5 sm:px-6 sm:pt-6 lg:px-8">
+				<div className="max-w-page mx-auto w-full px-4 pt-3 sm:px-6 sm:pt-4 lg:px-8">
 					{/* The row first as it always was; the car's counts arrive in it when the car is known. Its own
 					    boundary, so the row never waits for the car's sets to be counted. */}
 					<Suspense

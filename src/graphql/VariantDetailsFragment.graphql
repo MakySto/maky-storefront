@@ -50,11 +50,7 @@ fragment VariantDetails on ProductVariant {
 		}
 	}
 	media {
-		id
-		url
-		sortOrder
-		alt
-		type
+		...GalleryMedia
 	}
 	pricing {
 		price {

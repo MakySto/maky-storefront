@@ -1,8 +1,10 @@
 import { getLocaleFromChannel } from "@/config/locale";
-import { SearchIcon } from "lucide-react";
+import { categoriesFor } from "@/config/categories";
+import { categorySegment, categoryUrlFor } from "@/config/category-routes";
 import { getTranslations } from "next-intl/server";
-import { marketHref } from "@/lib/channel-map";
-import { getMarketAssortment, offersFullRange } from "@/lib/market-assortment";
+import { CHANNEL_MAP, marketHref } from "@/lib/channel-map";
+import { getMarketAssortment, offersCategory, offersFullRange } from "@/lib/market-assortment";
+import { HeaderSearchField } from "./header-search-field";
 
 /**
  * The header search: one wide field with its button inside the right edge.
@@ -25,33 +27,31 @@ export async function HeaderSearch({ channel }: { channel: string }) {
 		getMarketAssortment(channel),
 	]);
 
+	// The same localized shelf names and destinations as the search page. The
+	// header already needed the market assortment for the examples in the field.
+	const shelves = categoriesFor("home")
+		.filter(({ slug }) => offersCategory(assortment, slug))
+		.map(({ slug, key }) => ({
+			slug,
+			key,
+			label: t(key),
+			aliases: [categorySegment(channel, slug)],
+			href: marketHref(channel, categoryUrlFor(channel, slug)),
+		}));
 	return (
-		<form
+		<HeaderSearchField
 			action={marketHref(channel, "/search")}
-			method="get"
-			role="search"
-			className="group relative w-full max-w-3xl"
-		>
-			<label className="block">
-				<span className="sr-only">{t("searchAriaLabel")}</span>
-				<input
-					type="text"
-					name="query"
-					pattern=".*\S.*"
-					// The example names shelves, so it names only what this market sells.
-					placeholder={offersFullRange(assortment) ? t("searchPlaceholder") : t("searchPlaceholderRoofRacks")}
-					autoComplete="off"
-					required
-					className="border-border-default bg-surface-card text-text-primary placeholder:text-text-tertiary hover:border-border-strong focus:border-brand focus:ring-brand h-11 w-full rounded-xs border py-2 pr-14 pl-4 text-sm transition-colors focus:ring-1 focus:outline-hidden lg:h-12 lg:text-[0.9375rem]"
-				/>
-			</label>
-			<button
-				type="submit"
-				aria-label={tCommon("search")}
-				className="bg-surface-secondary text-text-secondary hover:bg-surface-muted hover:text-text-primary focus-visible:ring-ring rounded-2xs absolute inset-y-1 right-1 flex w-10 items-center justify-center transition-colors focus-visible:ring-2 focus-visible:outline-hidden lg:w-12"
-			>
-				<SearchIcon className="h-[1.125rem] w-[1.125rem]" aria-hidden />
-			</button>
-		</form>
+			channel={CHANNEL_MAP[channel]?.saleorSlug ?? channel}
+			locale={locale}
+			shelves={shelves}
+			labels={{
+				search: tCommon("search"),
+				clear: tCommon("delete"),
+				input: t("searchAriaLabel"),
+				categories: t("categories"),
+				products: t("products"),
+				example: offersFullRange(assortment) ? t("searchPlaceholder") : t("searchPlaceholderRoofRacks"),
+			}}
+		/>
 	);
 }

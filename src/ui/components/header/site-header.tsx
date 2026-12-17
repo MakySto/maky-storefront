@@ -25,14 +25,14 @@ import { HeaderSearch } from "./header-search";
  */
 export async function SiteHeader({ channel }: { channel: string }) {
 	return (
-		<header className="border-border-subtle bg-surface-card sticky top-0 z-[var(--z-header)] border-b print:hidden">
+		<header className="border-border-subtle bg-surface-card sticky top-0 z-[var(--z-header)] border-b shadow-sm print:hidden">
 			<div className="max-w-page mx-auto px-4 sm:px-6 lg:px-8">
 				<HeaderMainRow channel={channel} />
 
 				{/* Search visible on mobile + tablet, hidden on desktop (where it's inline). The
 				    search keeps `min-w-0 flex-1` so at 360px it shrinks instead of pushing the
 				    document wider than the viewport. */}
-				<div className="flex items-center gap-2 pb-3 lg:hidden">
+				<div className="flex items-center gap-2 pb-2 lg:hidden">
 					<div className="min-w-0 flex-1">
 						<HeaderSearch channel={channel} />
 					</div>

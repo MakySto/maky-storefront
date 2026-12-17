@@ -90,6 +90,7 @@
 		"reviewCount": "{count, plural, =0 {Sin opiniones} one {# opinión} other {# opiniones}}",
 		"sku": "Referencia",
 		"ean": "EAN",
+		"gtin": "GTIN",
 		"componentEans": "EAN de las piezas",
 		"setParts": "El conjunto se compone de estas piezas:",
 		"brand": "Marca",

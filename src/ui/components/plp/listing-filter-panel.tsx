@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CheckIcon, ChevronDownIcon, SearchIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, SearchIcon, SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import type { SubcategoryChip } from "./subcategory-nav";
@@ -88,13 +88,16 @@ export function ListingFilterPanel({
 	return (
 		<div className="text-text-primary">
 			{showHeading && (
-				<div className="border-border-subtle flex items-center justify-between gap-3 border-b pb-4">
-					<h2 className="text-base font-extrabold tracking-[-0.01em]">{t("filterTitle")}</h2>
+				<div className="border-border-subtle flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b pb-3">
+					<h2 className="flex items-center gap-2 text-base font-bold tracking-[-0.02em]">
+						<SlidersHorizontal className="text-brand size-[1.125rem] shrink-0" aria-hidden />
+						{t("filterTitle")}
+					</h2>
 					{hasActiveFilters && (
 						<button
 							type="button"
 							onClick={onClearFilters}
-							className="text-brand hover:text-brand-strong text-sm font-semibold transition-colors"
+							className="text-brand hover:text-brand-strong min-h-8 text-[0.8125rem] font-semibold transition-colors"
 						>
 							{t("clearAll")}
 						</button>
@@ -113,7 +116,7 @@ export function ListingFilterPanel({
 									className={cn(
 										"group rounded-2xs flex items-center gap-2.5 px-1.5 py-1.5 text-sm transition-colors",
 										link.current
-											? "text-text-primary font-semibold"
+											? "text-brand bg-surface-primary font-semibold"
 											: "text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
 									)}
 								>
@@ -142,9 +145,9 @@ export function ListingFilterPanel({
 										aria-checked={checked}
 										onClick={() => onVolumeChange(checked ? null : volume.value)}
 										className={cn(
-											"rounded-2xs flex w-full items-center gap-2.5 px-1.5 py-1.5 text-left text-sm transition-colors",
+											"flex min-h-11 w-full items-center gap-2.5 rounded-xs px-1.5 py-1.5 text-left text-sm transition-colors lg:min-h-9",
 											checked
-												? "text-text-primary font-semibold"
+												? "text-brand bg-surface-primary font-semibold"
 												: "text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
 										)}
 									>
@@ -171,9 +174,9 @@ export function ListingFilterPanel({
 										aria-checked={option.selected}
 										onClick={() => onSpecChange(group.param, option.selected ? null : option.value)}
 										className={cn(
-											"rounded-2xs flex w-full items-center gap-2.5 px-1.5 py-1.5 text-left text-sm transition-colors",
+											"flex min-h-11 w-full items-center gap-2.5 rounded-xs px-1.5 py-1.5 text-left text-sm transition-colors lg:min-h-9",
 											option.selected
-												? "text-text-primary font-semibold"
+												? "text-brand bg-surface-primary font-semibold"
 												: "text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
 										)}
 									>
@@ -201,7 +204,7 @@ export function ListingFilterPanel({
 								value={brandQuery}
 								onChange={(event) => setBrandQuery(event.target.value)}
 								placeholder={t("brandSearch")}
-								className="border-border-strong bg-surface-card placeholder:text-text-tertiary focus:border-brand focus:ring-brand h-10 w-full rounded-xs border pr-3 pl-9 text-sm focus:ring-1 focus:outline-hidden"
+								className="border-border-default bg-surface-primary placeholder:text-text-secondary focus:border-brand focus:ring-brand h-11 w-full rounded-sm border pr-3 pl-9 text-base focus:ring-1 focus:outline-hidden lg:text-sm"
 							/>
 						</label>
 					)}
@@ -216,9 +219,9 @@ export function ListingFilterPanel({
 										aria-checked={checked}
 										onClick={() => onBrandToggle(brand.slug)}
 										className={cn(
-											"rounded-2xs flex w-full items-center gap-2.5 px-1.5 py-1.5 text-left text-sm transition-colors",
+											"flex min-h-11 w-full items-center gap-2.5 rounded-xs px-1.5 py-1.5 text-left text-sm transition-colors lg:min-h-9",
 											checked
-												? "text-text-primary font-semibold"
+												? "text-brand bg-surface-primary font-semibold"
 												: "text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
 										)}
 									>
@@ -244,9 +247,9 @@ export function ListingFilterPanel({
 									<label
 										key={range.value ?? "any"}
 										className={cn(
-											"rounded-2xs flex cursor-pointer items-center gap-2.5 px-1.5 py-1.5 text-sm transition-colors",
+											"flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xs px-1.5 py-1.5 text-sm transition-colors lg:min-h-9",
 											checked
-												? "text-text-primary font-semibold"
+												? "text-brand bg-surface-primary font-semibold"
 												: "text-text-secondary hover:bg-surface-secondary",
 										)}
 									>

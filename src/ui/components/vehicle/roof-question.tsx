@@ -68,10 +68,10 @@ export function RoofQuestion({
 
 	return (
 		<fieldset>
-			<legend className="text-text-primary mb-1 text-sm font-medium">
+			<legend className="text-text-primary mb-1 text-lg leading-snug font-bold tracking-[-0.02em]">
 				{roofTypes.length === 1 ? t("selector.confirmRoofType") : t("selector.chooseRoofType")}
 			</legend>
-			<p className="text-text-tertiary mb-2 text-xs">{t("selector.roofTypeHelp")}</p>
+			<p className="text-text-secondary mb-3 text-sm">{t("selector.roofTypeHelp")}</p>
 
 			<div className={cn("grid gap-2", roofTypes.length === 1 ? "grid-cols-1" : "grid-cols-2")}>
 				{roofTypes.map((roof) => {
@@ -110,7 +110,7 @@ export function RoofQuestion({
 				aria-expanded={helpOpen || unsure}
 				aria-controls={helpId}
 				onClick={() => setHelpOpen((open) => !open)}
-				className="text-text-primary focus-visible:ring-ring mt-3 inline-flex items-center gap-1 rounded-xs text-sm font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden"
+				className="text-brand focus-visible:ring-ring mt-1 inline-flex min-h-11 items-center gap-1 rounded-xs text-left text-sm font-semibold underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden"
 			>
 				{t("selector.roofHelpToggle")}
 				<ChevronDown
@@ -156,7 +156,7 @@ export function RoofQuestion({
 				)}
 			</div>
 
-			<p className="text-text-tertiary mt-3 text-xs">
+			<p className="text-text-secondary mt-3 text-[0.8125rem] leading-relaxed">
 				{t("selector.roofMissing")}{" "}
 				<LinkWithChannel
 					href="/kontakt"

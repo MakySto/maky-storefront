@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
+import { useTranslations } from "next-intl";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
@@ -13,6 +13,8 @@ export interface LightboxImage {
 	 */
 	id?: string | null;
 	url: string;
+	/** Only the active image uses the original. The thumbnail rail always uses `url`. */
+	originalUrl?: string;
 	alt?: string | null;
 	/** The picture illustrates the system and is not this product: the carousel says so on it. */
 	illustrative?: boolean;
@@ -22,7 +24,7 @@ interface ImageLightboxProps {
 	images: LightboxImage[];
 	productName: string;
 	initialIndex: number;
-	onClose: () => void;
+	onClose: (index: number) => void;
 	closeLabel: string;
 	previousLabel?: string;
 	nextLabel?: string;
@@ -42,6 +44,48 @@ export function imageNavigationLabel(image: LightboxImage, productName: string, 
 	return image.alt?.trim() || `${productName} – ${index + 1}`;
 }
 
+/**
+ * Keep a selected thumbnail in view after an arrow key, a swipe or closing
+ * the lightbox. Only move this rail: scrollIntoView would also move the page.
+ */
+export function useActiveThumbnail(index: number) {
+	const ref = React.useRef<HTMLDivElement>(null);
+
+	React.useLayoutEffect(() => {
+		const rail = ref.current;
+		const button = rail?.querySelector<HTMLButtonElement>('button[aria-current="true"]');
+		if (!rail || !button) return;
+
+		if (rail.contains(document.activeElement)) button.focus({ preventScroll: true });
+
+		const reveal = () => {
+			const viewport = rail.getBoundingClientRect();
+			const thumb = button.getBoundingClientRect();
+			if (thumb.left < viewport.left + 2 || thumb.right > viewport.right - 2) {
+				rail.scrollBy({
+					left: thumb.left - viewport.left + (thumb.width - viewport.width) / 2,
+					behavior: "instant",
+				});
+			}
+		};
+		reveal();
+		const resize = new ResizeObserver(reveal);
+		resize.observe(rail);
+		return () => resize.disconnect();
+	}, [index]);
+
+	return ref;
+}
+
+/** A short tap or a predominantly vertical touch should keep the same image. */
+export function imageSwipeStep(deltaX: number, deltaY: number) {
+	if (Math.abs(deltaX) < 40 || Math.abs(deltaX) < 1.5 * Math.abs(deltaY)) return 0;
+	return deltaX < 0 ? 1 : -1;
+}
+
+const controlClass =
+	"bg-surface-card text-text-primary border-border-default hover:text-brand hover:border-brand focus-visible:ring-ring pointer-events-auto inline-flex size-11 shrink-0 items-center justify-center rounded-full border shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden";
+
 export function ImageLightbox({
 	images,
 	productName,
@@ -51,223 +95,189 @@ export function ImageLightbox({
 	previousLabel = "Previous image",
 	nextLabel = "Next image",
 }: ImageLightboxProps) {
-	const [mounted, setMounted] = React.useState(false);
+	const t = useTranslations("product");
 	const [currentIndex, setCurrentIndex] = React.useState(initialIndex);
-	const closeRef = React.useRef<HTMLButtonElement>(null);
-
+	const dialogRef = React.useRef<HTMLDialogElement>(null);
+	const touchStart = React.useRef<{ x: number; y: number } | null>(null);
 	const hasMultiple = images.length > 1;
 
-	React.useEffect(() => {
-		setMounted(true);
-	}, []);
-
-	React.useEffect(() => {
-		setCurrentIndex(initialIndex);
-	}, [initialIndex]);
-
-	const goNext = React.useCallback(() => {
-		setCurrentIndex((i) => (i + 1) % images.length);
-	}, [images.length]);
-
-	const goPrev = React.useCallback(() => {
-		setCurrentIndex((i) => (i - 1 + images.length) % images.length);
-	}, [images.length]);
-
-	React.useEffect(() => {
-		if (!mounted) return;
-
+	React.useLayoutEffect(() => {
+		const dialog = dialogRef.current;
+		if (!dialog) return;
 		const previousBodyOverflow = document.body.style.overflow;
 		const previousHtmlOverflow = document.documentElement.style.overflow;
 
 		document.body.style.overflow = "hidden";
 		document.documentElement.style.overflow = "hidden";
-
-		const raf = window.requestAnimationFrame(() => {
-			closeRef.current?.focus();
-		});
-
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				e.preventDefault();
-				onClose();
-				return;
-			}
-
-			if (!hasMultiple) return;
-
-			if (e.key === "ArrowRight") {
-				e.preventDefault();
-				goNext();
-			}
-
-			if (e.key === "ArrowLeft") {
-				e.preventDefault();
-				goPrev();
-			}
-		};
-
-		document.addEventListener("keydown", onKey);
+		dialog.showModal();
 
 		return () => {
-			window.cancelAnimationFrame(raf);
-			document.removeEventListener("keydown", onKey);
+			dialog.close();
 			document.body.style.overflow = previousBodyOverflow;
 			document.documentElement.style.overflow = previousHtmlOverflow;
 		};
-	}, [mounted, hasMultiple, goNext, goPrev, onClose]);
+	}, []);
 
-	if (!mounted) {
-		return null;
+	const railRef = useActiveThumbnail(currentIndex);
+	const close = () => {
+		// Release the native dialog's inert background before the carousel
+		// restores focus to the last picture seen, possibly a different one.
+		dialogRef.current?.close();
+		onClose(currentIndex);
+	};
+	const move = (step: number) => {
+		setCurrentIndex((i) => (i + step + images.length) % images.length);
+	};
+
+	function handleKeyDown(event: React.KeyboardEvent<HTMLDialogElement>) {
+		if (event.altKey || event.metaKey || event.ctrlKey) return;
+		if (event.key === "Tab") {
+			// Keep Tab inside the viewer even at the boundary with browser chrome.
+			const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([tabindex="-1"])');
+			const first = buttons[0];
+			const last = buttons[buttons.length - 1];
+			if (event.target === (event.shiftKey ? first : last)) {
+				event.preventDefault();
+				(event.shiftKey ? last : first).focus();
+			}
+		}
+		if (!hasMultiple || (event.key !== "ArrowRight" && event.key !== "ArrowLeft")) return;
+		event.preventDefault();
+		move(event.key === "ArrowRight" ? 1 : -1);
+	}
+
+	// Do not intercept pinch zoom or swipes that pan an already magnified image.
+	function startSwipe(event: React.TouchEvent) {
+		const finger = event.touches[0];
+		touchStart.current =
+			hasMultiple && event.touches.length === 1 && (window.visualViewport?.scale ?? 1) <= 1
+				? { x: finger.clientX, y: finger.clientY }
+				: null;
+	}
+	function endSwipe(event: React.TouchEvent) {
+		const start = touchStart.current;
+		touchStart.current = null;
+		if (!start || event.touches.length || (window.visualViewport?.scale ?? 1) > 1) return;
+		const finger = event.changedTouches[0];
+		const step = imageSwipeStep(finger.clientX - start.x, finger.clientY - start.y);
+		if (step) move(step);
 	}
 
 	const image = images[currentIndex];
+	const stageProps = {
+		alt: imageAlt(image, productName, currentIndex),
+		fill: true,
+		className: "object-contain",
+		sizes: "(min-width: 1600px) 1600px, 100vw",
+	};
 
-	return createPortal(
-		<div
-			className="fixed inset-0 z-[var(--z-modal)] bg-black/92 backdrop-blur-md"
-			onClick={onClose}
-			role="dialog"
+	return (
+		<dialog
+			ref={dialogRef}
 			aria-modal="true"
 			aria-label={productName}
+			onCancel={(event) => {
+				event.preventDefault();
+				close();
+			}}
+			onKeyDown={handleKeyDown}
+			className="bg-surface-primary text-text-primary backdrop:bg-overlay fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 p-0"
 		>
-			<div className="mx-auto flex h-full w-full max-w-[1600px] flex-col px-3 pt-3 pb-3 sm:px-6 sm:pt-6 sm:pb-6">
-				{/* Top bar */}
-				<div className="flex items-center justify-between gap-3" onClick={(e) => e.stopPropagation()}>
-					{hasMultiple ? (
-						<div className="rounded-lg border border-white/10 bg-white/10 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
-							{currentIndex + 1} / {images.length}
+			<div className="mx-auto flex h-full max-w-[1648px] flex-col gap-3 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-6">
+				<div className="flex items-center gap-3 sm:gap-5">
+					{hasMultiple && (
+						<div
+							className="text-brand border-border-default shrink-0 border-r pr-3 text-sm font-bold tabular-nums sm:pr-5"
+							aria-live="polite"
+							aria-atomic="true"
+						>
+							<span aria-hidden="true">
+								{currentIndex + 1} / {images.length}
+							</span>
+							<span className="sr-only">
+								{t("imageCounter", { current: currentIndex + 1, total: images.length })}
+							</span>
 						</div>
-					) : (
-						<div />
 					)}
-
-					<button
-						ref={closeRef}
-						type="button"
-						onClick={onClose}
-						className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-white/10 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-						aria-label={closeLabel}
-					>
-						<X className="h-5 w-5" aria-hidden="true" />
+					<p className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug font-semibold sm:text-base">
+						{productName}
+					</p>
+					<button type="button" onClick={close} className={controlClass} aria-label={closeLabel}>
+						<X className="size-5" aria-hidden="true" />
 					</button>
 				</div>
 
-				{/* Main image stage */}
-				<div className="relative mt-3 flex min-h-0 flex-1 items-center justify-center">
-					{/* Desktop arrows */}
+				<div className="relative flex min-h-0 flex-1 flex-col gap-3">
+					<div
+						className="bg-surface-card border-border-subtle relative min-h-0 flex-1 overflow-hidden rounded-sm border"
+						onTouchStart={startSwipe}
+						onTouchEnd={endSwipe}
+						onTouchCancel={() => {
+							touchStart.current = null;
+						}}
+					>
+						<ResilientProductImage
+							{...stageProps}
+							src={image.originalUrl ?? image.url}
+							fallback={image.originalUrl && <ResilientProductImage {...stageProps} src={image.url} />}
+							priority
+						/>
+						{image.illustrative && (
+							<span className="bg-surface-card/95 text-text-secondary absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs font-medium shadow-xs">
+								{t("illustrativeImage")}
+							</span>
+						)}
+					</div>
+
 					{hasMultiple && (
-						<div className="pointer-events-none absolute inset-y-0 right-0 left-0 z-10 hidden md:block">
+						<div className="pointer-events-none flex items-center justify-center gap-5 md:absolute md:inset-x-5 md:top-1/2 md:-translate-y-1/2 md:justify-between">
 							<button
 								type="button"
-								onClick={(e) => {
-									e.stopPropagation();
-									goPrev();
-								}}
-								className="pointer-events-auto absolute top-1/2 left-0 -translate-y-1/2 rounded-xl border border-white/10 bg-white/10 p-3 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
+								className={controlClass}
+								onClick={() => move(-1)}
 								aria-label={previousLabel}
 							>
-								<ChevronLeft className="h-6 w-6" aria-hidden="true" />
+								<ChevronLeft className="size-5" aria-hidden="true" />
 							</button>
-
-							<button
-								type="button"
-								onClick={(e) => {
-									e.stopPropagation();
-									goNext();
-								}}
-								className="pointer-events-auto absolute top-1/2 right-0 -translate-y-1/2 rounded-xl border border-white/10 bg-white/10 p-3 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-								aria-label={nextLabel}
-							>
-								<ChevronRight className="h-6 w-6" aria-hidden="true" />
+							<button type="button" className={controlClass} onClick={() => move(1)} aria-label={nextLabel}>
+								<ChevronRight className="size-5" aria-hidden="true" />
 							</button>
 						</div>
 					)}
-
-					{/* Image container */}
-					<div
-						className="relative h-full w-full overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] shadow-2xl"
-						onClick={(e) => e.stopPropagation()}
-					>
-						<ResilientProductImage
-							src={image.url}
-							alt={imageAlt(image, productName, currentIndex)}
-							fill
-							className="object-contain p-4 sm:p-6 md:p-8"
-							// The stage is height-bound, so it never paints 100vw — and every
-							// source in this catalogue is 1000x1000, which is the largest honest
-							// declaration there is. Note what this does NOT fix: Next passes
-							// `withoutEnlargement` to sharp, so w=1080, w=2048 and w=3840 already
-							// return the same 1000x1000 bytes. Asking for 3840 was never an
-							// upscale and never cost bandwidth; it cost a separate cache entry and
-							// a separate AVIF encode per candidate, and it advertised a 1000px
-							// file to the browser as 3840w.
-							sizes="(min-width: 1024px) 1000px, 100vw"
-							priority
-						/>
-					</div>
 				</div>
 
-				{/* Thumbnail rail */}
 				{hasMultiple && (
-					<div className="mt-3 flex justify-center" onClick={(e) => e.stopPropagation()}>
-						<div className="scrollbar-hide flex max-w-full gap-1.5 overflow-x-auto rounded-xl border border-white/8 bg-black/30 p-1.5 shadow-lg backdrop-blur-md">
-							{images.map((img, index) => (
-								<button
-									key={`lb-${imageKey(img, index)}`}
-									type="button"
-									onClick={() => setCurrentIndex(index)}
-									aria-label={imageNavigationLabel(img, productName, index)}
-									aria-current={currentIndex === index ? "true" : undefined}
-									className={cn(
-										"relative h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg border bg-white/90 transition-all sm:h-16 sm:w-16",
-										currentIndex === index
-											? "border-white/80 shadow-md ring-1 shadow-black/30 ring-white/60"
-											: "border-white/10 opacity-60 hover:opacity-90",
-									)}
-								>
-									<ResilientProductImage
-										src={img.url}
-										alt=""
-										fill
-										className="object-contain p-1"
-										sizes="64px"
-									/>
-								</button>
-							))}
-						</div>
-					</div>
-				)}
-
-				{/* Mobile arrows */}
-				{hasMultiple && (
-					<div className="mt-3 flex items-center justify-center gap-3 md:hidden">
-						<button
-							type="button"
-							onClick={(e) => {
-								e.stopPropagation();
-								goPrev();
-							}}
-							className="inline-flex h-11 min-w-11 items-center justify-center rounded-lg border border-white/10 bg-white/10 px-4 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-							aria-label={previousLabel}
-						>
-							<ChevronLeft className="h-5 w-5" aria-hidden="true" />
-						</button>
-
-						<button
-							type="button"
-							onClick={(e) => {
-								e.stopPropagation();
-								goNext();
-							}}
-							className="inline-flex h-11 min-w-11 items-center justify-center rounded-lg border border-white/10 bg-white/10 px-4 text-white backdrop-blur-sm transition-colors hover:bg-white/20"
-							aria-label={nextLabel}
-						>
-							<ChevronRight className="h-5 w-5" aria-hidden="true" />
-						</button>
+					<div
+						ref={railRef}
+						className="scrollbar-hide flex max-w-full shrink-0 gap-2 self-center overflow-x-auto overscroll-x-contain p-1 sm:gap-3"
+					>
+						{images.map((img, index) => (
+							<button
+								key={imageKey(img, index)}
+								type="button"
+								onClick={() => setCurrentIndex(index)}
+								tabIndex={currentIndex === index ? 0 : -1}
+								aria-label={imageNavigationLabel(img, productName, index)}
+								aria-current={currentIndex === index ? "true" : undefined}
+								className={cn(
+									"bg-surface-card focus-visible:ring-ring relative h-14 w-[4.5rem] shrink-0 overflow-hidden rounded-xs border transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden sm:h-[4.5rem] sm:w-24",
+									currentIndex === index
+										? "border-brand ring-brand ring-1"
+										: "border-border-default hover:border-brand",
+								)}
+							>
+								<ResilientProductImage
+									src={img.url}
+									alt=""
+									fill
+									className="object-contain p-1"
+									sizes="96px"
+								/>
+							</button>
+						))}
 					</div>
 				)}
 			</div>
-		</div>,
-		document.body,
+		</dialog>
 	);
 }

@@ -90,6 +90,7 @@
 		"reviewCount": "{count, plural, =0 {Nessuna recensione} one {# recensione} other {# recensioni}}",
 		"sku": "Codice articolo",
 		"ean": "EAN",
+		"gtin": "GTIN",
 		"componentEans": "EAN dei componenti",
 		"setParts": "Il set è composto da queste parti:",
 		"brand": "Marca",

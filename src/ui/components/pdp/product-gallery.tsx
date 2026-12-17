@@ -12,13 +12,10 @@ interface ProductGalleryProps {
  *
  * Features:
  * - Horizontal swipe on mobile (Embla Carousel)
- * - Arrow navigation on desktop (hover to reveal)
- * - Thumbnail strip on desktop
- * - Dot indicators on mobile
+ * - Arrow navigation on desktop
+ * - Synchronized thumbnail strip on every screen
  * - First image has priority for LCP optimization
- *
- * Note: Zoom/lightbox is not included - can be added separately
- * via the `onImageClick` prop if needed in the future.
+ * - Lightbox loads the active photograph from its original on demand
  */
 export function ProductGallery({ images, productName }: ProductGalleryProps) {
 	return (
@@ -26,11 +23,10 @@ export function ProductGallery({ images, productName }: ProductGalleryProps) {
 			images={images}
 			productName={productName}
 			showArrows={true}
-			showDots={true}
+			showDots={false}
 			showThumbnails={true}
-			// 4:3 keeps the gallery column close in height to the purchase
-			// summary beside it, and suits a catalogue of wide products.
-			aspectClassName="aspect-[4/3]"
+			// A wide canvas on tablets keeps the price within reach on the one-column layout.
+			aspectClassName="aspect-[3/2] sm:aspect-video lg:aspect-[4/3]"
 		/>
 	);
 }

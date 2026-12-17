@@ -1,7 +1,66 @@
 import { describe, expect, it } from "vitest";
-import { parseEditorJSToHtml, parseEditorJSToText, TABLE_SCROLL_CLASS } from "./editorjs";
+import {
+	parseEditorJSToHtml,
+	parseEditorJSToText,
+	parseProductContent,
+	TABLE_SCROLL_CLASS,
+} from "./editorjs";
 
 const document = (blocks: unknown[]) => JSON.stringify({ time: 1, version: "2.30", blocks });
+
+describe("a manufacturer code already shown beside the product title", () => {
+	const gtin = "8034057401017";
+	const code = ["EAN výrobcu", gtin];
+	const other = ["Vyhotovenie", "Strieborné"];
+	const heading = ["Údaj", "Model"];
+	const table = (content: string[][]) => ({ type: "table", data: { withHeadings: true, content } });
+
+	it("leaves all other plain cells intact and keeps the original row for metadata", () => {
+		const source = document([table([heading, code, other])]);
+		expect(parseEditorJSToHtml(source, { displayedGtin: gtin })).toEqual(
+			parseEditorJSToHtml(document([table([heading, other])])),
+		);
+		expect(parseEditorJSToText(source)).toContain(gtin);
+		expect(parseEditorJSToHtml(source, { displayedGtin: null })?.join("")).toContain(gtin);
+	});
+
+	it("also removes the duplicate from the typed sheet and its extracted facts", () => {
+		const source = JSON.stringify({
+			version: "maky-content/1:nosic-bicyklov",
+			blocks: [
+				{ type: "header", data: { text: "Technické parametre", level: 2 } },
+				{ type: "table", id: "maky:specs", data: { withHeadings: false, content: [other, code] } },
+			],
+		});
+		const result = parseProductContent(source, {
+			displayedGtin: gtin,
+			content: { callout: { tip: "", warn: "", info: "" }, video: { play: "", note: "" } },
+		});
+		expect(result?.blocks[0]).toMatchObject({
+			section: "specs",
+			facts: [{ label: "Vyhotovenie", value: "Strieborné" }],
+		});
+		expect(result?.blocks[0].body).not.toContain(gtin);
+	});
+
+	it("leaves ambiguous, invalid, mismatched and non-data rows exactly as received", () => {
+		for (const blocks of [
+			[table([code, other, other])],
+			[table([heading, code])],
+			[table([heading, other, ["EAN", gtin]])],
+			[table([heading, other, ["EAN výrobcu", "8717809300010"]])],
+			[table([heading, other, ["EAN výrobcu", gtin, "ďalší model"]])],
+			[table([heading, other, code, ["EAN výrobcu", "8717809300010"]])],
+			[table([heading, other, code]), table([heading, other, code])],
+		]) {
+			const source = document(blocks);
+			expect(parseEditorJSToHtml(source, { displayedGtin: gtin })).toEqual(parseEditorJSToHtml(source));
+		}
+		const invalid = "8034057401018";
+		const source = document([table([heading, other, ["EAN výrobcu", invalid]])]);
+		expect(parseEditorJSToHtml(source, { displayedGtin: invalid })).toEqual(parseEditorJSToHtml(source));
+	});
+});
 
 describe("safe Editor.js rendering", () => {
 	it("renders supported text and table blocks", () => {

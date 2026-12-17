@@ -77,25 +77,20 @@ function AddToCartButton({
 			disabled={disabled || pending}
 			variant={look.variant}
 			data-testid="buy-button"
-			// min-w-0 + truncate, mirroring the listing card's AddButton. Without it the
-			// flex item keeps its default `min-width: auto` and refuses to go below the
-			// label's width, so stepper + button demanded 365px inside a 328px column on
-			// a 360px phone — which is what let the whole page be panned sideways.
 			className={cn(
-				"h-14 min-w-0 flex-1 rounded-xs text-base font-semibold shadow-md transition-all duration-200 hover:shadow-lg",
+				"h-auto min-h-14 min-w-0 flex-1 rounded-sm px-1 text-[0.9375rem] leading-tight font-bold whitespace-normal shadow-sm transition-colors min-[341px]:px-2.5 sm:px-5 @min-[18rem]:text-base",
+				!holdBack && "hover:bg-cta-hover",
 				pending && "opacity-80",
-				holdBack && "px-3 sm:px-8",
 				look.className,
 			)}
 		>
-			{/* The icon goes below sm. With the stepper beside it the button has ~190px on a
-			    360px phone, and icon + "Pridať do košíka" wanted ~200 — so the label ellipsised
-			    to "Pridať do…". A truncated call to action is worse than no icon. */}
 			<GateIcon
 				gate={holdBack}
-				className={cn("hidden h-5 w-5 shrink-0 transition-transform sm:inline", pending && "scale-90")}
+				className={cn("hidden size-5 shrink-0 @min-[19.5rem]:inline", pending && "scale-90")}
 			/>
-			<span className={holdBack && !pending ? HELD_BACK_LABEL : "truncate"}>{getButtonText()}</span>
+			<span className={holdBack && !pending ? HELD_BACK_LABEL : "text-balance [overflow-wrap:anywhere]"}>
+				{getButtonText()}
+			</span>
 		</Button>
 	);
 }
@@ -122,7 +117,7 @@ export function AddToCart({
 	const hidePrice = unavailable && quoteOnly && Boolean(quoteHref);
 
 	return (
-		<div className="space-y-6">
+		<div className="@container flex min-w-0 flex-col gap-4 sm:gap-5">
 			{/* Price. MAKY.STORE is VAT-registered and Saleor returns a gross
 			    amount, so the displayed figure already includes VAT — label it
 			    rather than leaving the customer to assume. A category that asks
@@ -130,28 +125,39 @@ export function AddToCart({
 			    sentence: the link below stands alone. */}
 			{hidePrice ? null : (
 				<div>
-					<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-						<span className="text-price-current text-[2.25rem] leading-none font-bold tracking-[-0.03em] tabular-nums sm:text-[2.625rem]">
-							{price}
-						</span>
-						{compareAtPrice && (
-							<>
-								<span className="text-text-secondary text-lg tabular-nums line-through">
-									{compareAtPrice}
-								</span>
-								{discountPercent && (
-									<span className="text-price-sale text-sm font-semibold">-{discountPercent}%</span>
+					{/* Short stock states share the price row. A longer lead time or a price range
+					    wraps as a unit rather than squeezing either part into a narrow column. */}
+					<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+						<div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1.5">
+							<span
+								className={cn(
+									"text-[1.75rem] leading-none font-extrabold tracking-[-0.04em] [overflow-wrap:anywhere] tabular-nums @min-[17rem]:text-[2rem] @min-[24rem]:text-[2.5rem]",
+									compareAtPrice ? "text-price-sale" : "text-price-current",
 								)}
-							</>
+							>
+								{price}
+							</span>
+							{compareAtPrice && (
+								<>
+									<s className="text-text-secondary text-lg tabular-nums">{compareAtPrice}</s>
+									{discountPercent && (
+										<span className="bg-price-sale-bg text-price-sale rounded-2xs px-2 py-1 text-sm font-bold">
+											−{discountPercent} %
+										</span>
+									)}
+								</>
+							)}
+						</div>
+						{availability}
+					</div>
+					<div className="text-text-secondary mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[0.8125rem] sm:text-sm">
+						<span>{t("priceWithVat")}</span>
+						{netPrice && (
+							<span className="border-border-default border-l pl-3 tabular-nums">
+								{t("priceWithoutVat", { price: netPrice })}
+							</span>
 						)}
 					</div>
-					<p className="text-text-tertiary mt-2 text-[0.8125rem]">{t("priceWithVat")}</p>
-					{netPrice ? (
-						<p className="text-text-secondary mt-1 text-sm tabular-nums">
-							{t("priceWithoutVat", { price: netPrice })}
-						</p>
-					) : null}
-					{availability && <div className="mt-4">{availability}</div>}
 					{unavailable ? (
 						<p role="status" className="text-text-secondary mt-4 text-sm">
 							{tCart("addUnavailable")}
@@ -167,9 +173,9 @@ export function AddToCart({
 					// the contact page.
 					<Link
 						href={quoteHref}
-						className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring focus-visible:ring-offset-background inline-flex h-14 w-full items-center justify-center rounded-xs px-8 text-base font-semibold shadow-md transition-all duration-200 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
+						className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring focus-visible:ring-offset-background inline-flex min-h-14 w-full items-center justify-center rounded-sm px-4 py-2 text-center text-base font-bold shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
 					>
-						<span className="truncate">{t("requestQuote")}</span>
+						{t("requestQuote")}
 					</Link>
 				) : null
 			) : (
@@ -177,8 +183,14 @@ export function AddToCart({
 					{beforeBuy}
 					{/* Buy row: quantity + CTA. The stepper writes name="quantity" into the
 					   surrounding form, which both this button and the sticky bar submit. */}
-					<div className="flex items-stretch gap-3">
-						<QuantityStepper name="quantity" max={maxQuantity} disabled={disabled} size="large" />
+					<div className="flex items-stretch gap-2 sm:gap-3">
+						<QuantityStepper
+							name="quantity"
+							max={maxQuantity}
+							disabled={disabled}
+							size="large"
+							className="bg-surface-primary h-auto min-h-14 rounded-sm [&_button]:h-full [&_button]:w-11 [&_input]:h-full [&_input]:w-8 [&_input]:text-base [&_input]:font-semibold sm:[&_input]:w-11"
+						/>
 						<AddToCartButton disabled={disabled} disabledReason={disabledReason} />
 					</div>
 					{afterBuy}

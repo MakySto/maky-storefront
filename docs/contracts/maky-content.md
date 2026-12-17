@@ -16,7 +16,9 @@ Dizajn posiela popis ako bloky vlastných druhov (`callout`, `benefits`, `inBox`
 
 **Značka.** `id` bloku je `maky:<rola>` alebo `maky:callout:<druh>`, voliteľne s príponou `#2` a ďalej, ktorá len drží opakovanú rolu jedinečnú. Iný `id` nič neznamená.
 
-**Nadpis.** Neznačkovaný blok `header` bezprostredne nad značkovaným blokom je jeho nadpis. Úroveň nadpisu producenta sa nepoužije: popis stojí pod nadpisom stránky, úroveň je vec stránky. Poznámka (`callout`) má nadpis vo vnútri rámika.
+**Nadpis.** Neznačkovaný blok `header` bezprostredne nad značkovaným blokom je jeho nadpis. Pri `maky:benefits` stránka zachová úroveň H2 až H6 z poľa `data.level`. Ak úroveň chýba alebo je neplatná, použije H3 ako pri starších popisoch. Ostatné roly s nadpisom v texte popisu používajú H3. Poznámka (`callout`) má nadpis vo vnútri rámika.
+
+**Členenie popisu s fotkami.** V šablónach so sekciami otvárajú H2 a H3 samostatné časti. Ak po H2 nasleduje priamo H3, oba nadpisy zostanú pri texte a fotkách prvej podkapitoly. Výhody s nadpisom H2 tvoria samostatnú časť, takže úvodná fotografia zostane pri úvode. Výhody, kroky a návody s nadpisom H3 sa pripájajú k predchádzajúcej časti. V položke výhod s vlastným názvom a vysvetlením na samostatných riadkoch stránka vynechá oddeľovaciu pomlčku pred vysvetlením.
 
 | Rola                                 | Nosič                    | Tvar                                                                                                                                        | Čo storefront nakreslí                                                                                                                               |
 | ------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -50,6 +50,12 @@ export const READY_WAIT_MS = 2500;
 
 const snapshotKey = (channel: string, locale: string): string => `search-shelf:${channel}\u0000${locale}`;
 
+/** Suggestions only read an existing snapshot. Never start a cold catalogue walk while typing. */
+export function peekShelfIndex(channel: string): ShelfIndex | undefined {
+	const locale = getLocaleFromChannel(channel);
+	return peekSnapshot(snapshotKey(channel, locale), channel, () => buildMarketIndex(channel, locale));
+}
+
 /** The index of one market's shelf, or `null` while there is none to answer from. */
 export async function readShelfIndex(
 	channel: string,

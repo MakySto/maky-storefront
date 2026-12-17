@@ -10,18 +10,20 @@ import { WishlistNavBadge } from "@/ui/components/wishlist/wishlist-nav-badge";
 import { headerActionClass, headerActionLabelClass } from "./header-action";
 
 function ActionSkeleton() {
-	return <div className="bg-surface-secondary h-10 w-10 animate-pulse rounded-xs lg:h-12 lg:w-16" />;
+	return (
+		<div className="bg-surface-secondary size-11 animate-pulse rounded-sm lg:h-14 lg:w-16 xl:h-12 xl:w-24" />
+	);
 }
 
 /**
  * Account, favourites and cart. On a desktop each is an icon with its name under it; on a
- * phone the icon alone, 40px square, named for assistive tech.
+ * phone the icon alone, 44px square, named for assistive tech.
  */
 export async function HeaderActions({ channel }: { channel: string }) {
 	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "nav" });
 
 	return (
-		<div className="flex items-center gap-0.5 sm:gap-1 lg:gap-2">
+		<div className="flex items-center gap-0 sm:gap-1 lg:gap-2 xl:gap-1">
 			<Suspense fallback={<ActionSkeleton />}>
 				<UserMenuContainer channel={channel} />
 			</Suspense>

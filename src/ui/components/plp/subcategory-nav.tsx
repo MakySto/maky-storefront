@@ -1,3 +1,6 @@
+"use client";
+
+import { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
@@ -38,9 +41,34 @@ export function SubcategoryNav({
 	allLabel: string;
 	chips: readonly SubcategoryChip[];
 }) {
+	const row = useRef<HTMLUListElement>(null);
+	const current = chips.find((chip) => chip.current)?.href;
+	useLayoutEffect(() => {
+		const rail = row.current;
+		const active = rail?.querySelector('[aria-current="page"]');
+		if (!rail || !active) return;
+		// Scroll the row only. scrollIntoView would also push the banner out of sight.
+		const reveal = () => {
+			if (rail.scrollWidth <= rail.clientWidth) return;
+			const viewport = rail.getBoundingClientRect();
+			const rect = active.getBoundingClientRect();
+			if (rect.left < viewport.left + 8 || rect.right > viewport.right - 8) {
+				rail.scrollLeft += rect.left - viewport.left - (viewport.width - rect.width) / 2;
+			}
+		};
+		reveal();
+		const resize = new ResizeObserver(reveal);
+		resize.observe(rail);
+		resize.observe(active);
+		return () => resize.disconnect();
+	}, [current]);
+
 	return (
 		<nav aria-label={label}>
-			<ul className="scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+			<ul
+				ref={row}
+				className="scrollbar-hide border-border-default -mx-4 flex gap-x-4 overflow-x-auto overscroll-x-contain border-b px-4 sm:mx-0 sm:flex-wrap sm:px-0 lg:gap-x-6"
+			>
 				{chips.map((chip) => (
 					<li key={chip.id} className="shrink-0">
 						<Link
@@ -58,13 +86,13 @@ export function SubcategoryNav({
 							className={cn(
 								// `relative`: the count's words for a screen reader are positioned absolutely, and without a box of
 								// their own they sat outside the row's scroller and widened the whole phone page to the row's length.
-								"relative inline-flex h-11 min-w-[7.5rem] items-center justify-center gap-2 rounded-xs border px-5 text-sm font-semibold whitespace-nowrap shadow-xs transition-colors",
-								"focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden",
+								"relative inline-flex min-h-11 items-center gap-2 border-b-[3px] px-0.5 pt-1 pb-2.5 text-sm font-semibold whitespace-nowrap transition-colors sm:min-h-12 lg:text-[0.9375rem]",
+								"focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
 								chip.current
-									? "border-brand bg-brand text-brand-text"
+									? "border-brand text-brand"
 									: chip.vehicleCount === 0
-										? "border-border-subtle bg-surface-card text-text-tertiary hover:border-brand hover:text-brand"
-										: "border-border-default bg-surface-card text-text-primary hover:border-brand hover:text-brand",
+										? "text-text-tertiary hover:border-brand hover:text-brand border-transparent"
+										: "text-text-secondary hover:border-border-strong hover:text-brand border-transparent",
 							)}
 						>
 							{chip.label ?? allLabel}
@@ -75,7 +103,7 @@ export function SubcategoryNav({
 										className={cn(
 											"rounded-2xs min-w-[1.5rem] px-1.5 py-0.5 text-center text-xs font-bold tabular-nums",
 											chip.current
-												? "bg-brand-text/20 text-brand-text"
+												? "bg-brand text-brand-text"
 												: chip.vehicleCount === 0
 													? "bg-surface-secondary text-text-tertiary"
 													: "bg-status-success-bg text-status-success",

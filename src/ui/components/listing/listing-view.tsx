@@ -47,7 +47,7 @@ export function ListingViewToggle({ labels, className }: { labels: ListingViewLa
 			role="group"
 			aria-label={labels.group}
 			className={cn(
-				"border-border-default bg-surface-card hidden rounded-xs border p-0.5 sm:inline-flex",
+				"border-border-default bg-surface-muted hidden rounded-sm border p-[3px] sm:inline-flex",
 				className,
 			)}
 		>
@@ -60,10 +60,8 @@ export function ListingViewToggle({ labels, className }: { labels: ListingViewLa
 						aria-pressed={active}
 						onClick={() => setView(option)}
 						className={cn(
-							"focus-visible:ring-ring inline-flex h-9 items-center gap-1.5 rounded-[0.1875rem] px-2.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
-							active
-								? "bg-surface-secondary text-text-primary ring-border-strong ring-1 ring-inset"
-								: "text-text-secondary hover:bg-surface-secondary hover:text-text-primary",
+							"focus-visible:ring-ring inline-flex h-9 items-center gap-1.5 rounded-xs px-2.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
+							active ? "bg-surface-card text-brand shadow-sm" : "text-text-secondary hover:text-brand",
 						)}
 					>
 						<Icon className="h-4 w-4" aria-hidden="true" />

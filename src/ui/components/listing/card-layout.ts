@@ -21,7 +21,7 @@
  * markup lays out two ways: photograph, facts, and the price over the action.
  */
 export const CARD =
-	"group/card border-border-default bg-surface-card relative flex flex-col overflow-hidden rounded-sm border shadow-xs transition-[box-shadow,border-color] duration-200 ease-out hover:border-border-strong hover:shadow-md group-data-[view=list]/lv:sm:grid group-data-[view=list]/lv:sm:grid-cols-[14rem_minmax(0,1fr)_14.5rem] group-data-[view=list]/lv:sm:grid-rows-[auto_1fr] group-data-[view=list]/lv:lg:grid-cols-[16rem_minmax(0,1fr)_15rem]";
+	"group/card border-border-default bg-surface-card relative flex min-w-0 flex-col overflow-hidden rounded-md border shadow-xs transition-[box-shadow,border-color] duration-200 ease-out hover:border-brand/40 hover:shadow-lg group-data-[view=list]/lv:sm:grid group-data-[view=list]/lv:sm:grid-cols-[27%_minmax(0,1fr)_30%] group-data-[view=list]/lv:sm:grid-rows-[auto_1fr] group-data-[view=list]/lv:lg:grid-cols-[min(28%,17rem)_minmax(0,1fr)_min(30%,15rem)]";
 
 /**
  * The photograph's column. In a list it is not the positioning parent, so the heart and the badge
@@ -39,30 +39,30 @@ export const MEDIA_COLUMN =
  * card's full height.
  */
 export const MEDIA_BOX =
-	"bg-surface-card relative block aspect-square w-full overflow-hidden group-data-[view=list]/lv:sm:aspect-auto group-data-[view=list]/lv:sm:h-full group-data-[view=list]/lv:sm:min-h-36";
+	"bg-surface-card from-surface-card via-surface-card to-surface-muted relative block aspect-square bg-radial-[at_48%_30%] w-full overflow-hidden group-data-[view=list]/lv:sm:aspect-auto group-data-[view=list]/lv:sm:h-full group-data-[view=list]/lv:sm:min-h-36";
 
 /** What the set is: maker, name, and what it is for. A heading, so it is short. */
 export const FACTS_COLUMN =
-	"flex min-w-0 flex-col px-4 pt-3 group-data-[view=list]/lv:sm:col-start-2 group-data-[view=list]/lv:sm:row-start-1 group-data-[view=list]/lv:sm:px-0 group-data-[view=list]/lv:sm:pt-4 group-data-[view=list]/lv:sm:pr-4";
+	"flex min-w-0 flex-col px-4 pt-4 group-data-[view=list]/lv:sm:col-start-2 group-data-[view=list]/lv:sm:row-start-1 group-data-[view=list]/lv:sm:pl-5 group-data-[view=list]/lv:sm:pt-5 group-data-[view=list]/lv:sm:pr-4";
 
 /**
  * The parameters and what the set contains. `flex-1` in a grid: the block takes the card's spare
  * height, so the hairline under it sits at one height across a row of cards.
  */
 export const SPECS_BLOCK =
-	"flex flex-1 flex-col px-4 pt-2.5 group-data-[view=list]/lv:sm:col-start-2 group-data-[view=list]/lv:sm:row-start-2 group-data-[view=list]/lv:sm:px-0 group-data-[view=list]/lv:sm:pt-0 group-data-[view=list]/lv:sm:pr-4 group-data-[view=list]/lv:sm:pb-4";
+	"flex min-w-0 flex-1 flex-col px-4 pt-3 empty:hidden sm:empty:flex group-data-[view=list]/lv:sm:col-start-2 group-data-[view=list]/lv:sm:row-start-2 group-data-[view=list]/lv:sm:pl-5 group-data-[view=list]/lv:sm:pt-3 group-data-[view=list]/lv:sm:pr-4 group-data-[view=list]/lv:sm:pb-4";
 
 /** The price and availability, under a hairline in a grid and at the top of the right column in a list. */
 export const PRICE_ROW =
-	"border-border-subtle mx-4 mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-3 group-data-[view=list]/lv:sm:col-start-3 group-data-[view=list]/lv:sm:row-start-1 group-data-[view=list]/lv:sm:mx-0 group-data-[view=list]/lv:sm:mr-4 group-data-[view=list]/lv:sm:mt-0 group-data-[view=list]/lv:sm:self-end group-data-[view=list]/lv:sm:border-t-0 group-data-[view=list]/lv:sm:pt-4";
+	"border-border-subtle mx-4 mt-3 flex min-w-0 flex-wrap content-start items-center justify-between gap-x-2 gap-y-1.5 border-t pt-3 group-data-[view=list]/lv:sm:col-start-3 group-data-[view=list]/lv:sm:row-start-1 group-data-[view=list]/lv:sm:mx-0 group-data-[view=list]/lv:sm:mr-4 group-data-[view=list]/lv:sm:mt-0 group-data-[view=list]/lv:sm:self-end group-data-[view=list]/lv:sm:border-t-0 group-data-[view=list]/lv:sm:pt-12";
 
 /** The action: above the card-wide link (`relative`), so its buttons stay clickable. */
 export const ACTION_ROW =
-	"relative px-4 pt-3 pb-4 group-data-[view=list]/lv:sm:col-start-3 group-data-[view=list]/lv:sm:row-start-2 group-data-[view=list]/lv:sm:self-start group-data-[view=list]/lv:sm:px-0 group-data-[view=list]/lv:sm:pt-3 group-data-[view=list]/lv:sm:pr-4 group-data-[view=list]/lv:sm:pb-0";
+	"relative min-w-0 px-4 pt-3 pb-4 group-data-[view=list]/lv:sm:col-start-3 group-data-[view=list]/lv:sm:row-start-2 group-data-[view=list]/lv:sm:self-start group-data-[view=list]/lv:sm:px-0 group-data-[view=list]/lv:sm:pt-3 group-data-[view=list]/lv:sm:pr-4 group-data-[view=list]/lv:sm:pb-4";
 
 /** The title's own size: roomier in a list, where the facts column is wide. */
 export const TITLE =
-	"text-text-primary mt-1.5 line-clamp-4 text-base leading-snug font-semibold tracking-[-0.01em] sm:min-h-[2lh] sm:text-[0.9375rem] group-data-[view=list]/lv:sm:min-h-0 group-data-[view=list]/lv:sm:text-base";
+	"text-text-primary mt-1.5 text-lg leading-snug font-bold tracking-[-0.02em] text-pretty break-words sm:text-base group-data-[view=list]/lv:sm:text-lg";
 
 /**
  * The list of cards: one column on a phone, two from `sm`, three from `lg`, four from `xl` — and always one column
@@ -77,8 +77,8 @@ export const CARD_GRID =
  * confirmed car and so cannot add to the cart).
  */
 export const PRIMARY_LINK =
-	"bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring flex h-11 w-full items-center justify-center rounded-xs text-sm font-semibold shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden";
+	"bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring flex min-h-11 w-full items-center justify-center rounded-sm px-2 py-2 text-center text-sm font-semibold shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden";
 
 /** The link that carries the card's primary action when it is not a form: outlined, full width. */
 export const DETAIL_LINK =
-	"border-border-default text-text-primary hover:border-text-primary focus-visible:ring-ring flex h-11 w-full items-center justify-center rounded-xs border text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden";
+	"border-border-default text-text-primary hover:border-text-primary focus-visible:ring-ring flex min-h-11 w-full items-center justify-center rounded-sm px-2 py-2 text-center border text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden";

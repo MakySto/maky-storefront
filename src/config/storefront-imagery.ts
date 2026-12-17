@@ -57,10 +57,9 @@ export const HERO_SCENERY: Readonly<Record<HeroSceneKey, HeroScenery>> = {
 		photo: {
 			productId: "UHJvZHVjdDozMDI=",
 			mediaId: "UHJvZHVjdE1lZGlhOjc5OA==",
-			// Anchored higher than centre: from ~1600px the hero's fixed height crops the photo's top,
-			// and at "50% 60%" the roof box — the product on the card — lost its lid (owner, 2026-09-24);
-			// "50% 32%" overshot and dropped the car under the benefits row at 1920px.
-			position: "50% 45%",
+			// The right-hand scene is capped at 80rem. Keep the roof box above the
+			// product caption and below the edge of the wide panorama.
+			position: "50% 60%",
 			mobilePosition: "50% 62%",
 		},
 		kind: "scene",

@@ -17,6 +17,7 @@ import {
 	SPECS_BLOCK,
 	TITLE,
 } from "@/ui/components/listing/card-layout";
+import { catalogueTitle } from "@/lib/listing/catalogue-title";
 import { cardKicker, setKicker } from "@/ui/components/listing/kicker";
 import { ListingMedia } from "@/ui/components/listing/listing-media";
 import { ListingSpecs, withComposedLabels, type ListingSpec } from "@/ui/components/listing/listing-specs";
@@ -31,6 +32,7 @@ import { isTyreSizeCode } from "@/lib/tyre-size/codes";
 import { TYRE_FIELDS } from "@/lib/tyre-size/fields";
 import type { TyreCardFit } from "@/lib/tyre-size/types";
 import { useLocale } from "@/providers/locale-provider";
+import { withUnits } from "@/lib/text/with-units";
 import { KeepTogether } from "@/ui/components/ui/keep-together";
 import { addListingItemToCartAction } from "./actions";
 import { CartForm } from "./cart-form";
@@ -207,21 +209,23 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 		product.image !== "/placeholder.svg" &&
 		!isPlaceholderProductImage(product.image);
 
+	const isSet = Boolean(product.fit);
 	const shownName = product.fit && product.setTitle ? product.setTitle.model : product.name;
 	// A set taken apart is short and its name carries the maker: its line over the name is a phone's
 	// only (who made it and the shelf), as on the vehicle page's card. Any other name keeps the quiet
 	// line that says only what the name does not.
 	const takenApart = Boolean(product.fit && product.setTitle);
+	// A set's model and vehicle already have their own layout. A catalogue title with
+	// a description supplies the context otherwise given by the shelf above the name.
+	const { lead, detail } = isSet ? { lead: shownName, detail: null } : catalogueTitle(shownName);
 	const kicker = takenApart
 		? setKicker(product.brand, product.category?.name)
-		: cardKicker(shownName, product.brand, product.category?.name);
+		: cardKicker(shownName, product.brand, detail ? null : product.category?.name);
 	// A combined size ("190 × 80 × 40 cm") and a kit's bars ("4 × 180 cm") have no attribute to take their name from.
 	const specs = withComposedLabels(product.specs ?? [], {
 		dimensions: tListing("specDimensions"),
 		bars: tListing("specBars"),
 	});
-	// A vehicle set is the one product whose detail page is where its conditions are read.
-	const isSet = Boolean(product.fit);
 
 	return (
 		<article
@@ -229,6 +233,10 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 			data-product-id={product.id}
 			className={cn(
 				CARD,
+				// Tracks are shared within a grid row. Specs, prices and controls align
+				// even when the titles or availability messages wrap differently.
+				purchase === "button" &&
+					"sm:row-span-5 sm:grid sm:grid-rows-subgrid sm:gap-y-0 group-data-[view=list]/lv:sm:row-span-1",
 				// The title's link is the card's link (its span covers the card), and its own outline
 				// would draw around the title alone: the keyboard focus rings the whole card instead.
 				"has-[h2_a:focus-visible]:ring-ring has-[h2_a:focus-visible]:ring-2 has-[h2_a:focus-visible]:ring-offset-2",
@@ -240,6 +248,7 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				    a list it is the card's full height. */}
 				<Link href={product.href} tabIndex={-1} aria-hidden="true" className={MEDIA_BOX}>
 					<ListingMedia
+						className="p-3 mix-blend-multiply motion-reduce:transition-none"
 						src={hasImage ? product.image : null}
 						alt={product.imageAlt || product.name}
 						hoverSrc={product.hoverImage}
@@ -260,37 +269,49 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				<WishlistButton
 					productId={product.id}
 					productName={product.name}
-					className="absolute top-2 right-2 z-10"
+					className="border-border-subtle bg-surface-card/95 hover:border-brand/50 absolute top-2.5 right-2.5 z-10 size-11 border shadow-sm"
 				/>
 			</div>
 
-			{/* The facts. `flex-1`: the block takes the card's spare height, so the hairline under it
-			    sits at one height across a row of cards. */}
+			{/* The facts and the full title share one grid track across each row. */}
 			<div className={FACTS_COLUMN}>
 				{/* The maker and the shelf, only what the name does not already say. */}
 				{(kicker.brand || kicker.category) && (
 					<p
-						className={cn("text-text-tertiary line-clamp-1 text-xs leading-snug", takenApart && "sm:hidden")}
+						className={cn("text-text-secondary line-clamp-1 text-xs leading-snug", takenApart && "sm:hidden")}
 					>
 						{kicker.brand && (
-							<span className="text-text-secondary font-bold tracking-[0.07em] uppercase">
-								{kicker.brand}
-							</span>
+							<span className="text-brand font-bold tracking-[0.1em] uppercase">{kicker.brand}</span>
 						)}
 						{kicker.brand && kicker.category && <span aria-hidden="true"> · </span>}
 						{kicker.category && <span>{kicker.category}</span>}
 					</p>
 				)}
-				{/* Up to four lines for a name that is printed whole: a roof-rack set's name ends with
-				    the car and the roof type, the part a shopper checks. A name taken apart is short. */}
+				{/* The heading carries the whole accessible product name. */}
 				<h2 className={cn(TITLE, takenApart && "sm:mt-0", !(kicker.brand || kicker.category) && "mt-0")}>
 					<Link
 						href={product.href}
-						className="text-text-primary decoration-brand/40 underline-offset-[3px] hover:underline focus-visible:outline-hidden"
+						className="text-text-primary group-hover/card:text-brand transition-colors focus-visible:outline-hidden"
 					>
 						{/* The whole card is the link's target area; the title carries its name. */}
 						<span className="absolute inset-0" aria-hidden="true" />
-						<KeepTogether text={shownName} />
+						<span
+							className={
+								detail
+									? "block text-xl leading-tight font-extrabold tracking-[-0.025em] sm:text-[1.125rem]"
+									: undefined
+							}
+						>
+							<KeepTogether text={lead} />
+						</span>
+						{detail && (
+							<>
+								<span className="sr-only"> – </span>
+								<span className="text-text-secondary mt-1.5 block text-[0.9375rem] leading-snug font-normal tracking-normal first-letter:uppercase sm:text-sm">
+									<KeepTogether text={withUnits(detail)} />
+								</span>
+							</>
+						)}
 					</Link>
 				</h2>
 				{/* What the set is for. Taken apart: the car and the years on one line, the roof under
@@ -342,7 +363,7 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 
 			<div className={SPECS_BLOCK}>
 				{specs.length > 0 ? (
-					<ListingSpecs specs={specs} className="border-border-subtle border-t pt-2.5" />
+					<ListingSpecs specs={specs} className="border-border-subtle border-t pt-3" />
 				) : (
 					product.note && <p className="text-text-secondary line-clamp-1 text-[0.8125rem]">{product.note}</p>
 				)}
@@ -354,7 +375,7 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				{/* The code is for finding the product again, not for choosing it: a quiet line, and not at
 				    all for a set, whose code is several components' codes joined with a bar. */}
 				{product.productCode && !isSet && !product.productCode.includes("|") && (
-					<p className="text-text-tertiary mt-2 truncate text-xs">
+					<p className="text-text-tertiary mt-2 text-xs break-words">
 						{tProduct("sku")}: <span className="tabular-nums">{product.productCode}</span>
 					</p>
 				)}
@@ -365,16 +386,16 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 
 			{/* A hairline inset to the text, then the price and what the catalogue says about
 			    availability. Not positioned: a click here still reaches the card-wide link. */}
-			<div className={PRICE_ROW}>
+			<div className={cn(PRICE_ROW, "@container/price")}>
 				{quoteOnly ? (
 					<span className="text-text-primary text-base leading-tight font-semibold">
 						{tProduct("requestQuote")}
 					</span>
 				) : (
-					<span className="flex flex-wrap items-baseline gap-x-2 whitespace-nowrap">
+					<span className="flex min-w-0 flex-wrap items-baseline gap-x-2 [overflow-wrap:anywhere] @max-[14.75rem]/price:basis-full">
 						<span
 							className={cn(
-								"text-price-current text-xl leading-tight font-extrabold tracking-[-0.02em] tabular-nums",
+								"text-price-current text-2xl leading-tight font-extrabold tracking-[-0.035em] tabular-nums sm:text-[1.375rem]",
 								product.compareAtPrice && "text-price-sale",
 							)}
 						>
@@ -394,7 +415,7 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 						mode={product.availabilityMode}
 						trackInventory={product.trackInventory}
 						quantityAvailable={product.quantityAvailable}
-						className="text-xs leading-snug font-semibold whitespace-nowrap"
+						className="text-[0.8125rem] leading-snug font-semibold"
 					/>
 				) : quoteOnly ? null : (
 					<span className="text-text-secondary text-xs">{tCart("addUnavailable")}</span>

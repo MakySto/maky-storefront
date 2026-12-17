@@ -1,0 +1,12 @@
+# Keep the PDP, variant galleries and Merchant feed on the same working images.
+fragment GalleryMedia on ProductMedia {
+	id
+	sortOrder
+	alt
+	type
+	# Saleor's default 4096 px rendition can return "Image is too large".
+	photo: url(size: 1024, format: WEBP)
+	# The stored file identifies placeholders even before a thumbnail exists.
+	# Only the active lightbox image loads it.
+	url(size: 0)
+}

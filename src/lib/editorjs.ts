@@ -1,4 +1,5 @@
 import xss from "xss";
+import { publicGtin } from "./product-ean";
 import {
 	contentProductIds,
 	hasText,
@@ -54,6 +55,8 @@ export interface ComparisonLabels {
 }
 
 interface ParseOptions {
+	/** The variant code already shown beside the product title. Other callers keep every row. */
+	displayedGtin?: string | null;
 	/**
 	 * Present where the page wants the comparison-table profile read: a table that carries its
 	 * markers (see `docs/contracts/comparison-table.md`) is then set as a comparison. Without
@@ -68,6 +71,35 @@ interface ParseOptions {
 	 * in Saleor, which is what text extraction for metadata relies on.
 	 */
 	content?: ContentLabels;
+}
+
+/**
+ * Remove a single redundant data row from the freshly parsed copy, before either the plain
+ * table or the typed specs renderer reads it. Leave conflicting labels, comparison tables,
+ * grouped specs and tables that would lose their only data row alone.
+ */
+function omitRepeatedGtin(blocks: EditorJSBlock[], displayedGtin: string | null | undefined) {
+	const gtin = publicGtin(displayedGtin);
+	if (!gtin) return;
+	let match: { rows: unknown[]; index: number } | undefined;
+	for (const { type, data } of blocks) {
+		if (type !== "table" || !Array.isArray(data?.content)) continue;
+		const rows = data.content;
+		const firstDataRow = data.withHeadings === true ? 1 : 0;
+		for (const [index, row] of rows.entries()) {
+			if (!Array.isArray(row) || row[0] !== "EAN výrobcu") continue;
+			if (match || row[1] !== gtin || index < firstDataRow || rows.length <= firstDataRow + 1) return;
+			const simple = rows.every(
+				(cells) =>
+					Array.isArray(cells) &&
+					cells.length === 2 &&
+					cells.every((cell) => typeof cell === "string" && cell.trim()),
+			);
+			if (!simple) return;
+			match = { rows, index };
+		}
+	}
+	if (match) match.rows.splice(match.index, 1);
 }
 
 const positiveDimension = (value: unknown, fallback: number): number =>
@@ -449,6 +481,7 @@ export function parseProductContent(
 	const issues: ContentIssue[] = [];
 	const rendered: ProductContentBlock[] = [];
 	const { blocks } = parsed;
+	omitRepeatedGtin(blocks, options.displayedGtin);
 
 	for (let index = 0; index < blocks.length; index += 1) {
 		const block = blocks[index];

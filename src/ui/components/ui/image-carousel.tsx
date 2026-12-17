@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ZoomIn } from "lucide-react";
+import { Images, Maximize2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import {
@@ -19,6 +19,7 @@ import {
 	imageAlt,
 	imageKey,
 	imageNavigationLabel,
+	useActiveThumbnail,
 	type LightboxImage,
 } from "@/ui/components/ui/image-lightbox";
 import { ImageCarouselEmpty } from "@/ui/components/ui/image-carousel-empty";
@@ -55,6 +56,7 @@ export function ImageCarousel({
 }: ImageCarouselProps) {
 	const [api, setApi] = React.useState<CarouselApi>();
 	const [selectedIndex, setSelectedIndex] = React.useState(0);
+	const railRef = useActiveThumbnail(selectedIndex);
 	const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
 	const tCommon = useTranslations("common");
@@ -72,6 +74,11 @@ export function ImageCarousel({
 
 		const onSelect = () => {
 			const index = api.selectedScrollSnap();
+			// A keyboard user on the main photo should keep focus on the visible slide.
+			const slides = api.slideNodes();
+			if (slides.some((slide) => slide.contains(document.activeElement))) {
+				slides[index]?.querySelector("button")?.focus({ preventScroll: true });
+			}
 			setSelectedIndex(index);
 			onIndexChange?.(index);
 		};
@@ -85,6 +92,13 @@ export function ImageCarousel({
 
 	const scrollToImage = React.useCallback((index: number) => api?.scrollTo(index), [api]);
 
+	const closeLightbox = (index: number) => {
+		setLightboxOpen(false);
+		// Return to the last picture seen, even after browsing inside the lightbox.
+		api?.scrollTo(index, true);
+		api?.slideNodes()[index]?.querySelector("button")?.focus({ preventScroll: true });
+	};
+
 	// Empty state (after all hooks)
 	if (!images.length) {
 		return <ImageCarouselEmpty />;
@@ -92,34 +106,35 @@ export function ImageCarousel({
 
 	return (
 		<>
-			<div className={cn("flex flex-col gap-3", className)}>
+			<div className={cn("flex min-w-0 flex-col gap-2 sm:gap-3", className)}>
 				{/* Main carousel */}
-				<Carousel setApi={setApi} opts={{ align: "start", loop: images.length > 1 }} className="group w-full">
-					<div className="border-border-subtle bg-surface-card relative w-full overflow-hidden rounded-sm border shadow-xs">
+				<Carousel
+					setApi={setApi}
+					opts={{ align: "start", loop: images.length > 1 }}
+					className="group w-full"
+					aria-label={productName}
+				>
+					<div className="border-border-default bg-surface-card relative w-full overflow-hidden rounded-md border sm:rounded-lg">
 						<CarouselContent className="ml-0">
 							{images.map((image, index) => (
 								<CarouselItem key={`img-${imageKey(image, index)}`} className="pl-0">
 									<button
 										type="button"
 										className={cn(
-											"relative flex w-full cursor-zoom-in items-center justify-center",
+											"focus-visible:ring-ring from-surface-card via-surface-card to-surface-muted relative flex w-full cursor-zoom-in items-center justify-center bg-radial-[at_45%_34%] focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
 											aspectClassName,
 										)}
 										onClick={() => setLightboxOpen(true)}
+										tabIndex={index === selectedIndex ? 0 : -1}
+										aria-haspopup="dialog"
 										aria-label={imageNavigationLabel(image, productName, index)}
 									>
 										<ResilientProductImage
 											src={image.url}
 											alt={imageAlt(image, productName, index)}
 											fill
-											className="object-contain p-3 sm:p-6"
-											// Breaks at 1024, where the PDP grid actually becomes two
-											// columns — not at 768: an under-declared width is a visibly soft
-											// image, the half of the "blurry gallery" report the frontend can fix.
-											//
-											// 700px is the real column since the 2026-09 redesign: max-w-page
-											// (88rem) inside lg:px-8, split 1.2fr to 1fr around xl:gap-16, so
-											// (1408 - 64 - 64) * 1.2/2.2 = 698. 55vw covers 1024-1439.
+											className={cn("object-contain", index === 0 && "mix-blend-multiply")}
+											// Full width until the PDP splits at lg; ~696px at max-w-page.
 											sizes="(min-width: 1440px) 700px, (min-width: 1024px) 55vw, 100vw"
 											priority={index === 0}
 											// `priority` only emits the preload link and drops
@@ -135,9 +150,9 @@ export function ImageCarousel({
 							))}
 						</CarouselContent>
 
-						{/* Zoom hint */}
-						<div className="bg-surface-card/90 text-text-secondary pointer-events-none absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-full opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
-							<ZoomIn className="h-4 w-4" aria-hidden="true" />
+						{/* This hint is part of the full-size image button's hit area. */}
+						<div className="bg-surface-card/95 border-border-subtle text-text-primary pointer-events-none absolute top-3 right-3 flex size-9 items-center justify-center rounded-full border shadow-sm sm:top-4 sm:right-4 sm:size-11">
+							<Maximize2 className="size-4 sm:size-[1.125rem]" strokeWidth={1.8} aria-hidden />
 						</div>
 
 						{/* A picture of the system on a vehicle says it is an illustration, on the picture. */}
@@ -150,11 +165,12 @@ export function ImageCarousel({
 						{/* Where you are in the gallery: "3 / 8", always visible, bottom right. */}
 						{images.length > 1 && (
 							<div
-								className="bg-scrim/70 text-text-inverse pointer-events-none absolute right-3 bottom-3 rounded-full px-3 py-1 text-xs font-semibold tabular-nums backdrop-blur-sm"
+								className="bg-surface-card/95 text-text-primary border-border-subtle pointer-events-none absolute right-3 bottom-3 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums shadow-sm sm:right-4 sm:bottom-4 sm:gap-2 sm:px-3 sm:py-1.5 sm:text-[0.8125rem]"
 								aria-live="polite"
 							>
+								<Images className="size-3.5 sm:size-4" aria-hidden />
 								<span aria-hidden="true">
-									{selectedIndex + 1} / {images.length}
+									{selectedIndex + 1} <span className="text-text-tertiary mx-0.5">/</span> {images.length}
 								</span>
 								<span className="sr-only">
 									{tProduct("imageCounter", { current: selectedIndex + 1, total: images.length })}
@@ -171,7 +187,7 @@ export function ImageCarousel({
 									aria-label={tCommon("back")}
 									variant="ghost"
 									className={cn(
-										"border-border-subtle bg-surface-card/95 text-text-primary hover:bg-surface-card left-4 hidden h-11 w-11 border shadow-md transition-transform hover:scale-105 md:flex",
+										"border-border-default bg-surface-card/95 text-text-primary hover:bg-surface-card hover:border-brand hover:text-brand left-4 hidden size-11 border shadow-sm transition-colors md:flex [&_svg]:size-5",
 										"disabled:opacity-0",
 									)}
 								/>
@@ -179,7 +195,7 @@ export function ImageCarousel({
 									aria-label={tCommon("next")}
 									variant="ghost"
 									className={cn(
-										"border-border-subtle bg-surface-card/95 text-text-primary hover:bg-surface-card right-4 hidden h-11 w-11 border shadow-md transition-transform hover:scale-105 md:flex",
+										"border-border-default bg-surface-card/95 text-text-primary hover:bg-surface-card hover:border-brand hover:text-brand right-4 hidden size-11 border shadow-sm transition-colors md:flex [&_svg]:size-5",
 										"disabled:opacity-0",
 									)}
 								/>
@@ -199,28 +215,40 @@ export function ImageCarousel({
 
 				{/* Thumbnails */}
 				{showThumbnails && images.length > 1 && (
-					<div className="scrollbar-hide hidden snap-x snap-mandatory scroll-pl-1 gap-2.5 overflow-x-auto scroll-smooth p-0.5 md:flex">
+					<div
+						ref={railRef}
+						onKeyDown={(event) => {
+							if (event.altKey || event.ctrlKey || event.metaKey) return;
+							if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+								event.preventDefault();
+								if (event.key === "ArrowRight") api?.scrollNext();
+								else api?.scrollPrev();
+							}
+						}}
+						className="scrollbar-hide grid snap-x snap-mandatory auto-cols-[calc((100%_-_2rem)/5)] grid-flow-col gap-2 overflow-x-auto overscroll-x-contain sm:auto-cols-[calc((100%_-_4.375rem)/8)] sm:gap-2.5 lg:auto-cols-[calc((100%_-_3.125rem)/6)] xl:auto-cols-[calc((100%_-_4.375rem)/8)]"
+					>
 						{images.map((image, index) => (
 							<button
 								type="button"
 								key={`thumb-${imageKey(image, index)}`}
 								onClick={() => scrollToImage(index)}
+								tabIndex={selectedIndex === index ? 0 : -1}
 								aria-label={imageNavigationLabel(image, productName, index)}
 								aria-current={selectedIndex === index ? "true" : undefined}
 								className={cn(
-									"bg-surface-card relative flex h-20 w-24 flex-shrink-0 snap-start items-center justify-center overflow-hidden rounded-xs border p-1 transition-all lg:h-[5.5rem] lg:w-28",
-									"focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden",
+									"bg-surface-card relative flex aspect-square min-h-11 w-full snap-start items-center justify-center overflow-hidden rounded-xs border transition-colors sm:rounded-sm",
+									"focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
 									selectedIndex === index
-										? "border-brand ring-brand ring-1"
-										: "border-border-subtle opacity-70 hover:opacity-100",
+										? "border-brand ring-brand ring-1 ring-inset"
+										: "border-border-default hover:border-brand/60",
 								)}
 							>
 								<ResilientProductImage
 									src={image.url}
 									alt=""
 									fill
-									className="object-contain p-1"
-									sizes="80px"
+									className="rounded-xs object-contain p-0.5 sm:rounded-sm"
+									sizes="(min-width: 640px) 100px, 18vw"
 								/>
 							</button>
 						))}
@@ -234,7 +262,7 @@ export function ImageCarousel({
 					images={images}
 					productName={productName}
 					initialIndex={selectedIndex}
-					onClose={() => setLightboxOpen(false)}
+					onClose={closeLightbox}
 					closeLabel={tCommon("close")}
 					previousLabel={tCommon("back")}
 					nextLabel={tCommon("next")}

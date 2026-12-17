@@ -20,6 +20,8 @@ import {
 	HomepageStructuredData,
 } from "@/ui/components/homepage";
 import Link from "next/link";
+import { HomeHeading } from "@/ui/components/homepage/home-heading";
+import { HeroBenefits } from "@/ui/components/homepage/hero-benefits";
 import { ArrowRightIcon } from "lucide-react";
 import { marketHref } from "@/lib/channel-map";
 import { getSceneryOrNone, heroImage } from "@/lib/homepage/scenery";
@@ -85,7 +87,6 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 	const hero = heroKey ? HERO_SCENERY[heroKey] : null;
 	const heroPhoto = heroImage(scenery, heroKey);
 	const ownersHero = heroPhoto?.source === "cms";
-	const tone = !ownersHero && hero?.kind === "cutout" && heroPhoto ? "light" : "dark";
 
 	return (
 		<>
@@ -102,12 +103,13 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 			<HeroSection
 				channel={channel}
 				assortment={assortment}
+				hasCategories={offered.length > 1}
 				photo={heroPhoto}
 				photoName={ownersHero ? "cms" : heroPhoto ? heroKey : null}
 				look={ownersHero || !hero ? OWNERS_HERO_LOOK : hero}
 				vehicle={
-					<Suspense fallback={<HeroVehiclePanelSkeleton tone={tone} />}>
-						<HeroVehiclePanel params={props.params} tone={tone} />
+					<Suspense fallback={<HeroVehiclePanelSkeleton />}>
+						<HeroVehiclePanel params={props.params} />
 					</Suspense>
 				}
 				// Not in a Suspense boundary of its own: its data is cached, so it resolves in the
@@ -126,6 +128,10 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 				}
 			/>
 
+			<Suspense fallback={<CategoryGrid photos={null} offered={offered} />}>
+				<CategoryGridPhotos params={props.params} offered={offered} />
+			</Suspense>
+
 			{/* Snow chains by rim, in the season and where they are sold. Cached reads only, inline
 			    for the reason the product card gives. */}
 			<WinterChainsBand
@@ -135,9 +141,8 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 				photo={scenery?.winterBand ?? null}
 			/>
 
-			<Suspense fallback={<CategoryGrid photos={null} offered={offered} />}>
-				<CategoryGridPhotos params={props.params} offered={offered} />
-			</Suspense>
+			<BrandsStrip channel={channel} />
+			<HeroBenefits channel={channel} variant="hero" />
 
 			{/* Featured Products — the owner's collection, or this market's own shelves where it holds
 			    nothing the market sells (`lib/homepage/featured.ts`). With neither, no section at all. */}
@@ -145,7 +150,6 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 				<FeaturedProducts params={props.params} offered={offered} />
 			</Suspense>
 
-			<BrandsStrip channel={channel} />
 			{/* Inline, like the product card above: cached reads only, and an empty-fallback
 			    boundary here would be outlined after the footer and push it down on arrival. */}
 			<AdviceAndNewsletter channel={channel} photo={scenery?.advice ?? null} />
@@ -199,9 +203,7 @@ async function FeaturedProducts({
 	return (
 		<section className="max-w-page mx-auto px-4 pt-10 pb-6 sm:px-6 sm:pt-14 lg:px-8">
 			<div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-				<h2 className="text-text-primary text-2xl font-extrabold tracking-[-0.025em] sm:text-[1.875rem]">
-					{t("featuredTitle")}
-				</h2>
+				<HomeHeading>{t("featuredTitle")}</HomeHeading>
 				<Link
 					href={marketHref(channel, "/products")}
 					className="text-text-primary hover:text-brand group inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold transition-colors"

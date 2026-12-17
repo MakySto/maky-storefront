@@ -1,5 +1,7 @@
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
+import { withUnits } from "@/lib/text/with-units";
 import { cn } from "@/lib/utils";
 import type { SectionKind } from "@/lib/editorjs-sanitize";
 import { ComparisonScrollToCurrent } from "./comparison-scroll";
@@ -44,41 +46,12 @@ interface ProductSpecsProps {
 	image?: { url: string; alt: string } | null;
 }
 
-/**
- * The description's typography, as the approved page sets it: the first paragraph is the lead —
- * larger and in the text colour. The HTML is Saleor's (one `<div>` per EditorJS block), so the
- * styling reaches into it by structure.
- *
- * Lists are plain, with a quiet brown bullet (third pass, 2026-09-24). They used to be green
- * ticks, one per item, and a supplier's list holds anything: the product's advantages, but also
- * the contents of the box, dimensions, and "check the fastening before every journey" — a green
- * tick on a warning reads as a promise. Nothing in the data says which list is which, and
- * guessing it from a heading's wording in twelve languages would be worse than no ticks.
- */
+/** The same type scale for ordinary Editor.js blocks and the titled roles inside .not-prose. */
 const DESCRIPTION_PROSE = cn(
-	"prose text-text-secondary max-w-none leading-relaxed",
-	"prose-headings:text-text-primary prose-headings:tracking-[-0.01em] prose-p:text-text-secondary prose-a:text-text-link prose-strong:text-text-primary prose-li:text-text-secondary",
-	"[&>div:first-child>p:first-child]:text-text-primary [&>div:first-child>p:first-child]:text-[1.0625rem] [&>div:first-child>p:first-child]:font-medium sm:[&>div:first-child>p:first-child]:text-lg",
-	"prose-ul:pl-5 prose-li:my-1 prose-li:marker:text-brand",
+	"maky-prose prose text-text-secondary max-w-none leading-relaxed",
+	"prose-headings:text-text-primary prose-a:text-text-link prose-strong:text-text-primary",
+	"prose-ul:ps-5 prose-ol:ps-6 prose-li:my-2 prose-li:marker:text-brand",
 );
-
-/**
- * A description set as sections: the sections of one card, a thin rule and a gap between them. A
- * section's heading is its title; with no kind named on it (`maky:section:<kind>`) it carries a short
- * brown rule above it, with one the small title the storefront writes over it takes that place. The
- * running text keeps to a readable line (about 70 characters); the cards the producer built (benefits,
- * the box, the steps, the documents) keep the card's width.
- */
-const SECTION_HEADING = cn(
-	"[&>div>:is(h2,h3)]:mt-0 [&>div>:is(h2,h3)]:mb-4 [&>div>:is(h2,h3)]:text-2xl [&>div>:is(h2,h3)]:font-extrabold [&>div>:is(h2,h3)]:tracking-[-0.025em] [&>div>:is(h2,h3)]:text-text-primary sm:[&>div>:is(h2,h3)]:text-[1.875rem]",
-	"[&>div>h4]:text-text-primary [&>div>h4]:mt-0 [&>div>h4]:mb-2 [&>div>h4]:text-lg [&>div>h4]:font-bold",
-	"[&>div>p]:max-w-[70ch] [&>div>ul:not([class])]:max-w-[70ch] [&>div>ol:not([class])]:max-w-[70ch]",
-);
-const SECTION_RULE =
-	"[&>div>:is(h2,h3)]:before:bg-brand [&>div>:is(h2,h3)]:before:mb-4 [&>div>:is(h2,h3)]:before:block [&>div>:is(h2,h3)]:before:h-[3px] [&>div>:is(h2,h3)]:before:w-10 [&>div>:is(h2,h3)]:before:rounded-full [&>div>:is(h2,h3)]:before:content-['']";
-/** The opening paragraph of an introduction, under its heading: the lead. */
-const SECTION_LEAD =
-	"[&>div:nth-child(2)>p:first-child]:text-text-primary [&>div:nth-child(2)>p:first-child]:text-[1.0625rem] [&>div:nth-child(2)>p:first-child]:font-medium sm:[&>div:nth-child(2)>p:first-child]:text-lg";
 
 /** Whether a block of the description is a picture (`<figure>`): it goes to the section's picture column. */
 const isPicture = (html: string) => html.trimStart().startsWith("<figure");
@@ -100,17 +73,50 @@ const toChunk = (blocks: readonly string[]): Chunk => ({
 /**
  * A section's blocks cut into the stretches a picture is set against. A section whose `h4` headings
  * carry pictures is a row of pairs, one for each heading ("Konštrukcia": the modules and their photo,
- * the fixing and its photo); any other section is one stretch.
+ * the fixing and its photo). When photographs alternate with paragraphs, group each
+ * photograph with its own explanation. Consecutive photos stay in a gallery row.
  */
 function chunksOf(blocks: readonly string[]): Chunk[] {
 	const firstPair = blocks.findIndex(isPairHeading);
-	if (firstPair === -1 || !blocks.slice(firstPair).some(isPicture)) return [toChunk(blocks)];
+	if (firstPair === -1) {
+		const parts: Chunk[] = [];
+		let start = 0;
+		let previousPhoto = -1;
+		for (const [index, html] of blocks.entries()) {
+			if (!isPicture(html)) continue;
+			if (previousPhoto >= 0 && blocks[previousPhoto + 1]?.startsWith("<p>")) {
+				parts.push(toChunk(blocks.slice(start, previousPhoto + 1)));
+				start = previousPhoto + 1;
+			}
+			previousPhoto = index;
+		}
+		return [...parts, toChunk(blocks.slice(start))];
+	}
+	if (!blocks.slice(firstPair).some(isPicture)) return [toChunk(blocks)];
 	const parts: string[][] = [blocks.slice(0, firstPair)];
 	for (const html of blocks.slice(firstPair)) {
 		if (isPairHeading(html)) parts.push([html]);
 		else parts[parts.length - 1].push(html);
 	}
 	return parts.filter((part) => part.length > 0).map(toChunk);
+}
+
+/** Each chapter starts with its heading on the left. Alternate subsequent pictures. */
+function planSections(sections: readonly string[][], hasTitle: boolean) {
+	let flipNext = false;
+	return sections.map((blocks, index) => {
+		const kind = sectionKindOfHtml(blocks);
+		// Kargo's opening h3 stands directly under the product h1 when the card has no title.
+		const opening = index === 0 && !hasTitle && kind === "intro";
+		const chunks = chunksOf(opening ? liftLeadHeading(blocks) : blocks).map((chunk) => {
+			if (chunk.text[0]?.startsWith("<h2>")) flipNext = false;
+			const beside = chunk.pictures.length === 1;
+			const flipped = beside && flipNext;
+			if (beside) flipNext = !flipNext;
+			return { chunk, flipped };
+		});
+		return { blocks, kind, chunks };
+	});
 }
 
 /** The scrolling box `parseEditorJSToHtml` puts around a model comparison table. */
@@ -122,10 +128,10 @@ const VIDEO_LINK_CLASS = "maky-video-a";
 /** A value longer than this reads as a sentence: it gets the row's full width, left-aligned. */
 const LONG_VALUE = 32;
 
-/** One card of the page: the description, the comparison, the parameters, the documents. */
+/** The root already has scroll padding for the sticky header. Don't apply that offset twice. */
 const CARD =
-	"border-border-subtle bg-surface-card scroll-mt-[calc(var(--header-offset)+1rem)] rounded-sm border p-5 shadow-xs sm:p-8 lg:p-10";
-const CARD_TITLE = "text-text-primary mb-5 text-2xl font-extrabold tracking-[-0.025em] sm:text-[1.875rem]";
+	"border-border-subtle bg-surface-card scroll-mt-0 rounded-sm border p-5 shadow-xs sm:p-8 lg:p-10";
+const CARD_TITLE = "maky-title";
 
 /**
  * Description and technical parameters, full width below the hero.
@@ -188,13 +194,14 @@ export async function ProductSpecs({
 	const groups = groupParameters(template, rows);
 	// The description's own title (its first block, a heading of the second level) is the card's heading;
 	// without one the card has none, and its name for assistive technology is the label.
-	const { title: descriptionTitle, body: descriptionBody } = splitDescriptionTitle(descriptionHtml);
+	const { title: descriptionTitle, body } = splitDescriptionTitle(descriptionHtml);
+	const descriptionBody = body.map(withUnits);
 	const hasDescription = Boolean(descriptionBody.length || descriptionTitle || careInstructions);
 	const descriptionHeading = descriptionTitle ? (
 		<h2
 			id="product-description-heading"
 			className={CARD_TITLE}
-			dangerouslySetInnerHTML={{ __html: descriptionTitle }}
+			dangerouslySetInnerHTML={{ __html: withUnits(descriptionTitle) }}
 		/>
 	) : null;
 	const descriptionLabel = descriptionTitle
@@ -207,31 +214,20 @@ export async function ProductSpecs({
 
 	if (!hasDescription && !hasTechnicalParameters && !hasComparison && !hasDocuments) return null;
 
-	// The sections in the order the cards follow each other.
-	// A description that carries pictures of its own is set as one card for each of its sections.
+	// Pictured descriptions are split into chapters within one card.
 	const allSections =
-		template.sections && descriptionBody.length ? descriptionSections([...descriptionBody]) : null;
+		template.sections && descriptionBody.length ? descriptionSections(descriptionBody) : null;
 	// The questions and the closing stand in cards of their own after the parameters; the rest is one card.
 	const sectionCards = allSections?.filter((section) => !isTailSection(section)) ?? null;
 	const tailCards = allSections?.filter(isTailSection) ?? [];
-	// Every second lone picture stands on the left, counted through the whole description, so the page
-	// does not read as one repeated card.
-	let lonePictures = 0;
-	const plan = (sectionCards ?? []).map((blocks, sectionIndex) => ({
-		blocks,
-		kind: sectionKindOfHtml(blocks),
-		// A description with no title of its own opens with its first section's heading, which is then the
-		// page's second-level heading under the product's `h1` (Kargo's `h3`); the kind is read before it is lifted.
-		chunks: chunksOf(
-			sectionIndex === 0 && !descriptionTitle && sectionKindOfHtml(blocks) === "intro"
-				? liftLeadHeading(blocks)
-				: blocks,
-		).map((chunk) => ({
-			chunk,
-			flipped: chunk.pictures.length === 1 && lonePictures++ % 2 === 1,
-		})),
-	}));
+	const plan = planSections(sectionCards ?? [], Boolean(descriptionTitle));
 
+	// With an opening photo, the title and its lead belong together in the text column.
+	const titleBesidePhoto = Boolean(
+		descriptionTitle &&
+			plan[0]?.chunks[0]?.chunk.pictures.length === 1 &&
+			descriptionBody[0]?.startsWith("<p>"),
+	);
 	const sections = [
 		hasDescription && { href: "#product-description", label: t("description") },
 		hasComparison && { href: "#model-comparison", label: t("content.navComparison") },
@@ -279,38 +275,37 @@ export async function ProductSpecs({
 			    is as wide as the page, had its button off the screen. */}
 			<div className="mt-5 grid gap-4 lg:mt-6 lg:gap-5 [&>*]:min-w-0">
 				{hasDescription && sectionCards && (
-					<>
-						{/* The sections of the description are the sections of one card: a gap and a thin rule
-						    between them, not a raised panel for each. */}
-						<article id="product-description" {...descriptionLabel} className={cn(CARD, "flow-root")}>
-							{descriptionHeading}
-							{plan.map(({ kind, blocks, chunks }, index) => (
-								<section
-									// The sections have no identity of their own: the producer's order is the key.
-									key={`${index}-${blocks[0]}`}
-									className={cn(index > 0 && "border-border-subtle mt-10 border-t pt-10 lg:mt-12 lg:pt-12")}
-								>
-									{showKicker(kind) && <SectionKicker>{t(`content.sections.${kind}`)}</SectionKicker>}
-									{chunks.map(({ chunk, flipped }, chunkIndex) => (
-										<SectionChunk
-											key={`${chunkIndex}-${chunk.text[0] ?? chunk.pictures[0]}`}
-											chunk={chunk}
-											flipped={flipped}
-											kicker={showKicker(kind)}
-											lead={kind === "intro" && chunkIndex === 0}
-											className={chunkIndex > 0 ? "mt-8 lg:mt-10" : undefined}
-										/>
-									))}
-								</section>
-							))}
-							{careInstructions && (
-								<div className="border-border-subtle bg-surface-secondary mt-8 rounded-xs border p-4 sm:p-5">
-									<h3 className="text-text-primary mb-2 font-semibold">{t("careInstructions")}</h3>
-									<p className="text-text-secondary leading-relaxed">{careInstructions}</p>
-								</div>
-							)}
-						</article>
-					</>
+					<article id="product-description" {...descriptionLabel} className={cn(CARD, "flow-root")}>
+						{!titleBesidePhoto && descriptionHeading}
+						{plan.map(({ kind, blocks, chunks }, index) => (
+							<section
+								// The sections have no identity of their own: the producer's order is the key.
+								key={`${index}-${blocks[0]}`}
+								className={cn(
+									index > 0 && (kind ? "border-border-subtle mt-8 border-t pt-8" : "mt-9 lg:mt-12"),
+								)}
+							>
+								{showKicker(kind) && <SectionKicker>{t(`content.sections.${kind}`)}</SectionKicker>}
+								{chunks.map(({ chunk, flipped }, chunkIndex) => (
+									<SectionChunk
+										key={`${chunkIndex}-${chunk.text[0] ?? chunk.pictures[0]}`}
+										chunk={chunk}
+										flipped={flipped}
+										kicker={showKicker(kind)}
+										heading={titleBesidePhoto && index === 0 && chunkIndex === 0 && descriptionHeading}
+										lead={index === 0 && chunkIndex === 0}
+										className={chunkIndex > 0 ? "mt-8 lg:mt-10" : undefined}
+									/>
+								))}
+							</section>
+						))}
+						{careInstructions && (
+							<div className="border-border-subtle bg-surface-secondary mt-8 rounded-xs border p-4 sm:p-5">
+								<h3 className="text-text-primary mb-2 font-semibold">{t("careInstructions")}</h3>
+								<p className="text-text-secondary leading-relaxed">{careInstructions}</p>
+							</div>
+						)}
+					</article>
 				)}
 
 				{hasDescription && !sectionCards && (
@@ -332,20 +327,12 @@ export async function ProductSpecs({
 						)}
 						{descriptionHeading}
 						{descriptionBody.length ? (
-							<div className={DESCRIPTION_PROSE}>
+							<div className={cn(DESCRIPTION_PROSE, "maky-intro maky-chapters")}>
 								{descriptionBody.map((html) => (
 									<div key={html} dangerouslySetInnerHTML={{ __html: html }} />
 								))}
 							</div>
 						) : null}
-						{/* Only a description with a model comparison ships the few lines that start its
-						    scrolling table at the current model. */}
-						{descriptionBody.some((html) => html.includes(COMPARISON_REGION_CLASS)) && (
-							<ComparisonScrollToCurrent />
-						)}
-						{/* Likewise only a description with a video ships the click that opens it. */}
-						{descriptionBody.some((html) => html.includes(VIDEO_LINK_CLASS)) && <VideoClickToPlay />}
-
 						{careInstructions && (
 							<div className="border-border-subtle bg-surface-secondary mt-8 rounded-xs border p-4 sm:p-5">
 								<h3 className="text-text-primary mb-2 font-semibold">{t("careInstructions")}</h3>
@@ -354,6 +341,12 @@ export async function ProductSpecs({
 						)}
 					</article>
 				)}
+
+				{/* Either layout can include a film or an inline comparison. */}
+				{!hasComparison && descriptionBody.some((html) => html.includes(COMPARISON_REGION_CLASS)) && (
+					<ComparisonScrollToCurrent />
+				)}
+				{descriptionBody.some((html) => html.includes(VIDEO_LINK_CLASS)) && <VideoClickToPlay />}
 
 				{/* The model comparison, in a card of its own when the template says so. The table is the
 				    description's block, set by the same renderer; only where it stands differs. */}
@@ -383,7 +376,9 @@ export async function ProductSpecs({
 						{/* The description's own parameter sheet, when the template lifts it: the block the
 						    reader drew, only where it stands differs. `maky-blk` is the box its columns are
 						    measured against. */}
-						{specs && <div className="maky-blk mt-0" dangerouslySetInnerHTML={{ __html: specs.body }} />}
+						{specs && (
+							<div className="maky-blk mt-0" dangerouslySetInnerHTML={{ __html: withUnits(specs.body) }} />
+						)}
 						{hasAttributeParameters && groups ? (
 							/* The template's groups: one definition list each, titled, in the sheet's two
 							   columns that read down. */
@@ -431,7 +426,7 @@ export async function ProductSpecs({
 							</h2>
 						)}
 						{/* `maky-blk` is the box the documents' columns are measured against. */}
-						<div className="maky-blk mt-0" dangerouslySetInnerHTML={{ __html: documents.body }} />
+						<div className="maky-blk mt-0" dangerouslySetInnerHTML={{ __html: withUnits(documents.body) }} />
 					</article>
 				)}
 
@@ -444,15 +439,7 @@ export async function ProductSpecs({
 							className={cn(CARD, kind === "closing" && "border-copper-100 bg-copper-50")}
 						>
 							{kind && <SectionKicker>{t(`content.sections.${kind}`)}</SectionKicker>}
-							<div
-								className={cn(
-									DESCRIPTION_PROSE,
-									SECTION_HEADING,
-									// A questions block carries its heading itself, at the size of a card's title.
-									"[&>div>.maky-blk>.maky-h]:text-text-primary [&>div>.maky-blk>.maky-h]:text-2xl [&>div>.maky-blk>.maky-h]:font-extrabold [&>div>.maky-blk>.maky-h]:tracking-[-0.025em] sm:[&>div>.maky-blk>.maky-h]:text-[1.875rem]",
-									!kind && SECTION_RULE,
-								)}
-							>
+							<div className={cn(DESCRIPTION_PROSE, !kind && "maky-chapters")}>
 								{blocks.map((html) => (
 									<div key={html} dangerouslySetInnerHTML={{ __html: html }} />
 								))}
@@ -486,8 +473,7 @@ function SectionKicker({ children }: { children: React.ReactNode }) {
 
 /**
  * One stretch of a section: its text, and the pictures set against it. One picture stands beside the
- * text, from `lg` in a column of half the width (on the left in every second stretch, `flipped`); two
- * or more are a row under it, so neither side is left with a gap the other has filled. Whole, never
+ * text from `lg` (on the left when `flipped`). Two or more in a row stand under it. Whole, never
  * cropped, the caption under each and outside its frame (`.maky-figs`, brand.css).
  */
 function SectionChunk({
@@ -495,6 +481,7 @@ function SectionChunk({
 	flipped,
 	kicker,
 	lead,
+	heading,
 	className,
 }: {
 	chunk: Chunk;
@@ -502,27 +489,34 @@ function SectionChunk({
 	/** The section names its kind: the small title stands over the heading, so the heading has no rule of its own. */
 	kicker: boolean;
 	lead: boolean;
+	heading?: ReactNode;
 	className?: string;
 }) {
 	const { text, pictures } = chunk;
 	const beside = pictures.length === 1;
 	return (
 		<div
-			className={cn(beside && "lg:grid lg:grid-cols-2 lg:items-center lg:gap-x-12 xl:gap-x-16", className)}
+			className={cn(
+				beside && "lg:grid lg:grid-cols-2 lg:items-center lg:gap-x-12 xl:gap-x-16",
+				beside && Boolean(heading) && "lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]",
+				beside &&
+					!heading &&
+					!kicker &&
+					!lead &&
+					(flipped
+						? "xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+						: "xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"),
+				className,
+			)}
 		>
 			{text.length > 0 && (
-				<div
-					className={cn(
-						DESCRIPTION_PROSE,
-						SECTION_HEADING,
-						!kicker && SECTION_RULE,
-						lead && SECTION_LEAD,
-						flipped && "lg:order-2",
-					)}
-				>
-					{text.map((html) => (
-						<div key={html} dangerouslySetInnerHTML={{ __html: html }} />
-					))}
+				<div className={cn("min-w-0", flipped && "lg:order-2")}>
+					{heading}
+					<div className={cn(DESCRIPTION_PROSE, !kicker && "maky-chapters", lead && "maky-intro")}>
+						{text.map((html) => (
+							<div key={html} dangerouslySetInnerHTML={{ __html: html }} />
+						))}
+					</div>
 				</div>
 			)}
 			{pictures.length > 0 && (
@@ -531,7 +525,7 @@ function SectionChunk({
 						"maky-figs",
 						beside
 							? cn("mt-6 lg:mt-0", flipped && "lg:order-1")
-							: "mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3",
+							: cn("mt-6 grid gap-6 sm:grid-cols-2", pictures.length > 2 && "xl:grid-cols-3"),
 					)}
 				>
 					{pictures.map((html) => (

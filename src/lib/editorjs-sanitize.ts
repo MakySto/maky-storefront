@@ -52,11 +52,11 @@ const BLOCK_TAGS: IWhiteList = {
 	dt: [],
 	figcaption: [],
 	figure: [],
-	h2: [],
+	h2: ["class"],
 	h3: ["class"],
 	h4: ["class"],
-	h5: [],
-	h6: [],
+	h5: ["class"],
+	h6: ["class"],
 	hr: [],
 	img: ["src", "alt", "width", "height", "loading", "decoding"],
 	li: ["class"],
@@ -273,6 +273,7 @@ export const sanitizeBlock = (value: string): string =>
 			// whitelist cannot become a general styling channel.
 			if (name === "class") {
 				if (attributeValue === TABLE_SCROLL_CLASS && tag === "div") return attributeValue;
+				if (attributeValue === "maky-h" && /^h[2-6]$/.test(tag)) return attributeValue;
 				const allowed = [
 					...(COMPARISON_CLASSES[tag] ?? []),
 					...(CONTENT_CLASS_TAGS.has(tag) ? CONTENT_CLASS_TOKENS : []),

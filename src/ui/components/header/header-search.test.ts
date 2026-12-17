@@ -7,8 +7,10 @@ vi.mock("next-intl/server", () => ({
 vi.mock("@/lib/market-assortment", () => ({
 	getMarketAssortment: async () => ({ known: false }),
 	offersFullRange: () => true,
+	offersCategory: vi.fn(() => true),
 }));
 
+import { offersCategory } from "@/lib/market-assortment";
 import { HeaderSearch } from "./header-search";
 
 /**
@@ -25,6 +27,27 @@ describe("the header search", () => {
 		expect(html).toMatch(/<form[^>]*\smethod="get"/i);
 		expect(html).toMatch(/<form[^>]*\srole="search"/);
 		expect(html).toMatch(/<input[^>]*\sname="query"/);
+	});
+
+	it("starts closed, names a real search submit action and exposes list autocomplete", async () => {
+		const html = await render("sk-eur");
+		expect(html).toContain('role="combobox"');
+		expect(html).toContain('aria-expanded="false"');
+		expect(html).toContain('aria-autocomplete="list"');
+		expect(html).toContain('type="submit"');
+		expect(html).not.toContain('role="listbox"');
+	});
+
+	it("suggests only the shelves this market offers, with the localized destination", async () => {
+		vi.mocked(offersCategory).mockImplementation((_market, slug) => slug === "stresne-nosice");
+		try {
+			const { props } = await HeaderSearch({ channel: "cz-czk" });
+			expect(props.shelves).toEqual([
+				expect.objectContaining({ key: "roofRacks", slug: "stresne-nosice", href: "/cz/stresni-nosice" }),
+			]);
+		} finally {
+			vi.mocked(offersCategory).mockReturnValue(true);
+		}
 	});
 
 	it("carries no server action: no action id, no POST, no encrypted closure", async () => {

@@ -414,9 +414,50 @@ describe("layoutFor", () => {
 		expect(layoutFor(templateFor("autochladnicka"), pictured).sections).toBeUndefined();
 		expect(layoutFor(templateFor(null), pictured).sections).toBeUndefined();
 	});
+
+	it("uses a plain description's own photos when it has a title and chapters", () => {
+		const generic = templateFor(null);
+		const chapters = [{ html: "<h2>Nosič lyží</h2>" }, ...plain, { html: "<h2>Montáž</h2>" }];
+		expect(layoutFor(generic, chapters)).toBe(generic);
+		expect(layoutFor(generic, [...chapters, ...pictured]).sections).toBe(true);
+		expect(layoutFor(templateFor("autochladnicka"), [...chapters, ...pictured]).sections).toBeUndefined();
+	});
 });
 
 describe("descriptionSections", () => {
+	it.each([
+		["Ako funguje Thule Epos 2 v praxi", "Kedy uchytiť bicykel za rám a kedy za zadné koleso"],
+		["Od nasadenia na guľu po uzamknutie bicyklov", "Nosič dostanete zostavený"],
+	])("keeps the Epos chapter %s together with the opening subchapter", (chapter, subchapter) => {
+		const intro = ["<p>Úvod.</p>", "<p>Druhý odsek.</p>", "<figure></figure>"];
+		const benefits =
+			'<section class="maky-blk not-prose"><h2 class="maky-h">Prečo si vybrať Epos</h2><ul class="maky-benefits"><li>1</li></ul></section>';
+		const first = [`<h2>${chapter}</h2>`, `<h3>${subchapter}</h3>`, "<p>Text.</p>", "<figure></figure>"];
+		const second = ["<h3>Montáž</h3>", "<p>Text.</p>"];
+		const last = ["<h2>Obsah balenia</h2>", "<ul><li>Nosič</li></ul>"];
+		const { title, body } = splitDescriptionTitle([
+			"<h2>Thule Epos</h2>",
+			...intro,
+			benefits,
+			...first,
+			...second,
+			...last,
+		]);
+		expect(title).toBe("Thule Epos");
+		expect(descriptionSections(body)).toEqual([intro, [benefits], first, second, last]);
+	});
+
+	it("keeps a plain chapter with a titled first role, while a chapter with text already stands alone", () => {
+		const video =
+			'<section class="maky-blk not-prose"><h3 class="maky-h">Montáž</h3><div class="maky-video"></div></section>';
+		const chapter = "<h2>Použitie</h2>";
+		expect(descriptionSections([chapter, video])).toEqual([[chapter, video]]);
+		expect(descriptionSections([chapter, "<p>Text.</p>", video])).toEqual([
+			[chapter, "<p>Text.</p>"],
+			[video],
+		]);
+	});
+
 	it("starts a section at every heading the producer wrote, and one for what stands before the first", () => {
 		const sections = descriptionSections([
 			"<p>Lead</p>",

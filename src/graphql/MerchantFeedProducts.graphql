@@ -27,11 +27,7 @@ query MerchantFeedProducts($channel: String!, $first: Int!, $after: String, $lan
 					alt
 				}
 				media {
-					id
-					url
-					sortOrder
-					alt
-					type
+					...GalleryMedia
 				}
 				category {
 					id

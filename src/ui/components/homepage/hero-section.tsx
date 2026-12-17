@@ -6,31 +6,14 @@ import type { HeroScenery } from "@/config/storefront-imagery";
 import type { SceneryImage } from "@/lib/homepage/scenery";
 import { offersFullRange, type MarketAssortment } from "@/lib/market-assortment";
 import { cn } from "@/lib/utils";
-import { HeroBenefits } from "./hero-benefits";
+import { ArrowDown } from "lucide-react";
 
-/**
- * The homepage hero, by market (premium redesign 2026-09; by market since 2026-12, PR 2).
- *
- * The H1 says what the market sells, the same words as the page's <title> ("Strešné nosiče, boxy a
- * nosiče bicyklov"; abroad "Dachträger für Ihr Auto"), and the slogan stands over it. Under the lead
- * the car is asked right here (`vehicle`, the `HeroVehiclePanel`): there is no second vehicle block
- * further down the page.
- *
- * What the photo shows is something the market sells (`heroSceneFor`), in one of three looks:
- *
- * - `scene` — one photograph across the whole width, the words over its darker left side and the
- *   floating card naming the product on the right (`productCard`);
- * - `cutout` — the product on its studio ground: the hero turns light and the product stands to the
- *   right of the words (on a phone above them);
- * - no photo — the dark ground alone, never a photo of something the market does not sell.
- *
- * The photo is scenery (`getScenery`), in the static shell and fetched first: it is the page's largest
- * paint. The vehicle panel is request-time and behind its own Suspense boundary, so the words never
- * wait. The text is HTML over the photo, never baked into it, and the crop is set per width.
- */
+/** The page heading stays in the static shell. The selector streams in separately
+ * and its light surface bridges the photograph and the catalogue. */
 export async function HeroSection({
 	channel,
 	assortment,
+	hasCategories,
 	photo,
 	photoName,
 	look,
@@ -40,6 +23,7 @@ export async function HeroSection({
 	channel: string;
 	/** What this market sells — the H1 and the lead name only that. */
 	assortment: MarketAssortment;
+	hasCategories: boolean;
 	photo: SceneryImage | null;
 	/**
 	 * Which photo this is: the configured one's key (`heroSceneFor`), `cms` for the owner's, `null` for
@@ -51,17 +35,25 @@ export async function HeroSection({
 	vehicle?: ReactNode;
 	productCard?: ReactNode;
 }) {
-	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "home" });
+	const locale = getLocaleFromChannel(channel);
+	const [t, nav] = await Promise.all([
+		getTranslations({ locale, namespace: "home" }),
+		getTranslations({ locale, namespace: "nav" }),
+	]);
 	const full = offersFullRange(assortment);
 	const kind = photo ? look.kind : null;
 	const warm = kind === "scene" && look.warm;
 	const light = kind === "cutout";
 
 	return (
-		<section className="relative" data-testid="home-hero" data-hero-photo={photoName ?? "none"}>
+		<section
+			className="group/hero relative isolate"
+			data-testid="home-hero"
+			data-hero-photo={photoName ?? "none"}
+		>
 			<div
 				className={cn(
-					"relative isolate overflow-hidden",
+					"relative isolate overflow-hidden group-has-[[data-vehicle-frame]]/hero:pb-12",
 					light ? "bg-surface-muted text-text-primary" : "bg-scrim text-text-inverse",
 				)}
 			>
@@ -69,16 +61,19 @@ export async function HeroSection({
 					// A phone shows the photo as a band on top that fades into the dark ground the words
 					// stand on — the car stays visible instead of disappearing behind the headline. From
 					// `lg` the photo covers the whole hero and the words sit over its darker left.
-					<div className="absolute inset-x-0 top-0 -z-10 h-[15.5rem] sm:h-[22rem] lg:inset-0 lg:h-auto">
+					<div className="absolute inset-x-0 top-0 -z-10 h-[clamp(12rem,61vw,20rem)] sm:h-[max(21rem,45vw)] lg:inset-y-0 lg:left-auto lg:h-full lg:w-[76%] lg:max-w-[80rem] min-[106rem]:right-[calc(50%_-_53rem)] min-[106rem]:[mask-image:linear-gradient(to_right,black_91%,transparent)]">
 						<Image
 							src={photo.url}
 							alt=""
 							fill
 							priority
 							fetchPriority="high"
-							sizes="100vw"
+							sizes="(min-width: 1685px) 1280px, (min-width: 1024px) 76vw, 100vw"
 							style={
-								{ "--hero-pos": photo.position, "--hero-pos-mobile": photo.mobilePosition } as CSSProperties
+								{
+									"--hero-pos": photo.position,
+									"--hero-pos-mobile": photo.mobilePosition,
+								} as CSSProperties
 							}
 							className={cn(
 								"object-cover object-[var(--hero-pos-mobile)] lg:object-[var(--hero-pos)]",
@@ -88,8 +83,12 @@ export async function HeroSection({
 							)}
 						/>
 						<div
+							aria-hidden
+							className="from-scrim via-scrim/80 absolute inset-0 hidden bg-linear-to-r via-[18%] to-transparent to-[54%] lg:block"
+						/>
+						<div
 							aria-hidden="true"
-							className="via-scrim/25 to-scrim absolute inset-0 bg-linear-to-b from-transparent lg:hidden"
+							className="via-scrim/10 to-scrim absolute inset-0 bg-linear-to-b from-transparent via-55% lg:hidden"
 						/>
 					</div>
 				)}
@@ -127,59 +126,77 @@ export async function HeroSection({
 					</>
 				)}
 				{kind === "scene" && (
-					<>
-						{/* Darkening where the words are, on a desktop: the left, and the foot under the benefits. */}
-						<div
-							aria-hidden="true"
-							className="from-scrim/80 via-scrim/35 absolute inset-0 -z-10 hidden bg-linear-to-r via-45% to-transparent to-75% lg:block"
-						/>
-						<div
-							aria-hidden="true"
-							className="from-scrim/75 absolute inset-x-0 bottom-0 -z-10 hidden h-40 bg-linear-to-t to-transparent lg:block"
-						/>
-					</>
+					<div
+						aria-hidden
+						className="from-scrim/70 absolute inset-x-0 bottom-0 -z-10 hidden h-36 bg-linear-to-t to-transparent lg:block"
+					/>
 				)}
-
 				<div
 					className={cn(
-						"max-w-page relative mx-auto flex flex-col px-4 pb-10 sm:px-6 lg:px-8 lg:pt-16",
-						kind === "scene" && "pt-[13.5rem] sm:pt-[19rem] lg:min-h-[37rem] lg:pb-32",
-						kind === "cutout" && "pt-[12rem] sm:pt-[16rem] lg:min-h-[32rem] lg:pb-14",
-						kind === null && "pt-10 sm:pt-14 lg:pb-14",
+						"max-w-page relative mx-auto flex flex-col justify-center px-4 pb-10 sm:px-6 lg:min-h-[25rem] lg:px-8 lg:py-12 xl:min-h-[27rem]",
+						kind === "scene" && "pt-[clamp(11rem,54vw,18rem)] sm:pt-[max(19rem,40vw)]",
+						light && "pt-48 sm:pt-64",
+						!kind && "pt-10",
 					)}
 				>
-					<div className="max-w-2xl">
+					<div className="lg:w-[48%]">
 						<p
 							className={cn(
-								"text-xs font-semibold tracking-[0.2em] uppercase sm:text-[0.8125rem]",
-								light ? "text-text-secondary" : "text-text-inverse/85",
+								"flex items-center gap-3 text-xs font-bold tracking-[0.16em] uppercase sm:text-[0.8125rem]",
+								light ? "text-brand" : "text-copper-200",
 							)}
 						>
+							<svg
+								viewBox="0 0 46 20"
+								fill="none"
+								stroke="currentColor"
+								strokeWidth="1.7"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+								className="h-5 w-11 shrink-0"
+								aria-hidden
+							>
+								<path d="M1 17h5L17 4l5 6 6-8 12 15h5M15 17l7-7m1.5-2 4.5 4 4-5" />
+							</svg>
 							{t("heroHeadline")}
 						</p>
-						{/* The page's one H1, in the words of its <title>: what this market sells. */}
-						<h1 className="mt-3 text-[2.375rem] leading-[1.04] font-bold tracking-[-0.03em] text-balance sm:text-5xl lg:text-6xl">
+						<h1 className="mt-3 text-[clamp(1.7rem,8.5vw,2.875rem)] leading-[1.07] font-extrabold tracking-[-0.037em] text-balance [overflow-wrap:anywhere] sm:mt-4 lg:text-[clamp(2.625rem,4.15vw,3.75rem)]">
 							{t(full ? "heroTitle" : "heroTitleRoofRacks")}
 						</h1>
 						<p
 							className={cn(
-								"mt-4 max-w-xl text-base leading-relaxed text-pretty sm:text-lg",
+								"mt-3 max-w-[30rem] text-[0.9375rem] leading-relaxed text-pretty sm:mt-4 sm:text-lg",
 								light ? "text-text-secondary" : "text-text-inverse/90",
 							)}
 						>
 							{t(full ? "heroLead" : "heroLeadRoofRacks")}
 						</p>
-
-						{vehicle && <div className="mt-7">{vehicle}</div>}
+						{hasCategories && (
+							<a
+								href="#categories"
+								className={cn(
+									"group mt-5 hidden min-h-11 items-center gap-3 text-sm font-semibold lg:inline-flex",
+									light ? "text-brand" : "text-text-inverse",
+								)}
+							>
+								<span className="flex size-9 items-center justify-center rounded-full border border-current/50 transition-colors group-hover:bg-current/10">
+									<ArrowDown
+										className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-y-0.5"
+										aria-hidden
+									/>
+								</span>
+								{nav("categories")}
+							</a>
+						)}
 					</div>
-
 					{kind === "scene" && productCard}
 				</div>
 			</div>
-
-			{/* Over the foot of the photo on a desktop and its own light band under it on a phone; under a
-			    light hero the band that closes it at every width. */}
-			<HeroBenefits channel={channel} variant={kind === "scene" ? "hero" : "band"} />
+			{vehicle && (
+				<div className="max-w-page relative mx-auto px-4 has-[[data-vehicle-frame]]:-mt-16 has-[[data-vehicle-frame]]:pb-3 sm:px-6 sm:has-[[data-vehicle-frame]]:-mt-12 sm:has-[[data-vehicle-frame]]:pb-0 lg:px-8">
+					{vehicle}
+				</div>
+			)}
 		</section>
 	);
 }

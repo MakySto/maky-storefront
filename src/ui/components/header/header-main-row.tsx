@@ -8,20 +8,17 @@ import { HeaderMenuNav } from "./header-menu-nav";
 import { ActiveVehicleLauncher } from "@/ui/components/vehicle/active-vehicle-launcher";
 
 function SearchSkeleton() {
-	return <div className="bg-surface-secondary h-11 w-full max-w-3xl animate-pulse rounded-xs lg:h-12" />;
+	return <div className="bg-surface-secondary h-12 w-full max-w-3xl animate-pulse rounded-md" />;
 }
 
 export async function HeaderMainRow({ channel }: { channel: string }) {
 	return (
-		// Nothing in this row could shrink, so at 360px CSS (a very common Android
-		// width) hamburger 40 + logo 186 + actions 128 + gaps 48 = 402 against 328 of
-		// usable width. The document went 42px wider than the viewport and the whole
-		// page could be panned sideways while scrolling. The logo is now the flexible
-		// one; the hamburger and the actions keep their size and their touch targets.
-		<div className="flex h-16 items-center gap-2 sm:gap-4 lg:h-[4.5rem] lg:gap-8">
+		// On narrow screens the outside touch targets extend into the gutter.
+		// Keep the full wordmark between the 44px menu and account actions.
+		<div className="-mx-2 flex h-16 items-center gap-1 min-[400px]:gap-2 sm:mx-0 sm:gap-4 lg:h-[4.5rem] lg:gap-7 xl:gap-10">
 			{/* Mobile: hamburger */}
 			<div className="shrink-0 lg:hidden">
-				<Suspense>
+				<Suspense fallback={<div className="size-11" />}>
 					<MobileMenu>
 						<Suspense fallback={<SearchSkeleton />}>
 							<HeaderSearch channel={channel} />
@@ -42,7 +39,7 @@ export async function HeaderMainRow({ channel }: { channel: string }) {
 			<Logo locale={getLocaleFromChannel(channel)} />
 
 			{/* Search — desktop only, dominant center */}
-			<div className="hidden flex-1 justify-center lg:flex">
+			<div className="hidden min-w-0 flex-1 justify-center lg:flex">
 				<Suspense fallback={<SearchSkeleton />}>
 					<HeaderSearch channel={channel} />
 				</Suspense>

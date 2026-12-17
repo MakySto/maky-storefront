@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CHANNEL_MAP, marketHref } from "@/lib/channel-map";
 import { AddToCart } from "./add-to-cart";
 import { PurchaseTrust } from "./purchase-trust";
+import { SetParts } from "./set-parts";
 import { StickyBar } from "./sticky-bar";
 import { VariantSectionDynamic } from "./variant-section-dynamic";
 
@@ -45,7 +46,7 @@ const REFERENCE = `${NAME} (TK20410)`;
 const gross = { gross: { amount: 549, currency: "USD" } };
 
 /** A product as the page's query returns it, with only what the section reads. */
-const productOf = (options: { purchasable: boolean; variantName?: string }): Product =>
+const productOf = (options: { purchasable: boolean; variantName?: string; ean?: string }): Product =>
 	({
 		id: "UHJvZHVjdDox",
 		name: NAME,
@@ -58,6 +59,7 @@ const productOf = (options: { purchasable: boolean; variantName?: string }): Pro
 			{
 				id: "UHJvZHVjdFZhcmlhbnQ6MQ==",
 				name: options.variantName ?? "TK20410",
+				ean: options.ean,
 				// The internal identifier: it must never reach a link a visitor can read.
 				sku: `${options.variantName ?? "TK20410"}|CFMP-B-NOR-57acce2f8ef56b-000000`,
 				quantityAvailable: 50,
@@ -80,13 +82,76 @@ function* walk(node: ReactNode): Generator<ReactElement> {
 	yield* walk((node.props as { children?: ReactNode }).children);
 }
 
-const section = async (channel: string, product: Product): Promise<ReactNode> =>
-	VariantSectionDynamic({ product, channel, searchParams: Promise.resolve({}) });
+const section = async (channel: string, product: Product, hasDocuments = false): Promise<ReactNode> =>
+	VariantSectionDynamic({ product, channel, searchParams: Promise.resolve({}), hasDocuments });
 
 const elementsOf = (tree: ReactNode, type: unknown): ReactElement[] =>
 	[...walk(tree)].filter((element) => element.type === type);
 
+/** The words the server section itself renders, excluding props passed to other components. */
+const textOf = (node: unknown): string => {
+	if (Array.isArray(node)) return node.map(textOf).join("");
+	if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
+	return typeof node === "string" ? node : "";
+};
+
+describe("product codes and downloads beside the title", () => {
+	it.each([
+		["091021682252", "GTIN"],
+		["10614141000415", "GTIN"],
+		["96385074", "EAN"],
+		["8717809204103", "EAN"],
+	])("shows the declared %s once, including any leading zero", async (ean, label) => {
+		const product = productOf({ purchasable: true, variantName: "TH978100", ean });
+		const text = textOf(await section(CHANNEL_MAP.sk.saleorSlug, product));
+		expect(text).toContain("SKU: TH978100");
+		expect(text).toContain(`${label}: ${ean}`);
+		expect(text.split(ean)).toHaveLength(2);
+	});
+
+	it("prints a shared SKU and GTIN only once", async () => {
+		const ean = "091021682252";
+		const product = productOf({ purchasable: true, variantName: ean, ean });
+		const text = textOf(await section(CHANNEL_MAP.sk.saleorSlug, product));
+		expect(text).toContain(`SKU / GTIN: ${ean}`);
+		expect(text.split(ean)).toHaveLength(2);
+	});
+
+	it("never infers a GTIN from the product code or description when the declared code is invalid", async () => {
+		const product = productOf({ purchasable: true, variantName: "091021682252", ean: "091021682253" });
+		product.description = "EAN výrobcu: 8717809204103";
+		const text = textOf(await section(CHANNEL_MAP.sk.saleorSlug, product));
+		expect(text).toContain("SKU: 091021682252");
+		expect(text).not.toMatch(/GTIN|EAN|8717809204103|091021682253/);
+	});
+
+	it("keeps the EAN of a part separate from the set’s own code", async () => {
+		const product = productOf({ purchasable: true, variantName: "N21220|N20001" });
+		product.variants![0].componentEans = JSON.stringify([
+			{ code: "N21220", ean: "8034057212200", role: "kit" },
+		]);
+		const tree = await section(CHANNEL_MAP.sk.saleorSlug, product);
+		expect(textOf(tree)).toContain("SKU: N21220|N20001");
+		expect(textOf(tree)).not.toContain("8034057212200");
+		expect(elementsOf(tree, SetParts)).toHaveLength(1);
+	});
+
+	it("links once to the documents section in the channel language, only when it exists", async () => {
+		const product = productOf({ purchasable: true });
+		const links = (tree: ReactNode) =>
+			elementsOf(tree, "a").filter((a) => (a.props as { href: string }).href === "#product-documents");
+		for (const { saleorSlug, locale } of Object.values(CHANNEL_MAP)) {
+			const shown = links(await section(saleorSlug, product, true));
+			expect(shown, locale).toHaveLength(1);
+			const messages = load(locale).product as { content: { navDocuments: string } };
+			expect(textOf(shown[0]), locale).toBe(messages.content.navDocuments);
+			expect(links(await section(saleorSlug, product)), locale).toHaveLength(0);
+		}
+	});
+});
+
 type PurchaseProps = {
+	price: string;
 	quoteHref?: string;
 	disabled?: boolean;
 	disabledReason?: string;
@@ -148,4 +213,17 @@ describe("a product that can be ordered", () => {
 		expect(elementsOf(tree, StickyBar)).toHaveLength(1);
 		expect(elementsOf(tree, PurchaseTrust)).toHaveLength(1);
 	});
+});
+
+it("localizes a zero price consistently in the purchase panel and sticky button", async () => {
+	for (const { saleorSlug, locale } of Object.values(CHANNEL_MAP)) {
+		const product = productOf({ purchasable: true });
+		const pricing = product.variants![0].pricing!;
+		pricing.price = { ...pricing.price!, gross: { ...pricing.price!.gross, amount: 0 } };
+		const tree = await section(saleorSlug, product);
+		const label = (load(locale).common as { free: string }).free;
+		expect(purchaseProps(tree).price, locale).toBe(label);
+		const [sticky] = elementsOf(tree, StickyBar);
+		expect((sticky.props as { price: string }).price, locale).toBe(label);
+	}
 });

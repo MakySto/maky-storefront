@@ -37,6 +37,8 @@ import { codeKey, codeKeys, fuzzyGrade, isNumberWord, searchWords, wordGrade } f
  */
 
 export interface ShelfDoc {
+	/** From the exact-locale product, for direct links in the search suggestions. */
+	readonly slug?: string;
 	/** Saleor product id. */
 	readonly id: string;
 	/** In the market's language. */

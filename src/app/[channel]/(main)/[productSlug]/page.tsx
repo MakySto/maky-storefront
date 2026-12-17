@@ -1,4 +1,7 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+import { baseSlugForCategoryId, categoryUrlFor } from "@/config/category-routes";
 import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import { type Metadata } from "next";
@@ -37,6 +40,8 @@ import { resolveContentProducts } from "@/lib/content-products";
 import { withGalleryPhotos } from "@/lib/gallery-photos";
 import { getComparisonLabels } from "@/lib/comparison-labels";
 import { getContentLabels } from "@/lib/content-labels";
+import { liftPlainDocuments } from "@/lib/product-documents";
+import { publicEan } from "@/lib/product-ean";
 import { extendedWarrantyYears } from "@/lib/product-attributes";
 import {
 	layoutFor,
@@ -48,6 +53,7 @@ import {
 import { isSourceLocale } from "@/lib/saleor/exact-locale";
 import { productJsonLdOptions } from "@/lib/seo/product-jsonld-options";
 import { MarketSwitchTargets } from "@/ui/components/header/market-switch-targets";
+import { withUnits } from "@/lib/text/with-units";
 import { KeepTogether } from "@/ui/components/ui/keep-together";
 
 // ============================================================================
@@ -214,6 +220,7 @@ async function ProductContent({
 		resolveContentProducts(productIdsInContent(product.description), params.channel, locale),
 	]);
 	const content = parseProductContent(withGalleryPhotos(product.description, product.media), {
+		displayedGtin: publicEan(selectedVariant ?? variants[0]),
 		comparison: comparisonLabels,
 		content: { ...contentLabels, products: contentProducts },
 	});
@@ -224,7 +231,8 @@ async function ProductContent({
 		templateFor(content?.template ?? templateIdForCategory(product.category?.id)),
 		content?.blocks ?? [],
 	);
-	const sections = content ? liftSections(content.blocks, template) : null;
+	const lifted = content ? liftSections(content.blocks, template) : null;
+	const sections = lifted && !content?.typed ? liftPlainDocuments(lifted, contentLabels) : lifted;
 	// Whatever could not be drawn as intended is said once, in the log: no text was removed, but a
 	// producer that sends a block the reader cannot read should not go unnoticed — a warning that
 	// is not shown least of all.
@@ -273,11 +281,11 @@ async function ProductContent({
 			    body ran the full width while the header and footer stopped 80px short
 			    on each side — and the loading skeleton next door is max-w-7xl too, so
 			    the page also jumped 160px wider the moment the content arrived. */}
-			<div className="max-w-page mx-auto w-full flex-1 px-4 pt-4 pb-16 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8 lg:pb-20">
+			<div className="max-w-page mx-auto w-full flex-1 px-4 pt-2 pb-16 sm:px-6 sm:pt-4 lg:px-8 lg:pb-20">
 				{/* The way back to the shelf: through the car the set is made for, or through the shelves. Its own
 				    boundary, because the car comes from the catalogue release and the product must never wait for
 				    it; until it arrives the line is held empty, so nothing moves and nothing wrong is shown. */}
-				<Suspense fallback={<div aria-hidden className="mb-5 h-8 lg:mb-6" />}>
+				<Suspense fallback={<div aria-hidden className="mb-2 h-8 sm:mb-4" />}>
 					<ProductBreadcrumbs channel={params.channel} product={product} />
 				</Suspense>
 
@@ -290,12 +298,12 @@ async function ProductContent({
 				    keep `min-width: auto` — so the column could not go under its own
 				    min-content (365px) and the document ended up wider than a 360px
 				    viewport, letting the whole page pan sideways while scrolling. */}
-				<div className="grid gap-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-12 xl:gap-16 [&>*]:min-w-0">
+				<div className="grid grid-cols-1 gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.16fr)_minmax(0,1fr)] lg:gap-8 xl:gap-12 [&>*]:min-w-0">
 					<ProductGallery images={images} productName={product.name} />
 
 					<div className="flex flex-col">
 						{/* What kind of product it is, in the description's own words ("Kompletný strešný kôš s
-						    montážnou sadou"), for the templates that lift it: between the category row above
+						    montážnou sadou"), for the templates that lift it: between the manufacturer row above
 						    and the name (both order 2, so the document order decides). */}
 						{sections?.kind && (
 							<p
@@ -305,18 +313,17 @@ async function ProductContent({
 							/>
 						)}
 						{/* The whole name, never split: a roof-rack set's name carries the car and the roof
-						    type, and cutting it at a dash would be guessing. A long one is set a size
-						    smaller so it does not push the price off the first screen. */}
+						    type, and cutting it at a dash would be guessing. Keep long names a little
+						    smaller in the narrow buy column on tablets. */}
 						<h1
 							className={cn(
-								"text-text-primary order-2 mt-3 font-extrabold tracking-[-0.03em] text-balance break-words",
-								product.name.length > 64
-									? "text-2xl sm:text-[1.875rem] xl:text-[2.125rem]"
-									: "text-[1.875rem] sm:text-[2.375rem] xl:text-[2.75rem]",
+								"text-text-primary order-2 mt-1 font-extrabold tracking-[-0.035em] text-pretty break-words min-[360px]:text-balance sm:mt-3",
+								"text-2xl min-[360px]:text-[1.625rem] sm:text-[2.125rem]",
+								product.name.length > 64 && "sm:text-[1.875rem] xl:text-[2.125rem]",
 								// After the sizes: tailwind-merge drops a line height that comes BEFORE a
 								// font size (Tailwind's `text-*` sets one), which left the title at the
-								// body's 1.5 — a 66px gap between two lines of a 44px title.
-								"leading-[1.1]",
+								// body's 1.5, too loose for a multi-line product title.
+								"leading-[1.14]",
 							)}
 						>
 							{/* "CX-60" and "T-Roc" stay on one line: the heading wrapped inside them. */}
@@ -325,8 +332,8 @@ async function ProductContent({
 						{/* The product's own short summary from the catalogue — its SEO description,
 						    written per product — never a slogan made up for the page. */}
 						{subtitle && (
-							<p className="text-text-secondary order-2 mt-3 line-clamp-3 text-[0.9375rem] leading-relaxed sm:text-base">
-								{subtitle}
+							<p className="text-text-secondary order-6 mt-5 text-base leading-relaxed text-pretty break-words lg:order-2 lg:mt-3">
+								{withUnits(subtitle)}
 							</p>
 						)}
 
@@ -336,6 +343,7 @@ async function ProductContent({
 									product={product}
 									channel={params.channel}
 									searchParams={searchParamsPromise}
+									hasDocuments={Boolean(sections?.documents)}
 									warrantyYears={warrantyYears}
 								/>
 							</Suspense>
@@ -352,7 +360,7 @@ async function ProductContent({
 					locale={locale}
 					template={template}
 					sheet={sheetFacts(sections, template)}
-					className="mt-8 lg:mt-10"
+					className="mt-6 lg:mt-9"
 				/>
 
 				<ProductSpecs
@@ -402,7 +410,35 @@ async function ProductBreadcrumbs({ channel, product }: { channel: string; produ
 	// vehicle box further down reads them.
 	await connection();
 	const trail = await loadProductTrail({ channel, product });
-	return <Breadcrumbs items={trail} className="mb-5 lg:mb-6" />;
+	// On narrow screens give the whole line to the way back. A set's trail may lead
+	// through a vehicle instead of its category; keep a direct link to that shelf too.
+	const back = trail.findLast((item) => item.href);
+	const category = product.category;
+	const shelf = category
+		? marketHref(channel, categoryUrlFor(channel, baseSlugForCategoryId(category.id) ?? category.slug))
+		: null;
+	return (
+		<div className="mb-2 flex min-w-0 items-center justify-between gap-3 sm:mb-4">
+			{back?.href && (
+				<Link
+					href={back.href}
+					className="text-brand inline-flex min-h-8 min-w-0 items-center gap-1.5 text-sm font-medium hover:underline sm:hidden"
+				>
+					<ChevronLeft className="size-4 shrink-0" aria-hidden />
+					{back.label}
+				</Link>
+			)}
+			<Breadcrumbs
+				items={trail}
+				className={cn("min-w-0 xl:[&_[aria-current=page]]:max-w-[52vw]", back && "hidden sm:block")}
+			/>
+			{category && shelf && !trail.some((step) => step.href === shelf) && (
+				<Link href={shelf} className="text-brand max-w-[45%] text-right text-sm font-medium hover:underline">
+					{category.name}
+				</Link>
+			)}
+		</div>
+	);
 }
 
 /**
@@ -467,8 +503,8 @@ function ProductPageSkeleton() {
 		<div className="animate-skeleton-delayed bg-background flex min-h-screen flex-col opacity-0">
 			<div className="max-w-page mx-auto w-full flex-1 px-4 pt-4 pb-16 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
 				<div className="bg-secondary mb-6 hidden h-4 w-64 animate-pulse rounded sm:block" />
-				<div className="grid gap-7 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-12 xl:gap-16">
-					<div className="bg-secondary aspect-square animate-pulse rounded-lg" />
+				<div className="grid grid-cols-1 gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.16fr)_minmax(0,1fr)] lg:gap-8 xl:gap-12">
+					<div className="bg-secondary aspect-[3/2] animate-pulse rounded-lg sm:aspect-video lg:aspect-[4/3]" />
 					<div className="flex flex-col gap-4">
 						<div className="bg-secondary h-8 w-3/4 animate-pulse rounded" />
 						<div className="bg-secondary h-6 w-24 animate-pulse rounded" />

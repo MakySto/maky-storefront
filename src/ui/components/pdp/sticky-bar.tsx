@@ -56,17 +56,12 @@ function StickyAddButton() {
 			variant={look.variant}
 			data-testid="sticky-buy-button"
 			className={cn(
-				"h-12 min-w-[130px] shrink-0 rounded-xs font-semibold",
-				// Override transition to prevent flash on state change
-				"transition-none disabled:opacity-100",
-				// A held-back label is longer than "Pridať do košíka": it may take two lines but not the room the price
-				// needs beside it (without the cap it took 250 px of a 360 px bar and the price wrapped onto two lines).
-				holdBack && "max-w-[11rem] px-3",
+				"h-auto min-h-12 max-w-[58%] min-w-0 rounded-sm px-3 text-[0.9375rem] leading-tight font-bold whitespace-normal transition-none disabled:opacity-100 sm:px-6",
 				look.className,
 			)}
 		>
-			<GateIcon gate={holdBack} className="h-4 w-4 shrink-0" />
-			<span className={holdBack && !pending ? HELD_BACK_LABEL : "truncate"}>
+			<GateIcon gate={holdBack} className="hidden size-4 shrink-0 min-[360px]:inline" />
+			<span className={holdBack && !pending ? HELD_BACK_LABEL : "text-balance [overflow-wrap:anywhere]"}>
 				{pending
 					? tProduct("addingToCart")
 					: holdBack
@@ -90,10 +85,8 @@ export function StickyBar({ productName, price, show = false }: StickyBarProps) 
 	return (
 		<div
 			className={cn(
-				"border-border-subtle bg-surface-card fixed right-0 bottom-0 left-0 z-[var(--z-header)] border-t shadow-xl transition-transform duration-300 md:hidden",
-				// Not part of the form's flow: the form spaces its children with `space-y-6`, whose bottom margin
-				// lifts a fixed bar off the screen edge by 24px whenever something follows it (the tyre gate's
-				// quiet "I know the code" line does). Hidden, 24px of the bar then showed under every phone screen.
+				"border-border-subtle bg-surface-card fixed right-0 bottom-0 left-0 z-[var(--z-header)] border-t transition-transform duration-200 motion-reduce:transition-none md:hidden",
+				// Stay flush with the screen edge, including inside the tyre gate.
 				"mb-0!",
 				isVisible ? "translate-y-0" : "translate-y-full",
 			)}
@@ -101,10 +94,12 @@ export function StickyBar({ productName, price, show = false }: StickyBarProps) 
 			inert={!isVisible}
 			aria-hidden={!isVisible}
 		>
-			<div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
+			<div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
 				<div className="min-w-0 flex-1">
 					<p className="text-text-secondary truncate text-[0.8125rem]">{productName}</p>
-					<p className="text-price-current text-lg leading-tight font-bold tabular-nums">{price}</p>
+					<p className="text-price-current text-base leading-tight font-extrabold [overflow-wrap:anywhere] tabular-nums min-[360px]:text-lg">
+						{price}
+					</p>
 				</div>
 				<StickyAddButton />
 			</div>

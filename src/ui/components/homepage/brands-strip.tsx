@@ -7,8 +7,7 @@ import { marketHref } from "@/lib/channel-map";
 import { BrandMark } from "@/ui/components/brands/brand-mark";
 import { cn } from "@/lib/utils";
 
-/** From this many names on, they are spread over the whole desktop row. */
-const FILLS_ROW = 6;
+import { HomeHeading } from "./home-heading";
 
 /**
  * Homepage brand strip: the approved makers (CLAUDE.md §6) that this market actually sells, each
@@ -17,15 +16,18 @@ const FILLS_ROW = 6;
  * Every name clears two tests. Approved for the homepage — Thule, Nordrive, Menabo, Yakima,
  * Peruzzo, Pro-USER, Spinder, Green Valley, SnowDrive, DAC, and never Cruz, HAK-SYSTEM, GALIA,
  * ORIS or JAEGER, nor a brand that only appears in a generated mockup (Dometic, iKamper). And
- * stocked here: the list is `getBrands` — Saleor's makers counted in this channel — so SnowDrive,
- * approved but with no products, stays out until it has some.
+ * stocked here: the list is `getBrands` — Saleor's makers counted in this channel — so a maker with no products stays out.
  *
  * A brand shows its logo once the owner publishes it in Payload's `brands` collection; until
  * then the name is set as a wordmark. A fault reading the brands hides the strip: a row of
  * links that may lead nowhere is worse than none.
  */
 export async function BrandsStrip({ channel }: { channel: string }) {
-	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "home" });
+	const locale = getLocaleFromChannel(channel);
+	const [t, tBrands] = await Promise.all([
+		getTranslations({ locale, namespace: "home" }),
+		getTranslations({ locale, namespace: "brands" }),
+	]);
 	const all = await getBrands(channel).catch((error: unknown) => {
 		console.warn(
 			`[Homepage] brand strip left out for ${channel}:`,
@@ -37,49 +39,47 @@ export async function BrandsStrip({ channel }: { channel: string }) {
 	if (brands.length === 0) return null;
 
 	return (
-		<section className="max-w-page mx-auto px-4 pt-8 pb-10 sm:px-6 sm:pt-10 sm:pb-12 lg:px-8">
-			{/* Between two hairlines (third pass, 2026-09-24): a quiet band of its own between the
-			    vehicle panel and Poradňa, not a fourth card. */}
-			<div className="border-border-default border-y py-8 sm:py-10">
-				<div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-					<h2 className="text-text-primary text-2xl font-extrabold tracking-[-0.025em] sm:text-[1.875rem]">
-						{t("brandsTitle")}
-					</h2>
-					<Link
-						href={marketHref(channel, "/znacky")}
-						className="text-text-primary hover:text-brand group inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold transition-colors"
-					>
-						{t("brandsAll")}
-						<ArrowRightIcon
-							className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-							strokeWidth={2.25}
-							aria-hidden="true"
-						/>
-					</Link>
-				</div>
-				{/* Three to a row on a phone, and a wordmark is then about 105 px wide: "GREEN VALLEY" in one
-				    line ran into "SNOWDRIVE" beside it (2026-11-27). There a name of two words takes two
-				    lines and the type is a size smaller; from `sm` up it is one line as before. */}
-				{/* Spread over the row on a desktop when there are enough names to fill it; a market with
-				    a few (two in the US, 2026-11-28) keeps them together at the left instead of two
-				    names at the far ends of an empty band. */}
+		<section id="brands" className="max-w-page mx-auto px-4 py-9 sm:px-6 sm:py-12 lg:px-8">
+			<div className="grid items-center gap-x-4 sm:grid-cols-[1fr_auto]">
+				<HomeHeading>{t("brandsTitle")}</HomeHeading>
+				<Link
+					href={marketHref(channel, "/znacky")}
+					className="text-brand group row-start-3 mt-3 inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold underline-offset-4 hover:underline sm:col-start-2 sm:row-start-1 sm:mt-0"
+				>
+					{t("brandsAll")}
+					<ArrowRightIcon
+						className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+						aria-hidden
+					/>
+				</Link>
 				<ul
 					className={cn(
-						"mt-6 grid grid-cols-3 items-center gap-x-2 gap-y-6 sm:grid-cols-5 sm:gap-x-4 lg:flex lg:gap-x-6",
-						brands.length >= FILLS_ROW ? "lg:justify-between" : "lg:justify-start lg:gap-x-16",
+						"col-span-full row-start-2 mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:grid-cols-3 sm:gap-4",
+						// Form two balanced rows for six to ten makers and keep smaller ranges together.
+						brands.length <= 5 || brands.length > 8
+							? "lg:grid-cols-5"
+							: brands.length === 6
+								? "lg:grid-cols-3"
+								: "lg:grid-cols-4",
 					)}
 				>
 					{brands.map((brand) => (
-						<li key={brand.slug} className="flex min-w-0 justify-center">
+						<li key={brand.slug} className="min-w-0">
 							<Link
-								href={marketHref(channel, `/znacky/${brand.slug}`)}
-								aria-label={brand.name}
-								className="hover:text-brand focus-visible:ring-ring rounded-xs transition-[color,opacity] hover:opacity-80 focus-visible:ring-2 focus-visible:outline-hidden"
+								href={marketHref(channel, "/znacky/" + brand.slug)}
+								className="group border-border-default bg-surface-card hover:border-brand/50 focus-visible:ring-ring flex h-full min-h-24 flex-col items-center justify-center gap-2 rounded-md border px-3 py-4 transition-[box-shadow,border-color] hover:shadow-md focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden lg:min-h-28"
 							>
 								<BrandMark
 									brand={brand}
-									className="text-center text-base leading-tight whitespace-normal sm:text-xl sm:whitespace-nowrap xl:text-[1.375rem]"
+									className="group-hover:text-brand max-w-full text-center text-base leading-tight tracking-tight break-words whitespace-normal transition-colors sm:text-xl xl:text-[1.375rem]"
 								/>
+								<span className="text-text-secondary inline-flex items-center gap-1.5 text-xs font-medium tabular-nums sm:text-[0.8125rem]">
+									{tBrands("productCount", { count: brand.productCount })}
+									<ArrowRightIcon
+										className="text-brand size-3.5 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+										aria-hidden
+									/>
+								</span>
 							</Link>
 						</li>
 					))}
