@@ -2,10 +2,12 @@
 
 import { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
+import { LayoutGrid, Wrench, Settings2, Truck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface SubcategoryChip {
 	readonly id: string;
+	readonly baseSlug?: string;
 	readonly href: string;
 	/** Products in this category in this market — the side panel shows it, the chip does not. */
 	readonly count?: number;
@@ -21,6 +23,46 @@ export interface SubcategoryChip {
 	readonly vehicleCount?: number;
 	/** The same number in words, for a screen reader ("12 sád pre vaše auto"). */
 	readonly vehicleCountLabel?: string;
+}
+
+/** The same side profile in each drawing makes the three mounting points easy to compare.
+ * Use Saleor’s base slug so a translated label or URL cannot change its meaning. */
+function MountIcon({ slug, all }: { slug?: string; all: boolean }) {
+	const icon = "size-[1.125rem] shrink-0";
+	if (all) return <LayoutGrid aria-hidden className={icon} />;
+	if (slug === "prislusenstvo-k-nosicom-bicyklov" || slug === "prislusenstvo-k-stresnym-boxom")
+		return <Settings2 aria-hidden className={icon} />;
+	if (slug === "nahradne-diely-k-nosicom-bicyklov" || slug === "diely-stresnych-nosicov")
+		return <Wrench aria-hidden className={icon} />;
+	if (slug === "stresne-nosice-a-kose-na-dodavky") return <Truck aria-hidden className={icon} />;
+
+	const mount =
+		slug === "nosice-bicyklov-na-strechu"
+			? "M13 6h13m-11 0v2m9-2v2"
+			: slug === "nosice-bicyklov-na-tazne-zariadenie"
+				? "M32 20h6v-8m-3 0h5"
+				: slug === "nosice-bicyklov-na-zadne-dvere"
+					? "M30 7l5 8h4m-6-4h5"
+					: null;
+	if (!mount) return null;
+	return (
+		<svg
+			aria-hidden
+			className="h-6 w-9 shrink-0"
+			fill="none"
+			stroke="currentColor"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			viewBox="0 0 42 26"
+		>
+			<g strokeWidth="1.7">
+				<path d="M5 20H2v-4q0-2 2-2l5-1 5-4h12l4 5 1 6h-3M11 20h11M11 14h16m-8 0V9" />
+				<circle cx="8" cy="20" r="2.6" />
+				<circle cx="25" cy="20" r="2.6" />
+			</g>
+			<path d={mount} strokeWidth="2.4" className="text-brand group-aria-[current=page]:text-copper-200" />
+		</svg>
+	);
 }
 
 /**
@@ -67,10 +109,20 @@ export function SubcategoryNav({
 		<nav aria-label={label}>
 			<ul
 				ref={row}
-				className="scrollbar-hide -mx-4 flex scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 sm:mx-0 sm:flex-wrap sm:px-0"
+				className={cn(
+					"scrollbar-hide -mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 sm:mx-0 sm:snap-none sm:flex-wrap sm:px-0",
+					chips.length <= 7 && "xl:flex-nowrap",
+				)}
 			>
 				{chips.map((chip) => (
-					<li key={chip.id} className="max-w-[85%] shrink-0 sm:max-w-full">
+					<li
+						key={chip.id}
+						className={cn(
+							"max-w-[85%] shrink-0 snap-start sm:max-w-full",
+							chips.length > 3 && "sm:grow",
+							chip.label !== null && "xl:min-w-0 xl:shrink",
+						)}
+					>
 						<Link
 							href={chip.href}
 							aria-current={chip.current ? "page" : undefined}
@@ -86,22 +138,23 @@ export function SubcategoryNav({
 							className={cn(
 								// `relative`: the count's words for a screen reader are positioned absolutely, and without a box of
 								// their own they sat outside the row's scroller and widened the whole phone page to the row's length.
-								"relative inline-flex h-full min-h-11 items-center gap-2 rounded-sm border px-3 py-2 text-sm leading-tight font-semibold [overflow-wrap:anywhere] transition-colors lg:px-4 lg:text-[0.9375rem]",
+								"group relative inline-flex h-full min-h-12 w-full items-center justify-center gap-2 rounded-sm border px-3 py-2 text-center text-sm leading-tight font-semibold text-pretty [overflow-wrap:anywhere] transition-colors lg:min-h-14 lg:px-2 xl:px-3",
 								"focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
 								chip.current
-									? "border-brand bg-brand text-brand-text"
+									? "border-brand bg-brand text-brand-text shadow-xs"
 									: chip.vehicleCount === 0
 										? "border-border-default text-text-tertiary hover:border-brand hover:text-brand"
-										: "border-border-default bg-surface-card text-text-primary hover:border-brand hover:text-brand",
+										: "border-border-default bg-surface-card text-text-primary hover:border-brand hover:text-brand hover:bg-copper-50",
 							)}
 						>
+							<MountIcon slug={chip.baseSlug} all={chip.label === null} />
 							{chip.label ?? allLabel}
 							{typeof chip.vehicleCount === "number" ? (
 								<>
 									<span
 										aria-hidden="true"
 										className={cn(
-											"rounded-2xs min-w-[1.5rem] px-1.5 py-0.5 text-center text-xs font-bold tabular-nums",
+											"rounded-2xs min-w-[1.5rem] shrink-0 px-1.5 py-0.5 text-center text-xs font-bold whitespace-nowrap tabular-nums",
 											chip.current
 												? "bg-brand-text text-brand"
 												: chip.vehicleCount === 0

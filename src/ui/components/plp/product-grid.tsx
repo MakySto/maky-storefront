@@ -83,7 +83,7 @@ export function ProductGrid({ products, groupHeading, columns = "full", list = n
 					{groupHeading?.beforeProductId === product.id && (
 						// Spans the row, so the accessories start on a row of their own. No rule above it
 						// when it opens the page (a page of nothing but accessories).
-						<h2 className="border-border-default text-text-primary col-span-full mt-4 border-t pt-6 text-lg font-bold tracking-[-0.01em] first:mt-0 first:border-t-0 first:pt-0 sm:text-xl">
+						<h2 className="border-border-default text-text-primary before:bg-brand col-span-full mt-4 flex items-center gap-3 border-t pt-6 text-xl leading-tight font-extrabold tracking-[-0.025em] before:h-px before:w-6 before:shrink-0 first:mt-0 first:border-t-0 first:pt-0 sm:text-2xl">
 							{groupHeading.label}
 						</h2>
 					)}

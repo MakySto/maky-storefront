@@ -967,7 +967,7 @@ async function CategoryProducts({
 
 	return (
 		<>
-			<div className="max-w-page mx-auto w-full px-4 pt-6 empty:hidden sm:px-6 lg:px-8">
+			<div className="max-w-page mx-auto w-full px-4 pt-4 empty:hidden sm:px-6 lg:px-8">
 				<VehicleListingFilter
 					channel={params.channel}
 					filter={shownFilter}
@@ -998,7 +998,7 @@ async function CategoryProducts({
 			{/* The snow-chain shelf by model, before a shopper has said anything: no tyre size, and the listing as it
 			    opens (no page, order or filter of their own). Its own boundary, so the products never wait for it. */}
 			{tyreFilter.state === "no-size" && isUntouchedListing(searchParams) ? (
-				<Suspense fallback={null}>
+				<Suspense fallback={<TyreFamilyDirectory channel={params.channel} loading />}>
 					<TyreFamilyDirectory channel={params.channel} />
 				</Suspense>
 			) : null}

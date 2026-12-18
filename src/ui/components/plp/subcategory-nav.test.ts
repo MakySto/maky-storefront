@@ -21,6 +21,23 @@ const render = (chips: SubcategoryChip[]) =>
 	renderToStaticMarkup(createElement(SubcategoryNav, { label: "Podkategórie", allLabel: "Všetko", chips }));
 
 describe("SubcategoryNav with the car's set counts", () => {
+	it.each(["na-strechu", "na-tazne-zariadenie", "na-zadne-dvere"])(
+		"uses the catalogue slug for the %s illustration without changing the translated link",
+		(mount) => {
+			const html = render([
+				chip({
+					baseSlug: "nosice-bicyklov-" + mount,
+					href: "/de/fahrradtraeger",
+					name: "Fahrradträger",
+					label: "Fahrradträger",
+				}),
+			]);
+			expect(html).toContain('href="/de/fahrradtraeger"');
+			expect(html).toMatch(/<svg [^>]*aria-hidden="true"/);
+			expect(html).toContain("Fahrradträger</a>");
+		},
+	);
+
 	it("shows the count beside the name and says it in words to a screen reader", () => {
 		const html = render([chip({ vehicleCount: 12, vehicleCountLabel: "12 sád pre vaše auto" })]);
 		expect(html).toContain('aria-hidden="true"');

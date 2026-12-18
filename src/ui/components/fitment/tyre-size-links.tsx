@@ -20,9 +20,9 @@ export function TyreSizeLinks({ groups, current }: { groups: TyreWidthGroup[]; c
 			{groups.map(({ width, heading, sizes }) => (
 				<div
 					key={width}
-					className="grid gap-2.5 px-3 py-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4 sm:px-5"
+					className="grid gap-2.5 px-3 py-3 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4 sm:px-4"
 				>
-					<dt className="text-brand flex items-center text-sm font-bold tabular-nums sm:min-h-11 sm:self-start">
+					<dt className="text-brand before:bg-copper-300 flex items-center gap-2 text-sm font-bold tabular-nums before:h-4 before:w-0.5 sm:min-h-11 sm:self-start">
 						{heading}
 					</dt>
 					<dd className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2">
@@ -32,7 +32,12 @@ export function TyreSizeLinks({ groups, current }: { groups: TyreWidthGroup[]; c
 									key={label}
 									href={href}
 									prefetch={false}
-									className={cn(TYRE_SIZE_LINK, "bg-surface-primary")}
+									className={cn(
+										TYRE_SIZE_LINK,
+										groups.length === 1 && sizes.length === 1
+											? "bg-cta text-cta-text hover:bg-cta-hover hover:text-cta-text"
+											: "bg-surface-primary",
+									)}
 								>
 									{label}
 								</Link>

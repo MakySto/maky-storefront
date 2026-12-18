@@ -46,10 +46,10 @@ export async function VehicleShelfElsewhere({
 				<div className="mt-8 flex justify-center">
 					<LinkWithChannel
 						href={familyPath}
-						className="border-border-strong text-text-primary hover:border-brand hover:text-brand focus-visible:ring-ring inline-flex h-12 items-center justify-center gap-2 rounded-xs border bg-transparent px-6 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
+						className="border-border-default bg-surface-card text-brand hover:border-brand hover:bg-surface-accent focus-visible:ring-ring inline-flex min-h-12 items-center justify-center gap-2 rounded-xs border px-6 py-2 text-center text-sm font-semibold text-balance transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
 					>
 						{t("listingOtherShelfAll", { count: total, category: familyName })}
-						<ArrowRight className="h-4 w-4" aria-hidden="true" />
+						<ArrowRight className="size-4 shrink-0" aria-hidden="true" />
 					</LinkWithChannel>
 				</div>
 			) : null}
@@ -81,20 +81,20 @@ export async function VanShelfHint({
 	return (
 		<div
 			data-testid="van-shelf-hint"
-			className="border-border-subtle bg-surface-card mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-sm border p-3 shadow-xs sm:p-4"
+			className="border-border-default bg-surface-card mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border p-3 shadow-xs sm:gap-x-4 sm:px-5"
 		>
-			<span className="bg-status-info-bg text-status-info flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-				<Car className="h-4 w-4" aria-hidden="true" />
+			<span className="bg-surface-accent text-brand grid size-10 shrink-0 place-items-center rounded-sm sm:size-11">
+				<Car className="size-6" aria-hidden="true" />
 			</span>
-			<p className="text-text-primary min-w-[12rem] flex-1 text-sm">
+			<p className="text-text-primary min-w-[12rem] flex-1 text-sm leading-snug font-medium">
 				{t("listingVanShelfBody", { vehicle: vehicleLabel ?? "", category })}
 			</p>
 			<Link
 				href={href}
-				className="text-text-link hover:text-text-link-hover inline-flex items-center gap-1.5 text-sm font-semibold underline decoration-1 underline-offset-2"
+				className="text-text-link hover:text-text-link-hover inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
 			>
 				{t("listingVanShelfAction", { count })}
-				<ArrowRight className="h-4 w-4" aria-hidden="true" />
+				<ArrowRight className="size-4 shrink-0" aria-hidden="true" />
 			</Link>
 		</div>
 	);

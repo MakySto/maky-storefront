@@ -7,6 +7,7 @@ import { REVERSE_MAP, marketHref } from "@/lib/channel-map";
 import { readTyreFamilyCards } from "@/lib/tyre-size/family-cards";
 import { tyrePagePath } from "@/lib/tyre-size/size-page-route";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
+import { TyreFamilyRail } from "./tyre-family-rail";
 import { TYRE_HEADING } from "./tyre-size-links";
 
 /**
@@ -19,74 +20,101 @@ import { TYRE_HEADING } from "./tyre-size-links";
  * in the served HTML.
  *
  * A row that scrolls sideways on a phone (thirteen cards one above another would push the listing off the first
- * three screens) and a grid from the tablet up. Nothing in a market that does not sell the shelf, and nothing when
+ * three screens) and a single scrollable rail on larger screens. Nothing in a market that does not sell the shelf, and nothing when
  * the shop cannot be asked: the overview is an addition, and the listing below does not wait for it.
  */
-export async function TyreFamilyDirectory({ channel }: { channel: string }) {
+export async function TyreFamilyDirectory({
+	channel,
+	loading = false,
+}: {
+	channel: string;
+	loading?: boolean;
+}) {
 	if (!TYRE_SHELF_MARKETS.has(REVERSE_MAP[channel] ?? channel)) return null;
 
-	const cards = await readTyreFamilyCards(channel).catch((error: unknown) => {
-		console.warn(
-			"[tyre-pages] the overview by model is left out:",
-			error instanceof Error ? error.message : error,
-		);
-		return null;
-	});
+	// The Suspense fallback uses the same translated heading and reserved row height.
+	// Only the resolved directory reads the catalogue.
+	const cards = loading
+		? null
+		: await readTyreFamilyCards(channel).catch((error: unknown) => {
+				console.warn(
+					"[tyre-pages] the overview by model is left out:",
+					error instanceof Error ? error.message : error,
+				);
+				return null;
+			});
 	// One family is not a choice between families.
-	if (!cards || cards.length < 2) return null;
+	if (!loading && (!cards || cards.length < 2)) return null;
 
 	const locale = getLocaleFromChannel(channel);
-	const t = await getTranslations({ locale, namespace: "tyrePages" });
+	const [t, plp] = await Promise.all([
+		getTranslations({ locale, namespace: "tyrePages" }),
+		getTranslations({ locale, namespace: "plp" }),
+	]);
 	const money = (amount: number, currency: string) =>
 		new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
 
 	return (
 		<section
+			aria-hidden={loading || undefined}
 			aria-labelledby="tyre-family-directory"
-			data-testid="tyre-family-directory"
-			className="max-w-page mx-auto w-full px-4 pt-6 sm:px-6 lg:px-8"
+			data-testid={loading ? undefined : "tyre-family-directory"}
+			className="max-w-page mx-auto w-full px-4 pt-5 sm:px-6 lg:px-8"
 		>
-			<h2 id="tyre-family-directory" className={TYRE_HEADING}>
-				{t("familiesHeading")}
-			</h2>
-			<p className="text-text-secondary mt-2 text-sm leading-relaxed sm:text-base">{t("familiesLead")}</p>
-			<ul className="-mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7">
-				{cards.map((card) => {
+			<TyreFamilyRail
+				previous={plp("previousPage")}
+				next={plp("nextPage")}
+				heading={
+					<div>
+						<h2 id="tyre-family-directory" className={TYRE_HEADING}>
+							{t("familiesHeading")}
+						</h2>
+						<p className="text-text-secondary mt-1 text-sm leading-relaxed">{t("familiesLead")}</p>
+					</div>
+				}
+			>
+				{cards?.map((card) => {
 					const kind = t(card.page.product === "sock" ? "familyKindSock" : "familyKindChain");
 					return (
-						<li key={card.page.key} className="w-40 shrink-0 snap-start sm:w-auto">
+						<li
+							key={card.page.key}
+							className="w-[min(83%,19rem)] shrink-0 snap-start sm:w-72 lg:w-[calc(33.333%_-_0.5rem)] xl:w-[calc(25%_-_0.5625rem)]"
+						>
 							<Link
+								prefetch={false}
 								href={marketHref(channel, tyrePagePath(channel, card.page.slug))}
-								className="group/card border-border-default bg-surface-card hover:border-brand/50 flex h-full flex-col rounded-md border p-3 transition-[border-color,box-shadow] hover:shadow-md"
+								className="group/card border-border-default bg-surface-card hover:border-brand/50 focus-visible:outline-brand flex h-full items-center gap-3 rounded-sm border p-3 transition-colors"
 							>
-								<span className="bg-surface-muted relative block aspect-square w-full overflow-hidden rounded-xs">
+								<span className="relative block aspect-square w-[32%] shrink-0 overflow-hidden rounded-xs">
 									{card.image ? (
 										<ResilientProductImage
 											src={card.image}
 											alt=""
 											fill
-											sizes="(max-width: 639px) 160px, (max-width: 1023px) 25vw, 14vw"
-											className="object-contain p-1.5"
+											sizes="112px"
+											className="object-contain"
 										/>
 									) : null}
 								</span>
-								<span className="text-brand mt-3 text-[0.6875rem] font-bold tracking-[0.06em] uppercase">
-									{kind}
-								</span>
-								<span className="text-text-primary group-hover/card:text-brand mt-1 text-base leading-tight font-bold tracking-[-0.02em] break-words">
-									{card.page.name}
-								</span>
-								<span className="text-text-secondary mt-1 text-xs">
-									{t("familyCardSizes", { count: card.count })}
-								</span>
-								<span className="text-text-primary mt-auto pt-3 text-base font-extrabold tracking-[-0.02em] tabular-nums">
-									{t("familyCardFrom", { price: money(card.price, card.currency) })}
+								<span className="flex min-w-0 flex-col items-start">
+									<span className="text-brand text-[0.6875rem] font-bold tracking-[0.06em] uppercase">
+										{kind}
+									</span>
+									<span className="text-text-primary group-hover/card:text-brand mt-1 text-base leading-tight font-bold tracking-[-0.02em] break-words">
+										{card.page.name}
+									</span>
+									<span className="text-text-secondary mt-1 text-xs">
+										{t("familyCardSizes", { count: card.count })}
+									</span>
+									<span className="text-text-primary mt-auto pt-1.5 text-base font-extrabold tracking-[-0.02em] tabular-nums">
+										{t("familyCardFrom", { price: money(card.price, card.currency) })}
+									</span>
 								</span>
 							</Link>
 						</li>
 					);
 				})}
-			</ul>
+			</TyreFamilyRail>
 		</section>
 	);
 }

@@ -16,6 +16,7 @@ import {
 	type ProductCardData,
 	type SubcategoryChip,
 } from "@/ui/components/plp";
+import { applyListingFilters, editListingFilters } from "@/ui/components/plp/listing-filter-params";
 import type { SpecFilterGroup } from "@/ui/components/plp/listing-filter-panel";
 import { Pagination } from "@/ui/components/pagination";
 import type { ItemList } from "@/ui/components/plp/item-list-measurement";
@@ -55,64 +56,6 @@ interface CategoryPageClientProps {
 	specFilters?: readonly SpecFilterGroup[];
 }
 
-/**
- * The maker and volume filters in the URL (`?brand=thule,menabo`, `?volume=300-400`). Like the
- * price, each is a Saleor filter over the whole listing: a change is a new list from its first
- * page, so the page position is dropped.
- */
-function useFacetFilters() {
-	const router = useRouter();
-	const pathname = usePathname();
-	const searchParams = useSearchParams();
-	const selectedBrands = useMemo(() => parseBrandParam(searchParams.get("brand")), [searchParams]);
-	const selectedVolume = volumeBand(searchParams.get("volume"))?.value ?? null;
-
-	const push = useCallback(
-		(mutate: (params: URLSearchParams) => void) => {
-			const params = new URLSearchParams(searchParams.toString());
-			params.delete("cursor");
-			params.delete("direction");
-			mutate(params);
-			const query = params.toString();
-			router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
-		},
-		[router, pathname, searchParams],
-	);
-
-	const toggleBrand = useCallback(
-		(slug: string) =>
-			push((params) => {
-				const next = selectedBrands.includes(slug)
-					? selectedBrands.filter((existing) => existing !== slug)
-					: [...selectedBrands, slug];
-				if (next.length > 0) params.set("brand", next.join(","));
-				else params.delete("brand");
-			}),
-		[push, selectedBrands],
-	);
-
-	const setVolume = useCallback(
-		(value: string | null) =>
-			push((params) => {
-				if (value) params.set("volume", value);
-				else params.delete("volume");
-			}),
-		[push],
-	);
-
-	/** One value per parameter filter: choosing another replaces it, choosing it again clears it. */
-	const setSpec = useCallback(
-		(param: string, value: string | null) =>
-			push((params) => {
-				if (value) params.set(param, value);
-				else params.delete(param);
-			}),
-		[push],
-	);
-
-	return { selectedBrands, selectedVolume, toggleBrand, setVolume, setSpec };
-}
-
 function PaginationSkeleton() {
 	return (
 		<nav className="flex items-center justify-center gap-x-4 px-4 pt-12">
@@ -142,16 +85,28 @@ export function CategoryPageClient({
 	specFilters = [],
 }: CategoryPageClientProps) {
 	const t = useTranslations("plp");
-	const facetFilters = useFacetFilters();
+	const router = useRouter();
+	const pathname = usePathname();
+	const searchParams = useSearchParams();
+	const query = searchParams.toString();
+	const selectedBrands = useMemo(() => parseBrandParam(searchParams.get("brand")), [searchParams]);
+	const selectedVolume = volumeBand(searchParams.get("volume"))?.value ?? null;
+	const applyFilters = useCallback(
+		(draft: string) => {
+			if (draft === query) return;
+			const next = applyListingFilters(draft);
+			router.push(next ? `${pathname}?${next}` : pathname, { scroll: false });
+		},
+		[router, pathname, query],
+	);
+
 	const {
 		filteredProducts,
 		priceRanges,
 		selectedColors,
 		selectedSizes,
-		selectedPriceRange,
 		sortValue,
 		activeFilters: baseActiveFilters,
-		handlePriceRangeChange,
 		handleSortChange,
 		handleRemoveFilter: removeBaseFilter,
 		handleClearFilters,
@@ -172,45 +127,33 @@ export function CategoryPageClient({
 	const activeFilters = useMemo(
 		() => [
 			...baseActiveFilters,
-			...facetFilters.selectedBrands.map((slug) => ({
+			...selectedBrands.map((slug) => ({
 				key: "brand",
 				label: t("brand"),
 				value: brandFacets.find((brand) => brand.slug === slug)?.name ?? slug,
 			})),
-			...(facetFilters.selectedVolume
-				? [{ key: "volume", label: t("volume"), value: volumeLabel(facetFilters.selectedVolume) }]
-				: []),
+			...(selectedVolume ? [{ key: "volume", label: t("volume"), value: volumeLabel(selectedVolume) }] : []),
 			...specFilters.flatMap((group) =>
 				group.options
 					.filter((option) => option.selected)
 					.map((option) => ({ key: group.param, label: group.title, value: option.label })),
 			),
 		],
-		[
-			specFilters,
-			baseActiveFilters,
-			facetFilters.selectedBrands,
-			facetFilters.selectedVolume,
-			brandFacets,
-			t,
-			volumeLabel,
-		],
+		[specFilters, baseActiveFilters, selectedBrands, selectedVolume, brandFacets, t, volumeLabel],
 	);
 
 	const handleRemoveFilter = useCallback(
 		(key: string, value: string) => {
 			if (key === "brand") {
 				const slug = brandFacets.find((brand) => brand.name === value)?.slug ?? value;
-				facetFilters.toggleBrand(slug);
-			} else if (key === "volume") {
-				facetFilters.setVolume(null);
-			} else if (specFilters.some((group) => group.param === key)) {
-				facetFilters.setSpec(key, null);
+				applyFilters(editListingFilters(query, { type: "brand", slug }));
+			} else if (key === "volume" || specFilters.some((group) => group.param === key)) {
+				applyFilters(editListingFilters(query, { type: "set", key, value: null }));
 			} else {
 				removeBaseFilter(key, value);
 			}
 		},
-		[brandFacets, facetFilters, removeBaseFilter, specFilters],
+		[brandFacets, applyFilters, query, removeBaseFilter, specFilters],
 	);
 
 	const resultCount = listingResultCount({
@@ -239,18 +182,12 @@ export function CategoryPageClient({
 				categoryLinks,
 				allLabel: t("allInCategory"),
 				priceRanges,
-				selectedPriceRange,
-				onPriceRangeChange: handlePriceRangeChange,
+				query,
+				onChange: applyFilters,
 				brands: brandFacets,
-				selectedBrands: facetFilters.selectedBrands,
-				onBrandToggle: facetFilters.toggleBrand,
 				volumes: volumeFacets.map((facet) => ({ ...facet, label: volumeLabel(facet.value) })),
-				selectedVolume: facetFilters.selectedVolume,
-				onVolumeChange: facetFilters.setVolume,
 				specFilters,
-				onSpecChange: facetFilters.setSpec,
-				hasActiveFilters: activeFilters.length > 0,
-				onClearFilters: handleClearFilters,
+				activeCount: activeFilters.length,
 			}
 		: null;
 
@@ -259,14 +196,14 @@ export function CategoryPageClient({
 			<div
 				className={
 					hasPanel
-						? "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-8"
+						? "lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[17rem_minmax(0,1fr)]"
 						: ""
 				}
 			>
 				{panel && (
 					<aside className="hidden lg:block">
 						{/* Below the sticky header, never under it. */}
-						<div className="border-border-default bg-surface-card sticky top-[calc(var(--header-offset)+1.25rem)] rounded-md border px-5 pt-5 pb-1 shadow-xs">
+						<div className="border-border-default bg-surface-card sticky top-[calc(var(--header-offset)+1.25rem)] max-h-[calc(100dvh-var(--header-offset)-2.5rem)] scroll-pt-20 overflow-y-auto rounded-md border px-4 pb-1 shadow-xs [scrollbar-width:thin]">
 							<ListingFilterPanel {...panel} />
 						</div>
 					</aside>

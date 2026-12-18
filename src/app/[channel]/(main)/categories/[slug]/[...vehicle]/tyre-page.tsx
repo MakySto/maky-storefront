@@ -340,7 +340,7 @@ async function RimSizes({ channel, page }: { channel: string; page: TyreRimPage 
 			}}
 		>
 			{popular.length > 0 && (
-				<section className="mb-7">
+				<section className="mb-6">
 					<h2 className={TYRE_HEADING}>{t("tyrePages.popularHeading")}</h2>
 					<PopularTyreLinks channel={channel} sizes={popular} />
 				</section>
@@ -513,6 +513,39 @@ function LinksSkeleton() {
 	return <div className="bg-surface-muted mt-4 h-40 animate-pulse rounded-sm" />;
 }
 
+/** Decorative technical drawing, with the rim diameter of this page, not an example fit. */
+function RimIllustration({ rim }: { rim: string }) {
+	return (
+		<svg
+			viewBox="0 0 280 280"
+			fill="none"
+			stroke="currentColor"
+			aria-hidden
+			className="text-copper-200 pointer-events-none absolute top-1/2 right-0 -z-10 w-[25%] -translate-y-1/2 sm:right-[4%] sm:h-[125%] sm:w-auto sm:max-w-[33%] lg:right-[9%]"
+		>
+			<g transform="translate(140 140)">
+				<circle r="130" className="fill-forest-950" strokeOpacity=".5" />
+				<circle r="119" strokeDasharray="1 5" strokeWidth="9" opacity=".65" />
+				<circle r="105" opacity=".45" />
+				<circle r="90" strokeWidth="2" />
+				<circle r="84" />
+				{Array.from({ length: 10 }, (_, index) => (
+					<path
+						key={index}
+						transform={`rotate(${index * 36})`}
+						d="M-5 -48 L-21 -81 Q0 -87 21 -81 L5 -48 Q0 -45 -5 -48Z"
+						opacity=".65"
+					/>
+				))}
+				<circle r="39" strokeWidth="1.5" />
+				<text fill="currentColor" stroke="none" fontWeight="700" fontSize="30" textAnchor="middle" y="10">
+					R{rim}
+				</text>
+			</g>
+		</svg>
+	);
+}
+
 export async function TyrePageView({ channel, page }: { channel: string; page: TyrePage }) {
 	const locale = getLocaleFromChannel(channel);
 	const t = await getTranslations({ locale });
@@ -552,17 +585,18 @@ export async function TyrePageView({ channel, page }: { channel: string; page: T
 			<TyreSwitchTargets page={page} />
 			{/* The entire sizing instruction stays visible. On small screens the mountain sits
 			    beside the heading, leaving the full width for the tyre example below. */}
-			<section className="bg-scrim text-text-inverse relative isolate overflow-hidden">
+			<section className="bg-forest-950 text-text-inverse relative isolate overflow-hidden">
 				<div
 					aria-hidden
-					className="from-cta/20 absolute inset-0 -z-10 bg-linear-to-br to-transparent to-65%"
+					className="from-forest-900 absolute inset-0 -z-10 bg-linear-to-br to-transparent to-75%"
 				/>
 				<div className="max-w-page relative mx-auto px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
 					<div className="relative sm:static">
 						<div
 							aria-hidden
-							className="art-mountains bg-action-primary/80 pointer-events-none absolute -right-16 bottom-0 -z-10 h-24 w-[65%] sm:right-6 sm:h-[90%] sm:w-[42%] lg:right-8"
+							className="art-mountains bg-copper-300/35 pointer-events-none absolute -right-16 bottom-0 -z-10 h-24 w-[65%] sm:right-6 sm:h-[90%] sm:w-[54%] lg:right-8"
 						/>
+						{page.kind === "rim" && <RimIllustration rim={page.rim} />}
 						<Breadcrumbs items={crumbs} tone="onImage" />
 						<h1 className="mt-2 max-w-[74%] text-[clamp(1.5625rem,7.7vw,1.875rem)] leading-[1.1] font-extrabold tracking-[-0.035em] text-balance break-words sm:mt-3 sm:max-w-[62%] sm:text-[2.125rem] lg:text-[2.625rem] xl:text-[2.875rem]">
 							{heading}

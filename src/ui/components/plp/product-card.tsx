@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRightIcon, CarFrontIcon } from "lucide-react";
 import type { EcommerceItem } from "@/lib/analytics/ecommerce";
 import { useTranslations } from "next-intl";
 
@@ -131,6 +132,25 @@ interface ProductCardProps {
 	purchase?: ProductCardPurchase;
 }
 
+// "Thule Epos 2" and "Snehové reťaze DAC Blue ICE" both have a useful heading
+// above the model. Only lift exact catalogue fields on whole-word boundaries:
+// never split "Pro-USER" after "Pro" or move a maker out of a sentence.
+function makerPrefix(lead: string, product: ProductCardData) {
+	const maker = product.brand?.trim();
+	if (!maker) return "";
+	const category = product.category?.name.trim();
+	for (const part of category ? [maker, `${category} ${maker}`] : [maker]) {
+		const prefix = lead.slice(0, part.length);
+		if (prefix.toLowerCase() === part.toLowerCase() && /^\s+[\p{L}\p{N}]/u.test(lead.slice(part.length))) {
+			return prefix;
+		}
+	}
+	return "";
+}
+
+const OVERLINE =
+	"text-brand mb-1.5 flex items-center gap-2 text-xs leading-snug font-bold tracking-[0.1em] wrap-anywhere uppercase before:bg-brand before:h-px before:w-5 before:shrink-0";
+
 /**
  * Listing card — the one card for category pages, search, collections, favourites and the
  * homepage.
@@ -149,12 +169,9 @@ interface ProductCardProps {
  * - The photo is the product from Saleor, WHOLE (`object-contain` on the card's own white), in a
  *   square window that is the card's whole width (owner, 2026-11-07: the previews are to take
  *   almost the whole width of every card, not a small picture in a wide, low window).
- * - The maker and the product's category (its market's own name, from Saleor) share one quiet
- *   line, the category in plain text, never a badge; a long one ("Nosiče bicyklov na ťažné
- *   zariadenie") wraps rather than being cut to a stub.
- * - The name is the card's headline and gets up to four lines: a roof-rack set's name ends with
- *   the car and the roof type, the part a shopper checks. The maker above it is set smaller and
- *   quieter than the name.
+ * - Listing cards use the maker over the model and the product type below it.
+ *   A catalogue description takes the type's place. The homepage retains its single line.
+ * - Long names and vehicle details wrap so the shopper can check the version and roof type.
  * - The heart keeps the product in this browser's favourites (`lib/wishlist`) — a real list, on
  *   `/{market}/oblubene`, not a decoration.
  * - Stars only when Saleor carries a rating (`StarRating` renders nothing for null — the whole
@@ -175,8 +192,13 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 	const tTyre = useTranslations("tyreSize");
 	const { locale } = useLocale();
 
-	const formatPrice = (amount: number, currency: string) =>
-		new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
+	const listing = purchase === "button";
+	const money = new Intl.NumberFormat(locale, { style: "currency", currency: product.currency });
+	// A promotion can apply to one variant without reducing the lowest price.
+	const comparison =
+		product.compareAtPrice && (!listing || product.compareAtPrice > product.price)
+			? product.compareAtPrice
+			: null;
 
 	const badgeLabel =
 		product.badge === "sale" ? tCommon("sale") : product.badge === "new" ? tCommon("new") : null;
@@ -211,16 +233,25 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 
 	const isSet = Boolean(product.fit);
 	const shownName = product.fit && product.setTitle ? product.setTitle.model : product.name;
-	// A set taken apart is short and its name carries the maker: its line over the name is a phone's
-	// only (who made it and the shelf), as on the vehicle page's card. Any other name keeps the quiet
-	// line that says only what the name does not.
+	// A set taken apart is short and its name carries the maker. The homepage retains
+	// its phone-only line, while a listing gives a leading maker its own line at all widths.
 	const takenApart = Boolean(product.fit && product.setTitle);
 	// A set's model and vehicle already have their own layout. A catalogue title with
 	// a description supplies the context otherwise given by the shelf above the name.
 	const { lead, detail } = isSet ? { lead: shownName, detail: null } : catalogueTitle(shownName);
-	const kicker = takenApart
-		? setKicker(product.brand, product.category?.name)
-		: cardKicker(shownName, product.brand, detail ? null : product.category?.name);
+	const prefix = listing ? makerPrefix(lead, product) : "";
+	const model = listing ? withUnits(lead.slice(prefix.length).trimStart()) : lead;
+	const kicker =
+		takenApart && !listing
+			? setKicker(product.brand, product.category?.name)
+			: cardKicker(shownName, product.brand, detail ? null : product.category?.name);
+	const overline = prefix ? null : kicker.brand ?? kicker.category;
+	const typeBelow = prefix || kicker.brand ? kicker.category : null;
+	// Some catalogue names already contain the public code, often as the entire
+	// suffix after an en dash. Keep it in the link and skip a repeated SKU row.
+	const code = !isSet && !product.productCode?.includes("|") ? product.productCode : null;
+	const codeAsDetail = listing && code && code === detail;
+	const codeInTitle = codeAsDetail || (listing && code && shownName.split(/\s+/).includes(code));
 	// A combined size ("190 × 80 × 40 cm") and a kit's bars ("4 × 180 cm") have no attribute to take their name from.
 	const specs = withComposedLabels(product.specs ?? [], {
 		dimensions: tListing("specDimensions"),
@@ -235,8 +266,8 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				CARD,
 				// Tracks are shared within a grid row. Specs, prices and controls align
 				// even when the titles or availability messages wrap differently.
-				purchase === "button" &&
-					"sm:row-span-5 sm:grid sm:grid-rows-subgrid sm:gap-y-0 group-data-[view=list]/lv:sm:row-span-1",
+				listing &&
+					"rounded-lg sm:row-span-5 sm:grid sm:grid-rows-subgrid sm:gap-y-0 group-data-[view=list]/lv:sm:row-span-1",
 				// The title's link is the card's link (its span covers the card), and its own outline
 				// would draw around the title alone: the keyboard focus rings the whole card instead.
 				"has-[h2_a:focus-visible]:ring-ring has-[h2_a:focus-visible]:ring-2 has-[h2_a:focus-visible]:ring-offset-2",
@@ -246,9 +277,14 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				{/* The product whole, never cropped: wide boxes and bars fill the window, a tall carrier
 				    stands in it. The window is a fixed ratio so nothing jumps while photographs load; in
 				    a list it is the card's full height. */}
-				<Link href={product.href} tabIndex={-1} aria-hidden="true" className={MEDIA_BOX}>
+				<Link
+					href={product.href}
+					tabIndex={-1}
+					aria-hidden="true"
+					className={cn(MEDIA_BOX, listing && "bg-none")}
+				>
 					<ListingMedia
-						className="p-3 mix-blend-multiply motion-reduce:transition-none"
+						className={cn("p-3 motion-reduce:transition-none", listing ? "rounded-lg" : "mix-blend-multiply")}
 						src={hasImage ? product.image : null}
 						alt={product.imageAlt || product.name}
 						hoverSrc={product.hoverImage}
@@ -260,7 +296,12 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				{badgeLabel && (
 					<Badge
 						variant={product.badge === "sale" ? "destructive" : "default"}
-						className="absolute top-3 left-3"
+						className={cn(
+							"absolute top-3 left-3",
+							listing && "rounded-sm py-1 font-bold",
+							listing &&
+								(product.badge === "sale" ? "bg-promo-solid text-on-promo" : "bg-surface-accent text-brand"),
+						)}
 					>
 						{badgeLabel}
 					</Badge>
@@ -274,61 +315,89 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 			</div>
 
 			{/* The facts and the full title share one grid track across each row. */}
-			<div className={FACTS_COLUMN}>
+			<div className={cn(FACTS_COLUMN, listing && "pt-2")}>
 				{/* The maker and the shelf, only what the name does not already say. */}
-				{(kicker.brand || kicker.category) && (
-					<p
-						className={cn("text-text-secondary line-clamp-1 text-xs leading-snug", takenApart && "sm:hidden")}
-					>
-						{kicker.brand && (
-							<span className="text-brand font-bold tracking-[0.1em] uppercase">{kicker.brand}</span>
+				{listing
+					? overline && (
+							<p className={cn(OVERLINE, !kicker.brand && "font-semibold tracking-normal normal-case")}>
+								{overline}
+							</p>
+						)
+					: (kicker.brand || kicker.category) && (
+							<p
+								className={cn(
+									"text-text-secondary line-clamp-1 text-xs leading-snug",
+									takenApart && "sm:hidden",
+								)}
+							>
+								{kicker.brand && (
+									<span className="text-brand font-bold tracking-[0.1em] uppercase">{kicker.brand}</span>
+								)}
+								{kicker.brand && kicker.category && <span aria-hidden="true"> · </span>}
+								{kicker.category && <span>{kicker.category}</span>}
+							</p>
 						)}
-						{kicker.brand && kicker.category && <span aria-hidden="true"> · </span>}
-						{kicker.category && <span>{kicker.category}</span>}
-					</p>
-				)}
 				{/* The heading carries the whole accessible product name. */}
-				<h2 className={cn(TITLE, takenApart && "sm:mt-0", !(kicker.brand || kicker.category) && "mt-0")}>
+				<h2 className={cn(TITLE, takenApart && "sm:mt-0", (listing || !overline) && "mt-0")}>
 					<Link
 						href={product.href}
 						className="text-text-primary group-hover/card:text-brand transition-colors focus-visible:outline-hidden"
 					>
 						{/* The whole card is the link's target area; the title carries its name. */}
 						<span className="absolute inset-0" aria-hidden="true" />
+						{prefix && <span className={OVERLINE}>{prefix} </span>}
 						<span
 							className={
-								detail
+								detail || prefix
 									? "block text-xl leading-tight font-extrabold tracking-[-0.025em] sm:text-[1.125rem]"
 									: undefined
 							}
 						>
-							<KeepTogether text={lead} />
+							<KeepTogether text={model} />
 						</span>
 						{detail && (
 							<>
 								<span className="sr-only"> – </span>
-								<span className="text-text-secondary mt-1.5 block text-[0.9375rem] leading-snug font-normal tracking-normal first-letter:uppercase sm:text-sm">
+								<span
+									className={cn(
+										"mt-1.5 block leading-snug font-normal tracking-normal",
+										codeAsDetail
+											? "text-text-tertiary text-xs tabular-nums"
+											: "text-text-secondary text-[0.9375rem] first-letter:uppercase sm:text-sm",
+									)}
+								>
+									{codeAsDetail && <span aria-hidden>{tProduct("sku")}: </span>}
 									<KeepTogether text={withUnits(detail)} />
 								</span>
 							</>
 						)}
 					</Link>
 				</h2>
+				{listing && typeBelow && (
+					<p className="text-text-secondary mt-1.5 text-sm leading-snug break-words">{typeBelow}</p>
+				)}
 				{/* What the set is for. Taken apart: the car and the years on one line, the roof under
 				    it. Whole: the roof and the years in the words the title buries at its end. */}
 				{product.fit && product.setTitle && (
 					<>
 						<p
-							className="text-text-secondary mt-1 line-clamp-2 text-[0.8125rem] leading-snug"
+							className={cn(
+								"text-text-secondary mt-1 text-[0.8125rem] leading-snug",
+								listing ? "mt-2 text-sm font-medium break-words" : "line-clamp-2",
+							)}
 							data-testid="card-vehicle"
 						>
+							{listing && <CarFrontIcon aria-hidden className="text-brand mr-1.5 inline size-4" />}
 							<KeepTogether text={product.setTitle.vehicle} />
 							<span aria-hidden="true"> · </span>
 							{product.fit.years}
 						</p>
 						{product.fit.roof && (
 							<p
-								className="text-text-primary mt-0.5 line-clamp-2 text-[0.8125rem] leading-snug font-medium"
+								className={cn(
+									"text-text-primary mt-0.5 text-[0.8125rem] leading-snug font-medium",
+									listing ? "break-words" : "line-clamp-2",
+								)}
 								data-testid="card-roof"
 							>
 								{product.fit.roof}
@@ -338,7 +407,10 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				)}
 				{product.versionNote && (
 					<p
-						className="text-text-primary mt-0.5 line-clamp-2 text-[0.8125rem] leading-snug font-medium"
+						className={cn(
+							"text-text-primary mt-0.5 text-[0.8125rem] leading-snug font-medium",
+							listing ? "break-words" : "line-clamp-2",
+						)}
 						data-testid="card-version"
 					>
 						{product.versionNote}
@@ -346,7 +418,10 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				)}
 				{product.fit && !product.setTitle && (
 					<p
-						className="text-text-secondary mt-1 line-clamp-2 text-[0.8125rem] leading-snug"
+						className={cn(
+							"text-text-secondary mt-1 text-[0.8125rem] leading-snug",
+							listing ? "break-words" : "line-clamp-2",
+						)}
 						data-testid="card-fit"
 					>
 						{product.fit.roof && (
@@ -358,25 +433,48 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 						<span>{tFit("cardYears", { years: product.fit.years })}</span>
 					</p>
 				)}
-				{product.tyreFit && <TyreFitLine fit={product.tyreFit} className="mt-2" />}
+				{product.tyreFit && (
+					<TyreFitLine
+						fit={product.tyreFit}
+						className={cn("mt-2", listing && "max-w-full self-start rounded-sm px-2.5 py-1.5 break-words")}
+					/>
+				)}
 			</div>
 
 			<div className={SPECS_BLOCK}>
 				{specs.length > 0 ? (
-					<ListingSpecs specs={specs} className="border-border-subtle border-t pt-3" />
+					<ListingSpecs
+						specs={specs}
+						className={
+							listing
+								? "bg-surface-secondary -mx-1.5 rounded-sm px-2.5 py-2.5 tabular-nums [&_dd]:font-bold"
+								: "border-border-subtle border-t pt-3"
+						}
+					/>
 				) : (
-					product.note && <p className="text-text-secondary line-clamp-1 text-[0.8125rem]">{product.note}</p>
+					product.note && (
+						<p
+							className={cn("text-text-secondary text-[0.8125rem]", listing ? "break-words" : "line-clamp-1")}
+						>
+							{product.note}
+						</p>
+					)
 				)}
 				{product.includes && (
-					<p className="text-text-secondary mt-2 line-clamp-2 text-[0.8125rem] leading-snug">
+					<p
+						className={cn(
+							"text-text-secondary mt-2 text-[0.8125rem] leading-snug",
+							listing ? "break-words" : "line-clamp-2",
+						)}
+					>
 						{product.includes}
 					</p>
 				)}
 				{/* The code is for finding the product again, not for choosing it: a quiet line, and not at
 				    all for a set, whose code is several components' codes joined with a bar. */}
-				{product.productCode && !isSet && !product.productCode.includes("|") && (
+				{code && !codeInTitle && (
 					<p className="text-text-tertiary mt-2 text-xs break-words">
-						{tProduct("sku")}: <span className="tabular-nums">{product.productCode}</span>
+						{tProduct("sku")}: <span className="tabular-nums">{code}</span>
 					</p>
 				)}
 
@@ -396,14 +494,20 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 						<span
 							className={cn(
 								"text-price-current text-2xl leading-tight font-extrabold tracking-[-0.035em] tabular-nums sm:text-[1.375rem]",
-								product.compareAtPrice && "text-price-sale",
+								listing && "sm:text-2xl",
+								comparison !== null && (listing ? "text-promo" : "text-price-sale"),
 							)}
 						>
-							{formatPrice(product.price, product.currency)}
+							{money.format(product.price)}
 						</span>
-						{product.compareAtPrice && (
-							<span className="text-price-compare text-sm tabular-nums line-through">
-								{formatPrice(product.compareAtPrice, product.currency)}
+						{comparison !== null && (
+							<span
+								className={cn(
+									"text-sm tabular-nums line-through",
+									listing ? "text-text-tertiary" : "text-price-compare",
+								)}
+							>
+								{money.format(comparison)}
 							</span>
 						)}
 					</span>
@@ -449,12 +553,19 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				) : (
 					// Button is a plain <button> in this codebase — no asChild slot — so
 					// the link carries the styling itself.
-					<Link href={product.href} className={DETAIL_LINK}>
+					<Link
+						href={product.href}
+						className={cn(
+							DETAIL_LINK,
+							listing && "text-cta border-cta/40 hover:border-cta hover:bg-cta/5 gap-2",
+						)}
+					>
 						{product.tyreFit?.kind === "ask"
 							? tTyre("buttonAsk")
 							: isSet
 								? tListing("viewSet")
 								: tCommon("viewDetail")}
+						{listing && <ArrowRightIcon className="size-4 shrink-0" aria-hidden />}
 					</Link>
 				)}
 			</div>

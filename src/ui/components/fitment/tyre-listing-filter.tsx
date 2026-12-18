@@ -1,13 +1,31 @@
 import { getTranslations } from "next-intl/server";
-import { CheckIcon, CircleDotIcon } from "lucide-react";
+import { CircleDotIcon } from "lucide-react";
 
 import { getLocaleFromChannel } from "@/config/locale";
 import { tyreFilterHref } from "@/lib/tyre-size/listing-param";
 import type { TyreListingFilter as FilterState } from "@/lib/tyre-size/plp-tyre-filter";
 import { cn } from "@/lib/utils";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
-import { ListingModeSwitch } from "@/ui/components/fitment/listing-mode-switch";
+import { ListingModeSwitch, ListingSelection } from "@/ui/components/fitment/listing-mode-switch";
 import { TyreSizeLauncher } from "@/ui/components/vehicle/tyre-size-launcher";
+
+function TyreIcon({ className }: { className?: string }) {
+	return (
+		<svg
+			className={className}
+			viewBox="0 0 32 32"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.8"
+			aria-hidden="true"
+		>
+			<circle cx="16" cy="16" r="14" />
+			<circle cx="16" cy="16" r="9" />
+			<circle cx="16" cy="16" r="2.5" />
+			<path d="M16 7v6.5m8.56-.28-6.18 2.01m2.91 8.05-3.82-5.26m-6.76 5.26 3.82-5.26m-7.09-4.8 6.18 2.01" />
+		</svg>
+	);
+}
 
 /**
  * The snow-chain listing's tyre control: what it is doing to this list, and how to undo it.
@@ -54,22 +72,24 @@ export async function TyreListingFilter({
 			<div
 				data-testid="tyre-listing-ask"
 				className={cn(
-					"border-border-subtle bg-surface-card flex flex-col gap-4 rounded-sm border p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5",
+					"border-border-default bg-surface-card flex flex-col gap-4 rounded-md border p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5",
 					className,
 				)}
 			>
 				<div className="flex min-w-0 items-center gap-3.5">
-					<span className="bg-status-success-bg text-status-success flex h-12 w-12 shrink-0 items-center justify-center rounded-full">
-						<CircleDotIcon className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />
+					<span className="bg-surface-accent text-brand grid size-11 shrink-0 place-items-center rounded-sm sm:size-12">
+						<TyreIcon className="size-7" />
 					</span>
 					<div className="min-w-0">
-						<p className="text-text-primary text-lg font-extrabold tracking-[-0.015em]">
+						<p className="text-text-primary text-lg leading-tight font-extrabold tracking-tight text-balance">
 							{t("listingPickTitle")}
 						</p>
-						<p className="text-text-secondary mt-0.5 text-[0.8125rem] leading-snug">{t("listingPickBody")}</p>
+						<p className="text-text-secondary mt-1 text-sm leading-snug text-pretty">
+							{t("listingPickBody")}
+						</p>
 					</div>
 				</div>
-				<TyreSizeLauncher variant="primary" label={t("fitEnter")} className="shrink-0" />
+				<TyreSizeLauncher variant="primary" label={t("fitEnter")} className="h-12 shrink-0 sm:h-11" />
 			</div>
 		);
 	}
@@ -79,7 +99,10 @@ export async function TyreListingFilter({
 	const narrowedHref = tyreFilterHref(basePath, searchParams, true, linkSize);
 	const allHref = tyreFilterHref(basePath, searchParams, false, linkSize);
 	const changeSize = (
-		<TyreSizeLauncher label={t("fitChange")} className="text-text-link hover:text-text-link-hover text-sm" />
+		<TyreSizeLauncher
+			label={t("fitChange")}
+			className="text-text-link hover:text-text-link-hover min-h-11 justify-center rounded-xs text-sm font-semibold underline-offset-4"
+		/>
 	);
 	const modeSwitch = (current: "narrowed" | "all") => (
 		<ListingModeSwitch
@@ -96,21 +119,14 @@ export async function TyreListingFilter({
 
 	if (filter.state === "unavailable") {
 		return (
-			<div
-				data-testid="tyre-listing-unavailable"
-				className={cn(
-					"border-border-subtle bg-surface-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-sm border p-3 shadow-xs sm:p-4",
-					className,
-				)}
+			<ListingSelection
+				testId="tyre-listing-unavailable"
+				icon={TyreIcon}
+				className={className}
+				edit={changeSize}
 			>
-				<span className="bg-surface-secondary text-text-secondary flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-					<CircleDotIcon className="h-4 w-4" aria-hidden="true" />
-				</span>
-				<p className="text-text-primary min-w-[12rem] flex-1 text-sm font-medium" role="status">
-					{t("listingUnavailable", { size: filter.size ?? "" })}
-				</p>
-				{changeSize}
-			</div>
+				<p role="status">{t("listingUnavailable", { size: filter.size ?? "" })}</p>
+			</ListingSelection>
 		);
 	}
 
@@ -118,40 +134,35 @@ export async function TyreListingFilter({
 	// and the words say which, because "you are looking at everything" and "we have nothing for your size" are
 	// different things to be told.
 	if (filter.state === "offered") {
+		// If no list holds the size there is no narrower view to switch to.
 		return (
-			<div
-				data-testid="tyre-listing-offered"
-				data-reason={filter.reason}
-				className={cn(
-					"border-border-subtle bg-surface-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-sm border p-3 shadow-xs sm:p-4",
-					className,
-				)}
+			<ListingSelection
+				testId="tyre-listing-offered"
+				reason={filter.reason}
+				icon={TyreIcon}
+				className={className}
+				edit={changeSize}
+				controls={
+					filter.reason === "unlisted" ? (
+						<LinkWithChannel
+							href="/kontakt"
+							className="text-text-link hover:text-text-link-hover inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+						>
+							{tFit("listingContact")}
+						</LinkWithChannel>
+					) : (
+						modeSwitch("all")
+					)
+				}
 			>
-				<span className="bg-surface-secondary text-text-secondary flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-					<CircleDotIcon className="h-4 w-4" aria-hidden="true" />
-				</span>
-				<p className="text-text-primary min-w-[12rem] flex-1 text-sm font-medium">
+				<p>
 					{filter.reason === "none-fit"
 						? t("listingDefaultNone", { size: filter.size })
 						: filter.reason === "unlisted"
 							? t("listingUnlisted", { size: filter.size })
 							: t("listingAllNotice", { size: filter.size })}
 				</p>
-				<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-					{/* A size no list holds has no narrowed list to switch to: the switch would lead nowhere. */}
-					{filter.reason === "unlisted" ? (
-						<LinkWithChannel
-							href="/kontakt"
-							className="text-text-link hover:text-text-link-hover text-sm font-medium underline decoration-1 underline-offset-2"
-						>
-							{tFit("listingContact")}
-						</LinkWithChannel>
-					) : (
-						modeSwitch("all")
-					)}
-					{changeSize}
-				</div>
-			</div>
+			</ListingSelection>
 		);
 	}
 
@@ -162,30 +173,30 @@ export async function TyreListingFilter({
 			<div
 				data-testid="tyre-listing-empty"
 				className={cn(
-					"border-border-subtle bg-surface-card rounded-sm border px-5 py-10 text-center shadow-xs sm:px-8 sm:py-12",
+					"border-border-default bg-surface-card rounded-md border px-5 py-7 text-center shadow-xs sm:px-8 sm:py-10",
 					className,
 				)}
 			>
-				<span className="bg-surface-secondary text-text-secondary mx-auto flex h-12 w-12 items-center justify-center rounded-full">
-					<CircleDotIcon className="h-6 w-6" aria-hidden="true" />
+				<span className="bg-surface-accent text-brand mx-auto grid size-12 place-items-center rounded-sm">
+					<TyreIcon className="size-7" />
 				</span>
-				<h2 className="text-text-primary mt-4 text-lg font-semibold sm:text-xl">
+				<h2 className="text-text-primary mt-4 text-lg font-bold tracking-tight text-balance sm:text-xl">
 					{t("listingEmptyTitle", { size: filter.size })}
 				</h2>
 				<p className="text-text-secondary mx-auto mt-2 max-w-xl text-sm sm:text-base">
 					{t("listingEmptyBody")}
 				</p>
-				<div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-5">
+				<div className="mt-5 flex flex-col flex-wrap items-center justify-center gap-1 sm:flex-row sm:gap-x-5">
 					<LinkWithChannel
 						href={allHref}
-						className="bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-ring inline-flex h-12 items-center justify-center rounded-xs px-6 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
+						className="bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-ring inline-flex min-h-12 items-center justify-center rounded-xs px-6 py-2 text-sm font-semibold text-balance transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
 					>
 						{t("listingModeAll")}
 					</LinkWithChannel>
 					{changeSize}
 					<LinkWithChannel
 						href="/kontakt"
-						className="text-text-link hover:text-text-link-hover text-sm font-medium underline decoration-1 underline-offset-2"
+						className="text-text-link hover:text-text-link-hover inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
 					>
 						{tFit("listingContact")}
 					</LinkWithChannel>
@@ -197,23 +208,17 @@ export async function TyreListingFilter({
 	// active: narrowed to the products that fit this size (and the ones that depend on an answer the shopper can still
 	// give): one line that says so, the switch, and the way to change the size.
 	return (
-		<div
-			data-testid="tyre-listing-active"
-			className={cn(
-				"border-border-subtle bg-surface-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-sm border p-3 shadow-xs sm:p-4",
-				className,
-			)}
+		<ListingSelection
+			testId="tyre-listing-active"
+			icon={TyreIcon}
+			narrowed
+			className={className}
+			edit={changeSize}
+			controls={modeSwitch("narrowed")}
 		>
-			<span className="bg-status-success-bg text-status-success flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-				<CheckIcon className="h-4 w-4" aria-hidden="true" />
-			</span>
-			<p className="text-text-primary min-w-[12rem] flex-1 text-sm font-medium">
+			<p className="text-base leading-tight font-bold tracking-tight tabular-nums sm:text-lg">
 				{t("listingActive", { size: filter.size })}
 			</p>
-			<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-				{modeSwitch("narrowed")}
-				{changeSize}
-			</div>
-		</div>
+		</ListingSelection>
 	);
 }

@@ -135,12 +135,11 @@ export const BANNER_SCENERY: Readonly<Partial<Record<string, SceneryPhoto>>> = {
 		position: "50% 52%",
 		mobilePosition: "62% 58%",
 	},
-	// Menabo Orbit 3 with three bikes and a roof box, a quarry in the hills (product 442).
-	"nosice-bicyklov": {
-		productId: "UHJvZHVjdDo0NDI=",
-		mediaId: "UHJvZHVjdE1lZGlhOjE1ODQ=",
-		position: "60% 55%",
-	},
+	// The crossbars under Nordrive's ski carrier, and SnowDrive's winter landscape.
+	// All three scenes are already loaded by HomeImagery for the homepage.
+	"stresne-nosice": TILE_SCENERY["nosice-lyzi"],
+	"snehove-retaze": { ...HERO_SCENERY.winter.photo, position: "50% 83%", mobilePosition: "50% 82%" },
+	"nosice-bicyklov": TILE_SCENERY["nosice-bicyklov"],
 	// Thule Epos on a silver car by a lake (product 299).
 	"nosice-bicyklov-na-tazne-zariadenie": {
 		productId: "UHJvZHVjdDoyOTk=",

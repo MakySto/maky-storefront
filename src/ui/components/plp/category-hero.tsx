@@ -50,14 +50,23 @@ export function CategoryHero({
 		<section className="bg-scrim text-text-inverse relative isolate overflow-hidden">
 			{photo ? (
 				<>
-					<div className={cn("absolute inset-0 -z-10", compact && "sm:left-[31%] lg:left-[38%]")}>
+					<div
+						className={cn(
+							"absolute inset-0 -z-10",
+							compact && "max-sm:right-[-18%] max-sm:left-[18%] sm:left-[34%] lg:left-[45%] xl:left-[48%]",
+						)}
+					>
 						<Image
 							src={photo.url}
 							alt=""
 							fill
 							priority
 							fetchPriority="high"
-							sizes={compact ? "(min-width: 1024px) 62vw, (min-width: 640px) 69vw, 100vw" : "100vw"}
+							sizes={
+								compact
+									? "(min-width: 1280px) 52vw, (min-width: 1024px) 55vw, (min-width: 640px) 66vw, 100vw"
+									: "100vw"
+							}
 							style={
 								{
 									"--banner-pos": photo.position,
@@ -76,7 +85,7 @@ export function CategoryHero({
 						className={cn(
 							"absolute inset-0 -z-10 bg-linear-to-t sm:bg-linear-to-r",
 							compact
-								? "from-scrim/95 via-scrim/70 to-scrim/40 sm:from-scrim sm:via-scrim/85 sm:from-35% sm:via-48% sm:to-transparent sm:to-73% lg:from-40% lg:to-69%"
+								? "from-forest-950 via-forest-950/75 sm:via-forest-950/80 via-45% to-transparent sm:from-35% sm:via-49% sm:to-77% lg:from-46% lg:via-54% lg:to-71% xl:from-49%"
 								: "from-scrim/90 via-scrim/50 to-scrim/10 sm:from-scrim/85 sm:via-scrim/40 sm:via-45% sm:to-transparent sm:to-80%",
 						)}
 					/>
@@ -100,12 +109,20 @@ export function CategoryHero({
 					/>
 				</>
 			)}
+			{compact && (
+				<div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+					<div className="from-forest-900 via-forest-950/80 sm:from-forest-900/80 absolute inset-0 bg-linear-to-r from-20% via-40% to-transparent sm:from-0% sm:via-transparent sm:to-65%" />
+					{photo && (
+						<div className="art-mountains bg-copper-300/30 absolute bottom-0 left-[29%] hidden h-[70%] w-[34%] lg:block" />
+					)}
+				</div>
+			)}
 			<div
 				className={cn(
 					"max-w-page mx-auto flex flex-col justify-end px-4 sm:px-6 lg:px-8",
-					compact ? "py-5 sm:py-7 lg:py-8" : "pt-14 pb-7 sm:pb-9",
+					compact ? "py-4 sm:py-5 lg:py-6" : "pt-14 pb-7 sm:pb-9",
 					compact
-						? "min-h-[12rem] justify-center lg:min-h-[15rem]"
+						? "min-h-40 justify-center lg:min-h-[13.5rem]"
 						: photo
 							? "min-h-[16rem] sm:min-h-[19rem] lg:min-h-[25rem] lg:pt-12 lg:pb-8"
 							: "min-h-[13rem] lg:min-h-[19rem] lg:pb-8",
@@ -126,7 +143,12 @@ export function CategoryHero({
 					</div>
 				)}
 				{eyebrow && (
-					<p className="text-text-inverse/90 mb-3 flex items-center gap-3 text-xs font-bold tracking-[0.16em] uppercase before:h-0.5 before:w-8 before:bg-current sm:text-[0.8125rem]">
+					<p
+						className={cn(
+							"flex items-center gap-3 text-xs font-bold tracking-[0.16em] uppercase before:h-0.5 before:w-8 before:shrink-0 before:bg-current sm:text-[0.8125rem]",
+							compact ? "text-copper-200 mb-2 sm:max-w-[52%]" : "text-text-inverse/90 mb-3",
+						)}
+					>
 						{eyebrow}
 					</p>
 				)}
@@ -134,7 +156,7 @@ export function CategoryHero({
 					className={cn(
 						"max-w-3xl font-extrabold tracking-[-0.035em] text-balance break-words",
 						compact
-							? "text-[1.875rem] sm:w-[57%] sm:text-[2.125rem] lg:text-[2.625rem] xl:text-[2.875rem]"
+							? "text-[2rem] sm:w-[57%] sm:text-4xl lg:text-[2.75rem] xl:text-5xl"
 							: "text-[2.25rem] sm:text-5xl lg:text-[4.25rem]",
 						"leading-[1.08]",
 					)}
@@ -146,7 +168,7 @@ export function CategoryHero({
 						className={cn(
 							"text-text-inverse/90 max-w-xl text-pretty",
 							compact
-								? "mt-3 text-[0.9375rem] leading-relaxed sm:w-[55%] lg:text-base"
+								? "mt-2 text-[0.9375rem] leading-relaxed sm:w-[53%] lg:text-base"
 								: "mt-4 text-sm leading-relaxed sm:text-base lg:text-lg",
 						)}
 					>
@@ -177,7 +199,7 @@ function CategoryLead({
 		<>
 			<p>{description.slice(0, end + 1)}</p>
 			<details className="group/lead">
-				<summary className="text-text-inverse inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
+				<summary className="text-copper-100 inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline [&::-webkit-details-marker]:hidden">
 					<span className="group-open/lead:hidden">{disclosure.more}</span>
 					<span className="hidden group-open/lead:inline">{disclosure.less}</span>
 					<ChevronDown
