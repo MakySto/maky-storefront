@@ -19,11 +19,13 @@ export function PaymentCompletingScreen() {
 			aria-live="polite"
 			aria-busy="true"
 		>
-			<LoadingSpinner />
-			<h1 className="text-foreground mt-5 text-lg font-semibold tracking-tight md:text-xl">
+			<div className="text-brand bg-surface-accent grid size-14 place-items-center rounded-full">
+				<LoadingSpinner />
+			</div>
+			<h1 className="text-foreground mt-5 text-2xl font-bold tracking-tight text-balance md:text-3xl">
 				{t("completingTitle")}
 			</h1>
-			<p className="text-muted-foreground mt-2 max-w-sm text-sm leading-relaxed">{t("completingBody")}</p>
+			<p className="text-muted-foreground mt-3 max-w-sm text-base leading-relaxed">{t("completingBody")}</p>
 		</div>
 	);
 }

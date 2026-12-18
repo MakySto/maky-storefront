@@ -1499,6 +1499,8 @@
 		"rimMetaTitle": "Schneeketten R{rim} nach Reifengröße",
 		"rimMetaDescription": "Schneeketten und Schneesocken für {rim}-Zoll-Felgen. Wählen Sie Ihre Reifengröße und sehen Sie nur Modelle, die darauf passen.",
 		"rimHeading": "Schneeketten für R{rim}-Felgen",
+		"sizeExample": "z. B. {size}",
+		"sizeGuide": "Die Größe ist auf der Reifenflanke aufgedruckt. Suchen Sie drei Zahlen hintereinander, zum Beispiel {size}.",
 		"rimLead": "Wählen Sie die Größe Ihrer Reifen. Zu jeder Größe sehen Sie nur Schneeketten und Schneesocken, die laut Größenlisten darauf passen.",
 		"widthGroup": "Breite {width} mm",
 		"sourceNote": "Die Größen stammen aus den Listen der Hersteller und aus Lieferantenangaben. Bei jedem Produkt steht, aus welcher Quelle.",

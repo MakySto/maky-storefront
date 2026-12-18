@@ -1499,6 +1499,8 @@
 		"rimMetaTitle": "Łańcuchy śniegowe R{rim} według rozmiaru opon",
 		"rimMetaDescription": "Łańcuchy śniegowe i skarpety śniegowe na felgi {rim}-calowe. Wybierz rozmiar opon, a zobaczysz tylko pasujące modele.",
 		"rimHeading": "Łańcuchy śniegowe na felgi R{rim}",
+		"sizeExample": "np. {size}",
+		"sizeGuide": "Rozmiar jest wytłoczony na boku opony. Szukaj trzech liczb po sobie, na przykład {size}.",
 		"rimLead": "Wybierz rozmiar swoich opon. Przy każdym rozmiarze zobaczysz tylko łańcuchy i skarpety śniegowe, które pasują według list rozmiarów.",
 		"widthGroup": "Szerokość {width} mm",
 		"sourceNote": "Rozmiary pochodzą z list producentów i z danych dostawcy. Przy każdym produkcie podano, z którego źródła.",

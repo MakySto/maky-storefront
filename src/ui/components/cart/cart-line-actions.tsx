@@ -121,15 +121,15 @@ export function CartLineActions({
 	};
 
 	const controlClass =
-		"inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md transition-colors " +
-		"hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring " +
+		"inline-flex size-11 shrink-0 items-center justify-center rounded-xs transition-colors " +
+		"hover:bg-surface-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring " +
 		"disabled:pointer-events-none disabled:opacity-40";
 	const isUpdating = isPending && operation === "update";
 	const isRemoving = isPending && operation === "remove";
 
 	return (
-		<div className={cn("flex flex-wrap items-center gap-3", className)}>
-			<div className="border-border bg-background inline-flex h-11 items-center rounded-lg border">
+		<div className={cn("flex min-w-0 flex-wrap items-center gap-1", className)}>
+			<div className="border-border-default bg-surface-primary inline-flex items-center rounded-sm border">
 				<button
 					type="button"
 					onClick={() => update(quantity - 1)}
@@ -140,12 +140,16 @@ export function CartLineActions({
 					<Minus className="h-4 w-4" aria-hidden />
 				</button>
 				<span
-					className="w-9 text-center text-sm font-semibold tabular-nums"
+					className="grid min-w-7 place-items-center text-center text-base font-semibold tabular-nums"
 					role="status"
 					aria-live="polite"
 					aria-label={t("quantityLabel", { quantity })}
 				>
-					{quantity}
+					{isUpdating ? (
+						<LoaderCircle className="text-brand size-4 motion-safe:animate-spin" aria-hidden />
+					) : (
+						quantity
+					)}
 				</span>
 				<button
 					type="button"
@@ -162,14 +166,14 @@ export function CartLineActions({
 				type="button"
 				onClick={remove}
 				disabled={isPending}
-				className={cn(controlClass, "text-muted-foreground hover:text-destructive")}
+				className={cn(controlClass, "text-text-secondary hover:bg-status-danger-bg hover:text-status-danger")}
 				aria-label={t("removeItemAria", { product: productName })}
 				title={isRemoving ? t("removing") : t("remove")}
 			>
 				{isRemoving ? (
-					<LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
+					<LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden />
 				) : (
-					<Trash2 className="h-4 w-4" aria-hidden />
+					<Trash2 className="size-[1.125rem]" strokeWidth={1.75} aria-hidden />
 				)}
 			</button>
 

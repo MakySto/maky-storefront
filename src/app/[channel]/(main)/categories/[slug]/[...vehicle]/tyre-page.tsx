@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ArrowLeftIcon } from "lucide-react";
 import { type Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -31,15 +32,23 @@ import {
 	type TyreShelfOffer,
 } from "@/lib/tyre-size/size-page-route";
 import {
+	popularTyreSizes,
 	tyreFamilyOffer,
-	tyreSizeOffer,
 	tyreSizePagesOfRim,
 	type TyreFamilyPage,
 	type TyrePage,
 	type TyreRimPage,
 	type TyreSizePage,
 } from "@/lib/tyre-size/size-pages";
+import { cn } from "@/lib/utils";
 import { Breadcrumbs, type BreadcrumbItem } from "@/ui/components/breadcrumbs";
+import {
+	POPULAR_SIZES,
+	PopularTyreLinks,
+	tyreWidthGroups,
+} from "@/ui/components/fitment/tyre-size-directory";
+import { TyreRimPicker } from "@/ui/components/fitment/tyre-rim-picker";
+import { TYRE_HEADING, TYRE_SIZE_LINK, TyreSizeLinks } from "@/ui/components/fitment/tyre-size-links";
 import { TyreListingFilter } from "@/ui/components/fitment/tyre-listing-filter";
 import { MarketSwitchTargets } from "@/ui/components/header/market-switch-targets";
 import { ProductGrid, transformToProductCard, type ProductCardData } from "@/ui/components/plp";
@@ -259,61 +268,6 @@ async function SizeProducts({ channel, page }: { channel: string; page: TyreSize
 	);
 }
 
-const CHIP =
-	"border-border-default hover:border-action-primary bg-surface-primary text-text-primary inline-flex min-h-11 items-center rounded-sm border px-3 text-sm font-medium tabular-nums transition-colors";
-
-/** Sizes as links, grouped by width. A size the channel offers nothing for is printed and not linked. */
-function SizeLinks({
-	channel,
-	sizes,
-	onSale,
-	current,
-	widthLabel,
-}: {
-	channel: string;
-	sizes: readonly TyreSizePage[];
-	/** `null` when the shop could not be asked: every size is then linked, as each has a page. */
-	onSale: ReadonlySet<string> | null;
-	current?: string;
-	widthLabel: (width: number) => string;
-}) {
-	const byWidth = new Map<number, TyreSizePage[]>();
-	for (const size of sizes) byWidth.set(size.width, [...(byWidth.get(size.width) ?? []), size]);
-	return (
-		<dl className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-			{[...byWidth].map(([width, group]) => (
-				<div key={width}>
-					<dt className="text-text-tertiary text-xs font-semibold tracking-[0.06em] uppercase">
-						{widthLabel(width)}
-					</dt>
-					<dd className="mt-1.5 flex flex-wrap gap-2">
-						{group.map((size) => {
-							const offered = onSale === null || tyreSizeOffer(size.label, onSale).codes.length > 0;
-							return size.label === current || !offered ? (
-								<span
-									key={size.slug}
-									aria-current={size.label === current ? "page" : undefined}
-									className="border-border-subtle text-text-tertiary inline-flex min-h-11 items-center rounded-sm border px-3 text-sm tabular-nums"
-								>
-									{size.label}
-								</span>
-							) : (
-								<Link
-									key={size.slug}
-									href={marketHref(channel, tyrePagePath(channel, size.slug))}
-									className={CHIP}
-								>
-									{size.label}
-								</Link>
-							);
-						})}
-					</dd>
-				</div>
-			))}
-		</dl>
-	);
-}
-
 /** How far a neighbour's width may be from the page's own, in millimetres: one step of the usual 10 mm ladder. */
 const NEIGHBOUR_WIDTH_MM = 10;
 
@@ -326,30 +280,72 @@ async function NeighbourSizes({ channel, page }: { channel: string; page: TyreSi
 	const locale = getLocaleFromChannel(channel);
 	const t = await getTranslations({ locale, namespace: "tyrePages" });
 	const offer = await offerOrNull(channel);
+	const sizes = tyreSizePagesOfRim(page.rim).filter(
+		(size) => Math.abs(size.width - page.width) <= NEIGHBOUR_WIDTH_MM,
+	);
 	return (
-		<SizeLinks
-			channel={channel}
-			sizes={tyreSizePagesOfRim(page.rim).filter(
-				(size) => Math.abs(size.width - page.width) <= NEIGHBOUR_WIDTH_MM,
-			)}
-			onSale={offer?.onSale ?? null}
-			current={page.label}
-			widthLabel={(width) => t("widthGroup", { width })}
-		/>
+		<div className="mt-4">
+			<TyreSizeLinks
+				groups={tyreWidthGroups(channel, sizes, offer?.onSale ?? null, (width) => t("widthGroup", { width }))}
+				current={page.label}
+			/>
+		</div>
 	);
 }
 
 async function RimSizes({ channel, page }: { channel: string; page: TyreRimPage }) {
-	const locale = getLocaleFromChannel(channel);
-	const t = await getTranslations({ locale, namespace: "tyrePages" });
-	const offer = await offerOrNull(channel);
+	const [t, offer] = await Promise.all([
+		getTranslations({ locale: getLocaleFromChannel(channel) }),
+		offerOrNull(channel),
+	]);
+	const onSale = offer?.onSale ?? null;
+	const sizes = tyreSizePagesOfRim(page.rim);
+	const groups = tyreWidthGroups(channel, sizes, onSale, (width) => t("tyrePages.widthGroup", { width }));
+	const popular = popularTyreSizes(onSale, POPULAR_SIZES).filter((size) => size.rim === page.rim);
+	const example = popular[0] ?? sizes[0];
+	if (!example) return null;
+
 	return (
-		<SizeLinks
-			channel={channel}
-			sizes={tyreSizePagesOfRim(page.rim)}
-			onSale={offer?.onSale ?? null}
-			widthLabel={(width) => t("widthGroup", { width })}
-		/>
+		<TyreRimPicker
+			key={page.slug}
+			groups={groups}
+			labels={{
+				search: t("tyreSize.tabHeading"),
+				example: t("tyrePages.sizeExample", { size: example.label }),
+				width: t("tyreSize.selectWidth"),
+				how: t("tyreSize.howTitle"),
+				guide: (
+					<>
+						<p className="text-text-secondary text-sm leading-relaxed">
+							{t("tyrePages.sizeGuide", { size: example.label })}
+						</p>
+						<dl className="divide-border-default bg-surface-primary mt-3 grid grid-cols-3 divide-x rounded-sm py-3 text-center">
+							{[
+								[t("tyreSize.readWidth"), example.width],
+								[t("tyreSize.readProfile"), example.profile],
+								[t("tyreSize.readRim"), t("tyrePages.rimCrumb", { rim: page.rim })],
+							].map(([label, value]) => (
+								<div key={label} className="flex flex-col gap-1 px-1">
+									<dt className="text-text-secondary text-xs text-balance wrap-anywhere">{label}</dt>
+									<dd className="text-brand order-first text-lg font-extrabold tabular-nums">{value}</dd>
+								</div>
+							))}
+						</dl>
+					</>
+				),
+				sizes: t("tyrePages.familyFactTyres"),
+				clear: t("plp.clearAllFilters"),
+				all: t("tyrePages.rimLink", { rim: page.rim }),
+				empty: t("common.noResults"),
+			}}
+		>
+			{popular.length > 0 && (
+				<section className="mb-7">
+					<h2 className={TYRE_HEADING}>{t("tyrePages.popularHeading")}</h2>
+					<PopularTyreLinks channel={channel} sizes={popular} />
+				</section>
+			)}
+		</TyreRimPicker>
 	);
 }
 
@@ -498,7 +494,10 @@ async function FamilyProducts({ channel, page }: { channel: string; page: TyreFa
 					<ul className="mt-4 flex flex-wrap gap-2">
 						{family.rims.map((rim) => (
 							<li key={rim}>
-								<Link href={marketHref(channel, tyrePagePath(channel, `r${rim}`))} className={CHIP}>
+								<Link
+									href={marketHref(channel, tyrePagePath(channel, `r${rim}`))}
+									className={cn(TYRE_SIZE_LINK, "min-w-14")}
+								>
 									{t("rimCrumb", { rim })}
 								</Link>
 							</li>
@@ -549,56 +548,93 @@ export async function TyrePageView({ channel, page }: { channel: string; page: T
 	const crumbs: BreadcrumbItem[] = [{ label: t("nav.snowChains"), href: shelfHref }, ...tail];
 
 	return (
-		<div className="max-w-page mx-auto w-full px-4 pt-8 pb-12 sm:px-6 lg:px-8">
+		<>
 			<TyreSwitchTargets page={page} />
-			<Breadcrumbs items={crumbs} />
-
-			<h1 className="text-text-primary mt-4 text-2xl font-bold break-words sm:text-3xl">{heading}</h1>
-			<p className="text-text-secondary mt-3 max-w-3xl text-base leading-relaxed">{lead}</p>
-
-			{page.kind === "size" && rimHref ? (
-				<>
-					<Suspense fallback={<ProductsSkeleton />}>
-						<SizeProducts channel={channel} page={page} />
-					</Suspense>
-
-					<section
-						className="border-border-default mt-12 border-t pt-8"
-						aria-labelledby="tyre-page-neighbours"
-					>
-						<h2 id="tyre-page-neighbours" className="text-text-primary text-lg font-bold tracking-[-0.01em]">
-							{t("tyrePages.otherSizesHeading", { rim: page.rim })}
-						</h2>
-						<Suspense fallback={<LinksSkeleton />}>
-							<NeighbourSizes channel={channel} page={page} />
+			{/* The entire sizing instruction stays visible. On small screens the mountain sits
+			    beside the heading, leaving the full width for the tyre example below. */}
+			<section className="bg-scrim text-text-inverse relative isolate overflow-hidden">
+				<div
+					aria-hidden
+					className="from-cta/20 absolute inset-0 -z-10 bg-linear-to-br to-transparent to-65%"
+				/>
+				<div className="max-w-page relative mx-auto px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
+					<div className="relative sm:static">
+						<div
+							aria-hidden
+							className="art-mountains bg-action-primary/80 pointer-events-none absolute -right-16 bottom-0 -z-10 h-24 w-[65%] sm:right-6 sm:h-[90%] sm:w-[42%] lg:right-8"
+						/>
+						<Breadcrumbs items={crumbs} tone="onImage" />
+						<h1 className="mt-2 max-w-[74%] text-[clamp(1.5625rem,7.7vw,1.875rem)] leading-[1.1] font-extrabold tracking-[-0.035em] text-balance break-words sm:mt-3 sm:max-w-[62%] sm:text-[2.125rem] lg:text-[2.625rem] xl:text-[2.875rem]">
+							{heading}
+						</h1>
+					</div>
+					<p className="text-text-inverse/90 mt-3 max-w-2xl text-[0.9375rem] leading-relaxed text-pretty sm:w-[57%] lg:text-base">
+						{lead}
+					</p>
+				</div>
+			</section>
+			<div className="max-w-page mx-auto w-full px-4 pb-12 sm:px-6 lg:px-8">
+				{page.kind === "size" && rimHref ? (
+					<>
+						<Suspense fallback={<ProductsSkeleton />}>
+							<SizeProducts channel={channel} page={page} />
 						</Suspense>
-						<p className="mt-5 text-sm font-medium">
-							<Link href={rimHref} className="text-text-link hover:text-text-link-hover underline">
-								{t("tyrePages.rimLink", { rim: page.rim })}
-							</Link>
-						</p>
-					</section>
-				</>
-			) : page.kind === "rim" ? (
-				<Suspense fallback={<LinksSkeleton />}>
-					<RimSizes channel={channel} page={page} />
-				</Suspense>
-			) : page.kind === "family" ? (
-				<Suspense fallback={<ProductsSkeleton />}>
-					<FamilyProducts channel={channel} page={page} />
-				</Suspense>
-			) : null}
 
-			<section className="border-border-default mt-10 max-w-3xl border-t pt-8">
-				<h2 className="text-text-primary text-lg font-bold tracking-[-0.01em]">{t("tyreSize.howTitle")}</h2>
-				<p className="text-text-secondary mt-2 text-sm leading-relaxed">{t("tyreSize.howBody")}</p>
-				<p className="text-text-secondary mt-2 text-sm leading-relaxed">{t("tyrePages.sourceNote")}</p>
-				<p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">
-					<Link href={shelfHref} className="text-text-link hover:text-text-link-hover underline">
+						<section
+							className="border-border-default mt-12 border-t pt-8"
+							aria-labelledby="tyre-page-neighbours"
+						>
+							<h2
+								id="tyre-page-neighbours"
+								className="text-text-primary text-lg font-bold tracking-[-0.01em]"
+							>
+								{t("tyrePages.otherSizesHeading", { rim: page.rim })}
+							</h2>
+							<Suspense fallback={<LinksSkeleton />}>
+								<NeighbourSizes channel={channel} page={page} />
+							</Suspense>
+							<p className="mt-5 text-sm font-medium">
+								<Link href={rimHref} className="text-text-link hover:text-text-link-hover underline">
+									{t("tyrePages.rimLink", { rim: page.rim })}
+								</Link>
+							</p>
+						</section>
+					</>
+				) : page.kind === "rim" ? (
+					<Suspense fallback={<LinksSkeleton />}>
+						<RimSizes channel={channel} page={page} />
+					</Suspense>
+				) : page.kind === "family" ? (
+					<Suspense fallback={<ProductsSkeleton />}>
+						<FamilyProducts channel={channel} page={page} />
+					</Suspense>
+				) : null}
+
+				<section
+					className={cn("border-border-default max-w-3xl border-t pt-5", page.kind !== "rim" && "mt-10")}
+				>
+					{page.kind !== "rim" && (
+						<>
+							<h2 className="text-text-primary text-lg font-bold tracking-[-0.01em]">
+								{t("tyreSize.howTitle")}
+							</h2>
+							<p className="text-text-secondary mt-2 text-sm leading-relaxed">
+								{page.kind === "size"
+									? t("tyrePages.sizeGuide", { size: page.label })
+									: t("tyreSize.howBody")}
+							</p>
+						</>
+					)}
+					<p className="text-text-secondary mt-2 text-sm leading-relaxed">{t("tyrePages.sourceNote")}</p>
+					<Link
+						href={shelfHref}
+						className="text-text-link hover:text-text-link-hover mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline"
+					>
+						<ArrowLeftIcon className="size-4" aria-hidden />
 						{t("tyrePages.allChains")}
 					</Link>
-				</p>
-			</section>
-		</div>
+				</section>
+			</div>
+		</>
 	);
 }

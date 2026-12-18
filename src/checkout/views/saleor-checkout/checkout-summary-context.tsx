@@ -34,16 +34,16 @@ export const CheckoutSummaryContext: FC<CheckoutSummaryContextProps> = ({ rows, 
 	const t = useTranslations("checkout");
 
 	return (
-		<section className="divide-border border-border divide-y rounded-lg border text-sm">
+		<section className="divide-border border-border bg-background divide-y rounded-sm border px-3 text-sm sm:px-4">
 			{rows.map((row) => (
-				<div key={row.labelKey} className="flex items-start gap-4 p-4">
+				<div key={row.labelKey} className="flex items-center gap-2 py-2 sm:gap-4">
 					{/* On a phone the label sits above its value: beside it the value had a column too narrow for a phone
 					    number or an e-mail address, and both broke in the middle. */}
 					<div className="min-w-0 flex-1 sm:flex sm:items-start sm:gap-4">
-						<span className="text-muted-foreground block sm:w-24 sm:shrink-0 sm:pt-0.5">
+						<span className="text-muted-foreground mb-1 block text-xs font-medium sm:mb-0 sm:w-24 sm:shrink-0 sm:text-sm">
 							{t(row.labelKey)}
 						</span>
-						<span className="block min-w-0 break-words sm:flex-1">
+						<span className="block min-w-0 font-medium [overflow-wrap:anywhere] sm:flex-1">
 							{row.valueKey ? t(row.valueKey) : row.value ?? ""}
 						</span>
 					</div>
@@ -51,7 +51,8 @@ export const CheckoutSummaryContext: FC<CheckoutSummaryContextProps> = ({ rows, 
 						<button
 							type="button"
 							onClick={() => onGoToStep(row.onChangeStep!)}
-							className="shrink-0 text-sm underline underline-offset-2 hover:no-underline"
+							aria-label={`${t("common.change")} – ${t(row.labelKey)}`}
+							className="text-brand hover:text-brand-strong min-h-11 shrink-0 text-[0.8125rem] font-semibold underline underline-offset-4 hover:no-underline sm:text-sm"
 						>
 							{t("common.change")}
 						</button>

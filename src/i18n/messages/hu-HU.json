@@ -1499,6 +1499,8 @@
 		"rimMetaTitle": "Hóláncok R{rim} gumiabroncsméret szerint",
 		"rimMetaDescription": "Hóláncok és hózoknik {rim} colos felnire. Válassza ki a gumiabroncs méretét, és csak a megfelelő modelleket látja.",
 		"rimHeading": "Hóláncok R{rim} felnire",
+		"sizeExample": "pl. {size}",
+		"sizeGuide": "A méret a gumiabroncs oldalán van kinyomtatva. Keressen három egymás utáni számot, például {size}.",
 		"rimLead": "Válassza ki gumiabroncsai méretét. Minden méretnél csak azokat a hóláncokat és hózoknikat látja, amelyek a mérettáblázatok szerint megfelelnek.",
 		"widthGroup": "Szélesség {width} mm",
 		"sourceNote": "A méretek a gyártók listáiból és a szállító adataiból származnak. Minden terméknél szerepel, melyik forrásból.",

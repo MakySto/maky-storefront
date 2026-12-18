@@ -67,10 +67,10 @@ export function SubcategoryNav({
 		<nav aria-label={label}>
 			<ul
 				ref={row}
-				className="scrollbar-hide border-border-default -mx-4 flex gap-x-4 overflow-x-auto overscroll-x-contain border-b px-4 sm:mx-0 sm:flex-wrap sm:px-0 lg:gap-x-6"
+				className="scrollbar-hide -mx-4 flex scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 sm:mx-0 sm:flex-wrap sm:px-0"
 			>
 				{chips.map((chip) => (
-					<li key={chip.id} className="shrink-0">
+					<li key={chip.id} className="max-w-[85%] shrink-0 sm:max-w-full">
 						<Link
 							href={chip.href}
 							aria-current={chip.current ? "page" : undefined}
@@ -86,13 +86,13 @@ export function SubcategoryNav({
 							className={cn(
 								// `relative`: the count's words for a screen reader are positioned absolutely, and without a box of
 								// their own they sat outside the row's scroller and widened the whole phone page to the row's length.
-								"relative inline-flex min-h-11 items-center gap-2 border-b-[3px] px-0.5 pt-1 pb-2.5 text-sm font-semibold whitespace-nowrap transition-colors sm:min-h-12 lg:text-[0.9375rem]",
+								"relative inline-flex h-full min-h-11 items-center gap-2 rounded-sm border px-3 py-2 text-sm leading-tight font-semibold [overflow-wrap:anywhere] transition-colors lg:px-4 lg:text-[0.9375rem]",
 								"focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",
 								chip.current
-									? "border-brand text-brand"
+									? "border-brand bg-brand text-brand-text"
 									: chip.vehicleCount === 0
-										? "text-text-tertiary hover:border-brand hover:text-brand border-transparent"
-										: "text-text-secondary hover:border-border-strong hover:text-brand border-transparent",
+										? "border-border-default text-text-tertiary hover:border-brand hover:text-brand"
+										: "border-border-default bg-surface-card text-text-primary hover:border-brand hover:text-brand",
 							)}
 						>
 							{chip.label ?? allLabel}
@@ -103,7 +103,7 @@ export function SubcategoryNav({
 										className={cn(
 											"rounded-2xs min-w-[1.5rem] px-1.5 py-0.5 text-center text-xs font-bold tabular-nums",
 											chip.current
-												? "bg-brand text-brand-text"
+												? "bg-brand-text text-brand"
 												: chip.vehicleCount === 0
 													? "bg-surface-secondary text-text-tertiary"
 													: "bg-status-success-bg text-status-success",

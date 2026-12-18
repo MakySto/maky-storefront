@@ -1499,6 +1499,8 @@
 		"rimMetaTitle": "Snehové reťaze R{rim} podľa rozmeru pneumatík",
 		"rimMetaDescription": "Snehové reťaze a snehové ponožky na {rim}-palcové disky. Vyberte rozmer pneumatík a uvidíte len modely, ktoré naň sedia.",
 		"rimHeading": "Snehové reťaze na disky R{rim}",
+		"sizeExample": "napr. {size}",
+		"sizeGuide": "Rozmer je vytlačený na boku pneumatiky. Hľadajte tri čísla za sebou, napríklad {size}.",
 		"rimLead": "Vyberte rozmer svojich pneumatík. Pri každom rozmere uvidíte len reťaze a snehové ponožky, ktoré naň podľa zoznamov rozmerov sedia.",
 		"widthGroup": "Šírka {width} mm",
 		"sourceNote": "Rozmery pochádzajú zo zoznamov výrobcov a z údajov dodávateľa. Pri každom produkte je uvedené, z ktorého zdroja.",

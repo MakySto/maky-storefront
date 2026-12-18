@@ -1499,6 +1499,8 @@
 		"rimMetaTitle": "Lanțuri de zăpadă R{rim} după dimensiunea anvelopei",
 		"rimMetaDescription": "Lanțuri de zăpadă și șosete de zăpadă pentru jante de {rim} țoli. Alegeți dimensiunea anvelopelor și vedeți doar modelele care se potrivesc.",
 		"rimHeading": "Lanțuri de zăpadă pentru jante R{rim}",
+		"sizeExample": "de ex. {size}",
+		"sizeGuide": "Dimensiunea este imprimată pe flancul anvelopei. Căutați trei numere la rând, de exemplu {size}.",
 		"rimLead": "Alegeți dimensiunea anvelopelor dumneavoastră. La fiecare dimensiune vedeți doar lanțurile și șosetele de zăpadă care se potrivesc conform listelor de dimensiuni.",
 		"widthGroup": "Lățime {width} mm",
 		"sourceNote": "Dimensiunile provin din listele producătorilor și din datele furnizorului. La fiecare produs este indicată sursa.",

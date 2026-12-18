@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, type FC } from "react";
+import { useId, useState, type FC } from "react";
 import { useTranslations } from "next-intl";
 import { useCheckoutB2b } from "@/checkout/providers/checkout-b2b";
-import { Tag, ShieldCheck, ChevronDown, ShoppingBag } from "lucide-react";
+import { Tag, ChevronDown, ShoppingBag, ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { marketHref } from "@/lib/channel-map";
 import { cn } from "@/lib/utils";
 import { type CheckoutFragment, type OrderFragment } from "@/checkout/graphql";
 import { localeConfig } from "@/config/locale";
@@ -11,7 +13,7 @@ import { useLocale } from "@/providers/locale-provider";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
 import { localizedAttributeValues, localizedName, orderLineName } from "@/checkout/lib/summary-line-names";
 import { summaryAmounts } from "@/checkout/lib/summary-amounts";
-import { codFeeInDelivery } from "@/checkout/lib/cod";
+import { codFeeInDelivery, isCodDelivery } from "@/checkout/lib/cod";
 import type { MetadataItem } from "@/lib/tyre-size/line-metadata";
 import { TyreChoiceLine } from "@/ui/components/cart/tyre-choice-line";
 
@@ -62,13 +64,11 @@ interface OrderSummaryData {
 	/** A delivery was chosen, so a delivery price of 0 is a price (a free-delivery code), not "not known yet". */
 	shippingChosen: boolean;
 	total: number;
-	editable?: boolean;
 }
 
 interface OrderSummaryProps {
 	checkout?: CheckoutFragment;
 	order?: OrderFragment;
-	editable?: boolean;
 }
 
 // ============================================================================
@@ -117,7 +117,6 @@ function extractCheckoutData(checkout: CheckoutFragment, productNameFallback: st
 		hasGiftCard: (checkout.giftCards?.length ?? 0) > 0,
 		shippingChosen: Boolean(checkout.deliveryMethod),
 		total: checkout.totalPrice?.gross?.amount || 0,
-		editable: true,
 	};
 }
 
@@ -153,7 +152,6 @@ function extractOrderData(order: OrderFragment, productNameFallback: string): Or
 		voucherCode: order.voucher?.code?.trim() || null,
 		shippingChosen: Boolean(order.deliveryMethod),
 		total: order.total?.gross?.amount || 0,
-		editable: false,
 	};
 }
 
@@ -170,8 +168,9 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
 	const b2b = useCheckoutB2b();
 	const showB2bExemption = Boolean(checkout) && b2b.outcome?.kind === "exempt";
 
-	// Collapsed by default on mobile
-	const [isExpanded, setIsExpanded] = useState(false);
+	// The receipt is open by default. A checkout starts with the form in view.
+	const [isExpanded, setIsExpanded] = useState(Boolean(order));
+	const contentId = useId();
 
 	// Extract data from either checkout or order
 	const productNameFallback = t("summary.productFallback");
@@ -209,104 +208,89 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
 		}).format(amount);
 	};
 
-	// Product thumbnails for collapsed state (show max 2 for cleaner look)
-	const thumbnails = lines.slice(0, 2);
-	const remainingCount = Math.max(0, lines.length - 2);
+	const withoutShipping = checkout?.isShippingRequired && !shippingChosen && shipping === 0;
 
 	return (
 		<article>
-			{/* Mobile Collapsible Header - Only visible on mobile */}
 			<button
+				type="button"
 				onClick={() => setIsExpanded(!isExpanded)}
-				className="flex w-full items-center justify-between px-4 py-3 md:hidden"
+				className="focus-visible:ring-ring flex min-h-16 w-full items-center gap-2 px-3 py-3 text-left focus-visible:ring-2 focus-visible:ring-inset min-[370px]:gap-3 min-[370px]:px-4 lg:hidden"
 				aria-expanded={isExpanded}
-				aria-controls="order-summary-content"
+				aria-controls={contentId}
 			>
-				<div className="flex items-center gap-3">
-					{/* Stacked product thumbnails - last image on top */}
-					<div className="flex">
-						{thumbnails.length > 0 ? (
-							thumbnails.map((line, idx) => (
-								<div
-									key={line.id}
-									className={cn(
-										"border-card bg-secondary relative h-8 w-8 shrink-0 overflow-hidden rounded-md border-2",
-										idx === 0 && "z-[1]",
-										idx === 1 && "z-[2] -ml-3",
-									)}
-								>
-									{line.imageUrl ? (
-										<ResilientProductImage
-											src={line.imageUrl}
-											alt={line.name}
-											width={32}
-											height={32}
-											className="h-full w-full object-cover"
-										/>
-									) : (
-										<div className="bg-muted text-muted-foreground flex h-full w-full items-center justify-center">
-											<Tag className="h-3 w-3" />
-										</div>
-									)}
-								</div>
-							))
-						) : (
-							<div className="bg-secondary flex h-8 w-8 items-center justify-center rounded-md">
-								<ShoppingBag className="text-muted-foreground h-4 w-4" />
-							</div>
-						)}
-						{remainingCount > 0 && (
-							<div className="border-card bg-muted text-muted-foreground z-[3] -ml-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-md border-2 text-[10px] font-semibold">
-								+{remainingCount}
-							</div>
-						)}
-					</div>
-					{/* Text */}
-					<div className="flex flex-col items-start">
-						<span className="text-sm font-medium">
-							{isExpanded ? t("summary.hideSummary") : t("summary.showSummary")}
+				<span
+					className="bg-background border-border hidden size-11 shrink-0 overflow-hidden rounded-sm border min-[360px]:grid min-[360px]:place-items-center"
+					aria-hidden
+				>
+					{lines[0]?.imageUrl ? (
+						<ResilientProductImage
+							src={lines[0].imageUrl}
+							alt=""
+							width={44}
+							height={44}
+							className="size-full object-contain mix-blend-multiply"
+						/>
+					) : (
+						<ShoppingBag className="text-brand size-5" />
+					)}
+				</span>
+				<span className="min-w-0 flex-1 text-[0.8125rem] leading-tight font-bold [overflow-wrap:anywhere] min-[390px]:text-sm">
+					{t("summary.title")}
+					<span className="text-muted-foreground mt-1 block text-xs font-medium">
+						{tCart("items", { count: itemCount })}
+					</span>
+					<span className="sr-only">{isExpanded ? t("summary.hideSummary") : t("summary.showSummary")}</span>
+				</span>
+				<span className="max-w-[42%] text-right text-base font-extrabold tracking-tight tabular-nums min-[390px]:text-lg">
+					{withoutShipping ? (
+						<span className="text-muted-foreground mb-0.5 block text-xs leading-tight font-medium tracking-normal text-balance [overflow-wrap:anywhere]">
+							{tCart("totalWithoutShipping")}
 						</span>
-						<span className="text-muted-foreground text-xs">{tCart("items", { count: itemCount })}</span>
-					</div>
-				</div>
-				<div className="flex items-center gap-2">
-					<span className="text-base font-semibold">{formatMoney(total)}</span>
-					<ChevronDown
-						className={cn(
-							"text-muted-foreground h-5 w-5 transition-transform duration-200",
-							isExpanded && "rotate-180",
-						)}
-					/>
-				</div>
+					) : (
+						<span className="sr-only">{tCart("total")} </span>
+					)}
+					{formatMoney(total)}
+				</span>
+				<ChevronDown
+					aria-hidden
+					className={cn(
+						"text-brand size-4 shrink-0 motion-safe:transition-transform",
+						isExpanded && "rotate-180",
+					)}
+				/>
 			</button>
-
-			{/* Desktop Header - Only visible on desktop */}
-			<header className="bg-secondary/30 hidden items-center gap-2 px-5 py-4 md:flex">
-				<h2 className="text-base font-semibold">{t("summary.title")}</h2>
-				<span className="text-muted-foreground text-sm">({tCart("items", { count: itemCount })})</span>
+			<header className="hidden items-center gap-3 px-5 py-5 lg:flex xl:px-6">
+				<ShoppingBag aria-hidden className="text-brand size-5 shrink-0" />
+				<h2 className="text-xl leading-tight font-bold tracking-tight text-balance">{t("summary.title")}</h2>
+				<span className="text-muted-foreground ml-auto text-right text-xs font-medium">
+					{tCart("items", { count: itemCount })}
+				</span>
 			</header>
 
-			{/* Collapsible Content - animated on mobile, always visible on desktop */}
-			<div id="order-summary-content" className="order-summary-content" data-expanded={isExpanded}>
+			<div id={contentId} className="order-summary-content" data-expanded={isExpanded}>
 				<div className="order-summary-inner">
 					{/* Products */}
 					<section className="border-border border-t">
-						<ul className="max-h-[280px] space-y-1 overflow-y-auto px-5 py-4 [scrollbar-gutter:stable]">
+						<ul className="divide-border-subtle max-h-80 divide-y overflow-y-auto px-4 lg:px-5 xl:px-6">
 							{lines.map((line, index) => (
-								<li key={line.id} className="flex gap-4 py-2">
+								<li
+									key={line.id}
+									className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-5"
+								>
 									{/* Product image with quantity badge */}
-									<figure className="relative shrink-0">
-										<span className="bg-foreground text-background absolute -top-2 -right-2 z-10 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-medium shadow-xs">
+									<figure className="relative row-span-2 self-start">
+										<span className="bg-brand text-brand-text absolute -top-1.5 -right-1.5 z-10 grid min-h-5 min-w-5 place-items-center rounded-full px-1 text-[0.6875rem] font-semibold tabular-nums">
 											{line.quantity}
 										</span>
-										<div className="border-border bg-secondary h-14 w-14 overflow-hidden rounded-lg border">
+										<div className="border-border bg-background size-16 overflow-hidden rounded-sm border xl:size-[4.75rem]">
 											{line.imageUrl ? (
 												<ResilientProductImage
 													src={line.imageUrl}
 													alt={line.name}
-													width={56}
-													height={56}
-													className="h-full w-full object-contain object-center"
+													width={76}
+													height={76}
+													className="size-full object-contain object-center mix-blend-multiply"
 												/>
 											) : (
 												<div className="text-muted-foreground flex h-full w-full items-center justify-center">
@@ -318,9 +302,9 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
 
 									{/* Product details */}
 									<div className="flex min-w-0 flex-1 flex-col justify-center">
-										<p className="text-sm leading-tight font-medium break-words">{line.name}</p>
+										<p className="text-sm leading-snug font-semibold [overflow-wrap:anywhere]">{line.name}</p>
 										{line.attributes.length > 0 && (
-											<p className="text-muted-foreground mt-0.5 truncate text-xs">
+											<p className="text-muted-foreground mt-0.5 text-xs break-words">
 												{line.attributes.join(" / ")}
 											</p>
 										)}
@@ -330,7 +314,7 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
 									{/* Price */}
 									<data
 										value={lineTotal(index)}
-										className="flex flex-col justify-center text-sm font-medium tabular-nums"
+										className="col-start-2 text-base font-bold tracking-tight tabular-nums"
 									>
 										{formatMoney(lineTotal(index))}
 									</data>
@@ -340,16 +324,23 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
 					</section>
 
 					{/* Amounts */}
-					<section className="border-border border-t px-5 py-4">
-						<dl className="space-y-2 text-sm tabular-nums">
+					<section className="border-border bg-background/50 border-t p-4 lg:p-5 xl:p-6">
+						<dl className="space-y-2.5 text-sm font-medium tabular-nums">
 							<div className="flex justify-between">
 								<dt className="text-muted-foreground">{tCart("subtotal")}</dt>
 								<dd>{formatMoney(subtotal)}</dd>
 							</div>
-							<div className="flex justify-between">
-								<dt className="text-muted-foreground">{tCart("shipping")}</dt>
-								<dd>{shipping > 0 || shippingChosen ? formatMoney(shipping) : "—"}</dd>
-							</div>
+							{(checkout
+								? checkout.isShippingRequired
+								: shippingChosen || shipping > 0 || order?.shippingAddress) && (
+								<div className="flex justify-between gap-3">
+									<dt className="text-muted-foreground">
+										{tCart("shipping")}
+										{isCodDelivery(order?.deliveryMethod) && ` + ${t("summary.codFee")}`}
+									</dt>
+									<dd>{shipping > 0 || shippingChosen ? formatMoney(shipping) : "—"}</dd>
+								</div>
+							)}
 							{amounts.codFee > 0 && (
 								<div className="flex justify-between gap-3" data-testid="summary-cod-fee">
 									<dt className="text-muted-foreground">{t("summary.codFee")}</dt>
@@ -379,9 +370,14 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
 						</dl>
 
 						{/* Total */}
-						<div className="border-border/50 mt-4 flex items-baseline justify-between border-t pt-4">
-							<span className="text-base font-semibold">{t("summary.total")}</span>
-							<data value={total} className="text-xl font-semibold tabular-nums">
+						<div className="border-border mt-4 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 border-t pt-4">
+							<span className="font-bold">
+								{withoutShipping ? tCart("totalWithoutShipping") : t("summary.total")}
+							</span>
+							<data
+								value={total}
+								className="text-2xl font-extrabold tracking-tight tabular-nums xl:text-[1.75rem]"
+							>
 								{formatMoney(total)}
 							</data>
 						</div>
@@ -398,7 +394,7 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
 						 * on the market, and no VAT policy decided here.
 						 */}
 						{tax > 0 && (
-							<p className="text-muted-foreground mt-1 flex justify-between text-xs tabular-nums">
+							<p className="text-muted-foreground mt-1 flex justify-between gap-2 text-[0.8125rem] tabular-nums">
 								<span>{t("summary.vatIncluded")}</span>
 								<data value={tax}>{formatMoney(tax)}</data>
 							</p>
@@ -427,15 +423,17 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
 						)}
 					</section>
 
-					{/* Trust */}
-					<footer className="bg-secondary/30 border-border flex justify-center border-t px-5 py-4">
-						<div className="bg-secondary flex items-center gap-2 rounded-lg px-4 py-2.5">
-							<ShieldCheck className="text-muted-foreground h-4 w-4" />
-							<span className="text-muted-foreground text-[10px] leading-tight">
-								{t("common.securePurchase")}
-							</span>
-						</div>
-					</footer>
+					{checkout && (
+						<footer className="border-border border-t px-4 py-1 lg:px-5 xl:px-6">
+							<Link
+								href={marketHref(checkout.channel.slug, "/cart")}
+								className="text-brand hover:text-brand-strong inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline"
+							>
+								<ArrowLeft className="size-4" aria-hidden />
+								{tCart("viewCart")}
+							</Link>
+						</footer>
+					)}
 				</div>
 			</div>
 		</article>

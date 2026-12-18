@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckoutHeading } from "@/checkout/views/saleor-checkout/checkout-heading";
+
 import { type FC, useState, useEffect } from "react";
 import { ChevronLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -166,7 +168,7 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 
 	return (
 		<section className="space-y-4">
-			<h2 className="text-lg font-semibold">{t("payment.billingAddressTitle")}</h2>
+			<CheckoutHeading>{t("payment.billingAddressTitle")}</CheckoutHeading>
 
 			{/* Only show "Same as shipping" if there's a shipping address */}
 			{hasShippingAddress && (

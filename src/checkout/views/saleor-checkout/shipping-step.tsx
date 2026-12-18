@@ -1,7 +1,9 @@
 "use client";
 
+import { CheckoutHeading } from "@/checkout/views/saleor-checkout/checkout-heading";
+
 import { useState, useCallback, useEffect, useMemo, useRef, type FC } from "react";
-import { Truck, Clock, Leaf, ChevronLeft } from "lucide-react";
+import { Truck, Clock, Leaf, ChevronLeft, ArrowRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/ui/components/ui/button";
 import { useLocale } from "@/providers/locale-provider";
@@ -25,7 +27,6 @@ import {
 	resolveSoleMethodToAutoSave,
 } from "@/checkout/lib/shipping-method-selection";
 import { MobileStickyAction } from "./mobile-sticky-action";
-import { getStepNumber } from "./flow";
 
 interface ShippingStepProps {
 	checkout: CheckoutFragment;
@@ -226,13 +227,13 @@ export const ShippingStep: FC<ShippingStepProps> = ({
 	const buttonText = isSubmittingLocal ? t("common.saving") : t("common.continueToPayment");
 
 	return (
-		<form className="space-y-8" onSubmit={handleSubmit}>
+		<form className="space-y-6" onSubmit={handleSubmit}>
 			{/* Summary Context */}
 			<CheckoutSummaryContext checkout={checkout} rows={summaryRows} onGoToStep={() => onBack()} />
 
 			{/* Shipping Methods */}
 			<section className="space-y-4">
-				<h2 className="text-lg font-semibold">{t("shipping.title")}</h2>
+				<CheckoutHeading>{t("shipping.title")}</CheckoutHeading>
 
 				{paymentLock.shown && b2b.config.uiEnabled ? (
 					<PaymentLockRecovery
@@ -261,8 +262,8 @@ export const ShippingStep: FC<ShippingStepProps> = ({
 						<p className="text-muted-foreground text-sm">{t("shipping.loadingMethods")}</p>
 					</div>
 				) : shippingMethods.length === 0 ? (
-					<div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-						<p className="text-sm text-amber-800">
+					<div className="border-status-warning/40 bg-status-warning-bg rounded-sm border p-4">
+						<p className="text-status-warning text-sm">
 							{!hasShippingAddress
 								? t("shipping.noAddressYet")
 								: (() => {
@@ -289,10 +290,10 @@ export const ShippingStep: FC<ShippingStepProps> = ({
 								<label
 									key={method.id}
 									className={cn(
-										"flex cursor-pointer items-center gap-4 rounded-lg border p-4 transition-colors",
-										"focus-within:ring-foreground focus-within:ring-2 focus-within:ring-offset-2",
+										"flex cursor-pointer items-center gap-3 rounded-sm border p-3.5 transition-colors sm:gap-4 sm:p-4",
+										"has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2",
 										isSelected
-											? "bg-secondary/50 border-foreground"
+											? "bg-status-success-bg/60 border-cta ring-cta ring-1"
 											: "hover:border-muted-foreground/50 border-border",
 									)}
 								>
@@ -307,18 +308,24 @@ export const ShippingStep: FC<ShippingStepProps> = ({
 									/>
 									<div
 										className={cn(
-											"flex h-5 w-5 items-center justify-center rounded-full border-2 transition-colors",
-											isSelected ? "border-foreground" : "border-muted-foreground/50",
+											"flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+											isSelected ? "border-cta" : "border-muted-foreground/50",
 										)}
 									>
-										{isSelected && <div className="bg-foreground h-2.5 w-2.5 rounded-full" />}
+										{isSelected && <div className="bg-cta size-2.5 rounded-full" />}
 									</div>
-									<Icon className={cn("h-5 w-5", isEco ? "text-green-600" : "text-muted-foreground")} />
-									<div className="flex-1">
-										<div className="flex items-center gap-2">
-											<span className="font-medium">{shippingMethodName(method)}</span>
+									<Icon
+										aria-hidden
+										className={cn(
+											"hidden size-6 shrink-0 min-[370px]:block",
+											isSelected || isEco ? "text-cta" : "text-brand",
+										)}
+									/>
+									<div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+										<div className="flex flex-wrap items-center gap-2">
+											<span className="font-semibold">{shippingMethodName(method)}</span>
 											{isEco && (
-												<span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700">
+												<span className="bg-status-success-bg text-status-success rounded-full px-2 py-0.5 text-xs">
 													{t("shipping.ecoBadge")}
 												</span>
 											)}
@@ -332,7 +339,7 @@ export const ShippingStep: FC<ShippingStepProps> = ({
 											</p>
 										)}
 									</div>
-									<span className="font-medium">{priceDisplay}</span>
+									<span className="shrink-0 font-bold tabular-nums">{priceDisplay}</span>
 								</label>
 							);
 						})}
@@ -341,11 +348,11 @@ export const ShippingStep: FC<ShippingStepProps> = ({
 			</section>
 
 			{/* Navigation */}
-			<div className="flex items-center justify-between">
+			<div className="flex flex-wrap items-center justify-between gap-3">
 				<button
 					type="button"
 					onClick={onBack}
-					className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm transition-colors"
+					className="text-brand hover:text-brand-strong flex min-h-11 items-center gap-1 text-sm font-semibold transition-colors"
 				>
 					<ChevronLeft className="h-4 w-4" />
 					{t("common.backToInformation")}
@@ -353,20 +360,17 @@ export const ShippingStep: FC<ShippingStepProps> = ({
 				<Button
 					type="submit"
 					disabled={!selectedMethod || isSavingMethod || isSubmittingLocal}
-					className="hidden h-12 px-8 md:flex"
+					className="hidden min-h-13 rounded-sm px-6 text-base font-bold whitespace-normal md:flex"
 				>
 					{buttonText}
+					<ArrowRight className="size-5 shrink-0" aria-hidden />
 				</Button>
 			</div>
 
 			<MobileStickyAction
-				step={getStepNumber("SHIPPING", true)}
-				isShippingRequired={true}
-				type="submit"
-				onAction={handleSubmit}
+				label={isSavingMethod ? t("common.saving") : buttonText}
 				isLoading={isSubmittingLocal || isSavingMethod}
-				disabled={!selectedMethod || isSavingMethod}
-				loadingText={t("common.saving")}
+				disabled={!selectedMethod}
 			/>
 		</form>
 	);

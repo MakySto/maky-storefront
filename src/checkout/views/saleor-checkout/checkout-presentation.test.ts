@@ -1,0 +1,167 @@
+import { type ComponentProps, type ComponentType, type ReactNode, createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { NextIntlClientProvider } from "next-intl";
+import { describe, expect, it } from "vitest";
+import type { CheckoutFragment } from "@/checkout/graphql";
+import messages from "@/i18n/messages/sk-SK.json";
+import { AddressFields } from "./address-form-fields";
+import { CheckoutHeader } from "./checkout-header";
+import { MobileStickyAction } from "./mobile-sticky-action";
+import { OrderSummary } from "./order-summary";
+
+// createElement supplies children as the third argument.
+type IntlProps = Omit<ComponentProps<typeof NextIntlClientProvider>, "children">;
+const render = (content: ReactNode) =>
+	renderToStaticMarkup(
+		createElement(
+			NextIntlClientProvider as ComponentType<IntlProps>,
+			{ locale: "sk-SK", timeZone: "UTC", messages },
+			content,
+		),
+	);
+
+const { information, shipping, payment } = messages.checkout.steps;
+
+describe("delivery details", () => {
+	const fields = (overrides: Partial<ComponentProps<typeof AddressFields>>) =>
+		render(
+			createElement(AddressFields, {
+				orderedFields: ["companyName", "streetAddress1", "streetAddress2"],
+				getFieldLabel: (field) => field,
+				isRequiredField: (field) => field === "streetAddress1",
+				compactDelivery: true,
+				rulesKnown: true,
+				formData: {},
+				errors: {},
+				onFieldChange: () => undefined,
+				...overrides,
+			}),
+		);
+
+	it("offers the two empty optional fields on demand and keeps the street visible", () => {
+		const html = fields({});
+		expect(html.match(/<button /g)).toHaveLength(2);
+		expect(html).toContain('id="streetAddress1"');
+		expect(html).not.toContain('id="companyName"');
+		expect(html).not.toContain('id="streetAddress2"');
+	});
+
+	it("keeps required, saved and invalid fields visible, including while country rules load", () => {
+		for (const html of [
+			fields({ rulesKnown: false }),
+			fields({ isRequiredField: () => true }),
+			fields({ formData: { companyName: "Firma" }, errors: { streetAddress2: "Neplatná hodnota" } }),
+			fields({ compactDelivery: false }),
+		]) {
+			expect(html).toContain('id="companyName"');
+			expect(html).toContain('id="streetAddress2"');
+		}
+	});
+});
+
+describe("checkout progress", () => {
+	it.each([
+		{ isShippingRequired: true, steps: [information, shipping, payment] },
+		{ isShippingRequired: false, steps: [information, payment] },
+	])(
+		"only offers previous steps when isShippingRequired=$isShippingRequired",
+		({ isShippingRequired, steps }) => {
+			for (const [index, label] of steps.entries()) {
+				const html = render(
+					createElement(CheckoutHeader, {
+						isShippingRequired,
+						step: index + 1,
+						onStepClick: () => undefined,
+					}),
+				);
+				const items = html.match(/<li\b[^>]*>.*?<\/li>/g) ?? [];
+				expect(items).toHaveLength(steps.length);
+				expect(items.filter((item) => item.includes('aria-current="step"'))).toHaveLength(1);
+				expect(items[index]).toContain('aria-current="step"');
+				expect(items[index]).toContain(label);
+				for (const [position, item] of items.entries()) {
+					expect(item).toContain(steps[position]);
+					expect(item.includes("<button")).toBe(position < index);
+				}
+			}
+
+			const confirmed = render(createElement(CheckoutHeader, { isShippingRequired, step: steps.length + 1 }));
+			for (const label of steps) expect(confirmed).toContain(label);
+			expect(confirmed).not.toContain("<button");
+			expect(confirmed).not.toContain('aria-current="step"');
+		},
+	);
+
+	it("keeps navigation out of the payment transition", () => {
+		expect(render(createElement(CheckoutHeader, {}))).not.toContain("<nav");
+	});
+});
+
+const money = (amount: number) => ({ amount, currency: "EUR" });
+const checkout: CheckoutFragment = {
+	id: "checkout",
+	channel: { id: "channel", slug: "sk-eur" },
+	languageCode: "SK",
+	isShippingRequired: true,
+	authorizeStatus: "NONE",
+	chargeStatus: "NONE",
+	giftCards: [],
+	availablePaymentGateways: [],
+	shippingMethods: [{ id: "delivery", name: "Kuriér", metadata: [], price: money(0) }],
+	shippingPrice: { gross: money(0) },
+	subtotalPrice: { gross: money(123) },
+	totalPrice: { gross: money(123), tax: money(23) },
+	lines: [
+		{
+			id: "line",
+			quantity: 1,
+			metadata: [],
+			totalPrice: { gross: money(123) },
+			unitPrice: { gross: money(123), net: money(100) },
+			undiscountedUnitPrice: money(123),
+			variant: { id: "variant", name: "", attributes: [], product: { name: "Thule" } },
+		},
+	],
+};
+
+function summary(overrides: Partial<CheckoutFragment> = {}) {
+	return render(createElement(OrderSummary, { checkout: { ...checkout, ...overrides } }));
+}
+
+describe("checkout summary", () => {
+	it("distinguishes an undecided delivery from a selected zero-price one even in the collapsed total", () => {
+		const undecided = summary();
+		const [toggle, details] = undecided.split("</button>");
+		expect(toggle).toContain('aria-expanded="false"');
+		expect(toggle).toContain(messages.cart.totalWithoutShipping);
+		expect(details).toContain('href="/sk/kosik"');
+		expect(details).toContain(`>${messages.cart.shipping}</dt><dd>—</dd>`);
+		expect(details).toContain(messages.cart.totalWithoutShipping);
+		expect(undecided).not.toContain(messages.checkout.summary.total);
+
+		const chosen = summary({ deliveryMethod: { id: "delivery" } });
+		expect(chosen).toContain(`>${messages.cart.shipping}</dt><dd>0,00`);
+		expect(chosen).not.toContain(messages.cart.totalWithoutShipping);
+		expect(chosen).toContain(messages.checkout.summary.total);
+		expect(chosen).toContain("123,00");
+	});
+
+	it("leaves shipping out of a digital purchase", () => {
+		const digital = summary({ isShippingRequired: false, shippingMethods: [] });
+		expect(digital).not.toContain(messages.cart.shipping);
+		expect(digital).not.toContain(messages.cart.totalWithoutShipping);
+		expect(digital).toContain(messages.checkout.summary.total);
+		expect(digital).toContain("123,00");
+	});
+});
+
+describe("mobile order action", () => {
+	it.each([false, true])("keeps the final label and amount while loading=%s", (isLoading) => {
+		const label = messages.checkout.placeOrder;
+		const html = render(createElement(MobileStickyAction, { label, total: "123,00 €", isLoading }));
+		expect(html).toContain('type="submit"');
+		expect(html).toContain(label);
+		expect(html).toContain("123,00 €");
+		expect(html.includes(" disabled=")).toBe(isLoading);
+	});
+});

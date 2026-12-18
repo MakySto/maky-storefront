@@ -91,12 +91,15 @@ export const CodOrderCheckout: FC<CodOrderCheckoutProps> = ({
 	};
 
 	return (
-		<div className="bg-muted/30 border-border space-y-4 rounded-lg border p-6" data-testid="cod-order">
+		<div
+			className="bg-background border-border space-y-4 rounded-sm border p-4 sm:p-5"
+			data-testid="cod-order"
+		>
 			<p className="text-muted-foreground text-sm">{paymentMessages.codBody(totalStr, feeStr)}</p>
 			<OrderLegalNote channelSlug={checkout.channel.slug} />
 			<Button
 				type="button"
-				className="h-14 w-full text-base font-semibold"
+				className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal"
 				disabled={isLoading || disabled}
 				data-testid="cod-place-order"
 				onClick={() => void handleComplete()}

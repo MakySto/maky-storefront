@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FC } from "react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { Button } from "@/ui/components/ui/button";
 import { OrderLegalNote } from "@/checkout/components/payment/order-legal-note";
@@ -34,7 +34,8 @@ export const FreeOrderCheckout: FC<FreeOrderCheckoutProps> = ({
 	const { refreshCheckout } = useCheckoutData();
 	const paymentMessages = useCheckoutPaymentMessages();
 	const [isLoading, setIsLoading] = useState(false);
-	const totalStr = formatMoneyWithFallback(checkout.totalPrice?.gross);
+	const locale = useLocale();
+	const totalStr = formatMoneyWithFallback(checkout.totalPrice?.gross, locale);
 
 	const handleComplete = async () => {
 		onError("");
@@ -79,12 +80,12 @@ export const FreeOrderCheckout: FC<FreeOrderCheckoutProps> = ({
 	};
 
 	return (
-		<div className="bg-muted/30 border-border space-y-4 rounded-lg border p-6">
+		<div className="bg-background border-border space-y-4 rounded-sm border p-4 sm:p-5">
 			<p className="text-muted-foreground text-sm">{paymentMessages.freeOrderBody(totalStr)}</p>
 			<OrderLegalNote channelSlug={checkout.channel.slug} />
 			<Button
 				type="button"
-				className="h-14 w-full text-base font-semibold"
+				className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal"
 				disabled={isLoading}
 				onClick={() => void handleComplete()}
 			>

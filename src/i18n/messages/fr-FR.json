@@ -1499,6 +1499,8 @@
 		"rimMetaTitle": "Chaînes à neige R{rim} par dimension de pneu",
 		"rimMetaDescription": "Chaînes à neige et chaussettes à neige pour jantes de {rim} pouces. Choisissez la dimension de vos pneus et ne voyez que les modèles qui conviennent.",
 		"rimHeading": "Chaînes à neige pour jantes R{rim}",
+		"sizeExample": "p. ex. {size}",
+		"sizeGuide": "La dimension est imprimée sur le flanc du pneu. Cherchez trois nombres à la suite, par exemple {size}.",
 		"rimLead": "Choisissez la dimension de vos pneus. Pour chaque dimension, vous ne voyez que les chaînes et les chaussettes à neige qui conviennent d'après les listes de dimensions.",
 		"widthGroup": "Largeur {width} mm",
 		"sourceNote": "Les dimensions proviennent des listes des fabricants et des données du fournisseur. Chaque produit indique sa source.",

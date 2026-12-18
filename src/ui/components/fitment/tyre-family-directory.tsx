@@ -7,6 +7,7 @@ import { REVERSE_MAP, marketHref } from "@/lib/channel-map";
 import { readTyreFamilyCards } from "@/lib/tyre-size/family-cards";
 import { tyrePagePath } from "@/lib/tyre-size/size-page-route";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
+import { TYRE_HEADING } from "./tyre-size-links";
 
 /**
  * "Snow chains by model", above the snow-chain listing: one card per model family, with how many of its sizes the
@@ -45,13 +46,10 @@ export async function TyreFamilyDirectory({ channel }: { channel: string }) {
 			data-testid="tyre-family-directory"
 			className="max-w-page mx-auto w-full px-4 pt-6 sm:px-6 lg:px-8"
 		>
-			<h2
-				id="tyre-family-directory"
-				className="text-text-primary text-lg font-bold tracking-[-0.01em] sm:text-xl"
-			>
+			<h2 id="tyre-family-directory" className={TYRE_HEADING}>
 				{t("familiesHeading")}
 			</h2>
-			<p className="text-text-secondary mt-1 text-sm">{t("familiesLead")}</p>
+			<p className="text-text-secondary mt-2 text-sm leading-relaxed sm:text-base">{t("familiesLead")}</p>
 			<ul className="-mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7">
 				{cards.map((card) => {
 					const kind = t(card.page.product === "sock" ? "familyKindSock" : "familyKindChain");
@@ -59,7 +57,7 @@ export async function TyreFamilyDirectory({ channel }: { channel: string }) {
 						<li key={card.page.key} className="w-40 shrink-0 snap-start sm:w-auto">
 							<Link
 								href={marketHref(channel, tyrePagePath(channel, card.page.slug))}
-								className="group/card border-border-subtle bg-surface-card hover:border-action-primary flex h-full flex-col rounded-sm border p-2.5 transition-colors"
+								className="group/card border-border-default bg-surface-card hover:border-brand/50 flex h-full flex-col rounded-md border p-3 transition-[border-color,box-shadow] hover:shadow-md"
 							>
 								<span className="bg-surface-muted relative block aspect-square w-full overflow-hidden rounded-xs">
 									{card.image ? (
@@ -72,16 +70,16 @@ export async function TyreFamilyDirectory({ channel }: { channel: string }) {
 										/>
 									) : null}
 								</span>
-								<span className="text-text-tertiary mt-2.5 text-[0.6875rem] font-semibold tracking-[0.06em] uppercase">
+								<span className="text-brand mt-3 text-[0.6875rem] font-bold tracking-[0.06em] uppercase">
 									{kind}
 								</span>
-								<span className="text-text-primary mt-0.5 text-sm leading-snug font-semibold break-words">
+								<span className="text-text-primary group-hover/card:text-brand mt-1 text-base leading-tight font-bold tracking-[-0.02em] break-words">
 									{card.page.name}
 								</span>
 								<span className="text-text-secondary mt-1 text-xs">
 									{t("familyCardSizes", { count: card.count })}
 								</span>
-								<span className="text-text-primary mt-auto pt-2 text-sm font-bold tabular-nums">
+								<span className="text-text-primary mt-auto pt-3 text-base font-extrabold tracking-[-0.02em] tabular-nums">
 									{t("familyCardFrom", { price: money(card.price, card.currency) })}
 								</span>
 							</Link>

@@ -1499,6 +1499,8 @@
 		"rimMetaTitle": "Catene da neve R{rim} per misura dello pneumatico",
 		"rimMetaDescription": "Catene da neve e calze da neve per cerchi da {rim} pollici. Scegli la misura dei tuoi pneumatici e vedi solo i modelli adatti.",
 		"rimHeading": "Catene da neve per cerchi R{rim}",
+		"sizeExample": "es. {size}",
+		"sizeGuide": "La misura è stampata sul fianco dello pneumatico. Cerca tre numeri di seguito, ad esempio {size}.",
 		"rimLead": "Scegli la misura dei tuoi pneumatici. Per ogni misura vedi solo le catene e le calze da neve adatte secondo gli elenchi delle misure.",
 		"widthGroup": "Larghezza {width} mm",
 		"sourceNote": "Le misure provengono dagli elenchi dei produttori e dai dati del fornitore. Ogni prodotto indica la fonte.",

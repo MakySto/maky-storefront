@@ -11,7 +11,7 @@ import { useCheckout } from "@/checkout/hooks/use-checkout";
 import { useUser } from "@/checkout/hooks/use-user";
 import { useCheckoutPayment } from "@/checkout/hooks/use-checkout-payment";
 import { MobileStickyAction } from "./mobile-sticky-action";
-import { getStepNumber } from "./flow";
+
 import {
 	PaymentGatewayAlerts,
 	PaymentMethodArea,
@@ -444,41 +444,39 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 
 			{!usesClientSubmit ? <OrderLegalNote channelSlug={checkout.channel.slug} /> : null}
 
-			<div className="flex items-center justify-between">
+			<div className="flex flex-wrap items-center justify-between gap-3">
 				<button
 					type="button"
 					onClick={onBack}
 					disabled={isPaymentBusy}
-					className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm transition-colors disabled:pointer-events-none disabled:opacity-50"
+					className="text-brand hover:text-brand-strong flex min-h-11 items-center gap-1 text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50"
 				>
 					<ChevronLeft className="h-4 w-4" />
 					{isShippingRequired ? t("common.backToShipping") : t("common.backToInformation")}
 				</button>
 				{!usesClientSubmit ? (
-					<Button type="submit" disabled={isDisabled} className="hidden h-12 min-w-[200px] px-8 md:flex">
+					<Button
+						type="submit"
+						disabled={isDisabled}
+						className="hidden h-auto min-h-13 min-w-[200px] flex-wrap rounded-sm px-6 text-base font-bold whitespace-normal md:flex"
+					>
 						{isLoading ? (
 							<span className="flex items-center gap-2">
 								<LoadingSpinner />
 								{buttonText}
 							</span>
 						) : (
-							buttonText
+							<>
+								{buttonText}
+								<span className="tabular-nums">· {totalStr}</span>
+							</>
 						)}
 					</Button>
 				) : null}
 			</div>
 
 			{!usesClientSubmit ? (
-				<MobileStickyAction
-					step={getStepNumber("PAYMENT", isShippingRequired)}
-					isShippingRequired={isShippingRequired}
-					type="submit"
-					onAction={submit}
-					isLoading={isLoading}
-					disabled={isDisabled}
-					total={totalStr}
-					loadingText={isCompletingOrder ? t("payment.creatingOrder") : t("payment.processingPayment")}
-				/>
+				<MobileStickyAction label={buttonText} isLoading={isLoading} disabled={isDisabled} total={totalStr} />
 			) : null}
 		</>
 	);
@@ -486,9 +484,9 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	return (
 		<PaymentLockReporterProvider value={b2b.config.uiEnabled ? reportPaymentLock : null}>
 			{usesClientSubmit ? (
-				<div className="space-y-8">{paymentContent}</div>
+				<div className="space-y-6">{paymentContent}</div>
 			) : (
-				<form className="space-y-8" onSubmit={submit}>
+				<form className="space-y-6" onSubmit={submit}>
 					{paymentContent}
 				</form>
 			)}

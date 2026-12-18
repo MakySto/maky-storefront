@@ -4,7 +4,8 @@ import { useRef, useState, type FC } from "react";
 import { PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { type StripePaymentElementOptions } from "@stripe/stripe-js";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
+import { formatMoneyWithFallback } from "@/checkout/lib/utils/money";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { LoadingSpinner } from "@/checkout/ui-kit/loading-spinner";
 import { Button } from "@/ui/components/ui/button";
@@ -50,6 +51,7 @@ export const StripePaymentForm: FC<StripePaymentFormProps> = ({
 	isPaymentOverlayVisible = false,
 }) => {
 	const t = useTranslations("checkout");
+	const locale = useLocale();
 	const stripe = useStripe();
 	const elements = useElements();
 	const searchParams = useSearchParams();
@@ -143,10 +145,16 @@ export const StripePaymentForm: FC<StripePaymentFormProps> = ({
 						paymentElementChangeTypeRef.current = event.value.type ?? null;
 					}}
 				/>
+				<div className="border-border mt-4 flex flex-wrap items-baseline justify-between gap-x-2 border-t pt-4 font-bold">
+					{t("summary.total")}
+					<span className="text-2xl font-extrabold tracking-tight tabular-nums">
+						{formatMoneyWithFallback(checkout.totalPrice?.gross, locale)}
+					</span>
+				</div>
 				<OrderLegalNote channelSlug={checkout.channel.slug} />
 				<Button
 					type="button"
-					className="h-14 w-full text-base font-semibold"
+					className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal"
 					disabled={isLoading || !stripe || !elements}
 					onClick={() => void handlePay()}
 				>

@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckoutHeading } from "@/checkout/views/saleor-checkout/checkout-heading";
+
 import { useState, type FC } from "react";
 import { Banknote, CreditCard } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -103,7 +105,7 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 
 	return (
 		<section className="space-y-4" data-testid="payment-method-choice">
-			<h2 className="text-lg font-semibold">{t("methodTitle")}</h2>
+			<CheckoutHeading>{t("methodTitle")}</CheckoutHeading>
 			{error ? (
 				<p className="text-destructive text-sm" role="alert">
 					{error}
@@ -118,9 +120,9 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 							key={way}
 							data-testid={`payment-method-${way}`}
 							className={cn(
-								"flex min-h-14 items-center gap-4 rounded-lg border p-4 transition-colors",
-								"focus-within:ring-foreground focus-within:ring-2 focus-within:ring-offset-2",
-								isSelected ? "bg-secondary/50 border-foreground" : "border-border",
+								"flex min-h-14 items-center gap-3 rounded-sm border p-3.5 transition-colors sm:gap-4 sm:p-4",
+								"has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2",
+								isSelected ? "bg-status-success-bg/60 border-cta ring-cta ring-1" : "border-border",
 								isDisabled && !isSelected
 									? "cursor-not-allowed opacity-60"
 									: "hover:border-muted-foreground/50 cursor-pointer",
@@ -138,14 +140,20 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 							<div
 								className={cn(
 									"flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-									isSelected ? "border-foreground" : "border-muted-foreground/50",
+									isSelected ? "border-cta" : "border-muted-foreground/50",
 								)}
 							>
-								{isSelected && <div className="bg-foreground h-2.5 w-2.5 rounded-full" />}
+								{isSelected && <div className="bg-cta size-2.5 rounded-full" />}
 							</div>
-							<Icon className="text-muted-foreground h-5 w-5 shrink-0" />
+							<Icon
+								aria-hidden
+								className={cn(
+									"hidden size-6 shrink-0 min-[370px]:block",
+									isSelected ? "text-cta" : "text-brand",
+								)}
+							/>
 							<div className="min-w-0 flex-1">
-								<span className="block font-medium">{label}</span>
+								<span className="block font-semibold [overflow-wrap:anywhere]">{label}</span>
 								<span
 									className={cn(
 										"block text-sm",
@@ -155,7 +163,7 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 									{note}
 								</span>
 							</div>
-							{price ? <span className="shrink-0 font-medium tabular-nums">{price}</span> : null}
+							{price ? <span className="shrink-0 font-bold tabular-nums">{price}</span> : null}
 						</label>
 					);
 				})}

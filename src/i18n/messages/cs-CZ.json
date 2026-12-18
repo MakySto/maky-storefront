@@ -1499,6 +1499,8 @@
 		"rimMetaTitle": "Sněhové řetězy R{rim} podle rozměru pneumatik",
 		"rimMetaDescription": "Sněhové řetězy a sněhové ponožky na {rim}palcové disky. Vyberte rozměr pneumatik a uvidíte jen modely, které na něj sedí.",
 		"rimHeading": "Sněhové řetězy na disky R{rim}",
+		"sizeExample": "např. {size}",
+		"sizeGuide": "Rozměr je vytištěný na boku pneumatiky. Hledejte tři čísla za sebou, například {size}.",
 		"rimLead": "Vyberte rozměr svých pneumatik. U každého rozměru uvidíte jen řetězy a sněhové ponožky, které na něj podle seznamů rozměrů sedí.",
 		"widthGroup": "Šířka {width} mm",
 		"sourceNote": "Rozměry pocházejí ze seznamů výrobců a z údajů dodavatele. U každého produktu je uvedeno, ze kterého zdroje.",

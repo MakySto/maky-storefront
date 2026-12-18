@@ -1499,6 +1499,8 @@
 		"rimMetaTitle": "Snow chains R{rim} by tire size",
 		"rimMetaDescription": "Snow chains and snow socks for {rim}-inch wheels. Choose your tire size and see only the models that fit it.",
 		"rimHeading": "Snow chains for R{rim} wheels",
+		"sizeExample": "e.g. {size}",
+		"sizeGuide": "The size is printed on the tire's sidewall. Look for three numbers in a row, for example {size}.",
 		"rimLead": "Choose the size of your tires. For each size you see only the snow chains and snow socks that fit it according to the size lists.",
 		"widthGroup": "Width {width} mm",
 		"sourceNote": "The sizes come from the manufacturers' lists and from the supplier's data. Each product says which source it is.",

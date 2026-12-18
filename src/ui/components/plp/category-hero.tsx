@@ -101,7 +101,7 @@ export function CategoryHero({
 					/>
 					<div
 						aria-hidden="true"
-						className="art-mountains bg-copper-400/35 absolute right-4 bottom-0 -z-10 hidden h-[85%] w-[36rem] max-w-[60%] sm:block lg:right-10"
+						className="art-mountains bg-copper-400/25 sm:bg-copper-400/35 pointer-events-none absolute -right-12 bottom-0 -z-10 h-24 w-[65%] sm:right-4 sm:h-[85%] sm:w-[36rem] sm:max-w-[60%] lg:right-10"
 					/>
 				</>
 			)}

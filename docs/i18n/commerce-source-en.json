@@ -8,20 +8,20 @@
 			"context": "Primary CTA in the cart (drawer footer + cart page) that hands off to the checkout. Navigation only — the legally binding order button is checkout.placeOrder.",
 			"kind": "cta",
 			"maxLength": 30,
-			"callSites": [
-				"src/app/[channel]/(main)/cart/checkout-link.tsx:23",
-				"src/ui/components/cart/cart-drawer.tsx:330"
-			],
-			"usageCount": 2,
+			"callSites": ["src/ui/components/cart/checkout-link.tsx"],
+			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
 		"cart.viewCart": {
 			"source": "View cart",
-			"context": "Secondary CTA in the cart drawer footer, between the checkout CTA and 'continue shopping' — opens the full cart page at its localized /{market}/{cart-segment} URL.",
+			"context": "Secondary link in the cart drawer and the checkout summary that opens the market's full cart.",
 			"kind": "cta",
 			"maxLength": 30,
-			"callSites": ["src/ui/components/cart/cart-drawer.tsx"],
-			"usageCount": 1,
+			"callSites": [
+				"src/ui/components/cart/cart-drawer-content.tsx",
+				"src/checkout/views/saleor-checkout/order-summary.tsx"
+			],
+			"usageCount": 2,
 			"runtimeStatus": "production"
 		},
 		"cart.continueShopping": {
@@ -905,21 +905,16 @@
 			"context": "Fallback label of the mobile sticky bottom-bar button when the current step matches no known step.",
 			"kind": "cta",
 			"maxLength": 20,
-			"callSites": ["src/checkout/views/saleor-checkout/mobile-sticky-action.tsx:64"],
-			"usageCount": 1,
-			"runtimeStatus": "production"
+			"runtimeStatus": "dormant",
+			"dormantNote": "Each step now passes its own action label to the mobile button. Kept for translation compatibility."
 		},
 		"checkout.common.continueToPayment": {
 			"source": "Continue to payment",
-			"context": "Mobile sticky bottom-bar button on the shipping step, and on the information step for digital-only checkouts.",
+			"context": "Submit button on the shipping step on both desktop and mobile.",
 			"kind": "cta",
 			"maxLength": 28,
-			"callSites": [
-				"src/checkout/views/saleor-checkout/mobile-sticky-action.tsx:57",
-				"src/checkout/views/saleor-checkout/mobile-sticky-action.tsx:61",
-				"src/checkout/views/saleor-checkout/shipping-step.tsx:189"
-			],
-			"usageCount": 3,
+			"callSites": ["src/checkout/views/saleor-checkout/shipping-step.tsx"],
+			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
 		"checkout.common.continueToShipping": {
@@ -927,9 +922,8 @@
 			"context": "Mobile sticky bottom-bar button on the information step when the checkout contains physical products.",
 			"kind": "cta",
 			"maxLength": 28,
-			"callSites": ["src/checkout/views/saleor-checkout/mobile-sticky-action.tsx:57"],
-			"usageCount": 1,
-			"runtimeStatus": "production"
+			"runtimeStatus": "dormant",
+			"dormantNote": "Mobile now uses checkout.info.continueToShipping together with desktop. Kept for translation compatibility."
 		},
 		"checkout.common.loading": {
 			"source": "Loading…",
@@ -2482,8 +2476,8 @@
 		},
 		"checkout.steps.progress": {
 			"source": "Step {current} of {stepCount}",
-			"context": "Mobile progress line above the checkout progress bar on every step except confirmation (e.g. 'Krok 2 z 3').",
-			"kind": "visible",
+			"context": "Screen-reader progress line before the checkout steps, except on confirmation.",
+			"kind": "aria",
 			"placeholders": {
 				"current": "current 1-based step number",
 				"stepCount": "total number of visible checkout steps (2 or 3)"

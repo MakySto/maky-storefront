@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckoutHeading } from "@/checkout/views/saleor-checkout/checkout-heading";
+
 import { type FC } from "react";
 import { useTranslations } from "next-intl";
 import { SignedInUser, GuestContact } from "@/checkout/components/contact";
@@ -62,7 +64,7 @@ export const ContactSection: FC<ContactSectionProps> = ({
 		<section className="space-y-4">
 			{isSignedIn && user ? (
 				<>
-					<h2 className="text-xl font-semibold">{t("title")}</h2>
+					<CheckoutHeading>{t("title")}</CheckoutHeading>
 					<SignedInUser user={user} onSignOut={onSignOut} />
 				</>
 			) : (

@@ -1499,6 +1499,8 @@
 		"rimMetaTitle": "Cadenas de nieve R{rim} por medida de neumático",
 		"rimMetaDescription": "Cadenas de nieve y calcetines de nieve para llantas de {rim} pulgadas. Elige la medida de tus neumáticos y verás solo los modelos que sirven.",
 		"rimHeading": "Cadenas de nieve para llantas R{rim}",
+		"sizeExample": "p. ej. {size}",
+		"sizeGuide": "La medida está impresa en el lateral del neumático. Busca tres números seguidos, por ejemplo {size}.",
 		"rimLead": "Elige la medida de tus neumáticos. En cada medida verás solo las cadenas y los calcetines de nieve que sirven según las listas de medidas.",
 		"widthGroup": "Anchura {width} mm",
 		"sourceNote": "Las medidas proceden de las listas de los fabricantes y de los datos del proveedor. En cada producto se indica de qué fuente.",
