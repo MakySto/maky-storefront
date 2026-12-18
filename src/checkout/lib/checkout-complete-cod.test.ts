@@ -203,6 +203,30 @@ describe("runCheckoutCompleteAction where cash on delivery is on offer", () => {
 		expect(completions()).toHaveLength(0);
 	});
 
+	it.each([
+		{ name: "valid pair", methods: [BASE, COD] },
+		{ name: "missing base", methods: [COD] },
+		{ name: "negative fee", methods: [BASE, { ...COD, price: { ...COD.price, amount: 1 } }] },
+	])("does not finalize a covered card checkout on a COD method ($name)", async ({ methods }) => {
+		saleorHolds(checkout({ total: 106.99, on: COD.id, authorizeStatus: "FULL", methods }));
+		expect(await settled(runCheckoutCompleteAction(ID, "sk"))).toMatchObject({
+			ok: false,
+			error: "checkout.payment.completeBlockedNoNewPayment",
+		});
+		expect(completions()).toHaveLength(0);
+		expect(await settled(runCodCheckoutCompleteAction(ID, 106.99, "sk"))).toMatchObject({ ok: false });
+		expect(completions()).toHaveLength(0);
+	});
+
+	it("checks the latest delivery when the card authorization appears on a second read", async () => {
+		saleorHolds(
+			checkout({ total: 103.99, on: BASE.id }),
+			checkout({ total: 103.99, on: COD.id, authorizeStatus: "FULL" }),
+		);
+		expect(await settled(runCheckoutCompleteAction(ID, "sk"))).toMatchObject({ ok: false });
+		expect(completions()).toHaveLength(0);
+	});
+
 	it("completes a paid checkout, once", async () => {
 		saleorHolds(checkout({ total: 103.99, on: BASE.id, authorizeStatus: "FULL" }));
 		expect(await settled(runCheckoutCompleteAction(ID, "sk"))).toEqual({ ok: true, orderId: "order-1" });

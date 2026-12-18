@@ -29,6 +29,22 @@ describe("lost order reply", () => {
 		vi.useRealTimers();
 		vi.restoreAllMocks();
 	});
+	it("does not offer completion when the selected COD method has lost its base delivery", () => {
+		const checkout = live(100, {
+			authorizeStatus: "FULL",
+			deliveryMethod: { id: "cod" },
+			shippingMethods: [
+				{
+					id: "cod",
+					name: "COD",
+					price: { amount: 3, currency: "EUR" },
+					metadata: [{ key: "maky_cod_for", value: "missing" }],
+				},
+			],
+		});
+		expect(verifiedCheckoutAction(id, checkout)).toBe("unknown");
+		expect(verifiedCheckoutAction(id, checkout, true)).toBe("unknown");
+	});
 	it.each(["placed", "unknown", "open"] as const)(
 		"rechecks before reopening a free order if a slow submission ends %s",
 		async (status) => {

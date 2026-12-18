@@ -5,7 +5,7 @@ import type {
 import type { ServerCheckout } from "@/checkout/lib/checkout-types";
 import { getCheckoutPaymentLibMessages } from "./gateway-messages";
 import { rethrowNextInternalError } from "@/checkout/lib/rethrow-next-internal-error";
-import { codOffer } from "@/checkout/lib/cod";
+import { codOffer, hasCodDeliverySelected } from "@/checkout/lib/cod";
 import { isCheckoutFreeOrder } from "./checkout-pay-amount";
 
 // A reload can interrupt checkoutComplete *after* Saleor created the order. Treat its
@@ -115,9 +115,9 @@ export function verifiedCheckoutAction(id: string, checkout: ServerCheckout | nu
 		return "unknown";
 	// Another tab can change delivery or apply a voucher while a card attempt is unresolved.
 	// Neither a new COD selection nor a zero balance settles that earlier transaction.
-	if (hasCardAttempt && (isCheckoutFreeOrder(checkout) || codOffer(checkout)?.selected)) return "unknown";
+	if (hasCardAttempt && (isCheckoutFreeOrder(checkout) || hasCodDeliverySelected(checkout))) return "unknown";
 	if (checkout.authorizeStatus === "FULL") {
-		if (checkout.totalPrice.gross.amount > 0 && !codOffer(checkout)?.selected) return "authorized";
+		if (checkout.totalPrice.gross.amount > 0 && !hasCodDeliverySelected(checkout)) return "authorized";
 		// Saleor may mark a fully discounted checkout FULL without any card transaction.
 		if (isCheckoutFreeOrder(checkout) && checkout.chargeStatus === "NONE") return "review";
 		return "unknown";

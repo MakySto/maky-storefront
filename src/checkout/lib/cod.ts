@@ -41,6 +41,14 @@ export function isCodMethod(method: Pick<CodMethodLike, "metadata"> | null | und
 	return codBaseId(method) !== null;
 }
 
+/** An unavailable base delivery or an invalid fee hides the offer but does not remove COD. */
+export function hasCodDeliverySelected(checkout: {
+	deliveryMethod?: { id?: string | null } | null;
+	shippingMethods?: ReadonlyArray<CodMethodLike> | null;
+}): boolean {
+	return isCodMethod(checkout.shippingMethods?.find((method) => method.id === checkout.deliveryMethod?.id));
+}
+
 /**
  * Whether an order is paid on delivery, told from the delivery method the order query returns. That query does
  * not select `__typename` on `deliveryMethod`, so the name of the type is absent at runtime and must not be

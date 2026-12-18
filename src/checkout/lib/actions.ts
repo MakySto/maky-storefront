@@ -64,7 +64,7 @@ import type {
 import type { CheckoutFetchResult } from "@/checkout/lib/checkout-types";
 import { getCheckoutPayAmount } from "@/checkout/lib/payment/checkout-pay-amount";
 import { matchesPaymentTerms, type PaymentTerms } from "@/checkout/lib/payment/payment-quote";
-import { codOffer, isCodMethod, isWithinCodMax } from "@/checkout/lib/cod";
+import { codOffer, hasCodDeliverySelected, isCodMethod, isWithinCodMax } from "@/checkout/lib/cod";
 import type { ServerCheckout } from "@/checkout/lib/checkout-types";
 import { getDummyPaymentGuardError } from "@/checkout/lib/payment/providers/dummy";
 import { isDummyPaymentAllowed } from "@/checkout/lib/payment/providers/dummy";
@@ -435,12 +435,11 @@ export async function initializeCheckoutTransactionAction(
 	// Another tab can switch to COD with an identical total, or finish a payment while a
 	// wallet is open. The live method, currency and payment state must still permit this intent.
 	const live = preflight.checkout;
-	const selected = live.shippingMethods?.find((method) => method.id === live.deliveryMethod?.id);
 	if (
 		!terms ||
 		!matchesPaymentTerms(terms, live) ||
 		live.id !== variables.checkoutId ||
-		isCodMethod(selected) ||
+		hasCodDeliverySelected(live) ||
 		(getCheckoutPayAmount(live) ?? 0) <= 0 ||
 		live.authorizeStatus !== "NONE" ||
 		live.chargeStatus !== "NONE" ||
@@ -630,13 +629,22 @@ export async function runCheckoutCompleteAction(
 
 	// A checkout Saleor does not have (its order was placed, or it expired) is left to Saleor, as it always was:
 	// nothing new can be ordered from it, and what is said about it is Saleor's to say.
-	if (live.checkout && isUnpaidWhereCodIsOffered(live.checkout)) {
+	let latest = live.checkout;
+	if (latest && isUnpaidWhereCodIsOffered(latest)) {
 		await new Promise((resolve) => setTimeout(resolve, PAYMENT_STATUS_SETTLE_MS));
 		const again = await fetchCheckoutOnServer(checkoutId, localeSlug);
 		if (!again.ok || !again.checkout || isUnpaidWhereCodIsOffered(again.checkout)) {
 			const t = await getPaymentActionTranslator(localeSlug);
 			return { ok: false, error: t("checkout.payment.notFullyPaid") };
 		}
+		latest = again.checkout;
+	}
+
+	// A card return can race a change to cash on delivery. The courier must not collect
+	// the money as well. A broken or missing delivery pair still carries the COD marker.
+	if (latest && getCheckoutPayAmount(latest) !== 0 && hasCodDeliverySelected(latest)) {
+		const t = await getPaymentActionTranslator(localeSlug);
+		return { ok: false, error: t("checkout.payment.completeBlockedNoNewPayment") };
 	}
 
 	return completeCheckoutOnSaleor(checkoutId, localeSlug);
