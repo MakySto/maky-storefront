@@ -14,7 +14,6 @@ import {
 	clearPaymentCompleting,
 	isCheckoutPaymentFlowStale,
 	markPaymentCompleting,
-	stashPaymentCompletionError,
 } from "@/checkout/lib/payment/checkout-payment-completion";
 import { needsOrderVerification, requireOrderVerification } from "@/checkout/lib/payment/order-verification";
 import { isUncertainConfirmation, reconcileStripeAttempt } from "./reconcile-stripe-attempt";
@@ -40,7 +39,17 @@ import type { CheckoutPaymentMessages } from "@/checkout/hooks/use-checkout-paym
 
 export type StripeCheckoutPayResult =
 	| { ok: true }
-	| { ok: false; kind: "error"; message: string }
+	| {
+			ok: false;
+			kind: "error";
+			message: string;
+			/**
+			 * Set when the payment went through and Saleor then refused the order: the checkout that holds the payment.
+			 * The caller ADOPTS it (`setCheckout`), so the step shows the paid state with its "finish the order" panel
+			 * and never a card form over a payment that was already made.
+			 */
+			checkout?: CheckoutFragment;
+	  }
 	| { ok: false; kind: "billing"; errors: Record<string, string>; focusField?: string }
 	| {
 			ok: false;
@@ -352,17 +361,19 @@ async function runStripeCheckoutPayment({
 		const outcome = await reconcileStripeAttempt(liveCheckout.id, transactionId, () =>
 			refreshCheckout({ updateState: false }),
 		);
-		if (outcome.kind === "unknown") return verify();
+		// Stripe.js has just confirmed this payment. If the checkout does not show it yet, or the payment app reads it
+		// otherwise, nothing is decided here: the transaction id stays stored and the verification screen asks about
+		// it again, where a payment that was not made is released and one that was is finished.
+		if (outcome.kind !== "authorized") return verify();
 		clearStripeTransactionId();
-		if (outcome.kind === "declined") {
-			stashPaymentCompletionError(messages.bankDeclined);
-			clearPaymentCompleting();
-			return { ok: false, kind: "error", message: messages.bankDeclined };
-		}
 		if (isCheckoutPaymentFlowStale(paymentFlowGeneration)) return verify();
 		const completeResult = await finalizeCheckoutOrder(liveCheckout.id, liveCheckout.channel.slug);
-		if (!completeResult.ok) return verify();
-		return { ok: true };
+		if (completeResult.ok) return { ok: true };
+		// No answer about the order: it may exist, so the customer verifies first.
+		if (completeResult.unconfirmed) return verify();
+		// Saleor refused the order and said why. The payment stays on the checkout: the step shows the reason
+		// (`finalizeCheckoutOrder` stashed it for the step that mounts again) next to "finish the order".
+		return { ok: false, kind: "error", message: completeResult.error, checkout: outcome.checkout };
 	} catch (error) {
 		rethrowNextInternalError(error);
 		if (confirming) return verify();

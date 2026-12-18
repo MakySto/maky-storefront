@@ -17,6 +17,7 @@ const fakeTransport: CheckoutTransport = {
 	processTransaction: vi.fn(),
 	completeCheckout: vi.fn(),
 	completeCodCheckout: vi.fn(),
+	findPlacedOrder: vi.fn(),
 };
 
 const shippingAddress = {

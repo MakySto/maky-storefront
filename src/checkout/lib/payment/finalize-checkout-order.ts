@@ -14,7 +14,18 @@ import type { ServerCheckout } from "@/checkout/lib/checkout-types";
 
 export type FinalizeCheckoutOrderResult =
 	| { ok: true; orderId: string }
-	| { ok: false; error: string; code?: PaymentPreflightCode; checkout?: ServerCheckout | null };
+	| {
+			ok: false;
+			error: string;
+			/**
+			 * The request may have created the order (no answer, or an answer that says nothing either way). Only then
+			 * does the customer have to verify before anything else: a refusal Saleor did give is shown with its
+			 * reason, on the step it came from.
+			 */
+			unconfirmed?: true;
+			code?: PaymentPreflightCode;
+			checkout?: ServerCheckout | null;
+	  };
 
 let finalizeInFlight: Promise<FinalizeCheckoutOrderResult> | null = null;
 let finalizeCheckoutId: string | null = null;
@@ -46,7 +57,13 @@ export async function finalizeCheckoutOrder(
 			const error = formatCheckoutCompleteError(result.error);
 			if (!result.unconfirmed) stashPaymentCompletionError(error);
 			clearPaymentCompleting();
-			return { ok: false, error, code: result.code, checkout: result.checkout };
+			return {
+				ok: false,
+				error,
+				...(result.unconfirmed ? { unconfirmed: true as const } : {}),
+				code: result.code,
+				checkout: result.checkout,
+			};
 		}
 
 		// Client nav — see @/checkout/lib/navigate-to-order (server redirect would false-trigger payment errors).

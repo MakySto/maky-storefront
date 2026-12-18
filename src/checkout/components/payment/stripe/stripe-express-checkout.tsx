@@ -111,6 +111,8 @@ export const StripeExpressCheckout: FC<StripeExpressCheckoutProps> = ({
 					// A payment already in progress: the sheet closes, the step offers the way out.
 					reportPaymentLock();
 				} else {
+					// A payment that went through and an order Saleor then refused: show the paid checkout, not a wallet button.
+					if (result.kind === "error" && result.checkout) setCheckout(result.checkout);
 					onError(result.message);
 				}
 				event.paymentFailed({ message: result.message });

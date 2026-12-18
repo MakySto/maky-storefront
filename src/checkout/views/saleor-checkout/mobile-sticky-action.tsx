@@ -72,7 +72,11 @@ export function MobileStickyAction({ label, isLoading, disabled, total }: Mobile
 				>
 					{isLoading && <LoadingSpinner />}
 					<span className="min-w-0 wrap-anywhere">{label}</span>
-					{!isLoading && !total && <ArrowRight className="size-5 shrink-0" aria-hidden />}
+					{/* On the narrowest screens with enlarged text the arrow gives its room to the label, which would
+					    otherwise break in the middle of a word. */}
+					{!isLoading && !total && (
+						<ArrowRight className="size-5 shrink-0 @max-[18rem]/checkout:hidden" aria-hidden />
+					)}
 				</Button>
 			</div>
 		</>

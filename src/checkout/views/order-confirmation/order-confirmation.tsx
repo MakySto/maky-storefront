@@ -8,6 +8,7 @@ import {
 	CircleAlert,
 	CircleCheck,
 	Clock3,
+	CreditCard,
 	FileText,
 	Mail,
 	MapPin,
@@ -105,12 +106,17 @@ export function OrderConfirmation() {
 							</p>
 						</div>
 
-						{(payment.kind === "cod" || payment.kind === "pending" || needsHelp) && (
+						{(payment.kind === "cod" ||
+							payment.kind === "authorized" ||
+							payment.kind === "pending" ||
+							needsHelp) && (
 							<div className="flex items-start gap-2.5 py-5" data-testid={`confirmation-${payment.kind}`}>
 								{payment.kind === "cod" ? (
 									<Banknote className="text-brand mt-0.5 size-5 shrink-0" aria-hidden="true" />
 								) : needsHelp ? (
 									<CircleAlert className="text-status-warning mt-0.5 size-5 shrink-0" aria-hidden="true" />
+								) : payment.kind === "authorized" ? (
+									<CreditCard className="text-brand mt-0.5 size-5 shrink-0" aria-hidden="true" />
 								) : (
 									<Clock3 className="text-brand mt-0.5 size-5 shrink-0" aria-hidden="true" />
 								)}
@@ -121,6 +127,7 @@ export function OrderConfirmation() {
 											t("confirmation.codNotice", {
 												total: formatMoneyWithFallback(payment.due, locale),
 											})}
+										{payment.kind === "authorized" && t("confirmation.paymentAuthorized")}
 										{payment.kind === "pending" && t("confirmation.paymentPending")}
 										{payment.kind === "failed" && t("confirmation.paymentFailed")}
 										{payment.kind === "partial" && t("confirmation.paymentPartial")}

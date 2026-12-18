@@ -46,6 +46,19 @@ export type CheckoutCompleteActionResult =
 			checkout?: ServerCheckout | null;
 	  };
 
+/**
+ * What Saleor holds for a checkout whose order request got no answer (`findPlacedOrderAction`):
+ * - `placed`: the checkout is gone and Saleor returned the order that was made from it;
+ * - `open`: the checkout is still there, so no order was made from it. It rides along for the caller to judge;
+ * - `gone`: neither the checkout nor an order from it exists;
+ * - `unknown`: Saleor could not be read, or its answer says nothing either way.
+ */
+export type PlacedOrderLookupResult =
+	| { status: "placed"; orderId: string }
+	| { status: "open"; checkout: ServerCheckout }
+	| { status: "gone" }
+	| { status: "unknown" };
+
 export type PaymentGatewayInitializePayload = {
 	errors?: ReadonlyArray<{ message?: string | null }> | null;
 	gatewayConfigs?: ReadonlyArray<{

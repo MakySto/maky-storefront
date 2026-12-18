@@ -33,6 +33,7 @@ const fakeTransport: CheckoutTransport = {
 	processTransaction: vi.fn(),
 	completeCheckout,
 	completeCodCheckout: vi.fn(),
+	findPlacedOrder: vi.fn(),
 };
 
 describe("executePayment", () => {

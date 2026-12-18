@@ -1,5 +1,6 @@
 import {
 	checkoutBillingAddressUpdateAction,
+	findPlacedOrderAction,
 	initializeCheckoutTransactionAction,
 	initializePaymentGatewaysAction,
 	processCheckoutTransactionAction,
@@ -62,4 +63,5 @@ export const nextCheckoutTransport: CheckoutTransport = {
 	processTransaction: processCheckoutTransactionAction,
 	completeCheckout: (id, freeOrder) => runCheckoutCompleteAction(id, undefined, freeOrder),
 	completeCodCheckout: (id, amount, terms) => runCodCheckoutCompleteAction(id, amount, undefined, terms),
+	findPlacedOrder: (id) => findPlacedOrderAction(id),
 };

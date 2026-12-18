@@ -43,6 +43,19 @@ export function clearOrderVerification(id: string) {
 	notify();
 }
 
+/**
+ * The page is being left for good: the order was found, or the checkout no longer exists. The next page load
+ * must not ask again, while this one keeps the verification screen until it unloads, so that the checkout
+ * behind it never shows for a moment on the way out.
+ */
+export function endOrderVerificationOnLeave(id: string) {
+	try {
+		sessionStorage.removeItem(key(id));
+	} catch {
+		// The in-memory guard ends with the page.
+	}
+}
+
 export function requireOrderVerification(id: string) {
 	pending.add(id);
 	try {
