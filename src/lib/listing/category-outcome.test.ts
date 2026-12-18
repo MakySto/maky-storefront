@@ -47,7 +47,27 @@ describe("the category itself", () => {
 		expect(first.status).toBe("found");
 		expect(again).toEqual(first);
 		expect(mocks.executePublicGraphQL).toHaveBeenCalledTimes(1);
-		expect(mocks.executePublicGraphQL.mock.calls[0]![1].variables.first).toBe(1);
+		expect(mocks.executePublicGraphQL.mock.calls[0]![1].variables).toMatchObject({
+			first: 1,
+			withIndex: false,
+			withTail: false,
+		});
+	});
+
+	it.each([
+		["nosice-bicyklov", true],
+		["nosice-bicyklov-na-tazne-zariadenie", false],
+		["nosice-bicyklov-na-strechu", false],
+		["nosice-lyzi", false],
+	] as const)("reads carrier identities with the existing %s lookup", async (slug, withTail) => {
+		mocks.executePublicGraphQL.mockResolvedValue(category(12));
+		await readCategoryOutcome(slug, SK, LOCALE);
+		expect(mocks.executePublicGraphQL).toHaveBeenCalledTimes(1);
+		expect(mocks.executePublicGraphQL.mock.calls[0]![1].variables).toMatchObject({
+			first: 100,
+			withIndex: true,
+			withTail,
+		});
 	});
 
 	it("never keeps an empty category, which ends on its own when the products arrive", async () => {

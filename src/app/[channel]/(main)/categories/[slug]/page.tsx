@@ -101,16 +101,15 @@ import { getCategoryMarketPresence } from "@/lib/saleor/category-presence";
 import { categoryCounterparts } from "@/lib/seo/category-counterparts";
 import { CategoryParent } from "@/ui/components/header/current-navigation";
 import { getCategoryNavigation } from "@/lib/listing/category-navigation";
-import { readCategoryOutcome } from "@/lib/listing/category-outcome";
+import { readCategoryOutcome, type CategoryRead as Category } from "@/lib/listing/category-outcome";
 import { READ_ALL_LIMIT, getCategoryPriceBands } from "@/lib/listing/category-prices";
 import { getCategoryFacets } from "@/lib/listing/category-facets";
 import { parseBrandParam, volumeBand, volumeRange } from "@/lib/listing/facet-params";
+import { carrierOrder, carrierWindow, type CarrierOrder } from "@/lib/listing/carrier-order";
 import { listingGroupFilter, firstBrandChoices } from "@/lib/listing/product-roles";
 import { getProductTypeGroups } from "@/lib/listing/product-groups";
 import { isGroupCursor, loadGroupedPage, parseGroupPosition } from "@/lib/listing/grouped-listing";
 import { baseNamesById } from "@/lib/analytics/base-names";
-
-type Category = NonNullable<ProductListByCategoryQuery["category"]>;
 
 /** A main category's line over its banner title — the homepage tile's, from the `home` messages. */
 const CATEGORY_TAGLINES: Readonly<Record<string, string>> = {
@@ -464,6 +463,7 @@ async function CategoryContent({
 					// What the category lookup above already counted: the side reads of a shelf this big skip the
 					// hundred-product page they would otherwise read only to find that out.
 					categorySize={category.products?.totalCount ?? 0}
+					order={carrierOrder(category, baseSlug)}
 					categoryId={category.id}
 					// The family's own listing holds every sub-shelf's sets; a sub-shelf only its own.
 					familyRoot={Boolean(navigation?.chips?.some((chip) => chip.current && chip.label === null))}
@@ -689,6 +689,7 @@ async function CategoryProducts({
 	params: paramsPromise,
 	searchParams: searchParamsPromise,
 	categorySize,
+	order,
 	categoryId,
 	familyRoot,
 	familyShelf,
@@ -698,6 +699,7 @@ async function CategoryProducts({
 	searchParams: PageProps["searchParams"];
 	/** The category count already read for this channel, before filtering. */
 	categorySize: number;
+	order?: CarrierOrder;
 	/** Saleor's id of this category. */
 	categoryId: string;
 	/** This is a family's own listing ("Všetko" in the row), which holds every sub-shelf's products. */
@@ -756,7 +758,7 @@ async function CategoryProducts({
 	const [groups, priceBands, facets, t] = await Promise.all([
 		// The recommended order is Saleor's default order, grouped. A shopper's own order — by
 		// price, by date — applies to the whole listing at once and needs no groups.
-		sortBy ? null : getProductTypeGroups().catch(() => null),
+		sortBy || order ? null : getProductTypeGroups().catch(() => null),
 		getCategoryPriceBands(saleorSlug, params.channel, categorySize > READ_ALL_LIMIT).catch(
 			(error: unknown) => {
 				console.warn(
@@ -789,19 +791,20 @@ async function CategoryProducts({
 	let listing: CategoryListing | null = null;
 	let openingMainPage = false;
 
-	if (groups) {
+	if (!sortBy && (order || groups)) {
 		// Split the whole filtered result before cursor pagination. An incomplete or
 		// large shelf keeps the original type-based groups and their count guard.
-		const mainFilter = listingGroupFilter(filter, groups.main, facets?.productGroups?.main);
-		const accessoriesFilter = listingGroupFilter(
-			filter,
-			groups.accessories,
-			facets?.productGroups?.accessories,
-		);
+		const ids = order?.groups ?? facets?.productGroups;
+		// Brand and price filters must still be evaluated over the entire category by Saleor.
+		const slots = !filter ? order?.slots : undefined;
+		const mainFilter = listingGroupFilter(filter, groups?.main ?? [], ids?.main);
+		const accessoriesFilter = listingGroupFilter(filter, groups?.accessories ?? [], ids?.accessories);
 		const outcome = await loadGroupedPage(
 			parseGroupPosition(searchParams),
 			ProductsPerPage,
 			async (request) => {
+				const ranked = carrierWindow(slots, request.main);
+				const main = ranked ? { first: ranked.ids.length } : request.main;
 				const result = await lookupBySlug(
 					locale,
 					(data: ProductListByCategoryGroupedQuery) => data.category,
@@ -812,11 +815,11 @@ async function CategoryProducts({
 								channel: params.channel,
 								lang,
 								slugLang,
-								mainFirst: request.main.first,
-								mainAfter: request.main.after ?? null,
-								mainLast: request.main.last,
-								mainBefore: request.main.before ?? null,
-								mainFilter,
+								mainFirst: main.first,
+								mainAfter: main.after ?? null,
+								mainLast: main.last,
+								mainBefore: main.before ?? null,
+								mainFilter: ranked ? { ids: ranked.ids } : mainFilter,
 								accessoriesFirst: request.accessories.first,
 								accessoriesAfter: request.accessories.after ?? null,
 								accessoriesLast: request.accessories.last,
@@ -832,7 +835,7 @@ async function CategoryProducts({
 				if (!category?.main || !category.accessories) return null;
 				return {
 					category,
-					main: category.main,
+					main: ranked?.restore(category.main) ?? category.main,
 					accessories: category.accessories,
 					all: category.all?.totalCount ?? 0,
 				};
@@ -849,7 +852,7 @@ async function CategoryProducts({
 		} else {
 			const { page, category } = outcome;
 			const headed = page.totals.main > 0 && page.totals.accessories > 0;
-			openingMainPage = !page.pageInfo.hasPreviousPage && page.items[0]?.group === "main";
+			openingMainPage = !slots && !page.pageInfo.hasPreviousPage && page.items[0]?.group === "main";
 			listing = {
 				category,
 				products: page.items.map((item) => item.node),

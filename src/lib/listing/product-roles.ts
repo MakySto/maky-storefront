@@ -26,10 +26,10 @@ const carrierParts = new Map([
 
 /** Use the compact type filters unless the complete, bounded facet read proves a
  * difference. Saleor checks the two totals against the live filtered count again. */
-export function correctedProductGroups(
+export function partitionShelf(
 	products: readonly ShelfProduct[],
 	expected: number | null | undefined,
-): ProductIdGroups | undefined {
+): (ProductIdGroups & { corrected: boolean }) | undefined {
 	if (!expected || products.length !== expected) return;
 	const main: string[] = [];
 	const accessories: string[] = [];
@@ -48,7 +48,15 @@ export function correctedProductGroups(
 			main.push(product.id);
 		}
 	}
-	return corrected ? { main, accessories } : undefined;
+	return { main, accessories, corrected };
+}
+
+export function correctedProductGroups(
+	products: readonly ShelfProduct[],
+	expected: number | null | undefined,
+): ProductIdGroups | undefined {
+	const groups = partitionShelf(products, expected);
+	if (groups?.corrected) return { main: groups.main, accessories: groups.accessories };
 }
 
 export function listingGroupFilter(

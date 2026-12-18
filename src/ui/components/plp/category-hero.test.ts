@@ -28,6 +28,7 @@ describe("compact category introduction", () => {
 			}),
 		);
 		expect(html.match(/<h1[ >]/g)).toHaveLength(1);
+		expect(html).toMatch(/<h1 class="text-copper-600 /);
 		expect(html).toMatch(/<img [^>]*alt=""/);
 		expect(html).toContain("--banner-pos:30% 65%");
 		expect(html).toContain("--banner-pos-mobile:70% 55%");

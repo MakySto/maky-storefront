@@ -1,4 +1,4 @@
-import { ProductListByCategoryDocument, type ProductListByCategoryQuery } from "@/gql/graphql";
+import { CategoryOverviewDocument, type CategoryOverviewQuery } from "@/gql/graphql";
 import { getLocaleConfigByLocale } from "@/config/locale";
 import { createKeptRead } from "@/lib/cache/kept-read";
 import { executePublicGraphQL } from "@/lib/graphql";
@@ -8,7 +8,8 @@ import { lookupBySlug } from "@/lib/saleor/slug-lookup";
 
 /**
  * The category itself, the read every category page and its metadata start from: the name, the texts and
- * how many products the category holds in the channel (one product with the count).
+ * how many products the category holds in the channel. The carrier shelves also need a compact
+ * list of identities to keep page boundaries independent of the optional filters' timeout.
  *
  * It sat in a `"use cache"` entry of 60 s whose miss went to Saleor with the visitor waiting, and the count
  * is a `COUNT(*)` that costs a second or more on the 26 000 roof-rack sets. So every minute the next visit
@@ -16,7 +17,7 @@ import { lookupBySlug } from "@/lib/saleor/slug-lookup";
  * entry above asks THIS, and this keeps the last answer and refreshes it behind the visitor
  * (`@/lib/cache/kept-read`); only a process that holds none yet makes a visitor wait.
  */
-export type CategoryRead = NonNullable<ProductListByCategoryQuery["category"]>;
+export type CategoryRead = NonNullable<CategoryOverviewQuery["category"]>;
 export type CategoryOutcome = ResourceOutcome<CategoryRead>;
 
 /**
@@ -48,6 +49,15 @@ class CategoryFault extends Error {
 const keptFor = (outcome: CategoryOutcome): number =>
 	outcome.status === "found" && (outcome.resource.products?.totalCount ?? 0) > 0 ? FRESH_MS : 0;
 
+// Only the parent needs two windows today. Missing coverage falls back to the
+// existing facet-based partition. Other shelves only select totalCount.
+const carrierShelves = new Set([
+	"nosice-bicyklov",
+	"nosice-bicyklov-na-tazne-zariadenie",
+	"nosice-bicyklov-na-strechu",
+	"nosice-lyzi",
+]);
+
 const keptCategory = createKeptRead<CategoryRequest, CategoryOutcome>({
 	name: "category",
 	freshMs: keptFor,
@@ -55,12 +65,21 @@ const keptCategory = createKeptRead<CategoryRequest, CategoryOutcome>({
 	loadDeadlineMs: LOAD_DEADLINE_MS,
 	load: async ({ slug, channel, locale }, signal) => {
 		const lang = getLocaleConfigByLocale(locale).graphqlLanguageCode;
+		const withIndex = carrierShelves.has(slug);
 		const result = await lookupBySlug(
 			locale,
-			(data: ProductListByCategoryQuery) => data.category,
+			(data: CategoryOverviewQuery) => data.category,
 			(slugLang) =>
-				executePublicGraphQL(ProductListByCategoryDocument, {
-					variables: { slug, channel, lang, slugLang, first: 1 },
+				executePublicGraphQL(CategoryOverviewDocument, {
+					variables: {
+						slug,
+						channel,
+						lang,
+						slugLang,
+						first: withIndex ? 100 : 1,
+						withIndex,
+						withTail: slug === "nosice-bicyklov",
+					},
 					// NOT cached by the data cache: this answer has its own life, and a fetch under it that is cached
 					// as well is a second, older answer (2026-10-08: a category whose products had arrived minutes
 					// earlier answered `noindex` to Bing's first visit).
