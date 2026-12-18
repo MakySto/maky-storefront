@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createOrderSubmitGate } from "./order-submit-gate";
 
 describe("the order submit gate", () => {
-	it("sends one completion for two taps inside one frame", async () => {
+	it("runs the submission once for two clicks inside one task", async () => {
 		const gate = createOrderSubmitGate();
 		let finish: () => void = () => undefined;
 		const complete = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));

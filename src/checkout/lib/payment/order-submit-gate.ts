@@ -1,10 +1,13 @@
 /**
  * One order submission at a time, decided synchronously.
  *
- * A button disabled through React state is disabled from the next render on: two taps inside one frame both
- * reach the handler, and the second sent the completion again. The card flow has its own single flight
- * (`payInFlight`); cash on delivery, an order with nothing to pay and the shared submit had only the state.
- * Here the second call is refused before anything is sent.
+ * A button disabled through React state is disabled from the next render on. Two taps of a hand are far enough
+ * apart for that render (in a browser, 2026-12-18: one attempt). Two clicks inside one task are not (a script, an
+ * assistive tool, a driver that fires twice): both reached the handler, the billing address was written twice,
+ * and the shared submit started the payment twice. `checkoutComplete` was sent once even then, because
+ * `finalizeCheckoutOrder` is single flight, as the card flow is (`payInFlight`); cash on delivery, an order with
+ * nothing to pay and the shared submit had only the state in front of it. Here the second call is refused before
+ * anything is sent.
  *
  * The gate opens again when the call that took it has ended, whatever its outcome: a refused payment can be
  * tried again, and an order placed in this tab does not close the gate for the next one.

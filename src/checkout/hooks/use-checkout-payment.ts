@@ -92,7 +92,7 @@ export function useCheckoutPayment({
 				event.preventDefault();
 			}
 
-			// A second tap inside the frame of the first reaches this handler before the button is drawn disabled.
+			// A second click inside the task of the first reaches this handler before the button is drawn disabled.
 			if (orderSubmitGate.running) return;
 
 			setErrors({});
