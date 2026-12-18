@@ -87,15 +87,21 @@ function omitRepeatedGtin(blocks: EditorJSBlock[], displayedGtin: string | null 
 		const rows = data.content;
 		const firstDataRow = data.withHeadings === true ? 1 : 0;
 		for (const [index, row] of rows.entries()) {
-			if (!Array.isArray(row) || row[0] !== "EAN výrobcu") continue;
-			if (match || row[1] !== gtin || index < firstDataRow || rows.length <= firstDataRow + 1) return;
+			// Labels vary across markets. Only the exact, validated number shown above the table is redundant.
+			if (!Array.isArray(row)) continue;
+			// Keep ambiguous identifiers, including a different model's barcode in a second table.
+			if (typeof row[1] === "string" && row[1] !== gtin && publicGtin(row[1])) return;
+			if (row[1] !== gtin) continue;
+			if (typeof row[0] !== "string" || /\b(?:sku|mpn|oem)\b/i.test(row[0])) return;
+			if (match || index < firstDataRow || rows.length <= firstDataRow + 1) return;
 			const simple = rows.every(
 				(cells) =>
 					Array.isArray(cells) &&
 					cells.length === 2 &&
 					cells.every((cell) => typeof cell === "string" && cell.trim()),
 			);
-			if (!simple) return;
+			if (!simple || rows.some((cells, i) => i !== index && Array.isArray(cells) && cells[0] === row[0]))
+				return;
 			match = { rows, index };
 		}
 	}

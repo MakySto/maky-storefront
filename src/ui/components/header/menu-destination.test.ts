@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { navigationState } from "./current-navigation";
 import { MenuDestination } from "./menu-destination";
 
 vi.mock("next/navigation", () => ({
@@ -36,5 +37,33 @@ describe("the shared desktop and mobile menu destination", () => {
 			expect(html).not.toContain('role="menuitem"');
 			expect(html).not.toContain('tabindex="-1"');
 		}
+	});
+});
+
+describe("the current category on a retained route", () => {
+	const parent = { page: "/sk/nosice-bicyklov-na-strechu", parent: "/sk/nosice-bicyklov" };
+
+	it("marks only the exact destination as the current page and a child as a location", () => {
+		expect(navigationState("/sk-eur/categories/nosice-bicyklov", parent.parent, null)).toBe("page");
+		expect(navigationState("/sk-eur/categories/nosice-bicyklov-na-strechu", parent.parent, parent)).toBe(
+			"location",
+		);
+		expect(navigationState("/de-eur/znacky/thule", "/de/marken", null)).toBe("location");
+		expect(navigationState("/sk/snehove-retaze/r17", "/sk/snehove-retaze", null)).toBe("location");
+		expect(navigationState("/de-eur/categories/dachtraeger/bmw", "/de/dachtraeger", null)).toBe("location");
+	});
+
+	it("ignores a hidden sibling after navigation, then restores the parent on Back", () => {
+		for (const path of [
+			"/sk/stresne-boxy",
+			"/sk/nosice-bicyklov-epos-2",
+			"/sk/pages/nosice-bicyklov",
+			"/cz/nosice-bicyklov",
+		]) {
+			expect(navigationState(path, parent.parent, parent)).toBeUndefined();
+		}
+		expect(navigationState("/sk/stresne-boxy", "/sk/stresne-boxy", parent)).toBe("page");
+		expect(navigationState(parent.page, parent.parent, parent)).toBe("location");
+		expect(navigationState(parent.page, parent.parent, null)).toBeUndefined();
 	});
 });

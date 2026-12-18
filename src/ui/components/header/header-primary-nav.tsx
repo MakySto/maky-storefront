@@ -31,7 +31,7 @@ export async function HeaderPrimaryNav({ channel }: { channel: string }) {
 		<nav aria-label={tAccount("primaryNavigation")} className="hidden h-full min-w-0 flex-1 lg:flex">
 			<NavOverflowRow className="flex h-full min-w-0 flex-1 flex-wrap items-stretch overflow-hidden">
 				{categories.map((item) => (
-					<HeaderNavLink categoryKey={item.key} key={item.key} href={marketNavHref(channel, item.href)}>
+					<HeaderNavLink key={item.key} href={marketNavHref(channel, item.href)}>
 						{t(item.key)}
 					</HeaderNavLink>
 				))}

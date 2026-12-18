@@ -25,6 +25,11 @@ export type GalleryImage = {
 	illustrative?: boolean;
 };
 
+/** Exports refer to the stored file even when the gallery uses a generated rendition. */
+export function publishedImageUrl(image: Pick<GalleryImage, "url" | "originalUrl">): string {
+	return image.originalUrl ?? image.url;
+}
+
 type GalleryProduct = {
 	media?: readonly GalleryMedia[] | null;
 	thumbnail?: { url: string; alt?: string | null } | null;

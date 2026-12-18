@@ -3,6 +3,7 @@ import { quoteInsteadOfPrice } from "@/config/quote-only";
 import { publicSku } from "@/lib/product-code";
 import { publicEan } from "@/lib/product-ean";
 import { productHref } from "@/lib/product-url";
+import { type GalleryImage, publishedImageUrl } from "@/ui/components/pdp/gallery-images";
 import { type buildProductJsonLd } from "./json-ld";
 
 /**
@@ -63,7 +64,7 @@ export type ProductJsonLdOptions = Parameters<typeof buildProductJsonLd>[0];
 export function productJsonLdOptions(
 	product: OfferProduct,
 	channel: string,
-	images: readonly { url: string }[],
+	images: readonly Pick<GalleryImage, "url" | "originalUrl">[],
 ): ProductJsonLdOptions {
 	// The page shows a quote button instead of a price here, so the markup states no price either.
 	const quoteOnly = quoteInsteadOfPrice({
@@ -74,7 +75,7 @@ export function productJsonLdOptions(
 	return {
 		name: product.name,
 		description: product.seoDescription || product.name,
-		images: images.length > 0 ? images.map((img) => img.url) : undefined,
+		images: images.length > 0 ? images.map(publishedImageUrl) : undefined,
 		// The manufacturer attribute, never the category. `category.name` here
 		// declared "Strešné boxy" to be the brand of every roof box in structured
 		// data. Same defect the listing card already had fixed; the JSON-LD was

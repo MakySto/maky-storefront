@@ -5,7 +5,7 @@ import { productHref } from "@/lib/product-url";
 import { getBaseUrl } from "@/lib/seo/config";
 import { availabilityOf, transitDaysFor } from "@/lib/seo/json-ld";
 import { type OfferProduct, type OfferVariant, productJsonLdOptions } from "@/lib/seo/product-jsonld-options";
-import { type GalleryMedia, getGalleryImages } from "@/ui/components/pdp/gallery-images";
+import { type GalleryMedia, getGalleryImages, publishedImageUrl } from "@/ui/components/pdp/gallery-images";
 
 /**
  * One product of the catalogue as an item of the Google Merchant feed.
@@ -188,7 +188,7 @@ export function feedItemsFor(product: FeedProduct, channel: string): FeedOutcome
 				)
 			];
 
-		const images = hasChoice ? gallery(variant).map((image) => image.url) : options.images!;
+		const images = hasChoice ? gallery(variant).map(publishedImageUrl) : options.images!;
 		const [imageLink, ...more] = images.length > 0 ? images : options.images!;
 
 		const before = variant.pricing?.priceUndiscounted?.gross;

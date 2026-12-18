@@ -2,7 +2,7 @@
 
 import { type ComponentProps } from "react";
 import { BookOpenIcon, ChevronRightIcon, TagsIcon } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { useCurrentNavigation } from "./current-navigation";
 import { cn } from "@/lib/utils";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { CategoryIcon } from "@/ui/components/shared/category-icons";
@@ -23,17 +23,14 @@ export function MenuDestination({
 	className,
 	...props
 }: Omit<ComponentProps<typeof LinkWithChannel>, "children"> & { itemKey: string; label: string }) {
-	// Public /sk/… and rewritten /sk-eur/categories/… share the same last segment.
-	const pathname = usePathname();
-	const segment = href.split("/").filter(Boolean).at(-1);
-	const current = Boolean(segment) && pathname.split("/").filter(Boolean).at(-1) === segment;
+	const current = useCurrentNavigation(href);
 	const SecondaryIcon = secondaryIcons[itemKey];
 
 	return (
 		<LinkWithChannel
 			{...props}
 			href={href}
-			aria-current={current ? "page" : undefined}
+			aria-current={current}
 			className={cn(
 				className,
 				"group/item text-text-primary hover:bg-surface-secondary hover:text-brand focus:bg-surface-secondary focus:text-brand focus-visible:ring-ring flex min-w-0 cursor-pointer items-center rounded-sm px-3 py-2 leading-snug font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden focus-visible:ring-inset",

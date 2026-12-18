@@ -2126,21 +2126,3 @@
 		}
 	}
 }
-
-/* A subcategory marks its parent in the desktop navigation. The product and
-   category URLs share a namespace, so a slug prefix would also match products.
-   Only an exact page link carries aria-current. */
-@layer utilities {
-	@media (min-width: 64rem) {
-		body:has([data-parent-shelf="roofRacks"]) header [data-shelf="roofRacks"],
-		body:has([data-parent-shelf="roofBoxes"]) header [data-shelf="roofBoxes"],
-		body:has([data-parent-shelf="bikeCarriers"]) header [data-shelf="bikeCarriers"],
-		body:has([data-parent-shelf="skiCarriers"]) header [data-shelf="skiCarriers"],
-		body:has([data-parent-shelf="snowChains"]) header [data-shelf="snowChains"],
-		body:has([data-parent-shelf="roofTents"]) header [data-shelf="roofTents"],
-		body:has([data-parent-shelf="carFridges"]) header [data-shelf="carFridges"] {
-			color: var(--brand);
-			&::after { scale: 1 1; }
-		}
-	}
-}

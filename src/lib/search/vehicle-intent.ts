@@ -1,3 +1,4 @@
+import type { ShelfIndex } from "./shelf-index";
 import { editDistance, foldedTokens } from "./words";
 
 /**
@@ -396,6 +397,23 @@ export function productWordsOf(
 		const car = readVehicleIntent(product.name, names, language);
 		if (car.models.some((model) => model.makeNamed)) continue;
 		for (const word of tokens(`${product.name} ${product.brand ?? ""}`, language)) words.add(word);
+	}
+	return words;
+}
+
+/** The shop's product words per index and set of car names: computed once, on the first search. */
+const PRODUCT_WORDS = new WeakMap<ShelfIndex, WeakMap<VehicleNames, Set<string>>>();
+
+export function productWordsFor(index: ShelfIndex, names: VehicleNames): Set<string> {
+	let byNames = PRODUCT_WORDS.get(index);
+	if (!byNames) {
+		byNames = new WeakMap();
+		PRODUCT_WORDS.set(index, byNames);
+	}
+	let words = byNames.get(names);
+	if (!words) {
+		words = productWordsOf(index.docs, names, index.language);
+		byNames.set(names, words);
 	}
 	return words;
 }

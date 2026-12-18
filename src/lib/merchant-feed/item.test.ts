@@ -292,6 +292,20 @@ describe("texts, pictures and weight", () => {
 		expect(item.additionalImageLinks).toEqual(["https://media.maky.store/b.jpg"]);
 	});
 
+	it("keeps the original main and additional images across rendition changes", () => {
+		const media = product().media!.map((item, i) => ({
+			...item,
+			photo: `https://media.maky.store/thumb/${i}.webp`,
+		}));
+		const p = product({ media });
+		const gallery = getGalleryImages(p, null);
+		expect(gallery[0]?.url).toBe(media[0]?.photo);
+		const published = media.map((item) => item.url);
+		expect(productJsonLdOptions(p, "sk-eur", gallery).images).toEqual(published);
+		const item = only(p);
+		expect([item.imageLink, ...(item.additionalImageLinks ?? [])]).toEqual(published);
+	});
+
 	it("names the category as the product type", () => {
 		expect(only(product()).productType).toBe("Strešné boxy");
 	});
@@ -326,6 +340,24 @@ describe("a product with a real choice of variants", () => {
 				pricing: { price: { gross: { amount: 999, currency: "EUR" } } },
 			}),
 		],
+	});
+
+	it("uses the chosen variant's own originals for product feeds", () => {
+		const variants = twoVariants.variants!.map((v, i) => ({
+			...v,
+			media: [
+				{
+					url: `https://media.maky.store/${i}.jpg`,
+					photo: `https://media.maky.store/${i}.webp`,
+					type: "IMAGE",
+				},
+			],
+		}));
+		const { items } = feedItemsFor({ ...twoVariants, variants }, "sk-eur");
+		expect(items.map((i) => i.imageLink)).toEqual([
+			"https://media.maky.store/0.jpg",
+			"https://media.maky.store/1.jpg",
+		]);
 	});
 
 	it("is one item per variant, grouped by the product, each at its own URL and price", () => {
