@@ -105,6 +105,7 @@ import { readCategoryOutcome } from "@/lib/listing/category-outcome";
 import { READ_ALL_LIMIT, getCategoryPriceBands } from "@/lib/listing/category-prices";
 import { getCategoryFacets } from "@/lib/listing/category-facets";
 import { parseBrandParam, volumeBand, volumeRange } from "@/lib/listing/facet-params";
+import { listingGroupFilter, firstBrandChoices } from "@/lib/listing/product-roles";
 import { getProductTypeGroups } from "@/lib/listing/product-groups";
 import { isGroupCursor, loadGroupedPage, parseGroupPosition } from "@/lib/listing/grouped-listing";
 import { baseNamesById } from "@/lib/analytics/base-names";
@@ -462,7 +463,7 @@ async function CategoryContent({
 					searchParams={searchParams}
 					// What the category lookup above already counted: the side reads of a shelf this big skip the
 					// hundred-product page they would otherwise read only to find that out.
-					large={(category.products?.totalCount ?? 0) > READ_ALL_LIMIT}
+					categorySize={category.products?.totalCount ?? 0}
 					categoryId={category.id}
 					// The family's own listing holds every sub-shelf's sets; a sub-shelf only its own.
 					familyRoot={Boolean(navigation?.chips?.some((chip) => chip.current && chip.label === null))}
@@ -687,7 +688,7 @@ interface CategoryListing {
 async function CategoryProducts({
 	params: paramsPromise,
 	searchParams: searchParamsPromise,
-	large,
+	categorySize,
 	categoryId,
 	familyRoot,
 	familyShelf,
@@ -695,8 +696,8 @@ async function CategoryProducts({
 }: {
 	params: PageProps["params"];
 	searchParams: PageProps["searchParams"];
-	/** The category holds more products in this channel than the price bands and the facets read whole. */
-	large: boolean;
+	/** The category count already read for this channel, before filtering. */
+	categorySize: number;
 	/** Saleor's id of this category. */
 	categoryId: string;
 	/** This is a family's own listing ("Všetko" in the row), which holds every sub-shelf's products. */
@@ -756,15 +757,17 @@ async function CategoryProducts({
 		// The recommended order is Saleor's default order, grouped. A shopper's own order — by
 		// price, by date — applies to the whole listing at once and needs no groups.
 		sortBy ? null : getProductTypeGroups().catch(() => null),
-		getCategoryPriceBands(saleorSlug, params.channel, large).catch((error: unknown) => {
-			console.warn(
-				`[Listing] price filter left out for ${saleorSlug}:`,
-				error instanceof Error ? error.message : error,
-			);
-			return null;
-		}),
+		getCategoryPriceBands(saleorSlug, params.channel, categorySize > READ_ALL_LIMIT).catch(
+			(error: unknown) => {
+				console.warn(
+					`[Listing] price filter left out for ${saleorSlug}:`,
+					error instanceof Error ? error.message : error,
+				);
+				return null;
+			},
+		),
 		// The maker and volume filters, with their counts; a fault leaves them out.
-		getCategoryFacets(saleorSlug, params.channel, large).catch((error: unknown) => {
+		getCategoryFacets(saleorSlug, params.channel, categorySize).catch((error: unknown) => {
 			console.warn(
 				`[Listing] maker and volume filters left out for ${saleorSlug}:`,
 				error instanceof Error ? error.message : error,
@@ -784,8 +787,17 @@ async function CategoryProducts({
 	};
 
 	let listing: CategoryListing | null = null;
+	let openingMainPage = false;
 
 	if (groups) {
+		// Split the whole filtered result before cursor pagination. An incomplete or
+		// large shelf keeps the original type-based groups and their count guard.
+		const mainFilter = listingGroupFilter(filter, groups.main, facets?.productGroups?.main);
+		const accessoriesFilter = listingGroupFilter(
+			filter,
+			groups.accessories,
+			facets?.productGroups?.accessories,
+		);
 		const outcome = await loadGroupedPage(
 			parseGroupPosition(searchParams),
 			ProductsPerPage,
@@ -804,12 +816,12 @@ async function CategoryProducts({
 								mainAfter: request.main.after ?? null,
 								mainLast: request.main.last,
 								mainBefore: request.main.before ?? null,
-								mainFilter: { ...filter, productTypes: [...groups.main] },
+								mainFilter,
 								accessoriesFirst: request.accessories.first,
 								accessoriesAfter: request.accessories.after ?? null,
 								accessoriesLast: request.accessories.last,
 								accessoriesBefore: request.accessories.before ?? null,
-								accessoriesFilter: { ...filter, productTypes: [...groups.accessories] },
+								accessoriesFilter,
 								allFilter: filter ?? null,
 							},
 							revalidate: 300,
@@ -837,6 +849,7 @@ async function CategoryProducts({
 		} else {
 			const { page, category } = outcome;
 			const headed = page.totals.main > 0 && page.totals.accessories > 0;
+			openingMainPage = !page.pageInfo.hasPreviousPage && page.items[0]?.group === "main";
 			listing = {
 				category,
 				products: page.items.map((item) => item.node),
@@ -894,11 +907,16 @@ async function CategoryProducts({
 	// covers, and only for a product the dataset names; every other card is untouched. Statements
 	// about the set, never "fits": they read the same with a car chosen and without one.
 	const baseNames = baseNamesById(listing.products);
-	const baseCards = localized.products.map((product) =>
+	const cards = localized.products.map((product) =>
 		transformToProductCard(product, params.channel, locale, baseNames.get(product.id)),
 	);
-	const factCards =
-		categoryFitmentKind(baseSlug) !== null ? await attachSetFacts(baseCards, locale) : baseCards;
+	// Keep vehicle/tyre selections and manual sort orders exactly as returned.
+	const fitmentKind = categoryFitmentKind(baseSlug);
+	const baseCards =
+		openingMainPage && fitmentKind !== "roof-rack-set" && !filter?.ids
+			? firstBrandChoices(cards, listing.accessoryIds)
+			: cards;
+	const factCards = fitmentKind ? await attachSetFacts(baseCards, locale) : baseCards;
 	// On the snow-chain shelf each card also says whether it fits the size the shopper gave, in the product page's own
 	// words; with no size, or on any other shelf, the cards are untouched.
 	const productCards = attachTyreFit(factCards, tyreFilterSize(tyreFilter), tyreFilterAnswers(tyreFilter));

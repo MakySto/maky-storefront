@@ -63,7 +63,8 @@ export async function HeroBenefits({
 				"grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4 lg:gap-8",
 				variant === "hero" && "max-w-page mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-8",
 				variant === "banner" && "mt-8 hidden lg:grid",
-				variant === "band" && "max-w-page mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-7",
+				variant === "band" &&
+					"max-w-page mx-auto px-4 py-6 wrap-anywhere max-[24rem]:grid-cols-1 sm:px-6 lg:px-8 lg:py-7",
 			)}
 		>
 			{items.map(({ icon: Icon, title, text }) => (
