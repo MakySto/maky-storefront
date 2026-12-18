@@ -22,7 +22,7 @@ import { baseSlugAliasTarget } from "@/lib/saleor/base-slug-alias";
 import { productHref } from "@/lib/product-url";
 import { loadProductTrail } from "@/lib/product-trail.server";
 import { Breadcrumbs } from "@/ui/components/breadcrumbs";
-import { getGalleryImages } from "@/ui/components/pdp/gallery-images";
+import { getGalleryImages, publishedImageUrl } from "@/ui/components/pdp/gallery-images";
 import { PdpVehicleApplications } from "@/ui/components/fitment/pdp-vehicle-applications";
 import { ProductHighlights } from "@/ui/components/pdp/product-highlights";
 import { cn } from "@/lib/utils";
@@ -112,7 +112,8 @@ export async function generateMetadata(props: {
 	// The gallery's first image, which already falls back to the thumbnail — and already
 	// leaves the "no image" placeholder out. A second `|| product.thumbnail?.url` here would
 	// put the placeholder straight back as the share image.
-	const ogImage = getGalleryImages(product, null)[0]?.url;
+	const cover = getGalleryImages(product, null)[0];
+	const ogImage = cover && publishedImageUrl(cover);
 	const priceAmount = product.pricing?.priceRange?.start?.gross?.amount;
 	const priceCurrency = product.pricing?.priceRange?.start?.gross?.currency;
 

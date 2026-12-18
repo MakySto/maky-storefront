@@ -43,11 +43,23 @@ describe("a manufacturer code already shown beside the product title", () => {
 		expect(result?.blocks[0].body).not.toContain(gtin);
 	});
 
+	it.each(["EAN", "EAN des Herstellers", "Kod EAN producenta", "Code-barres du fabricant", "GTIN"])(
+		"matches the displayed number across languages (%s)",
+		(label) => {
+			const source = document([table([heading, other, [label, gtin]])]);
+			expect(parseEditorJSToHtml(source, { displayedGtin: gtin })).toEqual(
+				parseEditorJSToHtml(document([table([heading, other])])),
+			);
+		},
+	);
+
 	it("leaves ambiguous, invalid, mismatched and non-data rows exactly as received", () => {
 		for (const blocks of [
 			[table([code, other, other])],
 			[table([heading, code])],
-			[table([heading, other, ["EAN", gtin]])],
+			[table([heading, other, code, ["EAN", gtin]])],
+			[table([heading, other, ["SKU", gtin]])],
+			[table([heading, other, code]), table([heading, other, ["EAN", "4006381333931"]])],
 			[table([heading, other, ["EAN výrobcu", "8717809300010"]])],
 			[table([heading, other, ["EAN výrobcu", gtin, "ďalší model"]])],
 			[table([heading, other, code, ["EAN výrobcu", "8717809300010"]])],

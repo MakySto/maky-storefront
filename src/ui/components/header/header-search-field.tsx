@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowRight, ArrowUpRight, Package, Search, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Car, Package, Search, X } from "lucide-react";
 import { catalogueTitle } from "@/lib/listing/catalogue-title";
 import { matchCategoryShortcuts, type ShortcutCandidate } from "@/lib/search/category-shortcuts";
 import { CategoryIcon } from "@/ui/components/shared/category-icons";
 
 interface Suggestion {
+	kind?: "vehicle";
 	label: string;
 	href: string;
 }
@@ -35,8 +36,8 @@ interface Props {
 }
 
 /** Never block the GET form on suggestions. An answer only belongs to the words that produced it. */
-function useProductSuggestions(channel: string, query: string) {
-	const [answer, setAnswer] = useState<{ key: string; products: Suggestion[] }>();
+function useSuggestions(channel: string, query: string, session: number) {
+	const [answer, setAnswer] = useState<{ key: string; session: number; products: Suggestion[] }>();
 	const key =
 		query.length >= 3 && query.length <= 64 ? new URLSearchParams({ channel, q: query }).toString() : "";
 	useEffect(() => {
@@ -50,6 +51,7 @@ function useProductSuggestions(channel: string, query: string) {
 				if (!controller.signal.aborted && Array.isArray(products)) {
 					setAnswer({
 						key,
+						session,
 						products: products.filter(isSuggestion),
 					});
 				}
@@ -61,8 +63,8 @@ function useProductSuggestions(channel: string, query: string) {
 			window.clearTimeout(timer);
 			controller.abort();
 		};
-	}, [key]);
-	return answer?.key === key ? answer.products : [];
+	}, [key, session]);
+	return answer?.key === key && answer.session === session ? answer.products : [];
 }
 
 export function HeaderSearchField({ channel, locale, action, shelves, labels }: Props) {
@@ -73,14 +75,20 @@ export function HeaderSearchField({ channel, locale, action, shelves, labels }: 
 	const [highlight, setActive] = useState(-1);
 	const query = value.trim();
 	const categories = !open ? [] : query ? matchCategoryShortcuts(query, shelves, locale) : shelves;
-	const products = useProductSuggestions(channel, open ? query : "");
-	const count = categories.length + products.length;
+	// Do not replay a suggestion for the previous car after the shopper changes vehicles.
+	const [session, setSession] = useState(0);
+	const results = useSuggestions(channel, open ? query : "", session);
+	const rack = shelves.find((shelf) => shelf.key === "roofRacks");
+	const vehicles = rack ? results.filter((item) => item.kind === "vehicle") : [];
+	const products = results.filter((item) => item.kind !== "vehicle");
+	const count = categories.length + vehicles.length + products.length;
 	const expanded = open && count > 0;
 	// A refreshed result can have fewer options than the cached one.
 	const active = highlight < count ? highlight : -1;
 	const itemId = (i: number) => listId + "-" + i;
 	const close = () => {
 		setOpen(false);
+		setSession((previous) => previous + 1);
 		setActive(-1);
 	};
 	const change = (next: string) => {
@@ -130,6 +138,8 @@ export function HeaderSearchField({ channel, locale, action, shelves, labels }: 
 				>
 					{"key" in item ? (
 						<CategoryIcon categoryKey={item.key} className="h-6 w-[1.875rem]" />
+					) : item.kind === "vehicle" ? (
+						<Car className="size-5" strokeWidth={1.75} />
 					) : (
 						<Package className="size-5" strokeWidth={1.75} />
 					)}
@@ -233,12 +243,20 @@ export function HeaderSearchField({ channel, locale, action, shelves, labels }: 
 							<div className="grid @min-[32rem]:grid-cols-2">{categories.map(option)}</div>
 						</div>
 					)}
+					{rack && vehicles.length > 0 && (
+						<div role="group" aria-label={rack.label}>
+							<p aria-hidden className="text-brand px-2 pt-2 pb-1 text-xs font-bold tracking-wider uppercase">
+								{rack.label}
+							</p>
+							{vehicles.map((item, i) => option(item, categories.length + i))}
+						</div>
+					)}
 					{products.length > 0 && (
 						<div role="group" aria-label={labels.products}>
 							<p aria-hidden className="text-brand px-2 pt-2 pb-1 text-xs font-bold tracking-wider uppercase">
 								{labels.products}
 							</p>
-							{products.map((item, i) => option(item, categories.length + i))}
+							{products.map((item, i) => option(item, categories.length + vehicles.length + i))}
 						</div>
 					)}
 				</div>

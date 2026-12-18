@@ -2,6 +2,8 @@ import "server-only";
 
 import { cache } from "react";
 import { mappedCategoryFor } from "@/config/category-routes";
+import { type FitmentDataset } from "@/lib/fitment/contract";
+import { type CatalogContentSnapshot } from "./contract";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
 import { type CatalogContentStatus, loadCatalogContent } from "./snapshot";
 import { type CatalogNode, type CatalogTree, buildCatalogTree } from "./tree";
@@ -20,6 +22,25 @@ export { catalogLanguageForChannel, catalogLanguageForMarket } from "./language"
 export type CatalogView =
 	| { readonly ready: true; readonly tree: CatalogTree; readonly status: CatalogContentStatus }
 	| { readonly ready: false; readonly reason: string; readonly status: CatalogContentStatus };
+
+// Autocomplete requests have separate React caches. Reuse only the read-only tree
+// built from these exact two input objects. A release replacing either one misses
+// immediately, and old inputs can be collected without an expiry policy.
+const assembled = new WeakMap<CatalogContentSnapshot, WeakMap<FitmentDataset, CatalogTree>>();
+function catalogTree(snapshot: CatalogContentSnapshot, dataset: FitmentDataset | null) {
+	if (!dataset) return buildCatalogTree(snapshot, null);
+	let trees = assembled.get(snapshot);
+	if (!trees) {
+		trees = new WeakMap();
+		assembled.set(snapshot, trees);
+	}
+	let tree = trees.get(dataset);
+	if (!tree) {
+		tree = buildCatalogTree(snapshot, dataset);
+		trees.set(dataset, tree);
+	}
+	return tree;
+}
 
 /**
  * `market` is the target the content is read for (`de`, `at`) and selects the file when the process
@@ -45,7 +66,7 @@ export const loadCatalogView = cache(async function loadCatalogView(
 	// resolves, no tile renders and the sitemap lists none: a probe on 2026-09-15 built a
 	// tree of zero nodes. Admitting content-only pages is not the remedy. A page CFM retired
 	// has exactly that shape, and it must answer through its redirect, not render.
-	return { ready: true, tree: buildCatalogTree(content.snapshot, fitment.dataset), status: content.status };
+	return { ready: true, tree: catalogTree(content.snapshot, fitment.dataset), status: content.status };
 });
 
 /**

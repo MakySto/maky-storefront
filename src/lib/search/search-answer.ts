@@ -43,9 +43,8 @@ import type { SearchProduct, SearchResult } from "./types";
 import {
 	NO_VEHICLE,
 	type VehicleIntent,
-	type VehicleNames,
 	correctVehicleTypos,
-	productWordsOf,
+	productWordsFor,
 	readVehicleIntent,
 } from "./vehicle-intent";
 import { type VehicleShortcut, readVehicleCatalog, vehicleShortcuts } from "./vehicle-names";
@@ -126,23 +125,6 @@ export interface SearchRequest {
 	readonly namedShelves?: readonly string[];
 	/** The words by which the query names the roof racks (`wordsNaming`), when it does. */
 	readonly roofRackWords?: readonly string[];
-}
-
-/** The shop's product words per index and set of car names: computed once, on the first search. */
-const PRODUCT_WORDS = new WeakMap<ShelfIndex, WeakMap<VehicleNames, Set<string>>>();
-
-function productWordsFor(index: ShelfIndex, names: VehicleNames): Set<string> {
-	let byNames = PRODUCT_WORDS.get(index);
-	if (!byNames) {
-		byNames = new WeakMap();
-		PRODUCT_WORDS.set(index, byNames);
-	}
-	let words = byNames.get(names);
-	if (!words) {
-		words = productWordsOf(index.docs, names, index.language);
-		byNames.set(names, words);
-	}
-	return words;
 }
 
 /**

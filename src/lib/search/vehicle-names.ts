@@ -4,7 +4,7 @@ import { isPubliclyVisible } from "@/lib/catalog-content/publication";
 import { REVERSE_MAP } from "@/lib/channel-map";
 import { catalogLanguageForChannel, loadCatalogView } from "@/lib/catalog-content/resolve";
 import type { CatalogNode, CatalogTree } from "@/lib/catalog-content/tree";
-import { vehiclePageHref } from "@/lib/catalog-content/vehicle-href";
+import { vehiclePageHref, vehiclePageHrefFromTree } from "@/lib/catalog-content/vehicle-href";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
 import type { VehicleIntent, VehicleNames } from "./vehicle-intent";
 
@@ -38,7 +38,10 @@ const KEPT_PER_DATASET = 32;
 export async function readVehicleCatalog(channel: string): Promise<VehicleCatalog | null> {
 	const language = catalogLanguageForChannel(channel);
 	if (!language) return null;
-	const [view, fitment] = await Promise.all([loadCatalogView(language, REVERSE_MAP[channel] ?? channel), loadFitmentDataset()]);
+	const [view, fitment] = await Promise.all([
+		loadCatalogView(language, REVERSE_MAP[channel] ?? channel),
+		loadFitmentDataset(),
+	]);
 	const dataset = fitment.dataset;
 	if (!view.ready || !dataset) return null;
 	const { tree } = view;
@@ -120,6 +123,42 @@ function yearsOf(node: CatalogNode): string | undefined {
 	return `${node.productionYearFrom}${node.productionYearTo ? `–${node.productionYearTo}` : "+"}`;
 }
 
+function modelTitle(model: CatalogNode, tree: CatalogTree): string {
+	const make = model.parentId ? tree.byVehicleId.get(model.parentId) : undefined;
+	// A model's name that already begins with its make is not said twice.
+	return make && !model.name.toLowerCase().startsWith(make.name.toLowerCase())
+		? `${make.name} ${model.name}`
+		: model.name;
+}
+
+/** A shortcut is a choice of vehicle, never a claim that one particular set fits.
+ * Skip a generation guess if multiple generations span a year.
+ */
+export function vehicleSuggestions(channel: string, intent: VehicleIntent, tree: CatalogTree) {
+	const out: { label: string; href: string }[] = [];
+	for (const match of intent.models.slice(0, MAX_SHORTCUTS)) {
+		const model = tree.byVehicleId.get(match.modelId);
+		if (!model) continue;
+		const generation =
+			match.generationIds.length === 1 ? tree.byVehicleId.get(match.generationIds[0]!) : null;
+		const specific = generation && vehiclePageHrefFromTree(channel, generation.vehicleId, tree);
+		const href = specific || vehiclePageHrefFromTree(channel, model.vehicleId, tree);
+		if (!href) continue;
+		const name = modelTitle(model, tree);
+		const label =
+			generation && specific
+				? [name, generation.name, yearsOf(generation)].filter(Boolean).join(" · ")
+				: name;
+		out.push({ label, href });
+	}
+	for (const id of intent.makeIds.slice(0, MAX_SHORTCUTS - out.length)) {
+		const make = tree.byVehicleId.get(id);
+		const href = vehiclePageHrefFromTree(channel, id, tree);
+		if (make && href) out.push({ label: make.name, href });
+	}
+	return out;
+}
+
 /**
  * The pages a recognised car is answered with. Every link is one the vehicle pages would render
  * themselves (`vehiclePageHref`): a car whose page this market does not serve gives no shortcut.
@@ -135,18 +174,11 @@ export async function vehicleShortcuts(
 		const href = await vehiclePageHref(channel, node.vehicleId);
 		return href ? { id: node.vehicleId, label, href, years: yearsOf(node) } : null;
 	};
-	const titleOf = (model: CatalogNode): string => {
-		const make = model.parentId ? tree.byVehicleId.get(model.parentId) : undefined;
-		// A model's name that already begins with its make is not said twice.
-		return make && !model.name.toLowerCase().startsWith(make.name.toLowerCase())
-			? `${make.name} ${model.name}`
-			: model.name;
-	};
 
 	for (const match of intent.models.slice(0, MAX_SHORTCUTS)) {
 		const model = tree.byVehicleId.get(match.modelId);
 		if (!model) continue;
-		const own = await linkTo(model, titleOf(model));
+		const own = await linkTo(model, modelTitle(model, tree));
 		const wanted = new Set(match.generationIds);
 		const candidates = (tree.childrenOf.get(model.vehicleId) ?? [])
 			.filter((node) => node.kind === "generation" && (wanted.size === 0 || wanted.has(node.vehicleId)))
@@ -163,12 +195,19 @@ export async function vehicleShortcuts(
 						await Promise.all(
 							intent.relatedModelIds.slice(0, MAX_RELATED).map((id) => {
 								const node = tree.byVehicleId.get(id);
-								return node ? linkTo(node, titleOf(node)) : null;
+								return node ? linkTo(node, modelTitle(node, tree)) : null;
 							}),
 						)
 					).filter((link): link is VehicleLink => link !== null)
 				: [];
-		out.push({ id: model.vehicleId, kind: "model", title: titleOf(model), href, generations, related });
+		out.push({
+			id: model.vehicleId,
+			kind: "model",
+			title: modelTitle(model, tree),
+			href,
+			generations,
+			related,
+		});
 	}
 
 	for (const makeId of intent.makeIds.slice(0, MAX_SHORTCUTS - out.length)) {

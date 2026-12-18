@@ -20,7 +20,6 @@ interface CategoryHeroProps {
 	 * promises close the page in their band instead (owner, 2026-12-12). The other listings keep the full banner.
 	 */
 	compact?: boolean;
-	parentKey?: string;
 	disclosure?: { more: string; less: string };
 }
 
@@ -45,14 +44,10 @@ export function CategoryHero({
 	breadcrumbs,
 	benefits,
 	compact = false,
-	parentKey,
 	disclosure,
 }: CategoryHeroProps) {
 	return (
-		<section
-			data-parent-shelf={parentKey}
-			className="bg-scrim text-text-inverse relative isolate overflow-hidden"
-		>
+		<section className="bg-scrim text-text-inverse relative isolate overflow-hidden">
 			{photo ? (
 				<>
 					<div className={cn("absolute inset-0 -z-10", compact && "sm:left-[31%] lg:left-[38%]")}>

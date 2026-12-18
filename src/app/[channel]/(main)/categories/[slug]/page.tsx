@@ -99,6 +99,7 @@ import { MarketSwitchTargets } from "@/ui/components/header/market-switch-target
 import { lookupBySlug } from "@/lib/saleor/slug-lookup";
 import { getCategoryMarketPresence } from "@/lib/saleor/category-presence";
 import { categoryCounterparts } from "@/lib/seo/category-counterparts";
+import { CategoryParent } from "@/ui/components/header/current-navigation";
 import { getCategoryNavigation } from "@/lib/listing/category-navigation";
 import { readCategoryOutcome } from "@/lib/listing/category-outcome";
 import { READ_ALL_LIMIT, getCategoryPriceBands } from "@/lib/listing/category-prices";
@@ -411,12 +412,17 @@ async function CategoryContent({
 					listedHere={!categoryIsEmpty(category)}
 				/>
 			</Suspense>
+			{navigation?.parent && (
+				<CategoryParent
+					page={marketHref(params.channel, categoryUrlFor(params.channel, baseSlug))}
+					parent={navigation.parent.href}
+				/>
+			)}
 			<CategoryHero
 				title={category.name}
 				description={plainDescription}
 				// A subcategory already names the parent in its breadcrumb.
 				eyebrow={!navigation?.parent && tagline ? tHome(tagline) : null}
-				parentKey={STOREFRONT_CATEGORIES.find((c) => c.slug === navigation?.parent?.baseSlug)?.key}
 				disclosure={{ more: tCommon("showMore"), less: tCommon("showLess") }}
 				compact
 				photo={

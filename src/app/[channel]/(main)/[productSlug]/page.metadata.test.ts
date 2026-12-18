@@ -74,6 +74,11 @@ describe("PDP og:image", () => {
 		expect(await imagesOf()).toEqual([{ url: PHOTO, alt: "Autochladnička 40 l" }]);
 	});
 
+	it("shares the stored image even when a temporary rendition exists", async () => {
+		product.media = [{ ...media(PHOTO), photo: "https://cdn.maky.store/thumb/1024.webp" }];
+		expect((await imagesOf())[0]?.url).toBe(PHOTO);
+	});
+
 	it("a real thumbnail still backs a product with no media", async () => {
 		product.media = [];
 		product.thumbnail = { url: PHOTO, alt: null };

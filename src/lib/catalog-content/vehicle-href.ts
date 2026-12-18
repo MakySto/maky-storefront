@@ -1,6 +1,7 @@
 import "server-only";
 
 import { REVERSE_MAP, marketHref } from "@/lib/channel-map";
+import type { CatalogTree } from "./tree";
 import { canonicalCatalogPath } from "./category-aliases";
 import { isPubliclyVisible } from "./publication";
 import { catalogRedirectTarget } from "./redirects";
@@ -21,7 +22,17 @@ export async function vehiclePageHref(channel: string, vehicleId: string): Promi
 	const market = REVERSE_MAP[channel] ?? channel;
 	const view = await loadCatalogView(language, market);
 	if (!view.ready) return null;
-	const node = view.tree.byVehicleId.get(vehicleId);
+	return vehiclePageHrefFromTree(channel, vehicleId, view.tree);
+}
+
+/** No second catalogue read when a search has already resolved its market's tree. */
+export function vehiclePageHrefFromTree(
+	channel: string,
+	vehicleId: string,
+	tree: CatalogTree,
+): string | null {
+	const market = REVERSE_MAP[channel] ?? channel;
+	const node = tree.byVehicleId.get(vehicleId);
 	if (!node?.page || !isPubliclyVisible(node.page)) return null;
 	if (catalogRedirectTarget(market, node.urlPath)) return null;
 	return marketHref(channel, canonicalCatalogPath(market, node.urlPath));
