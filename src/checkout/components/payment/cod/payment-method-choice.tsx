@@ -6,6 +6,7 @@ import { useState, type FC } from "react";
 import { Banknote, CreditCard } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type CheckoutFragment } from "@/checkout/graphql";
+import { Button } from "@/ui/components/ui/button";
 import { cn } from "@/lib/utils";
 import { checkoutDeliveryMethodUpdateAction } from "@/checkout/lib/actions";
 import { isCheckoutLockedCode } from "@/checkout/lib/b2b/contract";
@@ -22,6 +23,7 @@ type PaymentMethodChoiceProps = {
 	checkout: CheckoutFragment;
 	offer: CodOffer;
 	disabled?: boolean;
+	removeOnly?: boolean;
 	/** Tells the step a choice is being saved, so nothing can be ordered or paid on the total that is about to change. */
 	onChoiceChange: (choice: PaymentChoiceState) => void;
 };
@@ -36,6 +38,7 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 	checkout,
 	offer,
 	disabled,
+	removeOnly,
 	onChoiceChange,
 }) => {
 	const t = useTranslations("checkout.payment");
@@ -102,6 +105,28 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 			() => setError(t("otherTab")),
 		);
 	};
+
+	// A covered or partially covered checkout can only remove COD. Use the same
+	// lock, billing total refresh and failure handling as an ordinary switch.
+	if (removeOnly) {
+		return offer.selected ? (
+			<div>
+				<Button
+					type="button"
+					className="h-auto min-h-12 whitespace-normal"
+					disabled={Boolean(saving) || disabled}
+					onClick={() => void choose("online")}
+				>
+					{t("removeCod")}
+				</Button>
+				{error && (
+					<p className="text-destructive text-sm" role="alert">
+						{error}
+					</p>
+				)}
+			</div>
+		) : null;
+	}
 
 	const options: Array<{
 		way: Way;

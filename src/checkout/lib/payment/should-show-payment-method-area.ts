@@ -18,3 +18,15 @@ export function shouldShowPaymentMethodArea(checkout: CheckoutPaymentUiState): b
 
 	return getCheckoutPaymentCoverage(checkout) === "none";
 }
+
+/** A recorded payment may still be processing. No notice permits another full payment. */
+export function paymentCoverageNotice(checkout: CheckoutPaymentUiState, codSelected: boolean) {
+	if (shouldShowPaymentMethodArea(checkout)) return null;
+	if (checkout.authorizeStatus === "FULL") return codSelected ? "coveredCod" : null;
+	if (
+		checkout.authorizeStatus === "PARTIAL" &&
+		(checkout.chargeStatus === "NONE" || checkout.chargeStatus === "PARTIAL")
+	)
+		return "partialCoverage";
+	return "verificationUnavailable";
+}

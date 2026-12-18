@@ -2423,6 +2423,30 @@
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
+		"checkout.payment.partialCoverage": {
+			"source": "The payment we have on record doesn’t yet cover your order total. Don’t pay again. If you changed your cart or shipping method, undo the change. Contact us if you need help.",
+			"context": "Existing payment covers only part of the checkout total.",
+			"kind": "error",
+			"callSites": ["src/checkout/views/saleor-checkout/payment-step.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.coveredCod": {
+			"source": "We have a record of your payment. Don’t pay again. Choose a shipping option without cash on delivery before completing your order. Contact us if you need help.",
+			"context": "Existing payment covers the total but delivery still requires payment on receipt.",
+			"kind": "error",
+			"callSites": ["src/checkout/views/saleor-checkout/payment-step.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.removeCod": {
+			"source": "Continue without cash on delivery",
+			"context": "Remove the cash-on-delivery option and re-read the checkout. Never start a new payment.",
+			"kind": "cta",
+			"callSites": ["src/checkout/components/payment/cod/payment-method-choice.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
 		"checkout.payment.verificationUnavailable": {
 			"source": "We could not verify your previous payment attempt. Refresh the page — do not pay again until the status is verified.",
 			"context": "An interrupted payment attempt could not be verified against Saleor — blocks retry guidance.",

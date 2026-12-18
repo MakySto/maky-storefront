@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useRef, type FC } from "react";
 import { ChevronLeft, AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { CHANNEL_MAP, REVERSE_MAP } from "@/lib/channel-map";
+import { CHANNEL_MAP, REVERSE_MAP, marketHref } from "@/lib/channel-map";
 import { useLocale } from "@/providers/locale-provider";
 import { Button } from "@/ui/components/ui/button";
 import { CheckoutSummaryContext, buildPaymentSummaryRows } from "./checkout-summary-context";
@@ -25,7 +25,10 @@ import { getFormattedMoney, formatMoneyWithFallback } from "@/checkout/lib/utils
 import { orderSubmitGate } from "@/checkout/lib/payment/order-submit-gate";
 import { hasPaymentQuote, type PaymentChoiceState } from "@/checkout/lib/payment/payment-quote";
 import { isCheckoutFreeOrder } from "@/checkout/lib/payment/checkout-pay-amount";
-import { shouldShowPaymentMethodArea } from "@/checkout/lib/payment/should-show-payment-method-area";
+import {
+	paymentCoverageNotice,
+	shouldShowPaymentMethodArea,
+} from "@/checkout/lib/payment/should-show-payment-method-area";
 import { usesClientPaymentSubmit } from "@/checkout/lib/payment";
 import {
 	consumePaymentCompletionError,
@@ -48,7 +51,7 @@ import { OrderLegalNote } from "@/checkout/components/payment/order-legal-note";
 import { CheckoutPromoCode } from "@/checkout/components/promo-code/checkout-promo-code";
 import { PaymentMethodChoice } from "@/checkout/components/payment/cod/payment-method-choice";
 import { CodOrderCheckout } from "@/checkout/components/payment/cod/cod-order-checkout";
-import { codOffer, isWithinCodMax } from "@/checkout/lib/cod";
+import { codOffer, hasCodDeliverySelected, isWithinCodMax } from "@/checkout/lib/cod";
 import { getCheckoutPayAmount } from "@/checkout/lib/payment/checkout-pay-amount";
 import { isCheckoutReadyToComplete } from "@/checkout/lib/payment/checkout-payment-status";
 
@@ -73,6 +76,7 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 }) => {
 	const t = useTranslations("checkout");
 	const common = useTranslations("common");
+	const footer = useTranslations("footer");
 	const { locale } = useLocale();
 	// Use live checkout data to ensure we have the latest total (including shipping)
 	const { checkout: liveCheckout } = useCheckout();
@@ -171,7 +175,7 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	// Not for an order with nothing to pay, and not once a card payment already covers the order.
 	const cod = codOffer(checkout);
 	const showPaymentMethods = shouldShowPaymentMethodArea(checkout);
-	const coverageUnclear = !showPaymentMethods && (!isCheckoutReadyToComplete(checkout) || cod?.selected);
+	const coverageNotice = paymentCoverageNotice(checkout, hasCodDeliverySelected(checkout));
 	const codOnOffer = cod !== null && showPaymentMethods && (cod.selected || !isFreeOrder);
 	const codSelected = codOnOffer && Boolean(cod?.selected);
 	const codWithinMax = cod !== null && isWithinCodMax(cod, getCheckoutPayAmount(checkout));
@@ -335,8 +339,38 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 
 			<PaymentGatewayAlerts gateways={checkout.availablePaymentGateways} />
 
-			{coverageUnclear ? (
-				<PaymentError kind="notice" message={t("payment.verificationUnavailable")} />
+			{coverageNotice ? (
+				<div className="space-y-2">
+					<PaymentError
+						kind="notice"
+						message={
+							coverageNotice === "partialCoverage"
+								? t("payment.partialCoverage")
+								: coverageNotice === "coveredCod"
+									? t("payment.coveredCod")
+									: t("payment.verificationUnavailable")
+						}
+					/>
+					<div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+						{cod?.selected && coverageNotice !== "verificationUnavailable" && (
+							<PaymentMethodChoice
+								checkout={checkout}
+								offer={cod}
+								removeOnly
+								disabled={paymentInProgress || isChoosingPayment}
+								onChoiceChange={setPaymentChoice}
+							/>
+						)}
+						<a
+							className="text-text-link inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+							href={marketHref(checkout.channel.slug, "/kontakt")}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							{footer("contactUs")}
+						</a>
+					</div>
+				</div>
 			) : usesClientSubmit && !isFreeOrder && !codSelected ? (
 				<AuthorizedPaymentRecovery checkout={checkout} onError={handlePaymentError} />
 			) : null}
