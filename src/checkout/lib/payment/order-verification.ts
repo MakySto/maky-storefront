@@ -1,4 +1,7 @@
-import type { CheckoutCompleteActionResult } from "@/checkout/lib/checkout-action-types";
+import type {
+	CheckoutCompleteActionResult,
+	PlacedOrderLookupResult,
+} from "@/checkout/lib/checkout-action-types";
 import type { ServerCheckout } from "@/checkout/lib/checkout-types";
 import { getCheckoutPaymentLibMessages } from "./gateway-messages";
 import { rethrowNextInternalError } from "@/checkout/lib/rethrow-next-internal-error";
@@ -91,10 +94,28 @@ export async function verifyOrderAttempt(
 	}
 }
 
+/**
+ * A reload can overtake a slow order submission. Re-read before reopening COD or
+ * a free checkout. Even two open snapshots are not proof of failure, so this
+ * never resubmits and the caller must describe only what was observed.
+ */
+export async function checkOrderAfterInterruption(
+	id: string,
+	find: (id: string) => Promise<PlacedOrderLookupResult>,
+): Promise<PlacedOrderLookupResult> {
+	const first = await find(id);
+	if (first.status !== "open" || verifiedCheckoutAction(id, first.checkout) !== "review") return first;
+	await new Promise((resolve) => setTimeout(resolve, 2500));
+	return find(id);
+}
+
 /** An absent checkout does not prove success or failure. Never interpret partial coverage as unpaid. */
-export function verifiedCheckoutAction(id: string, checkout: ServerCheckout | null) {
-	if (!checkout || checkout.id !== id || !checkout.lines.length || !checkout.totalPrice?.gross)
+export function verifiedCheckoutAction(id: string, checkout: ServerCheckout | null, hasCardAttempt = false) {
+	if (!checkout || checkout.id !== id || !checkout.lines?.length || !checkout.totalPrice?.gross)
 		return "unknown";
+	// Another tab can change delivery or apply a voucher while a card attempt is unresolved.
+	// Neither a new COD selection nor a zero balance settles that earlier transaction.
+	if (hasCardAttempt && (isCheckoutFreeOrder(checkout) || codOffer(checkout)?.selected)) return "unknown";
 	if (checkout.authorizeStatus === "FULL") {
 		if (checkout.totalPrice.gross.amount > 0 && !codOffer(checkout)?.selected) return "authorized";
 		// Saleor may mark a fully discounted checkout FULL without any card transaction.

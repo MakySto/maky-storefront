@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	checkOrderAfterInterruption,
 	clearOrderVerification,
 	endOrderVerificationOnLeave,
 	needsOrderVerification,
@@ -25,7 +26,35 @@ const live = (amount: number, data: Partial<ServerCheckout> = {}) =>
 describe("lost order reply", () => {
 	afterEach(() => {
 		clearOrderVerification(id);
+		vi.useRealTimers();
 		vi.restoreAllMocks();
+	});
+	it.each(["placed", "unknown", "open"] as const)(
+		"rechecks before reopening a free order if a slow submission ends %s",
+		async (status) => {
+			vi.useFakeTimers();
+			const first = { status: "open", checkout: live(0) };
+			const last =
+				status === "open" ? first : status === "placed" ? { status, orderId: "order" } : { status };
+			const find = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(last);
+			const result = checkOrderAfterInterruption(id, find);
+			await vi.advanceTimersByTimeAsync(2499);
+			expect(find).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(await result).toEqual(last);
+			expect(find.mock.calls).toEqual([[id], [id]]);
+		},
+	);
+	it("does not delay a known order or poll an unconfirmed card", async () => {
+		for (const lookup of [
+			{ status: "placed", orderId: "known" },
+			{ status: "open", checkout: live(70) },
+			{ status: "unknown" },
+		]) {
+			const find = vi.fn().mockResolvedValue(lookup);
+			expect(await checkOrderAfterInterruption(id, find)).toBe(lookup);
+			expect(find).toHaveBeenCalledTimes(1);
+		}
 	});
 	it("survives a reload while the request was in flight, scoped to this checkout", () => {
 		sessionStorage.setItem("checkout:verify-order:" + id, "1");
@@ -92,6 +121,8 @@ describe("lost order reply", () => {
 		expect(verifiedCheckoutAction(id, live(0, { lines: [] }))).toBe("unknown");
 		expect(verifiedCheckoutAction(id, live(0, { chargeStatus: "PARTIAL" }))).toBe("unknown");
 		expect(verifiedCheckoutAction(id, live(0))).toBe("review");
+		expect(verifiedCheckoutAction(id, live(0), true)).toBe("unknown");
+		expect(verifiedCheckoutAction(id, live(0, { authorizeStatus: "FULL" }), true)).toBe("unknown");
 		expect(verifiedCheckoutAction(id, live(0, { authorizeStatus: "FULL" }))).toBe("review");
 	});
 });

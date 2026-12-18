@@ -32,7 +32,20 @@ beforeEach(() => {
 	savedFlag = process.env.B2B_CHECKOUT_UI_ENABLED;
 	// Off: a paid checkout goes straight to `checkoutComplete`, which is the answer under test.
 	process.env.B2B_CHECKOUT_UI_ENABLED = "false";
-	executePublicGraphQL.mockReset();
+	// Answer the preflight read with a paid cart before the mutation refusal.
+	// A response without a checkout field is a transport failure.
+	executePublicGraphQL.mockReset().mockResolvedValueOnce({
+		ok: true,
+		data: {
+			checkout: {
+				id: ID,
+				channel: { slug: "sk-eur" },
+				authorizeStatus: "FULL",
+				chargeStatus: "FULL",
+				totalPrice: { gross: { amount: 50, currency: "EUR" } },
+			},
+		},
+	});
 });
 afterEach(() => {
 	if (savedFlag === undefined) delete process.env.B2B_CHECKOUT_UI_ENABLED;

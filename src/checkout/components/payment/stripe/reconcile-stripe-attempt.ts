@@ -9,7 +9,9 @@ import { rethrowNextInternalError } from "@/checkout/lib/rethrow-next-internal-e
 export function isUncertainConfirmation(error: StripeError): boolean {
 	const status = error.payment_intent?.status;
 	if (status === "canceled" || status === "requires_payment_method") return false;
-	if (status === "succeeded" || status === "processing" || status === "requires_capture") return true;
+	// Authentication can still be open in a bank app. Require verification if the intent
+	// is not in one of the explicit retryable states above.
+	if (status) return true;
 	return (
 		error.type === "api_connection_error" || error.type === "api_error" || error.type === "idempotency_error"
 	);
@@ -51,7 +53,7 @@ export function readGatewayEvent(type: string | null | undefined): GatewayReadin
 }
 
 export type StripeOutcome =
-	/** The checkout itself shows the payment: the order can be finished on it, without a new payment. */
+	/** FULL coverage lets Saleor create the order. The order can still be pending. */
 	| { kind: "authorized"; checkout: CheckoutFragment }
 	/** The app read the payment as not made and the checkout holds nothing: the customer may pay again. */
 	| { kind: "notPaid"; checkout: CheckoutFragment }
@@ -83,7 +85,7 @@ async function askGateway(transactionId: string): Promise<GatewayReading> {
 	}
 }
 
-function isPaidFor(checkout: CheckoutFragment): boolean {
+function isCoveredForOrder(checkout: CheckoutFragment): boolean {
 	return isCheckoutReadyToComplete(checkout) && (getCheckoutPayAmount(checkout) ?? 0) > 0;
 }
 
@@ -121,7 +123,9 @@ export async function reconcileStripeAttempt(
 	for (let attempt = 0; ; attempt += 1) {
 		const reading = transactionId ? await askGateway(transactionId) : "unread";
 		const checkout = await readCheckout();
-		if (checkout && isPaidFor(checkout)) return { kind: "authorized", checkout };
+		// Both checkout statuses include pending amounts. FULL allows checkoutComplete even on a *_REQUEST.
+		// Only the resulting order tells us whether funds are still pending, authorized or captured.
+		if (checkout && isCoveredForOrder(checkout)) return { kind: "authorized", checkout };
 
 		if (reading === "notFinished") {
 			return checkout && checkout.authorizeStatus === "NONE" && checkout.chargeStatus === "NONE"

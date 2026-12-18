@@ -138,6 +138,18 @@ export function isPaymentCompletingOrphaned(checkoutId: string | null): boolean 
 	return isPaymentCompleting(checkoutId);
 }
 
+// This hand-off only crosses the verification screen's unmount. Do not replay a
+// previous checkout's notice as a payment failure on a later visit.
+let verificationNotice: { id: string; message: string } | null = null;
+export function stashVerificationNotice(id: string, message: string) {
+	verificationNotice = { id, message };
+}
+export function consumeVerificationNotice(id: string) {
+	const notice = verificationNotice;
+	verificationNotice = null;
+	return notice?.id === id ? notice.message : null;
+}
+
 /** Persist a payment error across the completing-screen transition. */
 export function stashPaymentCompletionError(message: string) {
 	if (!message) {

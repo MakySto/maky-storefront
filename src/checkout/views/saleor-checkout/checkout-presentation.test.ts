@@ -8,6 +8,7 @@ import { AddressFields } from "./address-form-fields";
 import { CheckoutHeader } from "./checkout-header";
 import { getCheckoutSteps, heldStep } from "./flow";
 import { MobileStickyAction } from "./mobile-sticky-action";
+import { B2bCompanyFields } from "@/checkout/components/b2b/b2b-company-fields";
 import { PaymentError } from "@/checkout/components/payment/payment-error";
 import { OrderSummary } from "./order-summary";
 
@@ -66,6 +67,43 @@ describe("delivery details", () => {
 		expect(fields({})).toContain(delivery);
 		expect(fields({ formData: { companyName: "MAKY" } })).toContain(delivery);
 		expect(fields({ compactDelivery: false })).not.toContain(delivery);
+	});
+
+	it("keeps different delivery and invoice company names apart in autofill and ties each error to its field", () => {
+		const delivery = fields({
+			autoCompleteScope: "shipping",
+			formData: { companyName: "Príjemca" },
+		});
+		const invoice = render(
+			createElement(B2bCompanyFields, {
+				value: {
+					isBusiness: true,
+					companyName: "Kupujúci",
+					registrationId: "",
+					taxId: "",
+					vatId: "",
+					billingSameAsShipping: false,
+					billingCountry: "SK",
+					billingForm: {},
+				},
+				onChange: () => undefined,
+				shippingCountry: "SK",
+				canUseShippingAddress: true,
+				euMarket: true,
+				availableCountries: ["SK"],
+				errors: { companyName: "A", registrationId: "B", taxId: "C", vatId: "D" },
+			}),
+		);
+		expect(delivery).toMatch(/autocomplete="shipping organization"/i);
+		expect(delivery).toContain('value="Príjemca"');
+		expect(invoice.match(/autocomplete="billing organization"/gi)).toHaveLength(1);
+		expect(invoice).toMatch(/autocomplete="billing address-line1"/i);
+		expect(invoice).toContain('value="Kupujúci"');
+		expect(invoice).not.toContain('value="Príjemca"');
+		for (const name of ["company-name", "registration-id", "tax-id", "vat-id"]) {
+			expect(invoice).toContain(`aria-describedby="b2b-${name}-error"`);
+			expect(invoice).toContain(`id="b2b-${name}-error"`);
+		}
 	});
 
 	it("keeps required, saved and invalid fields visible, including while country rules load", () => {

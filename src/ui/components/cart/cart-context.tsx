@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, useTransition, type ReactNode } from "react";
 
 interface CartContextType {
+	change: ReturnType<typeof useTransition>;
 	isOpen: boolean;
 	openCart: () => void;
 	closeCart: () => void;
@@ -13,6 +14,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: ReactNode }) {
 	const [isOpen, setIsOpen] = useState(false);
+	const change = useTransition();
 
 	const openCart = useCallback(() => setIsOpen(true), []);
 	const closeCart = useCallback(() => setIsOpen(false), []);
@@ -21,6 +23,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 	return (
 		<CartContext.Provider
 			value={{
+				change,
 				isOpen,
 				openCart,
 				closeCart,
@@ -49,4 +52,10 @@ export function useCart() {
 		throw new Error("useCart must be used within a CartProvider");
 	}
 	return context;
+}
+
+/** Hold both checkout links until the server has rendered the changed prices, even after a line disappears. */
+export function useCartChange() {
+	const local = useTransition();
+	return useContext(CartContext)?.change ?? local;
 }

@@ -1030,7 +1030,7 @@
 			"runtimeStatus": "production"
 		},
 		"checkout.confirmation.paymentPending": {
-			"source": "We’re waiting for payment confirmation. Please don’t pay again while you wait.",
+			"source": "We’re still processing your payment. Please don’t pay again.",
 			"context": "Receipt message for a payment awaiting confirmation. Discourage duplicate payment.",
 			"kind": "visible",
 			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
@@ -1038,8 +1038,8 @@
 			"runtimeStatus": "production"
 		},
 		"checkout.confirmation.paymentAuthorized": {
-			"source": "Your payment is authorized. It will be charged when the order is fulfilled.",
-			"context": "Receipt message for an order whose payment is fully authorized and not yet charged (authorize now, capture at fulfilment). Same promise as checkout.payment.authorizedBody; never ask the customer to pay again.",
+			"source": "Your payment has been authorized. You don’t need to pay again.",
+			"context": "The order shows full authorization without capture. Timing of capture varies by merchant.",
 			"kind": "visible",
 			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
 			"usageCount": 1,
@@ -1782,8 +1782,8 @@
 			"runtimeStatus": "production"
 		},
 		"checkout.payment.authorizedBody": {
-			"source": "Your payment is authorized (it will be charged when the order is fulfilled). Complete the order with the button below — you will not be charged again.",
-			"context": "Body under the authorized-payment panel explaining capture-at-fulfillment; the charging-behavior claim must match the actual capture flow.",
+			"source": "We have a record of your payment. You can complete your order without paying again.",
+			"context": "Do not infer capture or authorization timing from checkout coverage.",
 			"kind": "visible",
 			"legallySensitive": true,
 			"callSites": ["src/checkout/hooks/use-checkout-payment-messages.ts:52"],
@@ -1791,18 +1791,10 @@
 			"runtimeStatus": "production"
 		},
 		"checkout.payment.authorizedTitle": {
-			"source": "Payment authorized — complete your order",
-			"context": "Panel title when the payment is fully authorized and only order completion remains.",
+			"source": "Please don’t pay again",
+			"context": "Finish-only recovery. Checkout coverage may include a pending transaction.",
 			"kind": "title",
 			"callSites": ["src/checkout/hooks/use-checkout-payment-messages.ts:51"],
-			"usageCount": 1,
-			"runtimeStatus": "production"
-		},
-		"checkout.payment.bankDeclined": {
-			"source": "Your bank declined the payment. Try again or use a different card.",
-			"context": "Error when the card is declined by the issuing bank.",
-			"kind": "error",
-			"callSites": ["src/checkout/hooks/use-checkout-payment-messages.ts:42"],
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
@@ -1835,16 +1827,16 @@
 			"runtimeStatus": "production"
 		},
 		"checkout.payment.verifyOrderBody": {
-			"source": "Please don’t order or pay again. You can check your cart status without making another payment.",
-			"context": "Explain that checking does not send an order or charge a card.",
+			"source": "Please don’t order or pay again yet. Check whether we received your order.",
+			"context": "Order outcome unknown. Discourage duplicate submissions.",
 			"kind": "error",
 			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
 		"checkout.payment.verifyOrder": {
-			"source": "Check cart status",
-			"context": "Read-only cart status query.",
+			"source": "Check order status",
+			"context": "Look for the order after an interrupted checkout.",
 			"kind": "button",
 			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
 			"usageCount": 1,
@@ -1859,8 +1851,8 @@
 			"runtimeStatus": "production"
 		},
 		"checkout.payment.verifyOrderNotPlaced": {
-			"source": "We checked: no order was created. You can place it again.",
-			"context": "Shown on the payment step after the verification screen found the checkout still open with nothing paid and no order (cash on delivery or a zero total). Tells the customer the earlier attempt did not place an order.",
+			"source": "We haven’t received your order yet. Check your email before placing it again.",
+			"context": "A free or cash-on-delivery checkout was still open on a second lookup. A late reply remains possible.",
 			"kind": "error",
 			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
 			"usageCount": 1,
@@ -2191,7 +2183,7 @@
 			"runtimeStatus": "production"
 		},
 		"checkout.payment.interruptedBeforeCharge": {
-			"source": "The payment was interrupted before anything was charged. You can safely try again.",
+			"source": "Payment wasn’t completed. You can try again.",
 			"context": "Interrupted-payment reconciliation: nothing was charged or authorized, safe to retry.",
 			"kind": "error",
 			"callSites": ["src/checkout/hooks/use-checkout-payment-messages.ts:48"],
@@ -2435,8 +2427,11 @@
 			"source": "We could not verify your previous payment attempt. Refresh the page — do not pay again until the status is verified.",
 			"context": "An interrupted payment attempt could not be verified against Saleor — blocks retry guidance.",
 			"kind": "error",
-			"callSites": ["src/checkout/hooks/use-checkout-payment-messages.ts:50"],
-			"usageCount": 1,
+			"callSites": [
+				"src/checkout/hooks/use-checkout-payment-messages.ts:50",
+				"src/checkout/views/saleor-checkout/payment-step.tsx"
+			],
+			"usageCount": 2,
 			"runtimeStatus": "production"
 		},
 		"checkout.phone": {
@@ -4375,6 +4370,25 @@
 				"src/checkout/lib/promo-code.ts (dynamic: t(\"checkout.promo.empty\") / t(\"checkout.promo.invalid\") / t(\"checkout.promo.notApplicable\") / t(\"checkout.promo.paymentInProgress\") / t(\"checkout.promo.failed\") through a passed-in translator)"
 			],
 			"usageCount": 3,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.otherTab": {
+			"source": "Your order is being processed in another window. Continue there and don’t pay again.",
+			"context": "Another tab holds the order submission lock.",
+			"kind": "error",
+			"callSites": [
+				"src/checkout/hooks/use-checkout-payment-messages.ts",
+				"src/checkout/components/payment/cod/payment-method-choice.tsx"
+			],
+			"usageCount": 2,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.verifyOrderChecking": {
+			"source": "Checking order status…",
+			"context": "Progress text on the focused verification button.",
+			"kind": "button",
+			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
+			"usageCount": 1,
 			"runtimeStatus": "production"
 		}
 	}

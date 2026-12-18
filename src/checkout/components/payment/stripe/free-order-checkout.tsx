@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FC } from "react";
-import { orderSubmitGate } from "@/checkout/lib/payment/order-submit-gate";
+import { runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
 import { useTranslations, useLocale } from "next-intl";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { Button } from "@/ui/components/ui/button";
@@ -18,7 +18,7 @@ import { useCheckoutPaymentMessages } from "@/checkout/hooks/use-checkout-paymen
 type FreeOrderCheckoutProps = {
 	checkout: CheckoutFragment;
 	billing: StripeBillingContext;
-	onError: (message: string) => void;
+	onError: (message: string, kind?: "notice") => void;
 	onBillingErrors: (errors: Record<string, string>, focusField?: string) => void;
 	onPaymentActivityChange?: (active: boolean) => void;
 };
@@ -88,7 +88,11 @@ export const FreeOrderCheckout: FC<FreeOrderCheckoutProps> = ({
 				type="button"
 				className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal @max-[18rem]/checkout:px-1"
 				disabled={isLoading}
-				onClick={() => void orderSubmitGate.run(handleComplete)}
+				onClick={() =>
+					void runCheckoutSubmission(checkout.id, handleComplete, () =>
+						onError(paymentMessages.otherTab, "notice"),
+					)
+				}
 			>
 				{isLoading ? (
 					<span className="flex items-center justify-center gap-2">

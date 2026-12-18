@@ -782,7 +782,7 @@ export async function findPlacedOrderAction(
 ): Promise<PlacedOrderLookupResult> {
 	const live = await fetchCheckoutOnServer(checkoutId, localeSlug);
 	if (!live.ok) return { status: "unknown" };
-	if (live.checkout) return { status: "open", checkout: live.checkout };
+	if (live.checkout !== null) return { status: "open", checkout: live.checkout };
 
 	const result = await executePublicGraphQL(completeDoc, {
 		variables: { checkoutId },

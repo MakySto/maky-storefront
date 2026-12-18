@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 
 type PaymentErrorProps = {
 	message?: string;
-	kind?: "billing" | "order" | "payment";
+	kind?: "billing" | "order" | "payment" | "notice";
 };
 
 export const PaymentError: FC<PaymentErrorProps> = ({ message, kind = "payment" }) => {
@@ -18,6 +18,18 @@ export const PaymentError: FC<PaymentErrorProps> = ({ message, kind = "payment" 
 
 	if (!message) {
 		return null;
+	}
+
+	if (kind === "notice") {
+		return (
+			<div
+				role="status"
+				ref={alert}
+				className="bg-status-warning-bg border-status-warning-border text-foreground scroll-my-4 rounded-lg border p-4 text-sm leading-relaxed wrap-anywhere"
+			>
+				{message}
+			</div>
+		);
 	}
 
 	const title =

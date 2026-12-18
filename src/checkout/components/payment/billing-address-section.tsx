@@ -223,13 +223,14 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 											value={countryCode}
 											onChange={handleCountryChange}
 											placeholder={t("addressForm.selectCountry")}
-											autoComplete="country"
+											autoComplete="billing country"
 											options={countryOptions(availableShippingCountries, locale)}
 										/>
 									</div>
 
 									{/* Dynamic address fields */}
 									<AddressFields
+										autoCompleteScope="billing"
 										orderedFields={orderedAddressFields}
 										getFieldLabel={getFieldLabel}
 										isRequiredField={isRequiredField}
@@ -290,13 +291,14 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 									value={countryCode}
 									onChange={handleCountryChange}
 									placeholder={t("addressForm.selectCountry")}
-									autoComplete="country"
+									autoComplete="billing country"
 									options={countryOptions(availableShippingCountries, locale)}
 								/>
 							</div>
 
 							{/* Dynamic address fields */}
 							<AddressFields
+								autoCompleteScope="billing"
 								orderedFields={orderedAddressFields}
 								getFieldLabel={getFieldLabel}
 								isRequiredField={isRequiredField}

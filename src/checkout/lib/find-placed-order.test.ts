@@ -66,6 +66,19 @@ describe("findPlacedOrderAction", () => {
 		expect(completions()).toHaveLength(0);
 	});
 
+	it.each([
+		{},
+		{ checkout: undefined },
+		{ checkout: false },
+		{ checkout: {} },
+		{ checkout: { ...openCheckout, id: "other" } },
+	])("does not complete on invalid checkout data %j", async (data) => {
+		executePublicGraphQL.mockResolvedValue({ ok: true, data });
+		expect(await findPlacedOrderAction(ID, "sk")).toEqual({ status: "unknown" });
+		expect(completions()).toHaveLength(0);
+		expect(after).not.toHaveBeenCalled();
+	});
+
 	it("finds the order Saleor made from a checkout it no longer has", async () => {
 		saleor(gone, {
 			ok: true,

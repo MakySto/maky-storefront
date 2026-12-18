@@ -102,6 +102,7 @@ export const ShippingAddressSection: FC<ShippingAddressSectionProps> = ({
 						<div className="space-y-3">
 							<p className="text-muted-foreground text-sm">{t("addressForm.savedAddressPhoneNote")}</p>
 							<AddressFields
+								autoCompleteScope="shipping"
 								orderedFields={["phone"]}
 								getFieldLabel={getFieldLabel}
 								isRequiredField={() => true}
@@ -136,13 +137,14 @@ export const ShippingAddressSection: FC<ShippingAddressSectionProps> = ({
 							value={countryCode}
 							onChange={onCountryChange}
 							placeholder={t("addressForm.selectCountry")}
-							autoComplete="country"
+							autoComplete="shipping country"
 							options={countryOptions(availableCountries, locale)}
 						/>
 					</div>
 
 					{/* Dynamic address fields */}
 					<AddressFields
+						autoCompleteScope="shipping"
 						compactDelivery
 						orderedFields={orderedAddressFields}
 						getFieldLabel={getFieldLabel}

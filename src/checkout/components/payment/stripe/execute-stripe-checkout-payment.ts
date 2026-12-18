@@ -65,6 +65,15 @@ export type StripeCheckoutPayResult =
 	/** The preflight refused to start a payment: a payment already in progress, or an unconfirmed final state. */
 	| { ok: false; kind: "blocked"; code: "CHECKOUT_LOCKED" | "FINAL_STATE_UNCONFIRMED"; message: string };
 
+/**
+ * A wallet failure is a claim about the payment, not about the order.
+ * A checkout with full coverage (possibly pending), or one still under verification,
+ * must never ask Apple Pay or Google Pay to present another payment.
+ */
+export function shouldReportWalletFailure(checkoutId: string, result: StripeCheckoutPayResult): boolean {
+	return !result.ok && !(result.kind === "error" && result.checkout) && !needsOrderVerification(checkoutId);
+}
+
 type ExecuteStripeCheckoutPaymentParams = {
 	stripe: Stripe;
 	elements: StripeElements;
