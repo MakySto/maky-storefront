@@ -20,16 +20,31 @@
 // Server Action request and for nothing else (the section after next). A file is written to disk when
 //
 //   - the build is running (`NEXT_PHASE`): that is how the build leaves its pages behind, or
-//   - the file is already there: a page or a fetch the build made is refreshed in place, so a restart
-//     picks up the regenerated version exactly as before, and the set of files never grows.
+//   - the entry is one the build made: a page or a fetch of the build's is refreshed on disk, so a
+//     restart picks up the regenerated version exactly as before.
 //
 // Anything else is kept in the memory LRU and nowhere else. So the files under `.next` are the build's
-// own and stay the build's own; a market page the build never made lives as long as the process and
-// the LRU keep it. After a restart or an eviction it is rendered again, which is what its first visit
-// cost anyway.
+// own pages and at most one newer copy of each; a market page the build never made lives as long as the
+// process and the LRU keep it. After a restart or an eviction it is rendered again, which is what its
+// first visit cost anyway.
 //
 // Any doubt means memory only (an unknown kind, no file system, a path that cannot be built): this
 // class can write less than the stock one, never more.
+//
+// ## Where a page lives on disk since Next 16.5
+//
+// Up to 16.4 the server rewrote a page of the build in place, in `.next/server/app/<path>.html`. Since
+// 16.5 Next hands a handler a key that carries the route that owns the page,
+// `/route-cache/APP_PAGE/<sha256 of the source route>/$/<path>`, and keeps what the server writes under
+// `.next/server/route-cache/`, beside the build and no longer in it. The build's files in `server/app`
+// are seeds that nothing rewrites: the first read of a build page copies its seed to the scoped path
+// (the stock `get` does that), and a regenerated page replaces that copy.
+//
+// So "the build made it" has two forms here: the scoped copy is already there, or it is not yet and the
+// build's seed says in its `.meta` that it answers for exactly this key (`routeCache.key`). The second
+// form covers a page that is regenerated before anything has read it, which is what happens when its tag
+// was revalidated first. Either way the files under `server/route-cache` are copies of pages the build
+// made, one of each at most, and `server/app` stays as the build left it.
 //
 // ## A Server Action on a page whose copy is stale (the `get` below)
 //
@@ -44,7 +59,10 @@
 // page keeps failing until a plain visit has refreshed its copy. Reproduced on Next 16.3.6 in a minimal
 // app (every action on a page with a stale copy answered 500 and ran once, with a fresh copy 200) and
 // seen on the storefront on 2026-11-04 (two body parsers on one request; one customer's 8 attempts in 37
-// seconds). The same app on Next 16.4.5 answers 200; the block is still in 16.3.8.
+// seconds). The same app on Next 16.4.5 answers 200; the block is still in 16.3.8. In 16.5.3 the lookup
+// and the scheduled re-render are still there (`app-page-runtime.js`, "Regenerate stale entries without
+// blocking this request"), now with `forceStaticRender`; whether an action on a stale copy still fails
+// without this was not run on 16.5.3, so the answer below stays.
 //
 // The background render has no use for an action: the lookup is made for the resumable state, and the
 // copy is refreshed by the next plain visit as it is for every other page. So to a request that can be a
@@ -63,8 +81,10 @@
 //
 // ## Dependence on Next
 //
-// The base class is an internal of Next (pinned at 16.3.6). If an upgrade moves it, the build and
+// The base class is an internal of Next (pinned at 16.5.3). If an upgrade moves it, the build and
 // `next start` fail on this import, which is loud, and `src/config/cache-handler.test.ts` fails first.
+// The same tests make the keys with Next's own `getRouteCacheKey`, so a change to the scoped key or to
+// the `routeCache` field of a seed's `.meta` shows there as a build page that is no longer written.
 import { PHASE_PRODUCTION_BUILD } from "next/constants.js";
 import FileSystemCacheModule from "next/dist/server/lib/incremental-cache/file-system-cache.js";
 
@@ -83,6 +103,18 @@ if (typeof FileSystemCache !== "function" || typeof FileSystemCache.prototype.ge
  * keeps a page with a revalidate time of one second from going stale between the lookup and its check.
  */
 const ACTION_COPY_FRESH_FOR_MS = 60_000;
+
+/**
+ * "Now" on the clock Next compares an entry with. Since 16.5 that is the monotonic clock
+ * (`performance.timeOrigin + performance.now()`), which a stepped system clock leaves behind the wall
+ * clock or ahead of it. The later of the two is ahead of now on both.
+ */
+function nowOnNextsClock() {
+	return Math.max(Date.now(), Math.floor(performance.timeOrigin + performance.now()));
+}
+
+/** What separates the owner of a scoped key from the path of the page: `/route-cache/<kind>/<hash>/$/<path>`. */
+const SCOPED_KEY_MARKER = "/$/";
 
 /** The content types of a form post, with or without parameters (`multipart/form-data; boundary=...`). */
 const FORM_CONTENT_TYPE = /^(?:multipart\/form-data|application\/x-www-form-urlencoded)(?:[;\s]|$)/i;
@@ -123,7 +155,7 @@ export default class BuildFilesOnDiskCache extends FileSystemCache {
 	async get(...args) {
 		const entry = await super.get(...args);
 		if (!entry || !this.#possibleServerAction || args[1]?.kind !== "APP_PAGE") return entry;
-		return { ...entry, lastModified: Date.now() + ACTION_COPY_FRESH_FOR_MS };
+		return { ...entry, lastModified: nowOnNextsClock() + ACTION_COPY_FRESH_FOR_MS };
 	}
 
 	async set(key, data, ctx) {
@@ -133,28 +165,49 @@ export default class BuildFilesOnDiskCache extends FileSystemCache {
 		return this.#memoryOnly.set(key, data, ctx);
 	}
 
-	/** Whether the file the stock cache would write for this entry first is already there. */
+	/**
+	 * Whether this entry is one the build made: the file the stock cache would write for it first is already
+	 * there, or the build left a seed that answers for this key.
+	 */
 	async #hasFileOnDisk(key, data) {
 		try {
-			let file;
+			let suffix;
 			switch (data.kind) {
 				case "APP_PAGE":
 				case "PAGES":
-					file = this.getFilePath(`${key}.html`, data.kind);
+					suffix = ".html";
 					break;
 				case "APP_ROUTE":
-					file = this.getFilePath(`${key}.body`, data.kind);
+					suffix = ".body";
 					break;
 				case "FETCH":
-					file = this.getFilePath(key, data.kind);
+					suffix = "";
 					break;
 				default:
 					return false;
 			}
-			await this.fs.stat(file);
-			return true;
+			try {
+				await this.fs.stat(this.getFilePath(`${key}${suffix}`, data.kind));
+				return true;
+			} catch (error) {
+				// Only "there is no such file" is an answer. A file system that cannot say is a doubt.
+				if (error?.code !== "ENOENT" || data.kind === "FETCH") return false;
+			}
+			return await this.#hasSeedOfTheBuild(key, data.kind);
 		} catch {
 			return false;
 		}
+	}
+
+	/**
+	 * Whether the build left a seed for this scoped key: `server/app/<path>.meta` (or `server/pages/`) names
+	 * the key as its own. The stock `get` reads the same field before it takes a seed for an entry.
+	 */
+	async #hasSeedOfTheBuild(key, kind) {
+		const marker = typeof key === "string" ? key.indexOf(SCOPED_KEY_MARKER) : -1;
+		if (marker === -1) return false;
+		const path = key.slice(marker + SCOPED_KEY_MARKER.length - 1);
+		const meta = JSON.parse(await this.fs.readFile(this.getFilePath(`${path}.meta`, kind), "utf8"));
+		return typeof meta?.routeCache?.key === "string" && meta.routeCache.key === key;
 	}
 }

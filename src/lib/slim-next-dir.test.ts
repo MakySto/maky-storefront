@@ -109,6 +109,77 @@ afterEach(async () => {
 	await rm(root, { recursive: true, force: true });
 });
 
+/**
+ * What a server on Next 16.5 or later leaves beside the build: `server/route-cache/<kind>/<hash of the
+ * owning route>/$/<path>`. With `cache-handler.mjs` only pages the build made get a copy there; a server
+ * with the stock cache writes every page it renders.
+ */
+const HASH_A = "a".repeat(64);
+const HASH_B = "b".repeat(64);
+const SCOPED_BUILD_COPIES = [
+	`server/route-cache/APP_PAGE/${HASH_A}/$/sk-eur.html`,
+	`server/route-cache/APP_PAGE/${HASH_A}/$/sk-eur.meta`,
+	`server/route-cache/APP_PAGE/${HASH_A}/$/sk-eur.segments/_tree.segment.rsc`,
+	`server/route-cache/APP_PAGE/${HASH_B}/$/sk-eur/[productSlug].html`,
+	`server/route-cache/APP_PAGE/${HASH_B}/$/sk-eur/[productSlug].meta`,
+	`server/route-cache/APP_PAGE/${HASH_A}/$/index.html`,
+	`server/route-cache/APP_ROUTE/${HASH_A}/$/robots.txt.body`,
+	`server/route-cache/APP_ROUTE/${HASH_A}/$/robots.txt.meta`,
+];
+const SCOPED_RUNTIME_PAGES = [
+	`server/route-cache/APP_PAGE/${HASH_B}/$/cz-czk/produkt-1.html`,
+	`server/route-cache/APP_PAGE/${HASH_B}/$/cz-czk/produkt-1.meta`,
+	`server/route-cache/APP_PAGE/${HASH_B}/$/cz-czk/produkt-1.segments/_full.segment.rsc`,
+	`server/route-cache/APP_PAGE/${HASH_B}/$/sk-eur/produkt-9.html`,
+];
+/** Not a page-cache file behind the marker: not this tool's to judge. */
+const SCOPED_OTHER = ["server/route-cache/README", `server/route-cache/APP_PAGE/${HASH_A}/notes.txt`];
+
+describe("slim-next-dir.mjs and what a server on Next 16.5 keeps beside the build", () => {
+	beforeEach(async () => {
+		for (const file of [...SCOPED_BUILD_COPIES, ...SCOPED_RUNTIME_PAGES, ...SCOPED_OTHER]) {
+			await put(file, "0123456789");
+		}
+	});
+
+	it("counts them in the dry run and removes nothing", async () => {
+		const before = await allFiles(snapshot);
+
+		const { code, out } = await run(snapshot);
+
+		expect(code).toBe(0);
+		expect(await allFiles(snapshot)).toEqual(before);
+		expect(out).toContain(`would remove ${RUNTIME_PAGES.length + SCOPED_RUNTIME_PAGES.length} files`);
+		expect(out).toContain(`kept ${BUILD_PAGES.length + SCOPED_BUILD_COPIES.length} files`);
+	});
+
+	it("removes the pages the build never made and keeps the copies of the build's own pages", async () => {
+		const { code } = await run(snapshot, "--apply");
+
+		expect(code).toBe(0);
+		const left = new Set(await allFiles(snapshot));
+		for (const file of [...RUNTIME_PAGES, ...SCOPED_RUNTIME_PAGES]) expect(left.has(file), file).toBe(false);
+		for (const file of [...BUILD_PAGES, ...BUILD_OTHER, ...SCOPED_BUILD_COPIES, ...SCOPED_OTHER]) {
+			expect(left.has(file), file).toBe(true);
+		}
+	});
+
+	it("removes the directories they leave empty, and never server/route-cache itself", async () => {
+		await run(snapshot, "--apply");
+
+		expect(existsSync(join(snapshot, `server/route-cache/APP_PAGE/${HASH_B}/$/cz-czk`))).toBe(false);
+		expect(existsSync(join(snapshot, `server/route-cache/APP_PAGE/${HASH_B}/$/sk-eur`))).toBe(true);
+
+		// Even when every file under it was a runtime page.
+		await rm(join(snapshot, "server/route-cache"), { recursive: true });
+		await put(`server/route-cache/APP_PAGE/${HASH_B}/$/cz-czk/produkt-1.html`);
+		await run(snapshot, "--apply");
+
+		expect(await allFiles(join(snapshot, "server/route-cache"))).toEqual([]);
+		expect(existsSync(join(snapshot, "server/route-cache"))).toBe(true);
+	});
+});
+
 describe("slim-next-dir.mjs", () => {
 	it("says what it would remove and removes nothing without --apply", async () => {
 		const before = await allFiles(snapshot);

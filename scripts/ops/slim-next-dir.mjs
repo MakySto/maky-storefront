@@ -14,6 +14,9 @@
 //   - the page-cache files under server/app whose route is neither a route nor a dynamic route of the
 //     snapshot's own prerender-manifest.json: pages the build never made. Anything the build made is
 //     kept, even where the server has since written a newer version of it in place;
+//   - the same under server/route-cache, where a server on Next 16.5 or later keeps what it writes
+//     (`<kind>/<hash of the owning route>/$/<path>.html` and so on): a copy of a page the build made is
+//     kept, a page the build never made is removed. With cache-handler.mjs only the first kind exists;
 //   - cache/images, the optimised images, which are made again on demand;
 //   - cache/turbopack, the build's compile cache, which `next start` never reads.
 //
@@ -35,6 +38,9 @@ import { fileURLToPath } from "node:url";
 
 /** The files the page cache writes for one route: `<route>.html`, `.meta`, `.body`, `.rsc` and `<route>.segments/**`. */
 const PAGE_CACHE_FILE = /^(.*?)(\.segments\/.*|\.html|\.meta|\.body|\.rsc)$/s;
+
+/** Under server/route-cache the path of a page comes after the owning route: `<kind>/<hash>/$/<path>`. */
+const SCOPED_PATH_MARKER = "/$/";
 
 /** A manifest that matches its files has files for (nearly) every route. A real build has them for all of them. */
 const MIN_ROUTES_WITH_FILES = 0.9;
@@ -134,9 +140,34 @@ export function planSlim(nextDir) {
 		);
 	}
 
+	// What a server on Next 16.5 or later wrote while it ran. A file that is not a page-cache file behind
+	// the marker is not ours to judge and stays.
+	const routeCacheDir = join(dir, "server", "route-cache");
+	try {
+		walkFiles(routeCacheDir, (path, entry) => {
+			const scoped = relative(routeCacheDir, path).split(sep).join("/");
+			const marker = scoped.indexOf(SCOPED_PATH_MARKER);
+			if (marker === -1) return;
+			const match = PAGE_CACHE_FILE.exec(scoped.slice(marker + SCOPED_PATH_MARKER.length));
+			if (!match) return;
+			const size = lstatSync(path).size;
+			if (routeKeys.has(match[1])) {
+				keptPages.files += 1;
+				keptPages.bytes += size;
+			} else if (entry.isFile()) {
+				runtimePages.paths.push(path);
+				runtimePages.files += 1;
+				runtimePages.bytes += size;
+			}
+		});
+	} catch (error) {
+		if (error?.code !== "ENOENT") throw error; // absent: a build that was never served, or an older Next
+	}
+
 	return {
 		dir,
 		appDir,
+		routeCacheDir,
 		keptPages,
 		runtimePages,
 		images: { path: join(dir, "cache", "images"), ...sizeOf(join(dir, "cache", "images")) },
@@ -165,10 +196,13 @@ export function applySlim(plan) {
 			failures.push(`${path}: ${error.message}`);
 		}
 	}
-	// Directories the runtime pages leave empty (`cz-czk/`, `.segments`), bottom up, never server/app itself.
+	// Directories the runtime pages leave empty (`cz-czk/`, `.segments`), bottom up, never server/app or
+	// server/route-cache itself.
 	const emptied = [...parents].sort((a, b) => b.length - a.length);
+	const insideARoot = (directory) =>
+		directory.startsWith(plan.appDir + sep) || directory.startsWith(plan.routeCacheDir + sep);
 	for (let directory of emptied) {
-		while (directory.startsWith(plan.appDir + sep)) {
+		while (insideARoot(directory)) {
 			try {
 				rmdirSync(directory);
 			} catch {

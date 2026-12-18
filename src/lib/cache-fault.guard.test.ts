@@ -8,12 +8,14 @@ import { describe, expect, it } from "vitest";
 /**
  * Nothing may be thrown out of a `"use cache"` function.
  *
- * Next reports every error that leaves a cache function, and fails the static prerender it
- * happens in on that report — whether or not the caller catches the error. A page is prerendered
- * whenever it has no stored shell, its shell is past `expire`, or `/api/revalidate` has expired
- * one of its tags, and the visitor waiting for it gets a 500. One optional reader that threw —
- * the brand strip, the scenery photos, a price filter — was enough. The readers hand a fault out
- * as a value instead (`@/lib/cache-fault`), and this reads the source and refuses the throw.
+ * Next reports every error that leaves a cache function, and up to 16.3.6 fails the static
+ * prerender it happens in on that report — whether or not the caller catches the error. A page is
+ * prerendered whenever it has no stored shell, its shell is past `expire`, or `/api/revalidate` has
+ * expired one of its tags, and the visitor waiting for it gets a 500. One optional reader that threw
+ * — the brand strip, the scenery photos, a price filter — was enough. On 16.5.3 the prerender is
+ * kept instead and the page is stored without that part for the reader's whole lifetime
+ * (`cache-fault.test.ts` has both). The readers hand a fault out as a value instead
+ * (`@/lib/cache-fault`), and this reads the source and refuses the throw.
  *
  * What it checks, lexically: inside a function that opens with the `"use cache"` directive there
  * is no `throw`, no `Promise.reject` and no `valueOrThrow` (which rethrows what the cache handed

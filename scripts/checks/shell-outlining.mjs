@@ -45,7 +45,9 @@ const RC_CALL = /^\$RC\("B:([0-9a-f]+)","S:([0-9a-f]+)"\)/;
 /**
  * The postponed state is written as `<length>:<json>` followed by the serialized cache.
  * `null` (a redirect, a fully static route) means there is no resume and nothing to collide
- * with. Returns a number, Infinity for "no resume", or null when the format is unknown.
+ * with. In front of the json there may be `<n><an array of n characters>`: the params the shell
+ * does not know. Next 16.5 writes it for a shell with nothing to resume as well, `2[]null` where
+ * 16.3 wrote `null`. Returns a number, Infinity for "no resume", or null when the format is unknown.
  */
 export function postponedNextSegmentId(meta) {
 	if (!meta || meta.postponed == null || meta.postponed === "") return Infinity;
@@ -53,8 +55,10 @@ export function postponedNextSegmentId(meta) {
 	const head = /^(\d+):/.exec(postponed);
 	if (!head) return null;
 	const state = postponed.slice(head[0].length, head[0].length + Number(head[1]));
-	if (state === "null") return Infinity;
-	const match = /"nextSegmentId":(\d+)/.exec(state);
+	const params = /^(\d+)\[/.exec(state);
+	const data = params ? state.slice(params[1].length + Number(params[1])) : state;
+	if (data === "null") return Infinity;
+	const match = /"nextSegmentId":(\d+)/.exec(data);
 	return match ? Number(match[1]) : null;
 }
 

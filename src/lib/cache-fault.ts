@@ -22,6 +22,12 @@ import { unstable_rethrow } from "next/navigation";
  * page that could have been shown without it. Reproduced on a production build with a fake Saleor
  * and a fake CMS, one failing operation at a time.
  *
+ * That is Next up to 16.3.6. On 16.5.3 (compared side by side on 2026-12-18) the throw is still
+ * reported, but the prerender is kept: the visitor gets the page without that part, and the page is
+ * stored that way for the lifetime the reader asked for, an hour for `hours`, without the upstream
+ * being asked again. A throw is then no longer a 500, it is an outage remembered for the life of the
+ * entry, which is the very thing the readers threw to avoid. What follows prevents both.
+ *
  * ## What a reader does instead
  *
  * The cached function returns what it found as a `CachedRead`: `answered(value)`, or

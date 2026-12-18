@@ -5,6 +5,11 @@
 // ClosedPromiseHook.contextFrame. The LRU charges for the payload but keeps the
 // whole request alive. A hit can attach a second request when Next forks the
 // returned stream again. Only owned bytes and plain metadata may outlive a write.
+//
+// Next 16.5.3 buffers the stream in its own handler too and asks the same of any
+// handler ("must not retain the stream after `set` resolves"). This one stays: it
+// also charges for keys and tags and drops an entry larger than the store while
+// reading it. Going back to Next's own is a change to measure by itself.
 import { createDefaultCacheHandler } from "next/dist/server/lib/cache-handlers/default.js";
 import {
 	areTagsExpired,
