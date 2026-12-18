@@ -16,6 +16,8 @@ describe("FALLBACK_PAYMENT_LIB_MESSAGES", () => {
 		const fallback = getCheckoutPaymentLibMessages();
 
 		const expected: CheckoutPaymentLibMessages = {
+			orderUnconfirmed: enPayment.orderUnconfirmed,
+			totalsRefreshFailed: enPayment.totalsRefreshFailed,
 			billingSaveFailed: enPayment.billingSaveFailed,
 			invalidValue: enPayment.invalidValue,
 			gatewayInitFailed: enPayment.gatewayInitFailed,

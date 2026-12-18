@@ -36,7 +36,10 @@ export const CheckoutSummaryContext: FC<CheckoutSummaryContextProps> = ({ rows, 
 	return (
 		<section className="divide-border border-border bg-background divide-y rounded-sm border px-3 text-sm sm:px-4">
 			{rows.map((row) => (
-				<div key={row.labelKey} className="flex items-center gap-2 py-2 sm:gap-4">
+				<div
+					key={row.labelKey}
+					className="flex items-center gap-2 py-2 sm:gap-4 @max-[18rem]/checkout:flex-col @max-[18rem]/checkout:items-start"
+				>
 					{/* On a phone the label sits above its value: beside it the value had a column too narrow for a phone
 					    number or an e-mail address, and both broke in the middle. */}
 					<div className="min-w-0 flex-1 sm:flex sm:items-start sm:gap-4">

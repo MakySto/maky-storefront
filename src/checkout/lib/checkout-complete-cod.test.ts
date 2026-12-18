@@ -16,7 +16,8 @@ vi.mock("@/checkout/lib/server/resolve-fallback-locale", () => ({
 	resolveFallbackLocale: async () => "sk-SK",
 }));
 
-const { runCheckoutCompleteAction, runCodCheckoutCompleteAction } = await import("./actions");
+const { runCheckoutCompleteAction, runCodCheckoutCompleteAction, initializeCheckoutTransactionAction } =
+	await import("./actions");
 
 const ID = "Q2hlY2tvdXQ6MTIzNDU2Nzg=";
 type Method = {
@@ -98,6 +99,89 @@ async function settled<T>(action: Promise<T>): Promise<T> {
 }
 
 describe("runCheckoutCompleteAction where cash on delivery is on offer", () => {
+	const gateway = { id: "saleor.io.dummy-payment-app" };
+	const terms = { currency: "EUR", deliveryMethodId: BASE.id };
+	const init = { checkoutId: ID, amount: 100, paymentGateway: gateway };
+	it.each([
+		["same price on delivery", { on: COD.id }],
+		["payment already authorized", { authorizeStatus: "FULL" }],
+		["partial payment", { authorizeStatus: "PARTIAL" }],
+		["one cent increase", { total: 100.01 }],
+		["one cent decrease", { total: 99.99 }],
+	] as const)("rechecks before transactionInitialize after %s", async (_, changes) => {
+		vi.stubEnv("ALLOW_DUMMY_PAYMENT", "true");
+		const live = {
+			...checkout({ total: 100, on: BASE.id, ...changes }),
+			availablePaymentGateways: [gateway],
+		};
+		saleorHolds(live);
+		try {
+			const result = await settled(initializeCheckoutTransactionAction(init, "sk", terms));
+			expect(result).toMatchObject({ ok: false, checkout: live });
+			expect(
+				executePublicGraphQL.mock.calls.some(([doc]) => String(doc).includes("transactionInitialize")),
+			).toBe(false);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
+	it("allows the verified gateway once and never sends the extra terms to GraphQL", async () => {
+		vi.stubEnv("ALLOW_DUMMY_PAYMENT", "true");
+		const live = { ...checkout({ total: 100, on: BASE.id }), availablePaymentGateways: [gateway] };
+		executePublicGraphQL.mockImplementation(async (doc: unknown) =>
+			String(doc).includes("transactionInitialize")
+				? { ok: true, data: { transactionInitialize: { transaction: { id: "tx" }, errors: [] } } }
+				: { ok: true, data: { checkout: live } },
+		);
+		try {
+			expect(
+				await settled(initializeCheckoutTransactionAction(init, "sk", { ...terms, currency: "CZK" })),
+			).toMatchObject({ ok: false });
+			expect(await settled(initializeCheckoutTransactionAction(init, "sk", terms))).toMatchObject({
+				ok: true,
+			});
+			const sent = executePublicGraphQL.mock.calls.filter(([doc]) =>
+				String(doc).includes("transactionInitialize"),
+			);
+			expect(sent).toHaveLength(1);
+			expect(sent[0][1].variables).toEqual(init);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
+	it("rechecks the delivery method for COD and a zero total even outside the company checkout", async () => {
+		saleorHolds(checkout({ total: 100, on: COD.id }));
+		expect(await settled(runCodCheckoutCompleteAction(ID, 100, "sk", terms))).toMatchObject({ ok: false });
+		saleorHolds(checkout({ total: 10, on: BASE.id, methods: [BASE] }));
+		expect(await settled(runCheckoutCompleteAction(ID, "sk", terms))).toMatchObject({
+			ok: false,
+			code: "TOTAL_CHANGED",
+		});
+		expect(completions()).toHaveLength(0);
+	});
+
+	it.each([
+		{ ok: false, error: { type: "network", message: "lost reply" } },
+		{ ok: true, data: { checkoutComplete: null } },
+		{ ok: true, data: { checkoutComplete: { errors: [{ code: "NOT_FOUND" }], order: null } } },
+		{ ok: true, data: { checkoutComplete: { errors: [{ code: "GRAPHQL_ERROR" }], order: null } } },
+		{ ok: true, data: { checkoutComplete: { errors: [], order: null } } },
+	])("marks an inconclusive completion for verification without repeating it (#%#)", async (response) => {
+		executePublicGraphQL.mockImplementation(async (doc: unknown) =>
+			isComplete(doc)
+				? response
+				: { ok: true, data: { checkout: checkout({ total: 120, on: BASE.id, authorizeStatus: "FULL" }) } },
+		);
+		expect(await settled(runCheckoutCompleteAction(ID, "sk"))).toEqual({
+			ok: false,
+			unconfirmed: true,
+			error: "checkout.payment.orderUnconfirmed",
+		});
+		expect(completions()).toHaveLength(1);
+	});
+
 	it("creates no order for a card checkout that is not paid", async () => {
 		saleorHolds(checkout({ total: 103.99, on: BASE.id }));
 		expect(await settled(runCheckoutCompleteAction(ID, "sk"))).toEqual({

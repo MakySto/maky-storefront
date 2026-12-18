@@ -66,15 +66,16 @@ export function CartTotals({
 					<dd className="shrink-0 font-semibold tabular-nums">−{formatPrice(giftCard, currency, locale)}</dd>
 				</div>
 			)}
-			<div className="border-border-default flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-4">
+			{/* Include the label for context when delivery changes, even if the price stays the same. */}
+			<div
+				aria-live="polite"
+				aria-atomic="true"
+				className="border-border-default flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-4"
+			>
 				<dt className="font-semibold">
 					{shippingState === "pending" ? t("totalWithoutShipping") : t("total")}
 				</dt>
-				{/* Only the amount to pay is announced when the cart changes, not every row above it. */}
-				<dd
-					aria-live="polite"
-					className="ml-auto text-right text-2xl leading-tight font-extrabold tracking-tight tabular-nums"
-				>
+				<dd className="ml-auto text-right text-2xl leading-tight font-extrabold tracking-tight tabular-nums">
 					{formatPrice(total.amount, currency, locale)}
 				</dd>
 			</div>

@@ -52,9 +52,8 @@ export const SaleorCheckout: FC = () => {
 	// Current step + shallow `?step=` navigation (History API, no RSC re-run — B.4.3, MIGRATION 6).
 	const { currentStep: addressStep, stepRef, goToStep } = useCheckoutStep(isShippingRequired);
 
-	// A payment attempt holds the payment step. The header steps, the logo and the summary's cart link are off
-	// while it runs, and Back in the browser changes the address but not the screen: the step the address names
-	// is shown once the attempt has ended. Only the payment step reports an attempt, so it is the step to hold.
+	// Hold the view during a submission. useCheckoutStep also keeps a same-checkout history jump
+	// on payment so a rejection remains visible after the controls unlock.
 	const paymentBusy = useCheckoutPaymentBusy();
 	const currentStep = heldStep(addressStep, paymentBusy, getCheckoutSteps(isShippingRequired));
 
@@ -92,7 +91,7 @@ export const SaleorCheckout: FC = () => {
 
 	if (transition === "completing") {
 		return (
-			<div className="bg-background min-h-screen overscroll-none">
+			<div className="bg-background @container/checkout min-h-screen overscroll-none wrap-anywhere">
 				<CheckoutHeader locked />
 				<main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-8 lg:px-8">
 					<PaymentCompletingScreen />
@@ -102,7 +101,7 @@ export const SaleorCheckout: FC = () => {
 	}
 
 	return (
-		<div className="bg-background min-h-screen overscroll-none">
+		<div className="bg-background @container/checkout min-h-screen overscroll-none wrap-anywhere">
 			{/* Header - full width, white background */}
 			<CheckoutHeader
 				step={currentStep.index}
@@ -124,15 +123,15 @@ export const SaleorCheckout: FC = () => {
 				locked={paymentBusy}
 			/>
 
-			<main className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8">
+			<main className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8 @max-[18rem]/checkout:px-3">
 				{currentStep.id !== "CONFIRMATION" && (
 					<div className="relative isolate flex items-center py-4 sm:py-7 lg:py-8">
-						<h1 className="before:bg-brand flex max-w-[65%] items-center gap-3 text-[1.75rem] leading-tight font-extrabold tracking-[-0.035em] before:h-0.5 before:w-6 before:shrink-0 sm:gap-4 sm:text-4xl sm:before:w-9 xl:text-[2.5rem]">
+						<h1 className="before:bg-brand flex max-w-[65%] items-center gap-3 text-[1.75rem] leading-tight font-extrabold tracking-[-0.035em] before:h-0.5 before:w-6 before:shrink-0 sm:gap-4 sm:text-4xl sm:before:w-9 xl:text-[2.5rem] @max-[18rem]/checkout:max-w-full @max-[18rem]/checkout:before:hidden">
 							{t("meta.title")}
 						</h1>
 						<div
 							aria-hidden
-							className="art-mountains bg-brand/60 pointer-events-none absolute inset-y-0 right-0 -z-10 w-1/3 lg:w-[37%]"
+							className="art-mountains bg-brand/60 pointer-events-none absolute inset-y-0 right-0 -z-10 w-1/3 lg:w-[37%] @max-[18rem]/checkout:hidden"
 						/>
 					</div>
 				)}
@@ -140,7 +139,7 @@ export const SaleorCheckout: FC = () => {
 					<div className="border-border bg-card min-w-0 overflow-hidden rounded-lg border lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
 						<OrderSummary checkout={checkout} locked={paymentBusy} />
 					</div>
-					<div className="border-border bg-card min-w-0 rounded-lg border p-4 sm:p-7 lg:col-start-1 lg:row-start-1 xl:p-8">
+					<div className="border-border bg-card min-w-0 rounded-lg border p-4 sm:p-7 lg:col-start-1 lg:row-start-1 xl:p-8 @max-[18rem]/checkout:p-3">
 						<div ref={stepRef} tabIndex={-1} className="outline-none">
 							{currentStep.id === "INFO" && (
 								<InformationStep

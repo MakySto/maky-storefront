@@ -7,19 +7,19 @@ import {
 	clearPaymentCompleting,
 	isPaymentCompletingOrphaned,
 	markPaymentCompleting,
-	stashPaymentCompletionError,
 } from "@/checkout/lib/payment/checkout-payment-completion";
 import { useCheckoutPaymentMessages } from "@/checkout/hooks/use-checkout-payment-messages";
-import { isCheckoutReadyToComplete } from "@/checkout/lib/payment/checkout-payment-status";
 import { finalizeCheckoutOrder } from "@/checkout/lib/payment/finalize-checkout-order";
+import { requireOrderVerification } from "@/checkout/lib/payment/order-verification";
 import { rethrowNextInternalError } from "@/checkout/lib/rethrow-next-internal-error";
-import { getStripeTransactionError } from "@/checkout/lib/payment/providers/stripe";
 import {
 	clearStripeTransactionId,
 	getOrphanedStripeTransactionId,
-	STRIPE_TRANSACTION_STORAGE_KEY,
+	getStoredStripeTransactionId,
 } from "@/checkout/lib/payment/stripe-transaction-storage";
 import { getQueryParams } from "@/checkout/lib/utils/url";
+import { clearStripeReturnUrlParams } from "./clear-stripe-return-url";
+import { reconcileStripeAttempt } from "./reconcile-stripe-attempt";
 import { reportStripeReturnFailure } from "./report-stripe-return-failure";
 
 type UseStripeReturnCompletionParams = {
@@ -29,9 +29,8 @@ type UseStripeReturnCompletionParams = {
 };
 
 /**
- * Finishes checkout after Stripe redirect (3DS, etc.) AND resumes attempts that a
- * page reload interrupted (in-modal 3DS leaves no return params in the URL).
- * Does not depend on Stripe.js — only the checkout transport.
+ * A 3DS return and a page reload during in-modal verification both resume the existing transaction.
+ * Only a confirmed authorization can finish the checkout. Never start a new transaction on return.
  */
 export function useStripeReturnCompletion({
 	checkoutId,
@@ -40,179 +39,62 @@ export function useStripeReturnCompletion({
 }: UseStripeReturnCompletionParams) {
 	const searchParams = useSearchParams();
 	const paymentMessages = useCheckoutPaymentMessages();
-	const isProcessingRef = useRef(false);
-	/** Dedupes effect re-runs while Next `searchParams` still reflects the pre-clear return URL. */
-	const returnAttemptRef = useRef<string | null>(null);
-	const resumeAttemptedRef = useRef(false);
+	const attempted = useRef(false);
 
 	useEffect(() => {
-		const { paymentIntent, paymentIntentClientSecret, processingPayment, transaction, redirectStatus } =
+		const { paymentIntent, paymentIntentClientSecret, processingPayment, transaction } =
 			getQueryParams(searchParams);
+		const returning = processingPayment === "true";
+		const stored = returning
+			? getStoredStripeTransactionId(checkoutId)
+			: getOrphanedStripeTransactionId(checkoutId);
+		if (!returning && !stored && !isPaymentCompletingOrphaned(checkoutId)) return;
+		// Once per mount, including Strict Mode and the interval before Next observes a cleared URL.
+		if (attempted.current) return;
+		attempted.current = true;
 
-		if (processingPayment && paymentIntent && paymentIntentClientSecret) {
-			const attemptId = `${paymentIntent}:${paymentIntentClientSecret}`;
-			if (returnAttemptRef.current === attemptId) {
+		const verify = () => {
+			requireOrderVerification(checkoutId);
+			if (returning) clearStripeReturnUrlParams();
+			clearPaymentCompleting();
+		};
+
+		if (returning) {
+			if (!paymentIntent || !paymentIntentClientSecret || (transaction && stored && transaction !== stored)) {
+				verify();
 				return;
 			}
-
-			if (isProcessingRef.current) {
-				return;
-			}
-
-			returnAttemptRef.current = attemptId;
-
-			if (redirectStatus === "failed") {
-				reportStripeReturnFailure(paymentMessages.bankDeclined, onError);
-				return;
-			}
-
-			const transactionIdFromStorage = sessionStorage.getItem(STRIPE_TRANSACTION_STORAGE_KEY);
-			const transactionIdFromQuery = typeof transaction === "string" ? transaction : undefined;
-			const transactionId = transactionIdFromStorage ?? transactionIdFromQuery;
-
-			if (!transactionId) {
-				reportStripeReturnFailure(paymentMessages.sessionExpired, onError);
-				return;
-			}
-
-			isProcessingRef.current = true;
-			markPaymentCompleting(checkoutId);
-
-			const completeAfterRedirect = async () => {
-				let keepProcessingLock = false;
-
-				try {
-					const processResult = await getCheckoutTransport().processTransaction({ id: transactionId });
-
-					if (!processResult.ok) {
-						reportStripeReturnFailure(processResult.error, onError);
-						return;
-					}
-
-					const processError = getStripeTransactionError(processResult.data);
-					if (processError) {
-						reportStripeReturnFailure(processError, onError);
-						return;
-					}
-
-					let resolvedChannelSlug = channelSlug;
-					if (!resolvedChannelSlug) {
-						const syncResult = await getCheckoutTransport().fetchCheckout(checkoutId);
-						if (syncResult.ok) {
-							resolvedChannelSlug = syncResult.checkout?.channel.slug;
-						}
-					}
-
-					if (!resolvedChannelSlug) {
-						reportStripeReturnFailure(paymentMessages.channelUnresolved, onError);
-						return;
-					}
-
-					clearStripeTransactionId();
-
-					const completeResult = await finalizeCheckoutOrder(checkoutId, resolvedChannelSlug);
-					if (!completeResult.ok) {
-						reportStripeReturnFailure(completeResult.error, onError);
-						return;
-					}
-
-					// Success: hold the processing lock until navigateToOrderConfirmation unloads the page.
-					keepProcessingLock = true;
-				} catch (error) {
-					rethrowNextInternalError(error);
-					console.error("Stripe redirect completion failed:", error);
-					reportStripeReturnFailure(paymentMessages.unexpectedError, onError);
-				} finally {
-					if (!keepProcessingLock) {
-						isProcessingRef.current = false;
-					}
-				}
-			};
-
-			void completeAfterRedirect();
-			return;
+			// A browser redirect_status is only a hint. Only a verified transaction
+			// refusal and a matching unpaid checkout may expose a new payment.
 		}
 
-		// Mid-redirect URL state without intent params — not ours to handle.
-		if (processingPayment) {
-			return;
-		}
-
-		// --- Resume after reload ---------------------------------------------------------
-		// In-modal 3DS (`redirect: "if_required"`) never adds return params to the URL, so a
-		// refresh right after the confirm kills process/finalize with no marker except
-		// sessionStorage: an orphaned transaction id and/or an orphaned completing flag.
-		// Without this, the pay form re-renders while Stripe holds an authorization.
-		const orphanedTransactionId = getOrphanedStripeTransactionId();
-		const orphanedCompleting = isPaymentCompletingOrphaned(checkoutId);
-
-		if (!orphanedTransactionId && !orphanedCompleting) {
-			return;
-		}
-
-		if (resumeAttemptedRef.current || isProcessingRef.current) {
-			return;
-		}
-
-		resumeAttemptedRef.current = true;
-		isProcessingRef.current = true;
-		// Keeps the completing screen up (or brings it up) while we verify — the pay form
-		// must not be reachable until the interrupted attempt's outcome is known.
+		const transactionId = stored ?? (returning ? transaction : null);
 		markPaymentCompleting(checkoutId);
-
-		const resumeAfterReload = async () => {
-			let keepProcessingLock = false;
-
+		const resume = async () => {
 			try {
-				if (orphanedTransactionId) {
-					try {
-						// Sync the attempt's true outcome from Stripe into Saleor (no webhook wait).
-						// Result errors are non-fatal — authorizeStatus below is the ground truth.
-						await getCheckoutTransport().processTransaction({ id: orphanedTransactionId });
-					} catch (error) {
-						rethrowNextInternalError(error);
-						console.error("Resuming interrupted payment: transaction process failed:", error);
-					}
-				}
-
-				const syncResult = await getCheckoutTransport().fetchCheckout(checkoutId);
-				if (!syncResult.ok || !syncResult.checkout) {
-					// Cannot verify: keep the transaction id so the next load retries, exit the
-					// completing screen, and warn against paying again.
-					stashPaymentCompletionError(paymentMessages.verificationUnavailable);
-					clearPaymentCompleting();
-					onError(paymentMessages.verificationUnavailable);
+				const result = await reconcileStripeAttempt(checkoutId, transactionId ?? null, async () => {
+					const read = await getCheckoutTransport().fetchCheckout(checkoutId);
+					return read.ok ? read.checkout : null;
+				});
+				if (result.kind === "declined") {
+					reportStripeReturnFailure(paymentMessages.bankDeclined, onError);
 					return;
 				}
-
-				if (!isCheckoutReadyToComplete(syncResult.checkout)) {
-					// The interrupted attempt never produced an authorization — safe to pay fresh.
-					reportStripeReturnFailure(paymentMessages.interruptedBeforeCharge, onError);
+				if (result.kind !== "authorized" || (channelSlug && channelSlug !== result.checkout.channel.slug)) {
+					verify();
 					return;
 				}
 
 				clearStripeTransactionId();
-
-				const completeResult = await finalizeCheckoutOrder(checkoutId, syncResult.checkout.channel.slug);
-				if (!completeResult.ok) {
-					reportStripeReturnFailure(completeResult.error, onError);
-					return;
-				}
-
-				keepProcessingLock = true;
+				const complete = await finalizeCheckoutOrder(checkoutId, result.checkout.channel.slug);
+				if (!complete.ok) verify();
+				// Successful navigation owns the processing lock until the page unloads.
 			} catch (error) {
 				rethrowNextInternalError(error);
-				console.error("Resuming interrupted payment failed:", error);
-				stashPaymentCompletionError(paymentMessages.verificationUnavailable);
-				clearPaymentCompleting();
-				onError(paymentMessages.verificationUnavailable);
-			} finally {
-				if (!keepProcessingLock) {
-					isProcessingRef.current = false;
-				}
+				verify();
 			}
 		};
 
-		void resumeAfterReload();
+		void resume();
 	}, [channelSlug, checkoutId, onError, paymentMessages, searchParams]);
 }

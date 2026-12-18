@@ -17,22 +17,18 @@ import { getLocaleFromChannel } from "@/config/locale";
  * (`B2B_CHECKOUT_LOCKED`, contract MAKY-B2B-V1 revision 2). A payment state, not a failed request: the customer is
  * offered the way out (end the payment, then change the cart) instead of "try again".
  */
-export type CartMutationResult = { ok: true } | { ok: false; reason?: "payment-locked" | "out-of-stock" };
+export type CartMutationResult =
+	| { ok: true }
+	| { ok: false; reason?: "payment-locked" }
+	| { ok: false; reason: "out-of-stock" | "quantity-limit"; unchangedQuantity?: number };
 
-/** Saleor refused the quantity itself: the stock fell since the page was drawn, or the limit per customer did. */
-const QUANTITY_REFUSALS: ReadonlySet<unknown> = new Set([
-	"INSUFFICIENT_STOCK",
-	"QUANTITY_GREATER_THAN_LIMIT",
-]);
-
-/**
- * `out-of-stock`: the quantity is not available any more. "Try again" is the wrong advice for it, the same
- * request is refused again, so the line says to lower the quantity.
- */
-function refusal(errors: ReadonlyArray<{ code?: unknown }>): CartMutationResult {
+function refusal(errors: ReadonlyArray<{ code?: unknown }>): Extract<CartMutationResult, { ok: false }> {
 	if (errors.some((error) => isCheckoutLockedCode(error.code)))
 		return { ok: false, reason: "payment-locked" };
-	if (errors.some((error) => QUANTITY_REFUSALS.has(error.code))) return { ok: false, reason: "out-of-stock" };
+	if (errors.some((error) => error.code === "QUANTITY_GREATER_THAN_LIMIT"))
+		return { ok: false, reason: "quantity-limit" };
+	if (errors.some((error) => error.code === "INSUFFICIENT_STOCK"))
+		return { ok: false, reason: "out-of-stock" };
 	return { ok: false };
 }
 
@@ -75,6 +71,7 @@ export async function updateCartLineQuantity(
 	checkoutId: string,
 	lineId: string,
 	quantity: number,
+	previousQuantity?: number,
 ): Promise<CartMutationResult> {
 	if (quantity < 1) {
 		return deleteCartLine(channel, checkoutId, lineId);
@@ -91,7 +88,33 @@ export async function updateCartLineQuantity(
 	if (!result.ok) return { ok: false };
 
 	const payload = result.data.checkoutLinesUpdate;
-	if (payload?.errors.length) return refusal(payload.errors);
+	if (payload?.errors.length) {
+		const failure = refusal(payload.errors);
+		if (
+			previousQuantity === undefined ||
+			(failure.reason !== "out-of-stock" && failure.reason !== "quantity-limit")
+		)
+			return failure;
+
+		// Saleor can omit the checkout on rejection. One bounded read can confirm the original quantity
+		// without retrying the mutation or losing the specific refusal when the read fails.
+		let cart = payload.checkout;
+		if (!cart) {
+			const read = await Checkout.lookup(checkoutId, {
+				retry: false,
+				signal: AbortSignal.timeout(1500),
+			}).catch(() => null);
+			if (read?.status !== "found") return failure;
+			cart = read.checkout;
+		}
+		if (cart.id !== checkoutId) return failure;
+		const confirmedQuantity = cart.lines.find((line) => line.id === lineId)?.quantity;
+		if (confirmedQuantity !== previousQuantity) {
+			revalidateCart(channel);
+			return failure;
+		}
+		return { ...failure, unchangedQuantity: confirmedQuantity };
+	}
 	if (!payload?.checkout) return { ok: false };
 
 	revalidateCart(channel);

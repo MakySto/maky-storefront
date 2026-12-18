@@ -39,6 +39,8 @@ export type CheckoutCompleteActionResult =
 	| {
 			ok: false;
 			error: string;
+			/** checkoutComplete may have succeeded. Do a read before offering any further submission. */
+			unconfirmed?: true;
 			fieldErrors?: CheckoutFieldError[];
 			code?: PaymentPreflightCode;
 			checkout?: ServerCheckout | null;

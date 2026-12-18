@@ -62,6 +62,7 @@ import type {
 } from "@/checkout/lib/checkout-action-types";
 import type { CheckoutFetchResult } from "@/checkout/lib/checkout-types";
 import { getCheckoutPayAmount } from "@/checkout/lib/payment/checkout-pay-amount";
+import { matchesPaymentTerms, type PaymentTerms } from "@/checkout/lib/payment/payment-quote";
 import { codOffer, isCodMethod, isWithinCodMax } from "@/checkout/lib/cod";
 import type { ServerCheckout } from "@/checkout/lib/checkout-types";
 import { getDummyPaymentGuardError } from "@/checkout/lib/payment/providers/dummy";
@@ -398,6 +399,7 @@ export async function initializePaymentGatewaysAction(
 export async function initializeCheckoutTransactionAction(
 	variables: TransactionInitializeMutationVariables,
 	localeSlug?: string,
+	terms?: PaymentTerms,
 ): Promise<TransactionInitializeActionResult> {
 	// The guards return sk sentinels — translate at this boundary (the guard modules are
 	// client-shared and cannot resolve server locale themselves).
@@ -426,6 +428,29 @@ export async function initializeCheckoutTransactionAction(
 			error: preflightMessage(t, preflight.code, preflight.cause),
 			code: preflight.code,
 			checkout: preflight.checkout,
+		};
+	}
+
+	// Another tab can switch to COD with an identical total, or finish a payment while a
+	// wallet is open. The live method, currency and payment state must still permit this intent.
+	const live = preflight.checkout;
+	const selected = live.shippingMethods?.find((method) => method.id === live.deliveryMethod?.id);
+	if (
+		!terms ||
+		!matchesPaymentTerms(terms, live) ||
+		live.id !== variables.checkoutId ||
+		isCodMethod(selected) ||
+		(getCheckoutPayAmount(live) ?? 0) <= 0 ||
+		live.authorizeStatus !== "NONE" ||
+		live.chargeStatus !== "NONE" ||
+		!live.availablePaymentGateways?.some((gateway) => gateway.id === variables.paymentGateway?.id)
+	) {
+		const t = await getPaymentActionTranslator(localeSlug);
+		return {
+			ok: false,
+			code: "FINAL_STATE_UNCONFIRMED",
+			error: t("checkout.payment.orderUpdated"),
+			checkout: live,
 		};
 	}
 
@@ -549,6 +574,7 @@ const CHECKOUT_READ_RETRY_MS = 500;
 export async function runCheckoutCompleteAction(
 	checkoutId: string,
 	localeSlug?: string,
+	freeOrder?: PaymentTerms,
 ): Promise<CheckoutCompleteActionResult> {
 	let live = await fetchCheckoutOnServer(checkoutId, localeSlug);
 
@@ -567,6 +593,19 @@ export async function runCheckoutCompleteAction(
 		}
 	}
 
+	if (
+		freeOrder &&
+		live.checkout &&
+		(getCheckoutPayAmount(live.checkout) !== 0 || !matchesPaymentTerms(freeOrder, live.checkout))
+	) {
+		const t = await getPaymentActionTranslator(localeSlug);
+		return {
+			ok: false,
+			code: "TOTAL_CHANGED",
+			checkout: live.checkout,
+			error: t("checkout.payment.orderUpdated"),
+		};
+	}
 	// A zero-total order never passes transactionInitialize, so its B2B state is confirmed here (zadanie 02, §4).
 	// Only while the B2B checkout is switched on, and only for a zero total: a paid checkout completes on the
 	// payment it already has, and nothing here may stand in its way.
@@ -612,6 +651,7 @@ export async function runCodCheckoutCompleteAction(
 	checkoutId: string,
 	expectedAmount: number,
 	localeSlug?: string,
+	terms?: PaymentTerms,
 ): Promise<CheckoutCompleteActionResult> {
 	const preflight = await runPaymentPreflight(
 		{ checkoutId, expectedAmount },
@@ -628,7 +668,13 @@ export async function runCodCheckoutCompleteAction(
 	}
 
 	const offer = codOffer(preflight.checkout);
-	if (!offer?.selected || !isWithinCodMax(offer, getCheckoutPayAmount(preflight.checkout))) {
+	if (
+		!offer?.selected ||
+		!isWithinCodMax(offer, getCheckoutPayAmount(preflight.checkout)) ||
+		(terms && !matchesPaymentTerms(terms, preflight.checkout)) ||
+		(expectedAmount > 0 &&
+			(preflight.checkout.authorizeStatus !== "NONE" || preflight.checkout.chargeStatus !== "NONE"))
+	) {
 		const t = await getPaymentActionTranslator(localeSlug);
 		return { ok: false, error: t("checkout.payment.codUnavailable"), checkout: preflight.checkout };
 	}
@@ -647,13 +693,15 @@ async function completeCheckoutOnSaleor(
 	});
 
 	if (!result.ok) {
-		return { ok: false, error: result.error.message };
+		const t = await getPaymentActionTranslator(localeSlug);
+		return { ok: false, unconfirmed: true, error: t("checkout.payment.orderUnconfirmed") };
 	}
 
 	const payload = result.data.checkoutComplete;
-	if (!payload) {
+	// A checkout which disappeared during completion may already have become an order.
+	if (!payload || payload.errors?.some(({ code }) => code === "NOT_FOUND" || code === "GRAPHQL_ERROR")) {
 		const t = await getPaymentActionTranslator(localeSlug);
-		return { ok: false, error: t("checkout.errors.noSaleorResponse") };
+		return { ok: false, unconfirmed: true, error: t("checkout.payment.orderUnconfirmed") };
 	}
 
 	if (payload.errors?.length) {
@@ -694,7 +742,7 @@ async function completeCheckoutOnSaleor(
 	const channelSlug = payload.order?.channel?.slug;
 	if (!orderId) {
 		const t = await getPaymentActionTranslator(localeSlug);
-		return { ok: false, error: t("checkout.errors.orderCreateFailed") };
+		return { ok: false, unconfirmed: true, error: t("checkout.payment.orderUnconfirmed") };
 	}
 
 	// Return orderId for the client `navigateToOrderConfirmation()` — do not `redirect()` here

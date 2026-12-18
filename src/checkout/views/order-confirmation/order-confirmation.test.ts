@@ -29,6 +29,7 @@ const order: ServerOrder = {
 	number: "12023",
 	userEmail: "eva@example.com",
 	isPaid: false,
+	paymentStatus: "NOT_CHARGED",
 	authorizeStatus: "NONE",
 	chargeStatus: "NONE",
 	discounts: [],
@@ -36,7 +37,7 @@ const order: ServerOrder = {
 	shippingAddress: address,
 	billingAddress: { ...address, id: "billing" },
 	total: { gross: total, tax: zero },
-	totalBalance: total,
+	totalBalance: { ...total, amount: -total.amount },
 	totalCaptured: zero,
 	subtotal: { gross: total },
 	shippingPrice: { gross: zero, net: zero },
@@ -66,10 +67,111 @@ describe("the order receipt", () => {
 		expect(html).toContain("Objednávka č. 12023");
 		expect(html).not.toContain(order.id);
 		expect(html).not.toContain(messages.account.order.paid);
+		expect(html).toContain(messages.checkout.confirmation.paymentPending);
 		expect(html).not.toContain("confirmation-cod");
 		expect(html.match(/eva@example.com/g)).toHaveLength(1);
 		expect(html.match(/010 01 Žilina/g)).toHaveLength(1);
 		expect(html).toContain(messages.checkout.payment.sameAsShipping);
+	});
+
+	it("shows the paid badge for a confirmed charge", () => {
+		const html = render({
+			isPaid: true,
+			paymentStatus: "FULLY_CHARGED",
+			chargeStatus: "FULL",
+			totalBalance: zero,
+			totalCaptured: total,
+		});
+		expect(html).toContain(messages.account.order.paid);
+		expect(html).not.toContain(messages.checkout.confirmation.paymentPending);
+	});
+
+	it.each(["PENDING", "NOT_CHARGED"] as const)(
+		"avoids asking for another payment with %s",
+		(paymentStatus) => {
+			const html = render({ paymentStatus });
+			expect(html).toContain(messages.checkout.confirmation.paymentPending);
+			expect(html).not.toContain(messages.account.order.paid);
+			expect(html).not.toContain(messages.checkout.confirmation.paymentFailed);
+		},
+	);
+
+	it.each(["REFUSED", "CANCELLED"] as const)(
+		"explains %s without losing the order or offering to repay",
+		(paymentStatus) => {
+			const html = render({ paymentStatus });
+			expect(html).toContain(messages.checkout.confirmation.confirmedTitle);
+			expect(html).toContain(messages.checkout.confirmation.paymentFailed);
+			expect(html).not.toContain(messages.account.order.paid);
+			expect(html).not.toContain(messages.checkout.confirmation.paymentPending);
+			expect(html.match(/href="\/sk\/kontakt"/g)).toHaveLength(1);
+		},
+	);
+
+	it("leaves a conflicting authorization and refusal unresolved", () => {
+		const html = render({ authorizeStatus: "FULL", paymentStatus: "REFUSED" });
+		expect(html).toContain(messages.checkout.confirmation.paymentPending);
+		expect(html).not.toContain(messages.checkout.confirmation.paymentFailed);
+	});
+
+	it("distinguishes partial online payments from the amount due at handover", () => {
+		const partial = {
+			chargeStatus: "PARTIAL",
+			paymentStatus: "PARTIALLY_CHARGED",
+			totalCaptured: { ...total, amount: 25 },
+			totalBalance: { ...total, amount: -100.5 },
+		} as const;
+		const online = render(partial);
+		expect(online).toContain(messages.checkout.confirmation.paymentPartial);
+		expect(online).not.toContain(messages.account.order.paid);
+		const delivery = render({ ...partial, deliveryMethod: cod });
+		expect(delivery).toMatch(/sumu 100,50\s*€ zaplatíte/);
+		expect(delivery).not.toMatch(/sumu 125,50\s*€ zaplatíte/);
+		expect(delivery).not.toContain(messages.checkout.confirmation.paymentPartial);
+	});
+
+	it.each([zero, total, { ...total, amount: -126 }, { amount: -14, currency: "CZK" }])(
+		"omits unverified COD balance %o",
+		(totalBalance) => {
+			const html = render({ deliveryMethod: cod, totalBalance });
+			expect(html).not.toContain("confirmation-cod");
+			expect(html).toContain(messages.checkout.confirmation.paymentPending);
+		},
+	);
+
+	it("does not instruct a COD customer to pay a second time while a charge could still settle", () => {
+		for (const state of [
+			{ paymentStatus: "PENDING" },
+			{ authorizeStatus: "FULL" },
+			{ authorizeStatus: "PARTIAL" },
+		] as const) {
+			const html = render({ ...state, deliveryMethod: cod });
+			expect(html).not.toContain("confirmation-cod");
+			expect(html).toContain(messages.checkout.confirmation.paymentPending);
+		}
+	});
+
+	it("says nothing is due on a zero order without claiming a payment", () => {
+		const html = render({
+			total: { gross: zero, tax: zero },
+			totalBalance: zero,
+			deliveryMethod: cod,
+			isPaid: true,
+		});
+		expect(html).toContain(messages.checkout.confirmation.nothingDue);
+		expect(html).not.toContain("confirmation-cod");
+		expect(html).not.toContain(messages.account.order.paid);
+		expect(html).not.toContain(messages.checkout.confirmation.paymentPending);
+	});
+
+	it.each([
+		["FULLY_REFUNDED", messages.account.order.refunded],
+		["PARTIALLY_REFUNDED", messages.account.order.partiallyRefunded],
+	] as const)("recognizes a later %s on a receipt opened again", (paymentStatus, label) => {
+		const html = render({ paymentStatus, isPaid: true, chargeStatus: "FULL", deliveryMethod: cod });
+		expect(html).toContain(label);
+		expect(html).not.toContain(messages.account.order.paid);
+		expect(html).not.toContain("confirmation-cod");
 	});
 
 	it("keeps a different billing company visible even at the same address", () => {
@@ -85,7 +187,14 @@ describe("the order receipt", () => {
 		expect(html).not.toContain('data-testid="summary-cod-fee"');
 		expect(html).toMatch(/sumu 125,50\s*€ zaplatíte/);
 		expect(html).not.toContain(messages.account.order.paid);
-		const paid = render({ deliveryMethod: cod, isPaid: true, chargeStatus: "FULL" });
+		const paid = render({
+			deliveryMethod: cod,
+			isPaid: true,
+			chargeStatus: "FULL",
+			paymentStatus: "FULLY_CHARGED",
+			totalBalance: zero,
+			totalCaptured: total,
+		});
 		expect(paid).toContain(messages.account.order.paid);
 		expect(paid).not.toContain("confirmation-cod");
 	});

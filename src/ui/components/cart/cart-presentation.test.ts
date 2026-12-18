@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import messages from "@/i18n/messages/sk-SK.json";
 import { checkoutLineDisplay } from "@/lib/checkout-line-display";
 import { CartProduct } from "./cart-product";
+import { CartLineError } from "./cart-line-actions";
 import { CartTotals } from "./cart-totals";
 import { CartNotice } from "./cart-notice";
 import { CheckoutLink } from "./checkout-link";
@@ -122,8 +123,35 @@ describe("cart page and drawer", () => {
 			expect(notShipped).not.toContain(messages.cart.shippingAtCheckout);
 			expect(notShipped).not.toContain(messages.cart.totalWithoutShipping);
 
-			// A screen reader hears the amount to pay when the cart changes, not every row.
-			for (const html of [pending, chosen, notShipped]) expect(html.match(/aria-live=/g)).toHaveLength(1);
+			// Only the label and amount are announced together, including when a free delivery is selected.
+			for (const html of [pending, chosen, notShipped]) {
+				expect(html.match(/aria-live=/g)).toHaveLength(1);
+				const live = html.match(/<div aria-live="polite" aria-atomic="true"[^>]*>(.*?)<\/div>/)?.[1];
+				expect(live).toContain(html === pending ? messages.cart.totalWithoutShipping : messages.cart.total);
+				expect(live).toContain("100,00");
+				expect(live).not.toContain(messages.cart.subtotal);
+				expect(live).not.toContain(messages.cart.shippingAtCheckout);
+			}
+		},
+	);
+
+	it.each(["out-of-stock", "quantity-limit"] as const)(
+		"explains %s at the minimum quantity and only confirms a matching quantity",
+		(reason) => {
+			const refused = (unchangedQuantity?: number) =>
+				render(
+					createElement(CartLineError, { failure: { ok: false, reason, unchangedQuantity }, quantity: 1 }),
+				);
+			const html = refused(1);
+			expect(html).toContain('role="alert"');
+			expect(html).toContain(
+				reason === "out-of-stock" ? messages.cart.quantityUnavailable : messages.cart.quantityLimit,
+			);
+			expect(html).not.toContain(messages.cart.updateFailed);
+			expect(html).not.toContain("Znížte množstvo");
+			expect(html).toContain(messages.cart.quantityUnchanged);
+			expect(refused()).not.toContain(messages.cart.quantityUnchanged);
+			expect(refused(2)).not.toContain(messages.cart.quantityUnchanged);
 		},
 	);
 

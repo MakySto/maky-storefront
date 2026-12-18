@@ -16,6 +16,7 @@ export type PaymentResult =
 	  };
 
 export type PaymentContext = {
+	terms?: import("./payment-quote").PaymentTerms;
 	checkoutId: string;
 	/** Live gross total from Saleor — required so authorization matches checkoutComplete. */
 	amount: number;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type FC } from "react";
+import { useCallback, useRef, useState, type FC } from "react";
 import { ExpressCheckoutElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import {
 	type StripeExpressCheckoutElementConfirmEvent,
@@ -10,6 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { type CheckoutPriceChangeNotice } from "@/checkout/lib/payment/checkout-pay-amount";
+import { orderSubmitGate } from "@/checkout/lib/payment/order-submit-gate";
 import { clearPaymentCompleting } from "@/checkout/lib/payment/checkout-payment-completion";
 import { useLiveCheckoutSearchParams } from "@/checkout/lib/checkout-search-params";
 import { useCheckoutData } from "@/checkout/providers/checkout-data";
@@ -59,6 +60,7 @@ export const StripeExpressCheckout: FC<StripeExpressCheckoutProps> = ({
 	const paymentMessages = useCheckoutPaymentMessages();
 	const reportPaymentLock = usePaymentLockReporter();
 	const [hasWallets, setHasWallets] = useState<boolean | null>(null);
+	const openedAt = useRef<number | null>(null);
 
 	const handleConfirm = useCallback(
 		async (event: StripeExpressCheckoutElementConfirmEvent) => {
@@ -140,7 +142,28 @@ export const StripeExpressCheckout: FC<StripeExpressCheckoutProps> = ({
 		<div className="space-y-4">
 			<ExpressCheckoutElement
 				options={expressCheckoutOptions}
-				onConfirm={(event) => void handleConfirm(event)}
+				onClick={(event) => {
+					if (orderSubmitGate.running) {
+						event.reject();
+						return;
+					}
+					openedAt.current = orderSubmitGate.revision;
+					event.resolve();
+				}}
+				onCancel={() => {
+					openedAt.current = null;
+				}}
+				onConfirm={(event) => {
+					// A wallet can deliver a confirmation after the form was disabled. Close
+					// that sheet without affecting the active choice or the other submission.
+					const revision = openedAt.current;
+					openedAt.current = null;
+					if (orderSubmitGate.running || revision !== orderSubmitGate.revision) {
+						event.paymentFailed({ message: paymentMessages.unavailable });
+						return;
+					}
+					void orderSubmitGate.run(() => handleConfirm(event));
+				}}
 				onAvailablePaymentMethodsChange={({ paymentMethods }) => {
 					const available = Boolean(
 						paymentMethods?.applePay?.available ||

@@ -13,7 +13,7 @@ export async function executePayment(
 	messages: CheckoutGatewayMessages,
 ): Promise<PaymentResult> {
 	if (context.amount === 0) {
-		return completeCheckoutOrder(context.checkoutId);
+		return completeCheckoutOrder(context.checkoutId, context.terms);
 	}
 
 	switch (provider.type) {

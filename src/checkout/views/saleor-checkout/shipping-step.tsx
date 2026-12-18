@@ -290,7 +290,7 @@ export const ShippingStep: FC<ShippingStepProps> = ({
 								<label
 									key={method.id}
 									className={cn(
-										"flex cursor-pointer items-center gap-3 rounded-sm border p-3.5 transition-colors sm:gap-4 sm:p-4",
+										"flex cursor-pointer items-center gap-3 rounded-sm border p-3.5 transition-colors sm:gap-4 sm:p-4 @max-[18rem]/checkout:flex-wrap",
 										"has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2",
 										isSelected
 											? "bg-status-success-bg/60 border-cta ring-cta ring-1"
@@ -339,7 +339,9 @@ export const ShippingStep: FC<ShippingStepProps> = ({
 											</p>
 										)}
 									</div>
-									<span className="shrink-0 font-bold tabular-nums">{priceDisplay}</span>
+									<span className="shrink-0 font-bold tabular-nums @max-[18rem]/checkout:basis-full">
+										{priceDisplay}
+									</span>
 								</label>
 							);
 						})}

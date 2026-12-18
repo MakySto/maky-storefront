@@ -8,6 +8,7 @@ import { IntegratedPaymentUi } from "./integrated-payment-ui";
 import { type BillingAddressData } from "./billing-address-section";
 
 type PaymentMethodAreaProps = {
+	disabled?: boolean;
 	provider: ResolvedPaymentProvider;
 	checkout?: CheckoutFragment;
 	billing?: {
@@ -26,6 +27,12 @@ type PaymentMethodAreaProps = {
 };
 
 /** Renders the payment UI for the resolved provider. */
-export const PaymentMethodArea: FC<PaymentMethodAreaProps> = (props) => {
-	return <IntegratedPaymentUi {...props} />;
+export const PaymentMethodArea: FC<PaymentMethodAreaProps> = ({ disabled, ...props }) => {
+	// Keep Elements mounted while a choice is saved. The fieldset covers native buttons,
+	// inert also covers Stripe's embedded frames, and the submit gate covers queued SDK events.
+	return (
+		<fieldset disabled={disabled} inert={disabled} className="min-w-0 disabled:opacity-60">
+			<IntegratedPaymentUi {...props} />
+		</fieldset>
+	);
 };

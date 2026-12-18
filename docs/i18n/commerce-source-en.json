@@ -133,8 +133,26 @@
 			"runtimeStatus": "production"
 		},
 		"cart.quantityUnavailable": {
-			"source": "That many are no longer available. Please lower the quantity.",
-			"context": "Inline error under a cart line when Saleor refuses the quantity itself (stock fell or the limit per customer did). Never say 'try again': the same request is refused again.",
+			"source": "We don’t have that many in stock.",
+			"context": "Saleor rejected the requested quantity for insufficient stock. The line can already be at its minimum quantity.",
+			"kind": "error",
+			"maxLength": 80,
+			"callSites": ["src/ui/components/cart/cart-line-actions.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"cart.quantityLimit": {
+			"source": "This quantity exceeds the purchase limit.",
+			"context": "Saleor rejected the requested quantity because of a purchase limit. Stock may still be available.",
+			"kind": "error",
+			"maxLength": 80,
+			"callSites": ["src/ui/components/cart/cart-line-actions.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"cart.quantityUnchanged": {
+			"source": "The quantity in your cart hasn’t changed.",
+			"context": "Follows the reason for a quantity refusal only when Saleor confirms the original quantity for this line.",
 			"kind": "error",
 			"maxLength": 80,
 			"callSites": ["src/ui/components/cart/cart-line-actions.tsx"],
@@ -390,6 +408,14 @@
 			"context": "Dashed placeholder button in the collapsed address selector (4+ addresses) when no address is selected; opens the picker sheet",
 			"kind": "cta",
 			"callSites": ["src/checkout/components/shipping-address/hybrid-address-selector.tsx:147"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.addressForm.deliveryCompany": {
+			"source": "Company at the delivery address",
+			"context": "Delivery company field and its reveal button. The business purchase toggle and billing company are separate.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/saleor-checkout/address-form-fields.tsx"],
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
@@ -989,7 +1015,39 @@
 		},
 		"checkout.confirmation.paymentLabel": {
 			"source": "Payment",
-			"context": "Label of the payment row (banknote icon) on the order-confirmation card; shown only for an order paid on delivery.",
+			"context": "Payment row on the order receipt for payment at delivery or an unresolved online payment.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.confirmation.nothingDue": {
+			"source": "Nothing to pay",
+			"context": "Receipt badge when the order total is zero and there is nothing to collect.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.confirmation.paymentPending": {
+			"source": "We’re waiting for payment confirmation. Please don’t pay again while you wait.",
+			"context": "Receipt message for a payment awaiting confirmation. Discourage duplicate payment.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.confirmation.paymentFailed": {
+			"source": "Your payment didn’t go through. We have your order. Please contact us with your order number.",
+			"context": "Receipt message when payment was explicitly refused or cancelled on a placed order. Invite contact with the order number.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.confirmation.paymentPartial": {
+			"source": "We’ve received a partial payment. Please contact us with your order number before paying the balance.",
+			"context": "Receipt message for a partially paid online order. Invite contact before making another payment.",
 			"kind": "visible",
 			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
 			"usageCount": 1,
@@ -1000,7 +1058,7 @@
 			"context": "Text of the payment row on the order-confirmation card for an order paid on delivery: what the courier will collect.",
 			"kind": "visible",
 			"placeholders": {
-				"total": "The order total, formatted with currency, e.g. '106,99 €'"
+				"total": "The outstanding amount due on delivery, formatted with currency, e.g. '106,99 €'"
 			},
 			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
 			"usageCount": 1,
@@ -1745,6 +1803,50 @@
 			"context": "Heading of the billing-address section on the payment step.",
 			"kind": "title",
 			"callSites": ["src/checkout/components/payment/billing-address-section.tsx:168"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.orderFailed": {
+			"source": "We couldn’t place your order.",
+			"context": "A rejected cash-on-delivery or free order.",
+			"kind": "error",
+			"callSites": ["src/checkout/components/payment/payment-error.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.orderUnconfirmed": {
+			"source": "We can’t confirm your order yet.",
+			"context": "An interrupted order without a definitive response.",
+			"kind": "error",
+			"callSites": [
+				"src/checkout/views/saleor-checkout/order-verification.tsx",
+				"src/checkout/hooks/use-checkout-payment-messages.ts",
+				"src/checkout/lib/actions.ts"
+			],
+			"usageCount": 3,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.verifyOrderBody": {
+			"source": "Please don’t order or pay again. You can check your cart status without making another payment.",
+			"context": "Explain that checking does not send an order or charge a card.",
+			"kind": "error",
+			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.verifyOrder": {
+			"source": "Check cart status",
+			"context": "Read-only cart status query.",
+			"kind": "button",
+			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.verifyOrderUnknown": {
+			"source": "We still can’t confirm the outcome. Check your email or contact the store.",
+			"context": "Checking the cart did not resolve the outcome.",
+			"kind": "error",
+			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},

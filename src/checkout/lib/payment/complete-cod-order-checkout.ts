@@ -1,7 +1,11 @@
 import { type AddressFragment, type CheckoutFragment } from "@/checkout/graphql";
 import { type BillingAddressData } from "@/checkout/components/payment";
 import { codOffer, isWithinCodMax } from "@/checkout/lib/cod";
-import { getCheckoutPayAmount } from "@/checkout/lib/payment/checkout-pay-amount";
+import { hasPaymentQuote, samePaymentTerms, paymentTerms } from "./payment-quote";
+import {
+	getCheckoutPayAmount,
+	hasMaterialCheckoutTotalChange,
+} from "@/checkout/lib/payment/checkout-pay-amount";
 import { getCheckoutPaymentLibMessages } from "@/checkout/lib/payment/gateway-messages";
 import { updateCheckoutBilling } from "@/checkout/lib/payment/update-billing";
 import { finalizeCheckoutOrder } from "@/checkout/lib/payment/finalize-checkout-order";
@@ -62,16 +66,27 @@ export async function completeCodOrderCheckout({
 		return { ok: false, kind: "billing", errors: billingResult.errors, focusField: billingResult.focusField };
 	}
 
-	const liveCheckout = await refreshCheckout({ updateState: false });
-	const checkoutToComplete = liveCheckout ?? checkout;
-	const offer = codOffer(checkoutToComplete);
+	const checkoutToComplete = await refreshCheckout();
+	if (!hasPaymentQuote(checkout, checkoutToComplete)) {
+		return { ok: false, kind: "complete", error: messages.totalsRefreshFailed };
+	}
 
-	if (!offer?.selected || !isWithinCodMax(offer, getCheckoutPayAmount(checkoutToComplete))) {
-		await refreshCheckout();
+	const offer = codOffer(checkoutToComplete);
+	const amount = getCheckoutPayAmount(checkoutToComplete);
+	if (!offer?.selected || !isWithinCodMax(offer, amount)) {
 		return { ok: false, kind: "complete", error: messages.codUnavailable };
+	}
+	if (
+		!samePaymentTerms(checkout, checkoutToComplete) ||
+		amount === null ||
+		hasMaterialCheckoutTotalChange(shownAmount, amount, 0.005)
+	) {
+		return { ok: false, kind: "complete", error: messages.orderUpdated };
 	}
 
 	const completeResult = await finalizeCheckoutOrder(checkoutToComplete.id, checkoutToComplete.channel.slug, {
+		kind: "cod",
+		terms: paymentTerms(checkout),
 		expectedAmount: shownAmount,
 	});
 

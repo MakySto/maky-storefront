@@ -217,12 +217,12 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order, locked = 
 			<button
 				type="button"
 				onClick={() => setIsExpanded(!isExpanded)}
-				className="focus-visible:ring-ring flex min-h-16 w-full items-center gap-2 px-3 py-3 text-left focus-visible:ring-2 focus-visible:ring-inset min-[370px]:gap-3 min-[370px]:px-4 lg:hidden"
+				className="focus-visible:ring-ring flex min-h-16 w-full items-center gap-2 px-3 py-3 text-left focus-visible:ring-2 focus-visible:ring-inset min-[370px]:gap-3 min-[370px]:px-4 lg:hidden @max-[18rem]/checkout:flex-wrap"
 				aria-expanded={isExpanded}
 				aria-controls={contentId}
 			>
 				<span
-					className="bg-background border-border hidden size-11 shrink-0 overflow-hidden rounded-sm border min-[360px]:grid min-[360px]:place-items-center"
+					className="bg-background border-border hidden size-11 shrink-0 overflow-hidden rounded-sm border min-[360px]:grid min-[360px]:place-items-center @max-[18rem]/checkout:hidden"
 					aria-hidden
 				>
 					{lines[0]?.imageUrl ? (
@@ -237,14 +237,14 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order, locked = 
 						<ShoppingBag className="text-brand size-5" />
 					)}
 				</span>
-				<span className="min-w-0 flex-1 text-[0.8125rem] leading-tight font-bold [overflow-wrap:anywhere] min-[390px]:text-sm">
+				<span className="min-w-0 flex-1 text-[0.8125rem] leading-tight font-bold [overflow-wrap:anywhere] min-[390px]:text-sm @max-[18rem]/checkout:basis-full">
 					{t("summary.title")}
 					<span className="text-muted-foreground mt-1 block text-xs font-medium">
 						{tCart("items", { count: itemCount })}
 					</span>
 					<span className="sr-only">{isExpanded ? t("summary.hideSummary") : t("summary.showSummary")}</span>
 				</span>
-				<span className="max-w-[42%] text-right text-base font-extrabold tracking-tight tabular-nums min-[390px]:text-lg">
+				<span className="max-w-[42%] text-right text-base font-extrabold tracking-tight tabular-nums min-[390px]:text-lg @max-[18rem]/checkout:max-w-full @max-[18rem]/checkout:flex-1 @max-[18rem]/checkout:text-left">
 					{withoutShipping ? (
 						<span className="text-muted-foreground mb-0.5 block text-xs leading-tight font-medium tracking-normal text-balance [overflow-wrap:anywhere]">
 							{tCart("totalWithoutShipping")}
@@ -278,7 +278,7 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order, locked = 
 							{lines.map((line, index) => (
 								<li
 									key={line.id}
-									className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-5"
+									className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-5 @max-[18rem]/checkout:flex @max-[18rem]/checkout:flex-col @max-[18rem]/checkout:items-start"
 								>
 									{/* Product image with quantity badge */}
 									<figure className="relative row-span-2 self-start">
@@ -328,14 +328,14 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order, locked = 
 					{/* Amounts */}
 					<section className="border-border bg-background/50 border-t p-4 lg:p-5 xl:p-6">
 						<dl className="space-y-2.5 text-sm font-medium tabular-nums">
-							<div className="flex justify-between">
+							<div className="flex justify-between @max-[18rem]/checkout:flex-wrap">
 								<dt className="text-muted-foreground">{tCart("subtotal")}</dt>
 								<dd>{formatMoney(subtotal)}</dd>
 							</div>
 							{(checkout
 								? checkout.isShippingRequired
 								: shippingChosen || shipping > 0 || order?.shippingAddress) && (
-								<div className="flex justify-between gap-3">
+								<div className="flex justify-between gap-3 @max-[18rem]/checkout:flex-wrap">
 									<dt className="text-muted-foreground">
 										{tCart("shipping")}
 										{isCodDelivery(order?.deliveryMethod) && ` + ${t("summary.codFee")}`}
@@ -344,14 +344,17 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order, locked = 
 								</div>
 							)}
 							{amounts.codFee > 0 && (
-								<div className="flex justify-between gap-3" data-testid="summary-cod-fee">
+								<div
+									className="flex justify-between gap-3 @max-[18rem]/checkout:flex-wrap"
+									data-testid="summary-cod-fee"
+								>
 									<dt className="text-muted-foreground">{t("summary.codFee")}</dt>
 									<dd className="shrink-0">{formatMoney(amounts.codFee)}</dd>
 								</div>
 							)}
 							{amounts.discount > 0 && (
 								<div
-									className="text-status-success flex justify-between gap-3"
+									className="text-status-success flex justify-between gap-3 @max-[18rem]/checkout:flex-wrap"
 									data-testid="summary-discount"
 								>
 									<dt className="min-w-0 break-words">
@@ -362,7 +365,7 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order, locked = 
 							)}
 							{amounts.giftCard > 0 && (
 								<div
-									className="text-status-success flex justify-between gap-3"
+									className="text-status-success flex justify-between gap-3 @max-[18rem]/checkout:flex-wrap"
 									data-testid="summary-deduction"
 								>
 									<dt>{t("summary.giftCard")}</dt>
@@ -396,7 +399,7 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order, locked = 
 						 * on the market, and no VAT policy decided here.
 						 */}
 						{tax > 0 && (
-							<p className="text-muted-foreground mt-1 flex justify-between gap-2 text-[0.8125rem] tabular-nums">
+							<p className="text-muted-foreground mt-1 flex justify-between gap-2 text-[0.8125rem] tabular-nums @max-[18rem]/checkout:flex-wrap">
 								<span>{t("summary.vatIncluded")}</span>
 								<data value={tax}>{formatMoney(tax)}</data>
 							</p>
@@ -407,7 +410,7 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order, locked = 
 						 */}
 						{appliedDiscount > 0 && (
 							<p
-								className="text-status-success mt-1 flex justify-between gap-3 text-xs tabular-nums"
+								className="text-status-success mt-1 flex justify-between gap-3 text-xs tabular-nums @max-[18rem]/checkout:flex-wrap"
 								data-testid="summary-applied-discount"
 							>
 								<span className="min-w-0 break-words">

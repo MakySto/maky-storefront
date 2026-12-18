@@ -93,17 +93,19 @@ export const CodOrderCheckout: FC<CodOrderCheckoutProps> = ({
 
 	return (
 		<div
-			className="bg-background border-border space-y-4 rounded-sm border p-4 sm:p-5"
+			className="bg-background border-border space-y-4 rounded-sm border p-4 sm:p-5 @max-[18rem]/checkout:border-0 @max-[18rem]/checkout:px-0"
 			data-testid="cod-order"
 		>
 			<p className="text-muted-foreground text-sm">{paymentMessages.codBody(totalStr, feeStr)}</p>
 			<OrderLegalNote channelSlug={checkout.channel.slug} />
 			<Button
 				type="button"
-				className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal"
+				className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal @max-[18rem]/checkout:px-1"
 				disabled={isLoading || disabled}
 				data-testid="cod-place-order"
-				onClick={() => void orderSubmitGate.run(handleComplete)}
+				onClick={() => {
+					if (!disabled && !isLoading) void orderSubmitGate.run(handleComplete);
+				}}
 			>
 				{isLoading ? (
 					<span className="flex items-center justify-center gap-2">

@@ -14,8 +14,13 @@
  */
 export function createOrderSubmitGate() {
 	let running = false;
+	let revision = 0;
 	const gate = {
-		/** Whether a submission is on its way. */
+		/** A wallet sheet opened before a method change must not confirm after the gate reopens. */
+		get revision(): number {
+			return revision;
+		},
+		/** Whether a submission or a method change is on its way. */
 		get running(): boolean {
 			return running;
 		},
@@ -23,6 +28,7 @@ export function createOrderSubmitGate() {
 		enter(): boolean {
 			if (running) return false;
 			running = true;
+			revision++;
 			return true;
 		},
 		leave(): void {

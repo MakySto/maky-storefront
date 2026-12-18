@@ -34,9 +34,9 @@ export function CheckoutHeader({
 	const steps = getCheckoutSteps(isShippingRequired).filter((entry) => entry.id !== "CONFIRMATION");
 
 	return (
-		<header className="bg-card border-border border-b">
-			<div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 sm:px-6 lg:grid-cols-[1fr_auto_1fr] lg:px-8">
-				<div className="flex items-center py-3 lg:py-4">
+		<header className="bg-card border-border @container/checkout border-b">
+			<div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 sm:px-6 lg:grid-cols-[1fr_auto_1fr] lg:px-8 @max-[18rem]/checkout:flex @max-[18rem]/checkout:flex-col">
+				<div className="flex min-w-0 items-center py-3 lg:py-4">
 					{locked ? (
 						<span data-testid="checkout-logo-locked" className="flex min-h-11 items-center">
 							<Logo />
@@ -57,7 +57,7 @@ export function CheckoutHeader({
 				</div>
 				{step !== undefined && (
 					<nav
-						className="border-border-subtle col-span-2 row-start-2 border-t pt-1.5 pb-1.5 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:border-0"
+						className="border-border-subtle col-span-2 row-start-2 min-w-0 border-t pt-1.5 pb-1.5 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:border-0 @max-[18rem]/checkout:order-last @max-[18rem]/checkout:w-full"
 						aria-label={t("steps.navAria")}
 					>
 						{step <= steps.length && (
@@ -65,7 +65,7 @@ export function CheckoutHeader({
 								{t("steps.progress", { current: step, stepCount: steps.length })}
 							</span>
 						)}
-						<ol className="flex items-center justify-between gap-1 min-[370px]:gap-2 sm:gap-4">
+						<ol className="flex items-center justify-between gap-1 min-[370px]:gap-2 sm:gap-4 @max-[18rem]/checkout:flex-col @max-[18rem]/checkout:items-stretch">
 							{steps.map(({ index, labelKey }) => {
 								const done = step > index;
 								const current = step === index;
@@ -89,7 +89,7 @@ export function CheckoutHeader({
 									</>
 								);
 								const item = cn(
-									"inline-flex min-h-11 items-center gap-1 rounded-sm text-left text-xs leading-tight [overflow-wrap:anywhere] min-[370px]:gap-1.5 min-[390px]:text-[0.8125rem] sm:gap-2 sm:text-sm",
+									"inline-flex min-h-11 @max-[18rem]/checkout:min-h-[48px] items-center gap-1 rounded-sm text-left text-xs leading-tight [overflow-wrap:anywhere] min-[370px]:gap-1.5 min-[390px]:text-[0.8125rem] sm:gap-2 sm:text-sm",
 									current
 										? "text-brand font-bold"
 										: done
@@ -123,7 +123,7 @@ export function CheckoutHeader({
 											<span
 												aria-hidden
 												className={cn(
-													"h-px min-w-1 grow sm:min-w-10 lg:w-14",
+													"h-px min-w-1 grow sm:min-w-10 lg:w-14 @max-[18rem]/checkout:hidden",
 													done ? "bg-cta/40" : "bg-border",
 												)}
 											/>
@@ -134,7 +134,7 @@ export function CheckoutHeader({
 						</ol>
 					</nav>
 				)}
-				<div className="text-status-success flex max-w-[42vw] items-center gap-1.5 justify-self-end text-xs font-semibold sm:gap-2 sm:text-sm">
+				<div className="text-status-success flex max-w-[42vw] items-center gap-1.5 justify-self-end text-xs font-semibold wrap-anywhere sm:gap-2 sm:text-sm @max-[18rem]/checkout:max-w-full @max-[18rem]/checkout:pb-2">
 					<ShieldCheck className="size-4 shrink-0 sm:size-5" aria-hidden />
 					{t("common.securePurchase")}
 				</div>

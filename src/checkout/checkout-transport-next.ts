@@ -57,8 +57,9 @@ export const nextCheckoutTransport: CheckoutTransport = {
 		return { ok: true, checkout };
 	},
 	initializePaymentGateways: initializePaymentGatewaysAction,
-	initializeTransaction: initializeCheckoutTransactionAction,
+	initializeTransaction: (variables, terms) =>
+		initializeCheckoutTransactionAction(variables, undefined, terms),
 	processTransaction: processCheckoutTransactionAction,
-	completeCheckout: runCheckoutCompleteAction,
-	completeCodCheckout: runCodCheckoutCompleteAction,
+	completeCheckout: (id, freeOrder) => runCheckoutCompleteAction(id, undefined, freeOrder),
+	completeCodCheckout: (id, amount, terms) => runCodCheckoutCompleteAction(id, amount, undefined, terms),
 };

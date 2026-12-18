@@ -11,6 +11,7 @@ import type {
 	TransactionInitializeActionResult,
 	TransactionProcessActionResult,
 } from "@/checkout/lib/checkout-action-types";
+import type { PaymentTerms } from "./payment/payment-quote";
 import type { CheckoutFetchResult } from "@/checkout/lib/checkout-types";
 
 /**
@@ -34,17 +35,22 @@ export type CheckoutTransport = {
 	) => Promise<PaymentGatewaysInitializeActionResult>;
 	initializeTransaction: (
 		variables: TransactionInitializeMutationVariables,
+		terms?: PaymentTerms,
 	) => Promise<TransactionInitializeActionResult>;
 	processTransaction: (
 		variables: TransactionProcessMutationVariables,
 	) => Promise<TransactionProcessActionResult>;
 	/** `checkoutComplete` — converts a fully-paid checkout into an order. */
-	completeCheckout: (checkoutId: string) => Promise<CheckoutCompleteActionResult>;
+	completeCheckout: (checkoutId: string, freeOrder?: PaymentTerms) => Promise<CheckoutCompleteActionResult>;
 	/**
 	 * `checkoutComplete` for an order paid on delivery (`lib/cod.ts`): the host checks again that the checkout is on
 	 * a cash-on-delivery delivery, within its limit, and still at the total the customer was shown.
 	 */
-	completeCodCheckout: (checkoutId: string, expectedAmount: number) => Promise<CheckoutCompleteActionResult>;
+	completeCodCheckout: (
+		checkoutId: string,
+		expectedAmount: number,
+		terms?: PaymentTerms,
+	) => Promise<CheckoutCompleteActionResult>;
 };
 
 // Module-level holder, set once by the checkout shell before any payment code runs.

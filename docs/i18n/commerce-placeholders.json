@@ -70,7 +70,7 @@
 			"area": "The chosen province or state as Saleor names it, e.g. 'Barcelona' (not translated, not declined: phrase the sentence so the name stands alone)"
 		},
 		"checkout.confirmation.codNotice": {
-			"total": "The order total, formatted with currency, e.g. '106,99 €'"
+			"total": "The outstanding amount due on delivery, formatted with currency, e.g. '106,99 €'"
 		},
 		"checkout.confirmation.emailNoticeWithAddress": {
 			"confirmationEmail": "customer e-mail address the order confirmation will be sent to (order.userEmail; never empty — the Generic variant renders otherwise)"

@@ -1,0 +1,94 @@
+import type { CheckoutCompleteActionResult } from "@/checkout/lib/checkout-action-types";
+import type { ServerCheckout } from "@/checkout/lib/checkout-types";
+import { getCheckoutPaymentLibMessages } from "./gateway-messages";
+import { rethrowNextInternalError } from "@/checkout/lib/rethrow-next-internal-error";
+import { codOffer } from "@/checkout/lib/cod";
+import { isCheckoutFreeOrder } from "./checkout-pay-amount";
+
+// A reload can interrupt checkoutComplete *after* Saleor created the order. Treat its
+// outcome as unknown until an explicit, read-only check. Never store customer data.
+const key = (id: string) => "checkout:verify-order:" + id;
+const pending = new Set<string>();
+const sending = new Set<string>();
+const listeners = new Set<() => void>();
+
+export function subscribeOrderVerification(listener: () => void) {
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
+}
+
+function notify() {
+	for (const listener of listeners) listener();
+}
+
+export function needsOrderVerification(id: string | null) {
+	if (!id || sending.has(id)) return false;
+	if (pending.has(id)) return true;
+	try {
+		return sessionStorage.getItem(key(id)) === "1";
+	} catch {
+		return false;
+	}
+}
+
+export function clearOrderVerification(id: string) {
+	pending.delete(id);
+	try {
+		sessionStorage.removeItem(key(id));
+	} catch {
+		// In-memory guard remains available with storage disabled.
+	}
+	notify();
+}
+
+export function requireOrderVerification(id: string) {
+	pending.add(id);
+	try {
+		sessionStorage.setItem(key(id), "1");
+	} catch {
+		// Reload protection is best effort when storage is disabled.
+	}
+	notify();
+}
+
+export async function verifyOrderAttempt(
+	id: string,
+	send: () => Promise<CheckoutCompleteActionResult>,
+): Promise<CheckoutCompleteActionResult> {
+	const unknown = {
+		ok: false,
+		unconfirmed: true,
+		error: getCheckoutPaymentLibMessages().orderUnconfirmed,
+	} as const;
+	if (sending.has(id) || needsOrderVerification(id)) return unknown;
+	sending.add(id);
+	requireOrderVerification(id);
+	try {
+		const result = await send();
+		if (result.ok || !result.unconfirmed) clearOrderVerification(id);
+		return result;
+	} catch (error) {
+		rethrowNextInternalError(error);
+		return unknown;
+	} finally {
+		sending.delete(id);
+		notify();
+	}
+}
+
+/** An absent checkout does not prove success or failure. Never interpret partial coverage as unpaid. */
+export function verifiedCheckoutAction(id: string, checkout: ServerCheckout | null) {
+	if (!checkout || checkout.id !== id || !checkout.lines.length || !checkout.totalPrice?.gross)
+		return "unknown";
+	if (checkout.authorizeStatus === "FULL") {
+		if (checkout.totalPrice.gross.amount > 0 && !codOffer(checkout)?.selected) return "authorized";
+		// Saleor may mark a fully discounted checkout FULL without any card transaction.
+		if (isCheckoutFreeOrder(checkout) && checkout.chargeStatus === "NONE") return "review";
+		return "unknown";
+	}
+	if (checkout.authorizeStatus !== "NONE" || checkout.chargeStatus !== "NONE") return "unknown";
+	// A card may still be settling. A zero balance due to a voucher and COD need no transaction.
+	return codOffer(checkout)?.selected || isCheckoutFreeOrder(checkout) ? "review" : "unknown";
+}

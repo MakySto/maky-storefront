@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
+import { useCheckoutSession } from "@/checkout/providers/checkout-session";
+import {
+	isCheckoutPaymentBusy,
+	isCheckoutPaymentActive,
+} from "@/checkout/lib/payment/checkout-payment-completion";
 
 import {
 	updateCheckoutQuery,
@@ -22,10 +27,32 @@ import {
  * to keep the history clean.
  */
 export function useCheckoutStep(isShippingRequired: boolean) {
+	const { checkoutId } = useCheckoutSession();
 	const serverSearchParams = useSearchParams();
 	const searchParams = useLiveCheckoutSearchParams(serverSearchParams);
 	const currentStep = getCurrentStepFromParams(searchParams, isShippingRequired);
 	const stepRef = useRef<HTMLDivElement>(null);
+
+	// A browser history jump within this checkout must not discard a pending result.
+	// Replace just this step, never push, intercept an exit or replay a submission.
+	useEffect(() => {
+		const path = window.location.pathname;
+		const id = new URLSearchParams(window.location.search).get("checkout");
+		const keepAttemptVisible = () => {
+			const params = new URLSearchParams(window.location.search);
+			if (
+				window.location.pathname !== path ||
+				params.get("checkout") !== id ||
+				params.get("step") === "payment"
+			)
+				return;
+			if (isCheckoutPaymentBusy() || isCheckoutPaymentActive(params, checkoutId ?? id)) {
+				updateCheckoutQuery({ step: "payment" }, { history: "replace" });
+			}
+		};
+		window.addEventListener("popstate", keepAttemptVisible, true);
+		return () => window.removeEventListener("popstate", keepAttemptVisible, true);
+	}, [checkoutId]);
 
 	const goToStep = useCallback(
 		(stepType: CheckoutStepType, history: CheckoutQueryHistory = "push") => {

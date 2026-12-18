@@ -40,4 +40,39 @@ describe("the order submit gate", () => {
 		gate.leave();
 		expect(gate.enter()).toBe(true);
 	});
+	it("never queues a submit or a rapid switch while the payment choice is being confirmed", async () => {
+		const gate = createOrderSubmitGate();
+		const previousWallet = gate.revision;
+		let finishWrite!: () => void;
+		let finishRead!: () => void;
+		const write = new Promise<void>((resolve) => (finishWrite = resolve));
+		const read = new Promise<void>((resolve) => (finishRead = resolve));
+		const change = gate.run(async () => {
+			await write;
+			await read;
+		});
+		const submit = vi.fn(async () => undefined);
+		const switchBack = vi.fn(async () => undefined);
+
+		expect(await gate.run(submit)).toBe(false);
+		expect(await gate.run(switchBack)).toBe(false);
+		finishWrite();
+		expect(await gate.run(submit)).toBe(false);
+		finishRead();
+		expect(await change).toBe(true);
+		expect(gate.revision).not.toBe(previousWallet);
+		expect(switchBack).not.toHaveBeenCalled();
+		expect(submit).not.toHaveBeenCalled();
+
+		expect(await gate.run(submit)).toBe(true);
+		expect(submit).toHaveBeenCalledOnce();
+	});
+
+	it("invalidates an old wallet sheet even if a method change times out", async () => {
+		const gate = createOrderSubmitGate();
+		const previousWallet = gate.revision;
+		await expect(gate.run(() => Promise.reject(new Error("timeout")))).rejects.toThrow("timeout");
+		expect(gate.running).toBe(false);
+		expect(gate.revision).not.toBe(previousWallet);
+	});
 });

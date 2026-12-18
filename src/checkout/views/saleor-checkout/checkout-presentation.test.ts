@@ -8,6 +8,7 @@ import { AddressFields } from "./address-form-fields";
 import { CheckoutHeader } from "./checkout-header";
 import { getCheckoutSteps, heldStep } from "./flow";
 import { MobileStickyAction } from "./mobile-sticky-action";
+import { PaymentError } from "@/checkout/components/payment/payment-error";
 import { OrderSummary } from "./order-summary";
 
 // createElement supplies children as the third argument.
@@ -22,6 +23,19 @@ const render = (content: ReactNode) =>
 	);
 
 const { information, shipping, payment } = messages.checkout.steps;
+
+describe("outcome on the payment step", () => {
+	it.each([
+		["order", messages.checkout.payment.orderFailed],
+		["billing", messages.checkout.payment.billingSaveFailed],
+		["payment", messages.checkout.payment.failed],
+	] as const)("announces a %s error with a matching title", (kind, title) => {
+		const html = render(createElement(PaymentError, { kind, message: title }));
+		expect(html).toContain('role="alert"');
+		expect(html.split(title)).toHaveLength(2);
+		if (kind !== "payment") expect(html).not.toContain(messages.checkout.payment.failed);
+	});
+});
 
 describe("delivery details", () => {
 	const fields = (overrides: Partial<ComponentProps<typeof AddressFields>>) =>
@@ -45,6 +59,13 @@ describe("delivery details", () => {
 		expect(html).toContain('id="streetAddress1"');
 		expect(html).not.toContain('id="companyName"');
 		expect(html).not.toContain('id="streetAddress2"');
+	});
+
+	it("distinguishes the delivery company from business billing on both the button and field", () => {
+		const delivery = messages.checkout.addressForm.deliveryCompany;
+		expect(fields({})).toContain(delivery);
+		expect(fields({ formData: { companyName: "MAKY" } })).toContain(delivery);
+		expect(fields({ compactDelivery: false })).not.toContain(delivery);
 	});
 
 	it("keeps required, saved and invalid fields visible, including while country rules load", () => {

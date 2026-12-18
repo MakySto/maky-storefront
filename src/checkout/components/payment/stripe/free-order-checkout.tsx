@@ -81,12 +81,12 @@ export const FreeOrderCheckout: FC<FreeOrderCheckoutProps> = ({
 	};
 
 	return (
-		<div className="bg-background border-border space-y-4 rounded-sm border p-4 sm:p-5">
+		<div className="bg-background border-border space-y-4 rounded-sm border p-4 sm:p-5 @max-[18rem]/checkout:border-0 @max-[18rem]/checkout:px-0">
 			<p className="text-muted-foreground text-sm">{paymentMessages.freeOrderBody(totalStr)}</p>
 			<OrderLegalNote channelSlug={checkout.channel.slug} />
 			<Button
 				type="button"
-				className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal"
+				className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal @max-[18rem]/checkout:px-1"
 				disabled={isLoading}
 				onClick={() => void orderSubmitGate.run(handleComplete)}
 			>

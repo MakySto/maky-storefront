@@ -81,8 +81,7 @@ export const getCurrentStepFromParams = (
 
 /**
  * The step to draw: the one the address names, except that a payment attempt in progress keeps the payment
- * step on screen. Back in the browser during the attempt changes `?step=` but not the screen, so the order
- * that is being paid for cannot be changed under the payment; the named step is shown once the attempt ends.
+ * step on screen. The history listener keeps this step in the address as well.
  */
 export function heldStep(
 	addressStep: CheckoutStep,

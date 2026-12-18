@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { AlertTriangle } from "lucide-react";
 import { type CheckoutFragment } from "@/checkout/graphql";
+import { useLiveCheckoutSearchParams } from "@/checkout/lib/checkout-search-params";
+import { orderSubmitGate } from "@/checkout/lib/payment/order-submit-gate";
 import { isCheckoutReadyToComplete } from "@/checkout/lib/payment/checkout-payment-status";
 import {
 	isCheckoutPaymentActive,
@@ -24,7 +26,7 @@ type AuthorizedPaymentRecoveryProps = {
 /** Fallback when authorizeStatus is FULL but checkoutComplete did not run. */
 export const AuthorizedPaymentRecovery: FC<AuthorizedPaymentRecoveryProps> = ({ checkout, onError }) => {
 	const t = useTranslations("checkout.payment");
-	const searchParams = useSearchParams();
+	const searchParams = useLiveCheckoutSearchParams(useSearchParams());
 	const paymentMessages = useCheckoutPaymentMessages();
 	const [isCompleting, setIsCompleting] = useState(false);
 
@@ -67,7 +69,7 @@ export const AuthorizedPaymentRecovery: FC<AuthorizedPaymentRecoveryProps> = ({ 
 					type="button"
 					variant="outline-solid"
 					disabled={isCompleting}
-					onClick={() => void handleComplete()}
+					onClick={() => void orderSubmitGate.run(handleComplete)}
 				>
 					{isCompleting ? (
 						<span className="flex items-center gap-2">

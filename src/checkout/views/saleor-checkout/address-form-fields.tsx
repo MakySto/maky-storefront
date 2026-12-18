@@ -191,7 +191,8 @@ export const AddressFields: FC<AddressFieldsProps> = ({
 	const renderField = (field: AddressField): ReactNode => {
 		if (field === "countryCode") return null;
 
-		const label = getFieldLabel(field);
+		const label =
+			compactDelivery && field === "companyName" ? t("addressForm.deliveryCompany") : getFieldLabel(field);
 		const isRequired = isRequiredField(field);
 		const error = errors[field];
 		const Icon = addressFieldIcons[field];

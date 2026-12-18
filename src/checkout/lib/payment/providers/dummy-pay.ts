@@ -12,19 +12,22 @@ export async function executeDummyPayment(
 	gatewayId: string,
 	messages: CheckoutGatewayMessages,
 ): Promise<PaymentResult> {
-	const initResult = await getCheckoutTransport().initializeTransaction({
-		checkoutId: context.checkoutId,
-		amount: context.amount,
-		paymentGateway: {
-			id: gatewayId,
-			data: {
-				event: {
-					includePspReference: true,
-					type: "CHARGE_SUCCESS",
+	const initResult = await getCheckoutTransport().initializeTransaction(
+		{
+			checkoutId: context.checkoutId,
+			amount: context.amount,
+			paymentGateway: {
+				id: gatewayId,
+				data: {
+					event: {
+						includePspReference: true,
+						type: "CHARGE_SUCCESS",
+					},
 				},
 			},
 		},
-	});
+		context.terms,
+	);
 
 	if (!initResult.ok) {
 		console.error("Payment initialization error:", initResult.error);
