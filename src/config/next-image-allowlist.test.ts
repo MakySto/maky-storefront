@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { type IncomingMessage } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { PHASE_PRODUCTION_BUILD } from "next/constants.js";
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from "next/constants.js";
 import { defaultConfig } from "next/dist/server/config-shared.js";
 import { ImageOptimizerCache } from "next/dist/server/image-optimizer.js";
 
@@ -134,6 +134,72 @@ describe("next/image production optimizer", () => {
 			false,
 		);
 		expect(result).toHaveProperty("errorMessage");
+	});
+
+	// The live shop's Saleor is self-hosted. A Saleor Cloud address is one anyone can open an instance
+	// under, so the live optimizer must not fetch from there; a checkout that develops against such an
+	// instance (`.env.example`) still has its images.
+	describe("a Saleor Cloud host", () => {
+		const SALEOR_CLOUD_URLS = [
+			"https://someone.saleor.cloud/media/thumbnails/products/x.webp",
+			"https://someone.media.saleor.cloud/thumbnails/products/x.webp",
+			"https://eu.someone.saleor.cloud/media/x.png",
+		];
+		const validateWith = (configured: ReturnType<typeof resolveNextConfig>, url: string) =>
+			ImageOptimizerCache.validateParams(
+				request,
+				{ url, w: "640", q: "75" },
+				{
+					...defaultConfig,
+					...configured,
+					images: { ...defaultConfig.images, ...(configured.images ?? {}) },
+				} as unknown as Parameters<typeof ImageOptimizerCache.validateParams>[2],
+				false,
+			);
+
+		it.each(SALEOR_CLOUD_URLS)("is refused on the live shop: %s", (url) => {
+			expect(
+				validateWith(
+					resolveNextConfig(PHASE_PRODUCTION_BUILD, () => 0),
+					url,
+				),
+			).toHaveProperty("errorMessage");
+			expect(
+				validateWith(
+					resolveNextConfig(PHASE_PRODUCTION_SERVER, () => 0),
+					url,
+				),
+			).toHaveProperty("errorMessage");
+		});
+
+		it.each(SALEOR_CLOUD_URLS)("is accepted in development and in the Dockerfile's build: %s", (url) => {
+			expect(
+				validateWith(
+					resolveNextConfig(PHASE_DEVELOPMENT_SERVER, () => 1),
+					url,
+				),
+			).not.toHaveProperty("errorMessage");
+
+			vi.stubEnv("NEXT_OUTPUT", "standalone");
+			try {
+				expect(
+					validateWith(
+						resolveNextConfig(PHASE_PRODUCTION_BUILD, () => 0),
+						url,
+					),
+				).not.toHaveProperty("errorMessage");
+			} finally {
+				vi.stubEnv("NEXT_OUTPUT", "");
+			}
+		});
+
+		it("costs development none of the live shop's hosts", () => {
+			const development = resolveNextConfig(PHASE_DEVELOPMENT_SERVER, () => 1);
+
+			for (const url of PRODUCTION_IMAGE_URLS) {
+				expect(validateWith(development, url), url).not.toHaveProperty("errorMessage");
+			}
+		});
 	});
 
 	// The preview of a product's video shows the still YouTube keeps of it, fetched by this server so the
