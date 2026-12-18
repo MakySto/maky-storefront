@@ -333,8 +333,15 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 				<AuthorizedPaymentRecovery checkout={checkout} onError={handlePaymentError} />
 			) : null}
 
+			{/* A checkout whose payment already went through has nothing left to fail but the order itself. */}
 			<PaymentError
-				kind={errors.billing ? "billing" : codSelected || isFreeOrder ? "order" : "payment"}
+				kind={
+					errors.billing
+						? "billing"
+						: codSelected || isFreeOrder || isCheckoutReadyToComplete(checkout)
+							? "order"
+							: "payment"
+				}
 				message={errors.billing || errors.payment || returnError || undefined}
 			/>
 
@@ -434,10 +441,11 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 			) : null}
 
 			{paymentChoice === "saving" ? (
-				<p role="status" className="text-muted-foreground flex items-center gap-2 text-sm">
+				// A `div`: the spinner is one, and a paragraph cannot hold it.
+				<div role="status" className="text-muted-foreground flex items-center gap-2 text-sm">
 					<LoadingSpinner />
 					{t("payment.loadingTotal")}
-				</p>
+				</div>
 			) : paymentChoice === "unverified" ? (
 				<div role="alert" className="space-y-2 text-sm">
 					<p className="text-destructive">{t("payment.totalsRefreshFailed")}</p>

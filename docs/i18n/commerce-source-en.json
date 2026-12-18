@@ -1037,6 +1037,14 @@
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
+		"checkout.confirmation.paymentAuthorized": {
+			"source": "Your payment is authorized. It will be charged when the order is fulfilled.",
+			"context": "Receipt message for an order whose payment is fully authorized and not yet charged (authorize now, capture at fulfilment). Same promise as checkout.payment.authorizedBody; never ask the customer to pay again.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
 		"checkout.confirmation.paymentFailed": {
 			"source": "Your payment didn’t go through. We have your order. Please contact us with your order number.",
 			"context": "Receipt message when payment was explicitly refused or cancelled on a placed order. Invite contact with the order number.",
@@ -1845,6 +1853,14 @@
 		"checkout.payment.verifyOrderUnknown": {
 			"source": "We still can’t confirm the outcome. Check your email or contact the store.",
 			"context": "Checking the cart did not resolve the outcome.",
+			"kind": "error",
+			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.verifyOrderNotPlaced": {
+			"source": "We checked: no order was created. You can place it again.",
+			"context": "Shown on the payment step after the verification screen found the checkout still open with nothing paid and no order (cash on delivery or a zero total). Tells the customer the earlier attempt did not place an order.",
 			"kind": "error",
 			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
 			"usageCount": 1,

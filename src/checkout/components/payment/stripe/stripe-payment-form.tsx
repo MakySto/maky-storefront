@@ -103,6 +103,8 @@ export const StripePaymentForm: FC<StripePaymentFormProps> = ({
 					// A payment already in progress: the step offers the way out (end it, then pay again).
 					reportPaymentLock();
 				} else {
+					// A payment that went through and an order Saleor then refused: show the paid checkout, not a card form.
+					if (result.kind === "error" && result.checkout) setCheckout(result.checkout);
 					onError(result.message);
 				}
 			} else {

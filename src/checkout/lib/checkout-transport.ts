@@ -8,6 +8,7 @@ import type {
 	CheckoutActionResult,
 	CheckoutCompleteActionResult,
 	PaymentGatewaysInitializeActionResult,
+	PlacedOrderLookupResult,
 	TransactionInitializeActionResult,
 	TransactionProcessActionResult,
 } from "@/checkout/lib/checkout-action-types";
@@ -51,6 +52,11 @@ export type CheckoutTransport = {
 		expectedAmount: number,
 		terms?: PaymentTerms,
 	) => Promise<CheckoutCompleteActionResult>;
+	/**
+	 * Read-only for every checkout that still exists: finds the order of a checkout whose order request got no
+	 * answer (`findPlacedOrderAction`). The verification screen is its only caller.
+	 */
+	findPlacedOrder: (checkoutId: string) => Promise<PlacedOrderLookupResult>;
 };
 
 // Module-level holder, set once by the checkout shell before any payment code runs.

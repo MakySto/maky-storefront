@@ -52,6 +52,7 @@ const transport: CheckoutTransport = {
 	processTransaction: vi.fn(),
 	completeCheckout: vi.fn(),
 	completeCodCheckout: vi.fn(),
+	findPlacedOrder: vi.fn(),
 };
 
 beforeEach(() => {
@@ -243,12 +244,66 @@ describe.each([
 
 	it("blocks a second authorization while the server is still settling the first", async () => {
 		const pay = stripeAttempt(async () => ({}), false);
+		// Stripe is still working on the payment: nothing to wait for, the customer verifies.
+		vi.mocked(transport.processTransaction).mockResolvedValue({
+			ok: true,
+			data: { transaction: { id: "txn" }, transactionEvent: { type: "CHARGE_REQUEST" } },
+		});
 		expect(await pay()).toEqual({ ok: false, kind: "error", message: "recheck" });
 		expect(needsOrderVerification("checkout")).toBe(true);
+		// The verification screen asks about this transaction again, so its id stays.
+		expect(getStoredStripeTransactionId()).toBe("txn");
 		expect((await pay()).ok).toBe(false);
 		expect(transport.initializeTransaction).toHaveBeenCalledOnce();
 		expect(transport.processTransaction).toHaveBeenCalledOnce();
 		expect(finalizeCheckoutOrder).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["could not read the payment", "CHARGE_FAILURE"],
+		["reads the payment as not made", "CHARGE_ACTION_REQUIRED"],
+	])(
+		"never offers a new payment right after Stripe confirmed one, when the payment app %s",
+		async (_, type) => {
+			vi.useFakeTimers();
+			try {
+				const pay = stripeAttempt(async () => ({}), false);
+				vi.mocked(transport.processTransaction).mockResolvedValue({
+					ok: true,
+					data: { transaction: { id: "txn" }, transactionEvent: { type } },
+				});
+				const attempt = pay();
+				await vi.advanceTimersByTimeAsync(5000);
+				// Neither "the bank declined" nor "try again": the result is verified first.
+				expect(await attempt).toEqual({ ok: false, kind: "error", message: "recheck" });
+				expect(needsOrderVerification("checkout")).toBe(true);
+				expect(getStoredStripeTransactionId()).toBe("txn");
+				expect(finalizeCheckoutOrder).not.toHaveBeenCalled();
+			} finally {
+				vi.useRealTimers();
+			}
+		},
+	);
+
+	it("shows the reason on the paid checkout when Saleor refuses the order after the payment", async () => {
+		vi.mocked(finalizeCheckoutOrder).mockResolvedValue({ ok: false, error: "Tovar už nie je na sklade." });
+		const pay = stripeAttempt(async () => ({}));
+		expect(await pay()).toEqual({
+			ok: false,
+			kind: "error",
+			message: "Tovar už nie je na sklade.",
+			checkout: { ...quote("online"), authorizeStatus: "FULL" },
+		});
+		// A refusal Saleor did give needs no verification: the step shows it next to "finish the order".
+		expect(needsOrderVerification("checkout")).toBe(false);
+		expect(transport.initializeTransaction).toHaveBeenCalledOnce();
+	});
+
+	it("asks the customer to verify when the order request got no answer after the payment", async () => {
+		vi.mocked(finalizeCheckoutOrder).mockResolvedValue({ ok: false, unconfirmed: true, error: "lost" });
+		const pay = stripeAttempt(async () => ({}));
+		expect(await pay()).toEqual({ ok: false, kind: "error", message: "recheck" });
+		expect(needsOrderVerification("checkout")).toBe(true);
 	});
 
 	it.each([
@@ -297,6 +352,8 @@ describe.each([
 	});
 });
 
+const noWait = async () => {};
+
 describe("Stripe after redirect or reload", () => {
 	it("reads the checkout even when the original transaction process reply was lost", async () => {
 		const checkout: CheckoutFragment = { ...quote("online"), authorizeStatus: "FULL" };
@@ -315,29 +372,46 @@ describe("Stripe after redirect or reload", () => {
 			quote("online"),
 			{ ...quote("online"), authorizeStatus: "PARTIAL" as const },
 		]) {
-			expect(await reconcileStripeAttempt("checkout", "txn", async () => result)).toEqual({
+			expect(await reconcileStripeAttempt("checkout", "txn", async () => result, { wait: noWait })).toEqual({
 				kind: "unknown",
 			});
 		}
 		expect(transport.initializeTransaction).not.toHaveBeenCalled();
 	});
 
-	it("requires an explicit matching decline with no partial coverage to restart", async () => {
+	// Until 2026-12-18 an `*_FAILURE` here read as "the bank declined" and unlocked a new payment. The Saleor
+	// Stripe app answers that way when it could not read the payment from Stripe, which says nothing about the
+	// card. What does allow a new payment is the app reading the payment as not made (`*_ACTION_REQUIRED`).
+	it("never restarts on a failure to read the payment", async () => {
 		vi.mocked(transport.processTransaction).mockResolvedValue({
 			ok: true,
 			data: { transaction: { id: "txn" }, transactionEvent: { type: "AUTHORIZATION_FAILURE" } },
 		});
-		expect(await reconcileStripeAttempt("checkout", "txn", async () => quote("online"))).toEqual({
-			kind: "declined",
+		expect(
+			await reconcileStripeAttempt("checkout", "txn", async () => quote("online"), { wait: noWait }),
+		).toEqual({ kind: "unknown" });
+	});
+
+	it("requires a matching unfinished payment with no partial coverage to restart", async () => {
+		vi.mocked(transport.processTransaction).mockResolvedValue({
+			ok: true,
+			data: { transaction: { id: "txn" }, transactionEvent: { type: "AUTHORIZATION_ACTION_REQUIRED" } },
 		});
-		expect(await reconcileStripeAttempt("checkout", "other", async () => quote("online"))).toEqual({
-			kind: "unknown",
+		const unpaid = quote("online");
+		expect(await reconcileStripeAttempt("checkout", "txn", async () => unpaid, { wait: noWait })).toEqual({
+			kind: "notPaid",
+			checkout: unpaid,
 		});
 		expect(
-			await reconcileStripeAttempt("checkout", "txn", async () => ({
-				...quote("online"),
-				chargeStatus: "PARTIAL",
-			})),
+			await reconcileStripeAttempt("checkout", "other", async () => quote("online"), { wait: noWait }),
+		).toEqual({ kind: "unknown" });
+		expect(
+			await reconcileStripeAttempt(
+				"checkout",
+				"txn",
+				async () => ({ ...quote("online"), chargeStatus: "PARTIAL" }),
+				{ wait: noWait },
+			),
 		).toEqual({ kind: "unknown" });
 	});
 });

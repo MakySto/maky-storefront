@@ -55,6 +55,7 @@ import { productionEvaluateB2bDeps } from "@/checkout/lib/b2b/server/evaluate-b2
 import { runPaymentPreflight } from "@/checkout/lib/b2b/server/payment-preflight";
 import type {
 	CheckoutCompleteActionResult,
+	PlacedOrderLookupResult,
 	PaymentGatewaysInitializeActionResult,
 	PaymentPreflightCode,
 	TransactionInitializeActionResult,
@@ -739,15 +740,23 @@ async function completeCheckoutOnSaleor(
 	}
 
 	const orderId = payload.order?.id;
-	const channelSlug = payload.order?.channel?.slug;
 	if (!orderId) {
 		const t = await getPaymentActionTranslator(localeSlug);
 		return { ok: false, unconfirmed: true, error: t("checkout.payment.orderUnconfirmed") };
 	}
 
 	// Return orderId for the client `navigateToOrderConfirmation()` — do not `redirect()` here
-	// (see @/checkout/lib/navigate-to-order). Cookie clear + cart/chrome revalidation run in
-	// `after()` so the client can leave `/checkout?checkout=…` first (B.4.5).
+	// (see @/checkout/lib/navigate-to-order).
+	forgetCheckoutAfterOrder(checkoutId, payload.order?.channel?.slug);
+
+	return { ok: true, orderId };
+}
+
+/**
+ * Cookie clear + cart/chrome revalidation run in `after()` so the client can leave `/checkout?checkout=…`
+ * first (B.4.5).
+ */
+function forgetCheckoutAfterOrder(checkoutId: string, channelSlug: string | null | undefined): void {
 	after(async () => {
 		await clearCheckoutCookieByValue(checkoutId);
 		if (channelSlug) {
@@ -755,6 +764,40 @@ async function completeCheckoutOnSaleor(
 			revalidateStorefrontChrome(channelSlug);
 		}
 	});
+}
 
-	return { ok: true, orderId };
+/**
+ * Finds the order of a checkout whose order request got no answer (the verification screen asks).
+ *
+ * Saleor has no public way to look an order up by its checkout. What it does have: `checkoutComplete` for a
+ * checkout that no longer exists returns the order that was made from it, or `NOT_FOUND` when there is none
+ * (`saleor/graphql/checkout/mutations/checkout_complete.py`, read 2026-12-18). So the mutation is sent here for
+ * one case only: Saleor's own read, made just before, no longer returns this checkout. A checkout that is still
+ * there is handed back untouched and nothing is completed, so this can never place an order: it can only find
+ * one. (A checkout the read hides because its channel was switched off is refused by `checkoutComplete` too.)
+ */
+export async function findPlacedOrderAction(
+	checkoutId: string,
+	localeSlug?: string,
+): Promise<PlacedOrderLookupResult> {
+	const live = await fetchCheckoutOnServer(checkoutId, localeSlug);
+	if (!live.ok) return { status: "unknown" };
+	if (live.checkout) return { status: "open", checkout: live.checkout };
+
+	const result = await executePublicGraphQL(completeDoc, {
+		variables: { checkoutId },
+		cache: "no-cache",
+	});
+	if (!result.ok) return { status: "unknown" };
+
+	const payload = result.data.checkoutComplete;
+	const orderId = payload?.order?.id;
+	if (orderId) {
+		forgetCheckoutAfterOrder(checkoutId, payload.order?.channel?.slug);
+		return { status: "placed", orderId };
+	}
+	if (payload?.errors?.length && payload.errors.every(({ code }) => code === "NOT_FOUND")) {
+		return { status: "gone" };
+	}
+	return { status: "unknown" };
 }

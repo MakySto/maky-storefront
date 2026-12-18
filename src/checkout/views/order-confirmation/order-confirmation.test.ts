@@ -66,12 +66,34 @@ describe("the order receipt", () => {
 		const html = render({ authorizeStatus: "FULL" });
 		expect(html).toContain("Objednávka č. 12023");
 		expect(html).not.toContain(order.id);
+		// Authorized is not paid, and it is not "waiting for the payment" either: the card is charged at fulfilment.
 		expect(html).not.toContain(messages.account.order.paid);
-		expect(html).toContain(messages.checkout.confirmation.paymentPending);
+		expect(html).toContain(messages.checkout.confirmation.paymentAuthorized);
+		expect(html).not.toContain(messages.checkout.confirmation.paymentPending);
+		expect(html).not.toContain(messages.checkout.confirmation.paymentFailed);
+		expect(html).toContain('data-testid="confirmation-authorized"');
+		expect(html.match(/href="\/sk\/kontakt"/g)).toHaveLength(1);
 		expect(html).not.toContain("confirmation-cod");
 		expect(html.match(/eva@example.com/g)).toHaveLength(1);
 		expect(html.match(/010 01 Žilina/g)).toHaveLength(1);
 		expect(html).toContain(messages.checkout.payment.sameAsShipping);
+	});
+
+	it.each([
+		["a refusal next to the authorization", { paymentStatus: "REFUSED" }],
+		["a payment still pending", { paymentStatus: "PENDING" }],
+		["a partial charge", { chargeStatus: "PARTIAL", paymentStatus: "PARTIALLY_CHARGED" }],
+		["a delivery paid on handover", { deliveryMethod: cod }],
+	] as const)("does not call an order authorized with %s", (_name, state) => {
+		const html = render({ authorizeStatus: "FULL", ...state });
+		expect(html).not.toContain(messages.checkout.confirmation.paymentAuthorized);
+		expect(html).not.toContain(messages.account.order.paid);
+	});
+
+	it("does not call a partly authorized order authorized", () => {
+		const html = render({ authorizeStatus: "PARTIAL" });
+		expect(html).not.toContain(messages.checkout.confirmation.paymentAuthorized);
+		expect(html).toContain(messages.checkout.confirmation.paymentPending);
 	});
 
 	it("shows the paid badge for a confirmed charge", () => {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	clearOrderVerification,
+	endOrderVerificationOnLeave,
 	needsOrderVerification,
 	requireOrderVerification,
 	subscribeOrderVerification,
@@ -46,6 +47,18 @@ describe("lost order reply", () => {
 		expect(send).toHaveBeenCalledTimes(1);
 		unsubscribe();
 		expect(seen.at(-1)).toBe(true);
+	});
+	it("ends for the next page load only, when the page is left for the order or a checkout that is gone", () => {
+		requireOrderVerification(id);
+		const notified = vi.fn();
+		const unsubscribe = subscribeOrderVerification(notified);
+		endOrderVerificationOnLeave(id);
+		unsubscribe();
+		// This page keeps the screen until it unloads (nothing is told to render the checkout again)...
+		expect(notified).not.toHaveBeenCalled();
+		expect(needsOrderVerification(id)).toBe(true);
+		// ...and the page that loads next finds nothing to verify.
+		expect(sessionStorage.getItem("checkout:verify-order:" + id)).toBeNull();
 	});
 	it("allows an explicit retry after a definitive refusal", async () => {
 		await verifyOrderAttempt(id, async () => ({ ok: false, error: "rejected" }));
