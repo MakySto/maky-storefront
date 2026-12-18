@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { checkoutDeliveryMethodUpdateAction } from "@/checkout/lib/actions";
 import { isCheckoutLockedCode } from "@/checkout/lib/b2b/contract";
 import { codOffer, codTotal, isWithinCodMax, type CodOffer } from "@/checkout/lib/cod";
-import { orderSubmitGate } from "@/checkout/lib/payment/order-submit-gate";
+import { runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
 import { hasPaymentQuote, type PaymentChoiceState } from "@/checkout/lib/payment/payment-quote";
 import { rethrowNextInternalError } from "@/checkout/lib/rethrow-next-internal-error";
 import { getCheckoutPayAmount } from "@/checkout/lib/payment/checkout-pay-amount";
@@ -57,46 +57,50 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 
 		// The same gate protects order handlers (including the wallet callback) before React
 		// has a chance to disable the controls, and refuses a change during a submission.
-		if (!orderSubmitGate.enter()) return;
-		setError(null);
-		setSaving(way);
-		onChoiceChange("saving");
-		const deliveryMethodId = way === "cod" ? offer.cod.id : offer.base.id;
-		let verified = false;
-		try {
-			let locked = false;
-			try {
-				const result = await checkoutDeliveryMethodUpdateAction(
-					{ checkoutId: checkout.id, deliveryMethodId },
-					locale,
-				);
-				const fieldErrors = result.data?.checkoutDeliveryMethodUpdate?.errors;
-				locked = Boolean(fieldErrors?.some((fieldError) => isCheckoutLockedCode(fieldError.code)));
-			} catch (error) {
-				// The write may have reached Saleor even when its reply was lost.
-				rethrowNextInternalError(error);
-			}
+		await runCheckoutSubmission(
+			checkout.id,
+			async () => {
+				setError(null);
+				setSaving(way);
+				onChoiceChange("saving");
+				const deliveryMethodId = way === "cod" ? offer.cod.id : offer.base.id;
+				let verified = false;
+				try {
+					let locked = false;
+					try {
+						const result = await checkoutDeliveryMethodUpdateAction(
+							{ checkoutId: checkout.id, deliveryMethodId },
+							locale,
+						);
+						const fieldErrors = result.data?.checkoutDeliveryMethodUpdate?.errors;
+						locked = Boolean(fieldErrors?.some((fieldError) => isCheckoutLockedCode(fieldError.code)));
+					} catch (error) {
+						// The write may have reached Saleor even when its reply was lost.
+						rethrowNextInternalError(error);
+					}
 
-			const quote = await refreshCheckout({ updateState: false });
-			if (!hasPaymentQuote(checkout, quote)) return;
-			setCheckout(quote);
-			verified = true;
-			if (locked) {
-				setError(t("checkoutLocked"));
-			} else if (
-				quote.deliveryMethod?.id !== deliveryMethodId ||
-				Boolean(codOffer(quote)?.selected) !== (way === "cod")
-			) {
-				setError(t("methodChangeFailed"));
-			}
-		} catch (error) {
-			rethrowNextInternalError(error);
-			// A failed read leaves the last confirmed choice visible. Only a fresh read can unlock submission.
-		} finally {
-			setSaving(null);
-			onChoiceChange(verified ? "ready" : "unverified");
-			orderSubmitGate.leave();
-		}
+					const quote = await refreshCheckout({ updateState: false });
+					if (!hasPaymentQuote(checkout, quote)) return;
+					setCheckout(quote);
+					verified = true;
+					if (locked) {
+						setError(t("checkoutLocked"));
+					} else if (
+						quote.deliveryMethod?.id !== deliveryMethodId ||
+						Boolean(codOffer(quote)?.selected) !== (way === "cod")
+					) {
+						setError(t("methodChangeFailed"));
+					}
+				} catch (error) {
+					rethrowNextInternalError(error);
+					// A failed read leaves the last confirmed choice visible. Only a fresh read can unlock submission.
+				} finally {
+					setSaving(null);
+					onChoiceChange(verified ? "ready" : "unverified");
+				}
+			},
+			() => setError(t("otherTab")),
+		);
 	};
 
 	const options: Array<{

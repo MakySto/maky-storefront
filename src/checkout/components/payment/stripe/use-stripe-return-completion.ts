@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
+import { withCheckoutTabLock } from "@/checkout/lib/payment/checkout-tab-lock";
 import { getCheckoutTransport } from "@/checkout/lib/checkout-transport";
 import {
 	clearPaymentCompleting,
@@ -112,6 +113,6 @@ export function useStripeReturnCompletion({
 			}
 		};
 
-		void resume();
+		void withCheckoutTabLock(checkoutId, resume, verify);
 	}, [channelSlug, checkoutId, onError, paymentMessages, searchParams, setCheckout]);
 }

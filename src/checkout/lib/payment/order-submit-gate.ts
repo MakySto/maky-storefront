@@ -1,3 +1,5 @@
+import { withCheckoutTabLock } from "./checkout-tab-lock";
+
 /**
  * One order submission at a time, decided synchronously.
  *
@@ -50,3 +52,8 @@ export function createOrderSubmitGate() {
 
 /** Shared by every way of placing an order on the payment step: only one can be on its way. */
 export const orderSubmitGate = createOrderSubmitGate();
+
+/** Take the synchronous gate first, before waiting for a cross-tab lock. */
+export function runCheckoutSubmission(checkoutId: string, submit: () => Promise<void>, onBusy: () => void) {
+	return orderSubmitGate.run(() => withCheckoutTabLock(checkoutId, submit, onBusy));
+}

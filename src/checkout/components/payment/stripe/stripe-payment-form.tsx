@@ -10,7 +10,7 @@ import { type CheckoutFragment } from "@/checkout/graphql";
 import { LoadingSpinner } from "@/checkout/ui-kit/loading-spinner";
 import { Button } from "@/ui/components/ui/button";
 import { buildCheckoutPriceChangeNotice } from "@/checkout/lib/payment/checkout-pay-amount";
-import { orderSubmitGate } from "@/checkout/lib/payment/order-submit-gate";
+import { runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
 import { clearPaymentCompleting } from "@/checkout/lib/payment/checkout-payment-completion";
 import { useLiveCheckoutSearchParams } from "@/checkout/lib/checkout-search-params";
 import { isStripeExpressCheckoutEnabled } from "@/checkout/lib/payment/providers/stripe";
@@ -33,7 +33,7 @@ const paymentElementOptions: StripePaymentElementOptions = {
 type StripePaymentFormProps = {
 	checkout: CheckoutFragment;
 	billing: StripeBillingContext;
-	onError: (message: string) => void;
+	onError: (message: string, kind?: "notice") => void;
 	onBillingErrors: (errors: Record<string, string>, focusField?: string) => void;
 	onPriceChangeNotice: (notice: ReturnType<typeof buildCheckoutPriceChangeNotice>) => void;
 	onPaymentActivityChange?: (active: boolean) => void;
@@ -161,7 +161,11 @@ export const StripePaymentForm: FC<StripePaymentFormProps> = ({
 					type="button"
 					className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal @max-[18rem]/checkout:px-1"
 					disabled={isLoading || !stripe || !elements}
-					onClick={() => void orderSubmitGate.run(handlePay)}
+					onClick={() =>
+						void runCheckoutSubmission(checkout.id, handlePay, () =>
+							onError(paymentMessages.otherTab, "notice"),
+						)
+					}
 				>
 					{isLoading ? (
 						<span className="flex items-center justify-center gap-2">

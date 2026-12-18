@@ -53,10 +53,9 @@ const GRID = "mt-5 grid items-start gap-4 sm:mt-7 lg:grid-cols-[minmax(0,1fr)_24
 
 async function CartContent({ channel }: { channel: string }) {
 	const locale = getLocaleFromChannel(channel);
-	const [t, tCheckout, tSummary, checkoutId] = await Promise.all([
+	const [t, tCheckout, checkoutId] = await Promise.all([
 		getTranslations({ locale, namespace: "cart" }),
 		getTranslations({ locale, namespace: "checkout.common" }),
-		getTranslations({ locale, namespace: "checkout.summary" }),
 		Checkout.getIdFromCookies(channel),
 	]);
 	const lookup = await Checkout.lookup(checkoutId, { locale });
@@ -90,7 +89,9 @@ async function CartContent({ channel }: { channel: string }) {
 	const summary = cartSummary(checkout);
 
 	return (
-		<div className={GRID}>
+		<div
+			className={`${GRID} group/cart @container/cart max-md:flex max-md:flex-col max-md:items-stretch max-md:[&_:is(button,input,a)]:scroll-mb-32`}
+		>
 			{/* Once per visit. A quantity change sends its own add or remove event instead. */}
 			<DataLayerEvent
 				event="view_cart"
@@ -138,27 +139,24 @@ async function CartContent({ channel }: { channel: string }) {
 					className="border-border-default bg-surface-card [&>button>svg]:text-brand mt-3 rounded-sm border px-4 py-1.5 sm:px-6 [&:has(ul,input)]:py-4 [&>button]:min-h-11 [&>button]:w-full [&>button]:no-underline [&>button:hover]:underline"
 				/>
 			</div>
-			<aside className="border-border-default bg-surface-card min-w-0 rounded-md border p-4 shadow-sm sm:p-6 lg:sticky lg:top-[calc(var(--header-offset)+1.25rem)] lg:row-span-2">
-				<h2 className="mb-5 text-xl leading-tight font-bold tracking-tight sm:text-2xl">
-					{tSummary("title")}
-				</h2>
+			<aside className="border-border-default bg-surface-card min-w-0 rounded-md border p-6 shadow-sm max-md:contents lg:sticky lg:top-[calc(var(--header-offset)+1.25rem)] lg:row-span-2">
 				<CartTotals
 					surface="cart"
+					checkoutAction={<CheckoutLink checkoutId={checkoutId} />}
 					locale={locale}
 					summary={summary}
 					subtotal={checkout.subtotalPrice.gross}
 					shipping={checkout.shippingPrice.gross}
 					total={checkout.totalPrice.gross}
 				/>
-				<CheckoutLink checkoutId={checkoutId} />
-				<p className="text-text-secondary mt-3 flex items-center justify-center gap-2 text-[0.8125rem]">
+				<p className="text-text-secondary flex items-center justify-center gap-2 text-[0.8125rem] md:mt-3">
 					<ShieldCheck className="text-cta size-4 shrink-0" aria-hidden />
 					{tCheckout("securePurchase")}
 				</p>
 			</aside>
 			<LinkWithChannel
 				href="/products"
-				className="text-text-link hover:text-text-link-hover inline-flex min-h-11 items-center gap-2 justify-self-center text-sm font-semibold underline-offset-4 hover:underline lg:justify-self-start"
+				className="text-text-link hover:text-text-link-hover inline-flex min-h-11 items-center gap-2 justify-self-center text-sm font-semibold underline-offset-4 hover:underline max-md:self-center lg:justify-self-start"
 			>
 				<ArrowLeft className="size-4 shrink-0" aria-hidden />
 				{t("continueShopping")}

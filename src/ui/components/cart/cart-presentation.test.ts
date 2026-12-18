@@ -1,13 +1,14 @@
 import { type ComponentType, type ReactNode, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import messages from "@/i18n/messages/sk-SK.json";
 import { checkoutLineDisplay } from "@/lib/checkout-line-display";
 import { CartProduct } from "./cart-product";
 import { CartLineError } from "./cart-line-actions";
 import { CartTotals } from "./cart-totals";
 import { CartNotice } from "./cart-notice";
+import * as cartContext from "./cart-context";
 import { CheckoutLink } from "./checkout-link";
 
 // In createElement the children are the third argument, outside the props object.
@@ -215,6 +216,57 @@ describe("cart page and drawer", () => {
 		expect(html).toContain(messages.common.retry);
 		expect(html).not.toContain(messages.cart.emptyCart);
 		expect(html).not.toContain(messages.cart.startShopping);
+	});
+
+	it.each(["pending", "chosen", "notRequired"] as const)(
+		"keeps one live total beside one checkout action for %s shipping",
+		(shippingState) => {
+			const html = render(
+				createElement(CartTotals, {
+					surface: "cart",
+					locale: "sk-SK",
+					summary: {
+						subtotal: 120,
+						discount: 10,
+						voucherCode: "ZIMA",
+						giftCard: 45,
+						appliedDiscount: 0,
+						lineTotals: [120],
+						shippingState,
+					},
+					subtotal: money(110),
+					total: money(65),
+					shipping: money(0),
+					checkoutAction: createElement(CheckoutLink, { checkoutId: "token+/=" }),
+				}),
+			);
+			expect(html.match(/aria-live="polite"/g)).toHaveLength(1);
+			expect(html.match(/65,00/g)).toHaveLength(1);
+			expect(html.match(/href="\/checkout\?checkout=token%2B%2F%3D"/g)).toHaveLength(1);
+			const bar = html.split('data-testid="cart-checkout"')[1];
+			expect(bar).toContain(
+				shippingState === "pending" ? messages.cart.totalWithoutShipping : messages.cart.total,
+			);
+			expect(bar.includes(messages.cart.totalWithoutShipping)).toBe(shippingState === "pending");
+			expect(bar).toContain("65,00");
+			expect(bar).toContain(messages.cart.checkout);
+			expect(bar).not.toContain("ZIMA");
+		},
+	);
+
+	it("removes both checkout URLs while a line or promo change is pending", () => {
+		const progress = vi.spyOn(cartContext, "useCartChange").mockReturnValue([true, () => undefined]);
+		try {
+			for (const closeCart of [undefined, () => undefined]) {
+				const html = render(createElement(CheckoutLink, { checkoutId: "token", closeCart }));
+				expect(html).not.toContain("href=");
+				expect(html).toContain('aria-disabled="true"');
+				expect(html).toContain('aria-busy="true"');
+				expect(html).toContain(messages.cart.checkout);
+			}
+		} finally {
+			progress.mockRestore();
+		}
 	});
 
 	it("hands both checkout actions to the same checkout without losing the ID", () => {

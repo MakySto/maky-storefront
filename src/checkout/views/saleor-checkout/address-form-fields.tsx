@@ -166,6 +166,8 @@ interface AddressFieldsProps {
 	countryAreaChoices?: Array<{ raw?: unknown; verbose?: unknown }>;
 	/** ID prefix for form fields (e.g., "billing-") */
 	idPrefix?: string;
+	/** Keep browser autofill scoped to the intended recipient or invoice. */
+	autoCompleteScope?: "shipping" | "billing";
 	/** Country of this address: the phone field shows that country's example number and says how to write it. */
 	countryCode?: string;
 }
@@ -181,6 +183,7 @@ export const AddressFields: FC<AddressFieldsProps> = ({
 	onFieldChange,
 	countryAreaChoices,
 	idPrefix = "",
+	autoCompleteScope,
 	countryCode,
 }) => {
 	const t = useTranslations("checkout");
@@ -197,7 +200,8 @@ export const AddressFields: FC<AddressFieldsProps> = ({
 		const error = errors[field];
 		const Icon = addressFieldIcons[field];
 		const fieldId = `${idPrefix}${field}`;
-		const autoComplete = autocompleteTags[field];
+		const tag = autocompleteTags[field];
+		const autoComplete = autoCompleteScope && tag ? `${autoCompleteScope} ${tag}` : tag;
 		const inputType = typeTags[field] || "text";
 		const extra = compactDelivery && (field === "streetAddress2" || field === "companyName");
 		const reveal = () => setOpened((current) => ({ ...current, [field]: true }));

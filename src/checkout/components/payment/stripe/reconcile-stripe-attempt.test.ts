@@ -165,6 +165,17 @@ describe("a payment that went through or is still running", () => {
 		expect(refresh).toHaveBeenCalledTimes(1);
 	});
 
+	it.each([
+		["AUTHORIZATION_REQUEST", "NONE"],
+		["CHARGE_REQUEST", "FULL"],
+	] as const)("allows only completion when pending %s covers the order", async (type, chargeStatus) => {
+		processTransaction.mockResolvedValue(answer(type));
+		const live = checkout({ authorizeStatus: "FULL", chargeStatus });
+		// FULL can include pending funds: no new charge, let the Order report the final status.
+		expect(await run(async () => live)).toEqual({ kind: "authorized", checkout: live });
+		expect(processTransaction).toHaveBeenCalledOnce();
+	});
+
 	it("does not take a fully covered zero total for a card payment", async () => {
 		processTransaction.mockResolvedValue(answer("CHARGE_SUCCESS"));
 		const free = checkout({

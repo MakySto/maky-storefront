@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FC } from "react";
-import { orderSubmitGate } from "@/checkout/lib/payment/order-submit-gate";
+import { runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
 import { useTranslations } from "next-intl";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { Button } from "@/ui/components/ui/button";
@@ -22,7 +22,7 @@ type CodOrderCheckoutProps = {
 	offer: CodOffer;
 	billing: StripeBillingContext;
 	disabled?: boolean;
-	onError: (message: string) => void;
+	onError: (message: string, kind?: "notice") => void;
 	onBillingErrors: (errors: Record<string, string>, focusField?: string) => void;
 	onPaymentActivityChange?: (active: boolean) => void;
 };
@@ -104,7 +104,10 @@ export const CodOrderCheckout: FC<CodOrderCheckoutProps> = ({
 				disabled={isLoading || disabled}
 				data-testid="cod-place-order"
 				onClick={() => {
-					if (!disabled && !isLoading) void orderSubmitGate.run(handleComplete);
+					if (!disabled && !isLoading)
+						void runCheckoutSubmission(checkout.id, handleComplete, () =>
+							onError(paymentMessages.otherTab, "notice"),
+						);
 				}}
 			>
 				{isLoading ? (

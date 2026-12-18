@@ -16,19 +16,21 @@ import { reconcileStripeAttempt } from "@/checkout/components/payment/stripe/rec
 import {
 	clearPaymentCompleting,
 	consumePaymentCompletionError,
-	stashPaymentCompletionError,
+	stashVerificationNotice,
 } from "@/checkout/lib/payment/checkout-payment-completion";
 import {
 	clearStripeTransactionId,
 	getStoredStripeTransactionId,
 } from "@/checkout/lib/payment/stripe-transaction-storage";
 import {
+	checkOrderAfterInterruption,
 	clearOrderVerification,
 	endOrderVerificationOnLeave,
 	needsOrderVerification,
 	subscribeOrderVerification,
 	verifiedCheckoutAction,
 } from "@/checkout/lib/payment/order-verification";
+import { withCheckoutTabLock } from "@/checkout/lib/payment/checkout-tab-lock";
 import { CheckoutHeader } from "./checkout-header";
 
 export function OrderVerification({
@@ -65,7 +67,7 @@ function VerifyOrder({ checkoutId }: { checkoutId: string }) {
 	const locale = useLocale();
 	const paymentMessages = useCheckoutPaymentMessages();
 	const { checkout, setCheckout } = useCheckoutData();
-	const [state, setState] = useState<"idle" | "checking" | "unknown">("idle");
+	const [state, setState] = useState<"idle" | "checking" | "unknown" | "busy">("idle");
 	const checking = useRef(false);
 	const title = useRef<HTMLHeadingElement>(null);
 	useEffect(() => {
@@ -77,7 +79,7 @@ function VerifyOrder({ checkoutId }: { checkoutId: string }) {
 		setCheckout(live);
 		clearStripeReturnUrlParams();
 		consumePaymentCompletionError();
-		if (note) stashPaymentCompletionError(note);
+		if (note) stashVerificationNotice(checkoutId, note);
 		clearPaymentCompleting();
 		clearStripeTransactionId();
 		clearOrderVerification(checkoutId);
@@ -85,7 +87,7 @@ function VerifyOrder({ checkoutId }: { checkoutId: string }) {
 
 	const resolve = async (): Promise<boolean> => {
 		const transport = getCheckoutTransport();
-		const lookup = await transport.findPlacedOrder(checkoutId);
+		const lookup = await checkOrderAfterInterruption(checkoutId, (id) => transport.findPlacedOrder(id));
 
 		if (lookup.status === "placed") {
 			endOrderVerificationOnLeave(checkoutId);
@@ -106,19 +108,19 @@ function VerifyOrder({ checkoutId }: { checkoutId: string }) {
 		}
 		if (lookup.status !== "open" || (checkout && checkout.id !== checkoutId)) return false;
 
-		const action = verifiedCheckoutAction(checkoutId, lookup.checkout);
+		const transactionId = getStoredStripeTransactionId(checkoutId);
+		const action = verifiedCheckoutAction(checkoutId, lookup.checkout, Boolean(transactionId));
 		if (action === "authorized") {
 			release(lookup.checkout);
 			return true;
 		}
 		if (action === "review") {
-			// The checkout is still there, so the order was not placed: say it, the customer sends it again.
+			// Still open after the follow-up read. Do not promise that a delayed request failed.
 			release(lookup.checkout, t("verifyOrderNotPlaced"));
 			return true;
 		}
 
 		// A card payment the checkout does not show: ask the payment app about that one transaction.
-		const transactionId = getStoredStripeTransactionId(checkoutId);
 		if (!transactionId) return false;
 		const outcome = await reconcileStripeAttempt(checkoutId, transactionId, async () => {
 			const read = await transport.fetchCheckout(checkoutId);
@@ -145,15 +147,24 @@ function VerifyOrder({ checkoutId }: { checkoutId: string }) {
 		checking.current = true;
 		setState("checking");
 		let resolved = false;
+		let busy = false;
 		try {
-			resolved = await resolve();
+			await withCheckoutTabLock(
+				checkoutId,
+				async () => {
+					resolved = await resolve();
+				},
+				() => {
+					busy = true;
+				},
+			);
 		} catch (error) {
 			// A failed read leaves the guard in place, including across reloads.
 			rethrowNextInternalError(error);
 		}
 		if (resolved) return;
 		checking.current = false;
-		setState("unknown");
+		setState(busy ? "busy" : "unknown");
 	};
 
 	return (
@@ -174,14 +185,15 @@ function VerifyOrder({ checkoutId }: { checkoutId: string }) {
 							{t("orderUnconfirmed")}
 						</h1>
 						<p className="text-muted-foreground leading-relaxed">{t("verifyOrderBody")}</p>
-						{state === "unknown" && (
+						{(state === "unknown" || state === "busy") && (
 							<p role="alert" className="border-brand border-l-2 pl-3 text-sm leading-relaxed">
-								{t("verifyOrderUnknown")}
+								{state === "busy" ? paymentMessages.otherTab : t("verifyOrderUnknown")}
 							</p>
 						)}
 						<Button
 							type="button"
 							aria-disabled={state === "checking"}
+							aria-busy={state === "checking"}
 							onClick={() => void check()}
 							className="h-auto min-h-13 w-full rounded-sm text-base font-bold whitespace-normal aria-disabled:opacity-50"
 						>
@@ -189,7 +201,7 @@ function VerifyOrder({ checkoutId }: { checkoutId: string }) {
 								aria-hidden
 								className={state === "checking" ? "animate-spin motion-reduce:animate-none" : ""}
 							/>
-							{t("verifyOrder")}
+							{state === "checking" ? t("verifyOrderChecking") : t("verifyOrder")}
 						</Button>
 						<a
 							className="text-text-link inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"

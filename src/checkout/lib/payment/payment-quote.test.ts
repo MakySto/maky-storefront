@@ -3,7 +3,10 @@ import { type Stripe, type StripeElements } from "@stripe/stripe-js";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { type CheckoutPaymentMessages } from "@/checkout/hooks/use-checkout-payment-messages";
 import { setCheckoutTransport, type CheckoutTransport } from "@/checkout/lib/checkout-transport";
-import { executeStripeCheckoutPayment } from "@/checkout/components/payment/stripe/execute-stripe-checkout-payment";
+import {
+	executeStripeCheckoutPayment,
+	shouldReportWalletFailure,
+} from "@/checkout/components/payment/stripe/execute-stripe-checkout-payment";
 import { completeCodOrderCheckout } from "./complete-cod-order-checkout";
 import { completeFreeOrderCheckout } from "./complete-free-order-checkout";
 import { finalizeCheckoutOrder } from "./finalize-checkout-order";
@@ -161,6 +164,8 @@ describe.each([
 			{ ...quote("online"), availablePaymentGateways: [] as CheckoutFragment["availablePaymentGateways"] },
 		],
 		["already authorized in another tab", { ...quote("online"), authorizeStatus: "FULL" }],
+		["partial authorization", { ...quote("online"), authorizeStatus: "PARTIAL" }],
+		["partial charge", { ...quote("online"), chargeStatus: "PARTIAL" }],
 		["missing quote", null],
 	] as const)("stops before opening a transaction for %s", async (_, live) => {
 		const submit = vi.fn();
@@ -237,7 +242,9 @@ describe.each([
 
 	it("does not finalize a declined card or cancelled confirmation", async () => {
 		const pay = stripeAttempt(async () => ({ error: { type: "card_error", message: "declined" } }));
-		expect(await pay()).toEqual({ ok: false, kind: "error", message: "declined" });
+		const result = await pay();
+		expect(result).toEqual({ ok: false, kind: "error", message: "declined" });
+		expect(shouldReportWalletFailure("checkout", result)).toBe(true);
 		expect(transport.processTransaction).not.toHaveBeenCalled();
 		expect(finalizeCheckoutOrder).not.toHaveBeenCalled();
 	});
@@ -288,7 +295,9 @@ describe.each([
 	it("shows the reason on the paid checkout when Saleor refuses the order after the payment", async () => {
 		vi.mocked(finalizeCheckoutOrder).mockResolvedValue({ ok: false, error: "Tovar už nie je na sklade." });
 		const pay = stripeAttempt(async () => ({}));
-		expect(await pay()).toEqual({
+		const result = await pay();
+		expect(shouldReportWalletFailure("checkout", result)).toBe(false);
+		expect(result).toEqual({
 			ok: false,
 			kind: "error",
 			message: "Tovar už nie je na sklade.",
@@ -302,7 +311,9 @@ describe.each([
 	it("asks the customer to verify when the order request got no answer after the payment", async () => {
 		vi.mocked(finalizeCheckoutOrder).mockResolvedValue({ ok: false, unconfirmed: true, error: "lost" });
 		const pay = stripeAttempt(async () => ({}));
-		expect(await pay()).toEqual({ ok: false, kind: "error", message: "recheck" });
+		const result = await pay();
+		expect(shouldReportWalletFailure("checkout", result)).toBe(false);
+		expect(result).toEqual({ ok: false, kind: "error", message: "recheck" });
 		expect(needsOrderVerification("checkout")).toBe(true);
 	});
 
@@ -313,6 +324,10 @@ describe.each([
 			async () => {
 				throw new Error("offline");
 			},
+		],
+		[
+			"authentication still open in a bank app",
+			async () => ({ error: { type: "card_error", payment_intent: { status: "requires_action" } } }),
 		],
 		[
 			"pending payment",

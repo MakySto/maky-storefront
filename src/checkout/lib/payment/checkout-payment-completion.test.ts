@@ -7,6 +7,8 @@ import {
 	beginCheckoutPaymentFlow,
 	clearPaymentCompleting,
 	consumePaymentCompletionError,
+	consumeVerificationNotice,
+	stashVerificationNotice,
 	isCheckoutPaymentActive,
 	isCheckoutPaymentFlowStale,
 	isPaymentCompleting,
@@ -39,6 +41,14 @@ describe("checkout-payment-completion", () => {
 		expect(isCheckoutPaymentActive(params, "abc")).toBe(true);
 	});
 
+	it("shows a verified checkout notice once, separately from payment errors", () => {
+		stashVerificationNotice("a", "review");
+		expect(consumePaymentCompletionError()).toBeNull();
+		expect(consumeVerificationNotice("a")).toBe("review");
+		expect(consumeVerificationNotice("a")).toBeNull();
+		stashVerificationNotice("a", "review");
+		expect(consumeVerificationNotice("b")).toBeNull();
+	});
 	it("ignores stale completing flag for a different checkout", () => {
 		markPaymentCompleting("checkout-old");
 		const params = new URLSearchParams("checkout=checkout-new&step=payment");

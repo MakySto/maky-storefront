@@ -10,11 +10,11 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { type CheckoutPriceChangeNotice } from "@/checkout/lib/payment/checkout-pay-amount";
-import { orderSubmitGate } from "@/checkout/lib/payment/order-submit-gate";
+import { orderSubmitGate, runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
 import { clearPaymentCompleting } from "@/checkout/lib/payment/checkout-payment-completion";
 import { useLiveCheckoutSearchParams } from "@/checkout/lib/checkout-search-params";
 import { useCheckoutData } from "@/checkout/providers/checkout-data";
-import { executeStripeCheckoutPayment } from "./execute-stripe-checkout-payment";
+import { executeStripeCheckoutPayment, shouldReportWalletFailure } from "./execute-stripe-checkout-payment";
 import { type StripeBillingContext } from "./stripe-billing-context";
 import { useCheckoutPaymentMessages } from "@/checkout/hooks/use-checkout-payment-messages";
 import { usePaymentLockReporter } from "@/checkout/components/b2b/payment-lock-context";
@@ -37,7 +37,7 @@ const expressCheckoutOptions: StripeExpressCheckoutElementOptions = {
 type StripeExpressCheckoutProps = {
 	checkout: CheckoutFragment;
 	billing: StripeBillingContext;
-	onError: (message: string) => void;
+	onError: (message: string, kind?: "notice") => void;
 	onBillingErrors: (errors: Record<string, string>, focusField?: string) => void;
 	onPriceChangeNotice: (notice: CheckoutPriceChangeNotice) => void;
 	onPaymentActivityChange?: (active: boolean) => void;
@@ -115,7 +115,7 @@ export const StripeExpressCheckout: FC<StripeExpressCheckoutProps> = ({
 					if (result.kind === "error" && result.checkout) setCheckout(result.checkout);
 					onError(result.message);
 				}
-				event.paymentFailed({ message: result.message });
+				if (shouldReportWalletFailure(checkout.id, result)) event.paymentFailed({ message: result.message });
 				return;
 			}
 		},
@@ -164,7 +164,14 @@ export const StripeExpressCheckout: FC<StripeExpressCheckoutProps> = ({
 						event.paymentFailed({ message: paymentMessages.unavailable });
 						return;
 					}
-					void orderSubmitGate.run(() => handleConfirm(event));
+					void runCheckoutSubmission(
+						checkout.id,
+						() => handleConfirm(event),
+						() => {
+							onError(paymentMessages.otherTab, "notice");
+							event.paymentFailed({ message: paymentMessages.otherTab });
+						},
+					);
 				}}
 				onAvailablePaymentMethodsChange={({ paymentMethods }) => {
 					const available = Boolean(

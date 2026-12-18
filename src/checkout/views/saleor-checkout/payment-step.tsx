@@ -29,6 +29,7 @@ import { shouldShowPaymentMethodArea } from "@/checkout/lib/payment/should-show-
 import { usesClientPaymentSubmit } from "@/checkout/lib/payment";
 import {
 	consumePaymentCompletionError,
+	consumeVerificationNotice,
 	setCheckoutPaymentBusy,
 } from "@/checkout/lib/payment/checkout-payment-completion";
 import { AuthorizedPaymentRecovery } from "@/checkout/components/payment/stripe/authorized-payment-recovery";
@@ -169,11 +170,13 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	// Cash on delivery (`lib/cod.ts`): on offer when the chosen delivery has a cash-on-delivery version in Saleor.
 	// Not for an order with nothing to pay, and not once a card payment already covers the order.
 	const cod = codOffer(checkout);
-	const codOnOffer = cod !== null && (cod.selected || (!isFreeOrder && !isCheckoutReadyToComplete(checkout)));
+	const showPaymentMethods = shouldShowPaymentMethodArea(checkout);
+	const coverageUnclear = !showPaymentMethods && (!isCheckoutReadyToComplete(checkout) || cod?.selected);
+	const codOnOffer = cod !== null && showPaymentMethods && (cod.selected || !isFreeOrder);
 	const codSelected = codOnOffer && Boolean(cod?.selected);
 	const codWithinMax = cod !== null && isWithinCodMax(cod, getCheckoutPayAmount(checkout));
 	// With cash on delivery the order button is its own (as with Stripe), never the shared Pay row of a provider.
-	const usesClientSubmit = usesClientPaymentSubmit(provider) || codSelected;
+	const usesClientSubmit = usesClientPaymentSubmit(provider) || codSelected || !showPaymentMethods;
 
 	// `add_payment_info` (`lib/analytics/checkout-events.ts`): every payment form reports here that the customer has
 	// submitted it, cash on delivery, the card or wallet form and the free order alike.
@@ -190,9 +193,9 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	const { error: returnError, clearError: clearReturnError } = useCheckoutPaymentReturnError();
 
 	const handlePaymentError = useCallback(
-		(message: string) => {
+		(message: string, kind?: "notice") => {
 			clearReturnError();
-			setPaymentError(message);
+			setPaymentError(message, kind);
 		},
 		[clearReturnError, setPaymentError],
 	);
@@ -207,11 +210,14 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	}, [clearReturnError, setPaymentError]);
 
 	useEffect(() => {
+		// Move a return error from the checkout shell to this visit of the step, once.
+		// A refused completion may also have left a copy during the processing-screen transition.
 		const stashedError = consumePaymentCompletionError();
-		if (stashedError) {
-			handlePaymentError(stashedError);
-		}
-	}, [handlePaymentError]);
+		const notice = consumeVerificationNotice(checkout.id);
+		const message = returnError || stashedError;
+		if (message) handlePaymentError(message);
+		else if (notice) handlePaymentError(notice, "notice");
+	}, [checkout.id, handlePaymentError, returnError]);
 
 	const handleBillingDataChange = useCallback((data: BillingAddressData) => {
 		setBillingData(data);
@@ -329,20 +335,24 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 
 			<PaymentGatewayAlerts gateways={checkout.availablePaymentGateways} />
 
-			{usesClientSubmit && !isFreeOrder && !codSelected ? (
+			{coverageUnclear ? (
+				<PaymentError kind="notice" message={t("payment.verificationUnavailable")} />
+			) : usesClientSubmit && !isFreeOrder && !codSelected ? (
 				<AuthorizedPaymentRecovery checkout={checkout} onError={handlePaymentError} />
 			) : null}
 
 			{/* A checkout whose payment already went through has nothing left to fail but the order itself. */}
 			<PaymentError
 				kind={
-					errors.billing
-						? "billing"
-						: codSelected || isFreeOrder || isCheckoutReadyToComplete(checkout)
-							? "order"
-							: "payment"
+					errors.notice
+						? "notice"
+						: errors.billing
+							? "billing"
+							: codSelected || isFreeOrder || isCheckoutReadyToComplete(checkout)
+								? "order"
+								: "payment"
 				}
-				message={errors.billing || errors.payment || returnError || undefined}
+				message={errors.notice || errors.billing || errors.payment || returnError || undefined}
 			/>
 
 			{/* Client-submit (Stripe): billing ABOVE the payment UI so the Pay button — rendered
@@ -480,7 +490,7 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 					/>
 				) : null
 			) : paymentChoice !== "unverified" &&
-			  shouldShowPaymentMethodArea(checkout) &&
+			  showPaymentMethods &&
 			  b2b.gate.allowed &&
 			  !deliveryPhoneMissing ? (
 				<PaymentMethodArea

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { AlertCircle, LoaderCircle, Minus, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { PaymentLockRecovery } from "@/checkout/components/b2b/payment-lock-reco
 import { buildCheckoutPath } from "@/session-bridge";
 import { pushEcommerceEvent, type EcommerceItem } from "@/lib/analytics/ecommerce";
 import { cartChangeEvent } from "@/lib/analytics/items";
+import { useCartChange } from "./cart-context";
 import { deleteCartLine, updateCartLineQuantity, type CartMutationResult } from "./actions";
 
 type CartLineActionsProps = {
@@ -87,7 +88,7 @@ export function CartLineActions({
 }: CartLineActionsProps) {
 	const t = useTranslations("cart");
 	const tCommon = useTranslations("common");
-	const [isPending, startTransition] = useTransition();
+	const [isPending, startTransition] = useCartChange();
 	const [operation, setOperation] = useState<"update" | "remove" | null>(null);
 	const [failure, setFailure] = useState<LineFailure | null>(null);
 	// A change refused because a payment is in progress: the way out instead of "try again". The key starts it afresh.

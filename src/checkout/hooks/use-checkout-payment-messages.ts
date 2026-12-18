@@ -40,7 +40,7 @@ export function useCheckoutPaymentMessages() {
 			detailsUnavailable: t("detailsUnavailable"),
 			expressReset: t("expressReset"),
 			formReset: t("formReset"),
-			bankDeclined: t("bankDeclined"),
+			otherTab: t("otherTab"),
 			sessionExpired: t("sessionExpired"),
 			channelUnresolved: t("channelUnresolved"),
 			stripeConfigFailed: t("stripeConfigFailed"),

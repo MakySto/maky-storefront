@@ -1,7 +1,7 @@
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { codOffer } from "@/checkout/lib/cod";
 import { getCheckoutPayAmount, getCheckoutPayCurrency } from "./checkout-pay-amount";
-import { isCheckoutReadyToComplete } from "./checkout-payment-status";
+import { getCheckoutPaymentCoverage } from "./checkout-payment-status";
 
 /** Extra terms of the offer sent to the server action. They never enter GraphQL variables. */
 export type PaymentTerms = { currency: string | null; deliveryMethodId: string | null };
@@ -51,6 +51,7 @@ export function samePaymentTerms(shown: CheckoutFragment, live: CheckoutFragment
 		hasPaymentQuote(shown, live) &&
 		matchesPaymentTerms(paymentTerms(shown), live) &&
 		Boolean(codOffer(shown)?.selected) === Boolean(codOffer(live)?.selected) &&
-		(getCheckoutPayAmount(live) === 0 || !isCheckoutReadyToComplete(live))
+		(getCheckoutPayAmount(live) === 0 ||
+			(getCheckoutPaymentCoverage(shown) === "none" && getCheckoutPaymentCoverage(live) === "none"))
 	);
 }

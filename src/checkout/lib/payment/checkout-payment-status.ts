@@ -13,29 +13,18 @@ export function isCheckoutReadyToComplete(checkout: {
 	return checkout.authorizeStatus === "FULL";
 }
 
-export type CheckoutPaymentCoverage = "none" | "authorized" | "charged" | "overcharged";
-
 /**
- * Mirrors the reference checkout payment status helper.
- * "authorized" = fully covered by authorization, not yet captured (manual capture flow).
+ * Both FULL statuses on a checkout may include pending amounts. Only the order
+ * can distinguish confirmed authorization from settlement or pending funds.
+ * A partial or contradictory result must not expose another full-price payment.
  */
 export function getCheckoutPaymentCoverage(checkout: {
 	authorizeStatus: CheckoutAuthorizeStatusEnum;
 	chargeStatus: CheckoutChargeStatusEnum;
-}): CheckoutPaymentCoverage {
-	if (checkout.chargeStatus === "OVERCHARGED") {
-		return "overcharged";
-	}
-
-	if (checkout.chargeStatus === "FULL") {
-		return "charged";
-	}
-
-	if (checkout.chargeStatus === "NONE" && checkout.authorizeStatus === "FULL") {
-		return "authorized";
-	}
-
-	return "none";
+}): "none" | "covered" | "uncertain" {
+	if (isCheckoutReadyToComplete(checkout)) return "covered";
+	if (checkout.authorizeStatus === "NONE" && checkout.chargeStatus === "NONE") return "none";
+	return "uncertain";
 }
 
 /** Whether checkoutComplete can be called (authorization coverage is enough). */
