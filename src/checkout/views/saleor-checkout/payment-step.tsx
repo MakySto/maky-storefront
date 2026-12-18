@@ -3,6 +3,7 @@
 import { useState, useCallback, useEffect, useRef, type FC } from "react";
 import { ChevronLeft, AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { CHANNEL_MAP, REVERSE_MAP, marketHref } from "@/lib/channel-map";
 import { useLocale } from "@/providers/locale-provider";
 import { Button } from "@/ui/components/ui/button";
 import { CheckoutSummaryContext, buildPaymentSummaryRows } from "./checkout-summary-context";
@@ -11,7 +12,7 @@ import { useCheckout } from "@/checkout/hooks/use-checkout";
 import { useUser } from "@/checkout/hooks/use-user";
 import { useCheckoutPayment } from "@/checkout/hooks/use-checkout-payment";
 import { MobileStickyAction } from "./mobile-sticky-action";
-import { getStepNumber } from "./flow";
+
 import {
 	PaymentGatewayAlerts,
 	PaymentMethodArea,
@@ -21,10 +22,19 @@ import {
 } from "@/checkout/components/payment";
 import { LoadingSpinner } from "@/checkout/ui-kit/loading-spinner";
 import { getFormattedMoney, formatMoneyWithFallback } from "@/checkout/lib/utils/money";
+import { orderSubmitGate } from "@/checkout/lib/payment/order-submit-gate";
+import { hasPaymentQuote, type PaymentChoiceState } from "@/checkout/lib/payment/payment-quote";
 import { isCheckoutFreeOrder } from "@/checkout/lib/payment/checkout-pay-amount";
-import { shouldShowPaymentMethodArea } from "@/checkout/lib/payment/should-show-payment-method-area";
+import {
+	paymentCoverageNotice,
+	shouldShowPaymentMethodArea,
+} from "@/checkout/lib/payment/should-show-payment-method-area";
 import { usesClientPaymentSubmit } from "@/checkout/lib/payment";
-import { consumePaymentCompletionError } from "@/checkout/lib/payment/checkout-payment-completion";
+import {
+	consumePaymentCompletionError,
+	consumeVerificationNotice,
+	setCheckoutPaymentBusy,
+} from "@/checkout/lib/payment/checkout-payment-completion";
 import { AuthorizedPaymentRecovery } from "@/checkout/components/payment/stripe/authorized-payment-recovery";
 import { useCheckoutPaymentReturnError } from "@/checkout/providers/checkout-payment-return-error";
 import { useCheckoutB2b } from "@/checkout/providers/checkout-b2b";
@@ -41,7 +51,7 @@ import { OrderLegalNote } from "@/checkout/components/payment/order-legal-note";
 import { CheckoutPromoCode } from "@/checkout/components/promo-code/checkout-promo-code";
 import { PaymentMethodChoice } from "@/checkout/components/payment/cod/payment-method-choice";
 import { CodOrderCheckout } from "@/checkout/components/payment/cod/cod-order-checkout";
-import { codOffer, isWithinCodMax } from "@/checkout/lib/cod";
+import { codOffer, hasCodDeliverySelected, isWithinCodMax } from "@/checkout/lib/cod";
 import { getCheckoutPayAmount } from "@/checkout/lib/payment/checkout-pay-amount";
 import { isCheckoutReadyToComplete } from "@/checkout/lib/payment/checkout-payment-status";
 
@@ -65,6 +75,8 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	onGoToInformation,
 }) => {
 	const t = useTranslations("checkout");
+	const common = useTranslations("common");
+	const footer = useTranslations("footer");
 	const { locale } = useLocale();
 	// Use live checkout data to ensure we have the latest total (including shipping)
 	const { checkout: liveCheckout } = useCheckout();
@@ -84,15 +96,23 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	// Company purchase: the billing address (and company) was saved in the Information step and is not written
 	// again here; the payment waits for the backend's confirmed state.
 	const b2b = useCheckoutB2b();
-	const { refreshCheckout } = useCheckoutData();
+	const { refreshCheckout, setCheckout, shippingCountries } = useCheckoutData();
 	const preserveBilling = b2b.businessMode && Boolean(checkout.billingAddress);
 	const b2bChecksTax = b2b.businessMode && b2b.euMarket;
 	const { evaluate: evaluateB2b } = b2b;
 	useEffect(() => {
 		if (b2bChecksTax) void evaluateB2b("confirm");
 	}, [b2bChecksTax, evaluateB2b]);
+	const marketCountry = CHANNEL_MAP[REVERSE_MAP[checkout.channel.slug] ?? ""]?.country as
+		| CountryCode
+		| undefined;
+	const defaultCountry =
+		(marketCountry && shippingCountries.includes(marketCountry) ? marketCountry : shippingCountries[0]) ||
+		"US";
 	const [billingData, setBillingData] = useState<BillingAddressData>(() => ({
-		countryCode: (checkout.billingAddress?.country?.code as CountryCode) || "US",
+		countryCode: (checkout.billingAddress?.country?.code ||
+			shippingAddress?.country?.code ||
+			defaultCountry) as CountryCode,
 		formData: {
 			firstName: checkout.billingAddress?.firstName || "",
 			lastName: checkout.billingAddress?.lastName || "",
@@ -106,31 +126,25 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 		},
 	}));
 
-	// Sync billing form state when the server billing address changes (refetch after save).
-	// Adjust-during-render instead of an effect (react.dev/learn/you-might-not-need-an-effect).
-	const [syncedBillingAddress, setSyncedBillingAddress] = useState(checkout.billingAddress);
-	if (checkout.billingAddress !== syncedBillingAddress) {
-		setSyncedBillingAddress(checkout.billingAddress);
-		const billing = checkout.billingAddress;
-		if (billing) {
-			setBillingData((prev) => ({
-				...prev,
-				countryCode: (billing.country?.code as CountryCode) || "US",
-				formData: {
-					firstName: billing.firstName || "",
-					lastName: billing.lastName || "",
-					streetAddress1: billing.streetAddress1 || "",
-					streetAddress2: billing.streetAddress2 || "",
-					companyName: billing.companyName || "",
-					city: billing.city || "",
-					postalCode: billing.postalCode || "",
-					countryArea: billing.countryArea || "",
-					cityArea: billing.cityArea || "",
-					phone: billing.phone || "",
-				},
-			}));
+	// The billing section owns the draft. Re-reading totals after a method change also returns a new
+	// address object. Copying that snapshot here would silently submit different data from the visible form.
+	const [paymentChoice, setPaymentChoice] = useState<PaymentChoiceState>("ready");
+	const isChoosingPayment = paymentChoice !== "ready";
+	const retryPaymentQuote = async () => {
+		setPaymentChoice("saving");
+		let verified = false;
+		try {
+			const quote = await refreshCheckout({ updateState: false });
+			if (hasPaymentQuote(checkout, quote)) {
+				setCheckout(quote);
+				verified = true;
+			}
+		} catch {
+			// A refused read keeps the retry visible. It can never submit the order.
+		} finally {
+			setPaymentChoice(verified ? "ready" : "unverified");
 		}
-	}
+	};
 
 	const {
 		submit,
@@ -145,6 +159,7 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 		isCompletingOrder,
 	} = useCheckoutPayment({
 		checkout,
+		submissionBlocked: isChoosingPayment || isPaymentBusy,
 		billingData,
 		sameAsBilling,
 		hasShippingAddress,
@@ -159,12 +174,13 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	// Cash on delivery (`lib/cod.ts`): on offer when the chosen delivery has a cash-on-delivery version in Saleor.
 	// Not for an order with nothing to pay, and not once a card payment already covers the order.
 	const cod = codOffer(checkout);
-	const codOnOffer = cod !== null && (cod.selected || (!isFreeOrder && !isCheckoutReadyToComplete(checkout)));
+	const showPaymentMethods = shouldShowPaymentMethodArea(checkout);
+	const coverageNotice = paymentCoverageNotice(checkout, hasCodDeliverySelected(checkout));
+	const codOnOffer = cod !== null && showPaymentMethods && (cod.selected || !isFreeOrder);
 	const codSelected = codOnOffer && Boolean(cod?.selected);
 	const codWithinMax = cod !== null && isWithinCodMax(cod, getCheckoutPayAmount(checkout));
-	const [isChoosingPayment, setIsChoosingPayment] = useState(false);
 	// With cash on delivery the order button is its own (as with Stripe), never the shared Pay row of a provider.
-	const usesClientSubmit = usesClientPaymentSubmit(provider) || codSelected;
+	const usesClientSubmit = usesClientPaymentSubmit(provider) || codSelected || !showPaymentMethods;
 
 	// `add_payment_info` (`lib/analytics/checkout-events.ts`): every payment form reports here that the customer has
 	// submitted it, cash on delivery, the card or wallet form and the free order alike.
@@ -181,9 +197,9 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	const { error: returnError, clearError: clearReturnError } = useCheckoutPaymentReturnError();
 
 	const handlePaymentError = useCallback(
-		(message: string) => {
+		(message: string, kind?: "notice") => {
 			clearReturnError();
-			setPaymentError(message);
+			setPaymentError(message, kind);
 		},
 		[clearReturnError, setPaymentError],
 	);
@@ -198,11 +214,14 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	}, [clearReturnError, setPaymentError]);
 
 	useEffect(() => {
+		// Move a return error from the checkout shell to this visit of the step, once.
+		// A refused completion may also have left a copy during the processing-screen transition.
 		const stashedError = consumePaymentCompletionError();
-		if (stashedError) {
-			handlePaymentError(stashedError);
-		}
-	}, [handlePaymentError]);
+		const notice = consumeVerificationNotice(checkout.id);
+		const message = returnError || stashedError;
+		if (message) handlePaymentError(message);
+		else if (notice) handlePaymentError(notice, "notice");
+	}, [checkout.id, handlePaymentError, returnError]);
 
 	const handleBillingDataChange = useCallback((data: BillingAddressData) => {
 		setBillingData(data);
@@ -243,7 +262,21 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	// customer adds it in the first step before anything can be paid.
 	const deliveryPhoneMissing = isShippingRequired && hasShippingAddress && !shippingAddress?.phone?.trim();
 
-	const isDisabled = isLoading || (!canSubmit && !isFreeOrder) || !b2b.gate.allowed || deliveryPhoneMissing;
+	const isDisabled =
+		isChoosingPayment ||
+		isPaymentBusy ||
+		isLoading ||
+		(!canSubmit && !isFreeOrder) ||
+		!b2b.gate.allowed ||
+		deliveryPhoneMissing;
+
+	// The checkout around this step locks its own ways out (header steps, logo, the summary's cart link) while an
+	// attempt runs: the customer must not change the order that is being paid for.
+	const paymentInProgress = isPaymentBusy || isLoading || paymentChoice === "saving";
+	useEffect(() => {
+		setCheckoutPaymentBusy(paymentInProgress);
+	}, [paymentInProgress]);
+	useEffect(() => () => setCheckoutPaymentBusy(false), []);
 
 	const b2bStatus = b2bChecksTax
 		? b2bStatusMessage({
@@ -301,16 +334,60 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 			<CheckoutSummaryContext
 				checkout={checkout}
 				rows={summaryRows}
-				onGoToStep={isPaymentBusy ? undefined : handleGoToStep}
+				onGoToStep={paymentInProgress ? undefined : handleGoToStep}
 			/>
 
 			<PaymentGatewayAlerts gateways={checkout.availablePaymentGateways} />
 
-			{usesClientSubmit && !isFreeOrder && !codSelected ? (
+			{coverageNotice ? (
+				<div className="space-y-2">
+					<PaymentError
+						kind="notice"
+						message={
+							coverageNotice === "partialCoverage"
+								? t("payment.partialCoverage")
+								: coverageNotice === "coveredCod"
+									? t("payment.coveredCod")
+									: t("payment.verificationUnavailable")
+						}
+					/>
+					<div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+						{cod?.selected && coverageNotice !== "verificationUnavailable" && (
+							<PaymentMethodChoice
+								checkout={checkout}
+								offer={cod}
+								removeOnly
+								disabled={paymentInProgress || isChoosingPayment}
+								onChoiceChange={setPaymentChoice}
+							/>
+						)}
+						<a
+							className="text-text-link inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+							href={marketHref(checkout.channel.slug, "/kontakt")}
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							{footer("contactUs")}
+						</a>
+					</div>
+				</div>
+			) : usesClientSubmit && !isFreeOrder && !codSelected ? (
 				<AuthorizedPaymentRecovery checkout={checkout} onError={handlePaymentError} />
 			) : null}
 
-			<PaymentError message={errors.payment || errors.billing || returnError || undefined} />
+			{/* A checkout whose payment already went through has nothing left to fail but the order itself. */}
+			<PaymentError
+				kind={
+					errors.notice
+						? "notice"
+						: errors.billing
+							? "billing"
+							: codSelected || isFreeOrder || isCheckoutReadyToComplete(checkout)
+								? "order"
+								: "payment"
+				}
+				message={errors.notice || errors.billing || errors.payment || returnError || undefined}
+			/>
 
 			{/* Client-submit (Stripe): billing ABOVE the payment UI so the Pay button — rendered
 			    inside the Stripe form — is the LAST interaction on the page. Server-submit keeps
@@ -320,10 +397,12 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 					billingAddress={checkout.billingAddress}
 					input={b2b.input}
 					onEdit={onGoToInformation}
-					disabled={isPaymentBusy}
+					disabled={paymentInProgress}
 				/>
 			) : (
 				<BillingAddressSection
+					defaultCountry={defaultCountry}
+					disabled={paymentInProgress}
 					billingAddress={checkout.billingAddress}
 					shippingAddress={shippingAddress}
 					userAddresses={authenticated ? (user?.addresses as AddressFragment[]) : undefined}
@@ -337,25 +416,27 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 			)}
 
 			{showPaymentLock ? (
-				<PaymentLockRecovery
-					key={paymentLock.key}
-					checkoutId={checkout.id}
-					channelSlug={checkout.channel.slug}
-					localeSlug={locale}
-					subject="payment"
-					onReleased={() => {
-						// Stays on screen to say so; the new quote is confirmed before anything can be paid again.
-						setPaymentLock((current) => ({ ...current, shown: true }));
-						void refreshCheckout().then(() => (b2bChecksTax ? b2b.evaluate("confirm") : undefined));
-					}}
-					finishOrder={{ onClick: () => void refreshCheckout() }}
-				/>
+				<div inert={paymentInProgress}>
+					<PaymentLockRecovery
+						key={paymentLock.key}
+						checkoutId={checkout.id}
+						channelSlug={checkout.channel.slug}
+						localeSlug={locale}
+						subject="payment"
+						onReleased={() => {
+							// Stays on screen to say so; the new quote is confirmed before anything can be paid again.
+							setPaymentLock((current) => ({ ...current, shown: true }));
+							void refreshCheckout().then(() => (b2bChecksTax ? b2b.evaluate("confirm") : undefined));
+						}}
+						finishOrder={{ onClick: () => void refreshCheckout() }}
+					/>
+				</div>
 			) : null}
 
 			{b2bStatus && !outcomeLocked ? (
 				<B2bStatusNotice
 					message={b2bStatus}
-					pending={b2b.pending}
+					pending={b2b.pending || paymentInProgress}
 					detail={offerTaxedConfirmation ? t("b2b.taxedTotal", { total: totalStr }) : undefined}
 					on={{
 						continueWithVat: offerTaxedConfirmation ? () => b2b.confirmTaxed() : undefined,
@@ -380,6 +461,7 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 							<button
 								type="button"
 								onClick={onGoToInformation}
+								disabled={paymentInProgress}
 								className="text-sm font-medium underline underline-offset-2 hover:no-underline"
 							>
 								{t("payment.addDeliveryPhone")}
@@ -391,15 +473,34 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 
 			{/* A discount code or a gift card: here, where the final sum is in view and a delivery is already chosen
 			    (a delivery voucher needs one). Locked while a payment is being confirmed. */}
-			<CheckoutPromoCode checkout={checkout} disabled={isPaymentBusy || isLoading} />
+			<CheckoutPromoCode checkout={checkout} disabled={paymentInProgress || isChoosingPayment} />
 
 			{codOnOffer && cod && b2b.gate.allowed && !deliveryPhoneMissing ? (
 				<PaymentMethodChoice
 					checkout={checkout}
 					offer={cod}
-					disabled={isPaymentBusy || isLoading}
-					onSavingChange={setIsChoosingPayment}
+					disabled={paymentInProgress || isChoosingPayment}
+					onChoiceChange={setPaymentChoice}
 				/>
+			) : null}
+
+			{paymentChoice === "saving" ? (
+				// A `div`: the spinner is one, and a paragraph cannot hold it.
+				<div role="status" className="text-muted-foreground flex items-center gap-2 text-sm">
+					<LoadingSpinner />
+					{t("payment.loadingTotal")}
+				</div>
+			) : paymentChoice === "unverified" ? (
+				<div role="alert" className="space-y-2 text-sm">
+					<p className="text-destructive">{t("payment.totalsRefreshFailed")}</p>
+					<Button
+						type="button"
+						variant="outline-solid"
+						onClick={() => void orderSubmitGate.run(retryPaymentQuote)}
+					>
+						{common("retry")}
+					</Button>
+				</div>
 			) : null}
 
 			{codSelected && cod ? (
@@ -416,14 +517,18 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 							authenticated,
 							preserveBilling,
 						}}
-						disabled={isChoosingPayment}
+						disabled={isChoosingPayment || paymentInProgress}
 						onError={handlePaymentError}
 						onBillingErrors={setBillingErrors}
 						onPaymentActivityChange={onPaymentActivityChange}
 					/>
 				) : null
-			) : shouldShowPaymentMethodArea(checkout) && b2b.gate.allowed && !deliveryPhoneMissing ? (
+			) : paymentChoice !== "unverified" &&
+			  showPaymentMethods &&
+			  b2b.gate.allowed &&
+			  !deliveryPhoneMissing ? (
 				<PaymentMethodArea
+					disabled={isChoosingPayment}
 					provider={provider}
 					checkout={checkout}
 					billing={{
@@ -444,41 +549,39 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 
 			{!usesClientSubmit ? <OrderLegalNote channelSlug={checkout.channel.slug} /> : null}
 
-			<div className="flex items-center justify-between">
+			<div className="flex flex-wrap items-center justify-between gap-3">
 				<button
 					type="button"
 					onClick={onBack}
-					disabled={isPaymentBusy}
-					className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm transition-colors disabled:pointer-events-none disabled:opacity-50"
+					disabled={paymentInProgress}
+					className="text-brand hover:text-brand-strong flex min-h-11 items-center gap-1 text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50"
 				>
 					<ChevronLeft className="h-4 w-4" />
 					{isShippingRequired ? t("common.backToShipping") : t("common.backToInformation")}
 				</button>
 				{!usesClientSubmit ? (
-					<Button type="submit" disabled={isDisabled} className="hidden h-12 min-w-[200px] px-8 md:flex">
+					<Button
+						type="submit"
+						disabled={isDisabled}
+						className="hidden h-auto min-h-13 min-w-[200px] flex-wrap rounded-sm px-6 text-base font-bold whitespace-normal md:flex"
+					>
 						{isLoading ? (
 							<span className="flex items-center gap-2">
 								<LoadingSpinner />
 								{buttonText}
 							</span>
 						) : (
-							buttonText
+							<>
+								{buttonText}
+								<span className="tabular-nums">· {totalStr}</span>
+							</>
 						)}
 					</Button>
 				) : null}
 			</div>
 
 			{!usesClientSubmit ? (
-				<MobileStickyAction
-					step={getStepNumber("PAYMENT", isShippingRequired)}
-					isShippingRequired={isShippingRequired}
-					type="submit"
-					onAction={submit}
-					isLoading={isLoading}
-					disabled={isDisabled}
-					total={totalStr}
-					loadingText={isCompletingOrder ? t("payment.creatingOrder") : t("payment.processingPayment")}
-				/>
+				<MobileStickyAction label={buttonText} isLoading={isLoading} disabled={isDisabled} total={totalStr} />
 			) : null}
 		</>
 	);
@@ -486,9 +589,9 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	return (
 		<PaymentLockReporterProvider value={b2b.config.uiEnabled ? reportPaymentLock : null}>
 			{usesClientSubmit ? (
-				<div className="space-y-8">{paymentContent}</div>
+				<div className="space-y-6">{paymentContent}</div>
 			) : (
-				<form className="space-y-8" onSubmit={submit}>
+				<form className="space-y-6" onSubmit={isDisabled ? (event) => event.preventDefault() : submit}>
 					{paymentContent}
 				</form>
 			)}

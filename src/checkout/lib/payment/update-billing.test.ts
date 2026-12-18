@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setCheckoutTransport, type CheckoutTransport } from "@/checkout/lib/checkout-transport";
 
 import { updateCheckoutBilling } from "./update-billing";
+import { getCheckoutPaymentLibMessages } from "./gateway-messages";
 
 /** MOCKS: the checkout transport is a fake; the B2B error codes are the PROPOSED contract's. */
 
@@ -16,6 +17,7 @@ const fakeTransport: CheckoutTransport = {
 	processTransaction: vi.fn(),
 	completeCheckout: vi.fn(),
 	completeCodCheckout: vi.fn(),
+	findPlacedOrder: vi.fn(),
 };
 
 const shippingAddress = {
@@ -48,6 +50,14 @@ beforeEach(() => {
 });
 
 describe("updateCheckoutBilling", () => {
+	it("reports a lost address response as a billing error before any transaction", async () => {
+		updateBillingAddress.mockRejectedValueOnce(new Error("offline"));
+		expect(await updateCheckoutBilling(base)).toEqual({
+			ok: false,
+			errors: { billing: getCheckoutPaymentLibMessages().billingSaveFailed },
+		});
+		expect(updateBillingAddress).toHaveBeenCalledTimes(1);
+	});
 	it("a company purchase keeps the billing address saved in the Information step: no write at all", async () => {
 		expect(await updateCheckoutBilling({ ...base, preserveBilling: true })).toEqual({ ok: true });
 		expect(updateBillingAddress).not.toHaveBeenCalled();

@@ -17,12 +17,22 @@ describe("isCheckoutReadyToComplete", () => {
 });
 
 describe("getCheckoutPaymentCoverage", () => {
-	it("returns authorized for manual capture (FULL auth, no charge)", () => {
-		expect(getCheckoutPaymentCoverage({ authorizeStatus: "FULL", chargeStatus: "NONE" })).toBe("authorized");
-	});
+	it.each(["FULL", "NONE", "PARTIAL", "OVERCHARGED"] as const)(
+		"allows completion with full coverage and %s charges without claiming a settled payment",
+		(chargeStatus) => {
+			expect(getCheckoutPaymentCoverage({ authorizeStatus: "FULL", chargeStatus })).toBe("covered");
+		},
+	);
 
-	it("returns charged when chargeStatus is FULL", () => {
-		expect(getCheckoutPaymentCoverage({ authorizeStatus: "FULL", chargeStatus: "FULL" })).toBe("charged");
+	it("permits a new payment only when both statuses are empty", () => {
+		expect(getCheckoutPaymentCoverage({ authorizeStatus: "NONE", chargeStatus: "NONE" })).toBe("none");
+		expect(getCheckoutPaymentCoverage({ authorizeStatus: "PARTIAL", chargeStatus: "NONE" })).toBe(
+			"uncertain",
+		);
+		expect(getCheckoutPaymentCoverage({ authorizeStatus: "NONE", chargeStatus: "PARTIAL" })).toBe(
+			"uncertain",
+		);
+		expect(getCheckoutPaymentCoverage({ authorizeStatus: "NONE", chargeStatus: "FULL" })).toBe("uncertain");
 	});
 });
 

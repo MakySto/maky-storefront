@@ -33,6 +33,7 @@ const fakeTransport: CheckoutTransport = {
 	processTransaction: vi.fn(),
 	completeCheckout,
 	completeCodCheckout: vi.fn(),
+	findPlacedOrder: vi.fn(),
 };
 
 describe("executePayment", () => {
@@ -60,14 +61,17 @@ describe("executePayment", () => {
 		);
 
 		expect(result).toEqual({ ok: true, orderId: "order-1" });
-		expect(initializeTransaction).toHaveBeenCalledWith({
-			checkoutId: "checkout-1",
-			amount: 42.5,
-			paymentGateway: {
-				id: "saleor.io.dummy-payment-app",
-				data: { event: { includePspReference: true, type: "CHARGE_SUCCESS" } },
+		expect(initializeTransaction).toHaveBeenCalledWith(
+			{
+				checkoutId: "checkout-1",
+				amount: 42.5,
+				paymentGateway: {
+					id: "saleor.io.dummy-payment-app",
+					data: { event: { includePspReference: true, type: "CHARGE_SUCCESS" } },
+				},
 			},
-		});
+			undefined,
+		);
 	});
 
 	it("surfaces initializeTransaction error message", async () => {
@@ -100,7 +104,7 @@ describe("executePayment", () => {
 
 		expect(result).toEqual({ ok: true, orderId: "order-free" });
 		expect(initializeTransaction).not.toHaveBeenCalled();
-		expect(completeCheckout).toHaveBeenCalledWith("checkout-1");
+		expect(completeCheckout).toHaveBeenCalledWith("checkout-1", undefined);
 	});
 
 	it("returns a customer-safe error for unsupported provider (no raw gateway ids)", async () => {

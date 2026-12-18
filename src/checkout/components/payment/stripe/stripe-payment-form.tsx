@@ -4,11 +4,13 @@ import { useRef, useState, type FC } from "react";
 import { PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import { type StripePaymentElementOptions } from "@stripe/stripe-js";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
+import { formatMoneyWithFallback } from "@/checkout/lib/utils/money";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { LoadingSpinner } from "@/checkout/ui-kit/loading-spinner";
 import { Button } from "@/ui/components/ui/button";
 import { buildCheckoutPriceChangeNotice } from "@/checkout/lib/payment/checkout-pay-amount";
+import { runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
 import { clearPaymentCompleting } from "@/checkout/lib/payment/checkout-payment-completion";
 import { useLiveCheckoutSearchParams } from "@/checkout/lib/checkout-search-params";
 import { isStripeExpressCheckoutEnabled } from "@/checkout/lib/payment/providers/stripe";
@@ -31,7 +33,7 @@ const paymentElementOptions: StripePaymentElementOptions = {
 type StripePaymentFormProps = {
 	checkout: CheckoutFragment;
 	billing: StripeBillingContext;
-	onError: (message: string) => void;
+	onError: (message: string, kind?: "notice") => void;
 	onBillingErrors: (errors: Record<string, string>, focusField?: string) => void;
 	onPriceChangeNotice: (notice: ReturnType<typeof buildCheckoutPriceChangeNotice>) => void;
 	onPaymentActivityChange?: (active: boolean) => void;
@@ -50,6 +52,7 @@ export const StripePaymentForm: FC<StripePaymentFormProps> = ({
 	isPaymentOverlayVisible = false,
 }) => {
 	const t = useTranslations("checkout");
+	const locale = useLocale();
 	const stripe = useStripe();
 	const elements = useElements();
 	const searchParams = useSearchParams();
@@ -73,42 +76,46 @@ export const StripePaymentForm: FC<StripePaymentFormProps> = ({
 		onPaymentActivityChange?.(true);
 		let orderPlaced = false;
 
-		const result = await executeStripeCheckoutPayment({
-			stripe,
-			elements,
-			checkout,
-			billing,
-			searchParams: liveSearchParams,
-			refreshCheckout,
-			paymentMethodContext: {
-				surface: "paymentElement",
-				changeType: paymentElementChangeTypeRef.current,
-			},
-			messages: paymentMessages,
-		});
+		try {
+			const result = await executeStripeCheckoutPayment({
+				stripe,
+				elements,
+				checkout,
+				billing,
+				searchParams: liveSearchParams,
+				refreshCheckout,
+				paymentMethodContext: {
+					surface: "paymentElement",
+					changeType: paymentElementChangeTypeRef.current,
+				},
+				messages: paymentMessages,
+			});
 
-		if (!result.ok) {
-			if (result.kind === "billing") {
-				onBillingErrors(result.errors, result.focusField);
-			} else if (result.kind === "price_change") {
-				// Adopt the new quote: the summary and the Elements amount follow it, the next click confirms it.
-				if (result.checkout) setCheckout(result.checkout);
-				else await refreshCheckout();
-				onPriceChangeNotice(result.notice);
-			} else if (result.kind === "blocked" && result.code === "CHECKOUT_LOCKED" && reportPaymentLock) {
-				// A payment already in progress: the step offers the way out (end it, then pay again).
-				reportPaymentLock();
+			if (!result.ok) {
+				if (result.kind === "billing") {
+					onBillingErrors(result.errors, result.focusField);
+				} else if (result.kind === "price_change") {
+					// Adopt the new quote: the summary and the Elements amount follow it, the next click confirms it.
+					if (result.checkout) setCheckout(result.checkout);
+					else await refreshCheckout();
+					onPriceChangeNotice(result.notice);
+				} else if (result.kind === "blocked" && result.code === "CHECKOUT_LOCKED" && reportPaymentLock) {
+					// A payment already in progress: the step offers the way out (end it, then pay again).
+					reportPaymentLock();
+				} else {
+					// A payment that went through and an order Saleor then refused: show the paid checkout, not a card form.
+					if (result.kind === "error" && result.checkout) setCheckout(result.checkout);
+					onError(result.message);
+				}
 			} else {
-				onError(result.message);
+				orderPlaced = true;
 			}
-		} else {
-			orderPlaced = true;
-		}
-
-		if (!orderPlaced) {
-			clearPaymentCompleting();
-			setIsLoading(false);
-			onPaymentActivityChange?.(false);
+		} finally {
+			if (!orderPlaced) {
+				clearPaymentCompleting();
+				setIsLoading(false);
+				onPaymentActivityChange?.(false);
+			}
 		}
 	};
 
@@ -143,12 +150,22 @@ export const StripePaymentForm: FC<StripePaymentFormProps> = ({
 						paymentElementChangeTypeRef.current = event.value.type ?? null;
 					}}
 				/>
+				<div className="border-border mt-4 flex flex-wrap items-baseline justify-between gap-x-2 border-t pt-4 font-bold">
+					{t("summary.total")}
+					<span className="text-2xl font-extrabold tracking-tight tabular-nums">
+						{formatMoneyWithFallback(checkout.totalPrice?.gross, locale)}
+					</span>
+				</div>
 				<OrderLegalNote channelSlug={checkout.channel.slug} />
 				<Button
 					type="button"
-					className="h-14 w-full text-base font-semibold"
+					className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal @max-[18rem]/checkout:px-1"
 					disabled={isLoading || !stripe || !elements}
-					onClick={() => void handlePay()}
+					onClick={() =>
+						void runCheckoutSubmission(checkout.id, handlePay, () =>
+							onError(paymentMessages.otherTab, "notice"),
+						)
+					}
 				>
 					{isLoading ? (
 						<span className="flex items-center justify-center gap-2">

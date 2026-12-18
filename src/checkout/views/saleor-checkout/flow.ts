@@ -78,3 +78,16 @@ export const getCurrentStepFromParams = (
 	const step = steps.find((s) => s.slug === slug);
 	return step || steps[0];
 };
+
+/**
+ * The step to draw: the one the address names, except that a payment attempt in progress keeps the payment
+ * step on screen. The history listener keeps this step in the address as well.
+ */
+export function heldStep(
+	addressStep: CheckoutStep,
+	paymentBusy: boolean,
+	steps: readonly CheckoutStep[],
+): CheckoutStep {
+	if (!paymentBusy) return addressStep;
+	return steps.find((step) => step.id === "PAYMENT") ?? addressStep;
+}

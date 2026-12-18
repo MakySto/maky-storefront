@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type FC } from "react";
 import { CheckoutHeader } from "./checkout-header";
 import { OrderSummary } from "./order-summary";
@@ -17,10 +18,12 @@ import { PageNotFound } from "../page-not-found";
 import { checkoutGate } from "./checkout-gate";
 import { CheckoutSkeleton } from "./checkout-skeleton";
 import { PaymentCompletingScreen } from "./payment-completing-screen";
-import { getCheckoutSteps } from "./flow";
+import { getCheckoutSteps, heldStep } from "./flow";
 import { useCheckoutStep } from "@/checkout/hooks/use-checkout-step";
 import { useCheckoutTransition } from "@/checkout/hooks/use-checkout-transition";
 import { useCheckoutMeasurement } from "@/checkout/hooks/use-checkout-measurement";
+import { useCheckoutPaymentBusy } from "@/checkout/hooks/use-checkout-payment-busy";
+import { marketHref } from "@/lib/channel-map";
 
 /**
  * Saleor checkout view with multi-step flow.
@@ -31,9 +34,10 @@ import { useCheckoutMeasurement } from "@/checkout/hooks/use-checkout-measuremen
  *
  * For digital products (isShippingRequired=false), shipping step is skipped.
  *
- * Layout: Full-width header, centered two-column content on gray background.
+ * One responsive order summary. On narrow screens it precedes the form and can be expanded.
  */
 export const SaleorCheckout: FC = () => {
+	const t = useTranslations("checkout");
 	const { checkout, fetching: fetchingCheckout } = useCheckout();
 	const { loadState } = useCheckoutData();
 	const { loading: isAuthenticating } = useUser();
@@ -46,7 +50,12 @@ export const SaleorCheckout: FC = () => {
 	const isShippingRequired = checkout?.isShippingRequired ?? true;
 
 	// Current step + shallow `?step=` navigation (History API, no RSC re-run — B.4.3, MIGRATION 6).
-	const { currentStep, stepRef, goToStep } = useCheckoutStep(isShippingRequired);
+	const { currentStep: addressStep, stepRef, goToStep } = useCheckoutStep(isShippingRequired);
+
+	// Hold the view during a submission. useCheckoutStep also keeps a same-checkout history jump
+	// on payment so a rejection remains visible after the controls unlock.
+	const paymentBusy = useCheckoutPaymentBusy();
+	const currentStep = heldStep(addressStep, paymentBusy, getCheckoutSteps(isShippingRequired));
 
 	// Payment → order transition (B.8): while confirm/process/complete runs (incl. 3DS return),
 	// the step UI must be unreachable so the shopper cannot trigger a second payment.
@@ -82,8 +91,8 @@ export const SaleorCheckout: FC = () => {
 
 	if (transition === "completing") {
 		return (
-			<div className="bg-secondary min-h-screen overscroll-none">
-				<CheckoutHeader step={99} onStepClick={() => {}} isShippingRequired={isShippingRequired} />
+			<div className="bg-background @container/checkout min-h-screen overscroll-none wrap-anywhere">
+				<CheckoutHeader locked />
 				<main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-8 lg:px-8">
 					<PaymentCompletingScreen />
 				</main>
@@ -92,66 +101,69 @@ export const SaleorCheckout: FC = () => {
 	}
 
 	return (
-		<div className="bg-secondary min-h-screen overscroll-none">
+		<div className="bg-background @container/checkout min-h-screen overscroll-none wrap-anywhere">
 			{/* Header - full width, white background */}
 			<CheckoutHeader
 				step={currentStep.index}
-				onStepClick={(stepIndex) => {
-					// Find step by index to get its slug
-					const steps = getCheckoutSteps(isShippingRequired);
-					const step = steps.find((s) => s.index === stepIndex);
-					if (step) {
-						// Header only allows clicking prior steps — a backward jump, so replace.
-						goToStep(step.id, "replace");
-					}
-				}}
+				onStepClick={
+					currentStep.id === "CONFIRMATION"
+						? undefined
+						: (stepIndex) => {
+								// Find step by index to get its slug
+								const steps = getCheckoutSteps(isShippingRequired);
+								const step = steps.find((s) => s.index === stepIndex);
+								if (step) {
+									// Header only allows clicking prior steps — a backward jump, so replace.
+									goToStep(step.id, "replace");
+								}
+							}
+				}
 				isShippingRequired={isShippingRequired}
+				homeHref={checkout ? marketHref(checkout.channel.slug) : undefined}
+				locked={paymentBusy}
 			/>
 
-			{/* Main content - centered, same max-width as main page */}
-			{/* pb-24 on mobile accounts for the fixed bottom action bar */}
-			<main className="mx-auto max-w-7xl px-4 py-6 pb-24 sm:px-6 md:py-8 md:pb-8 lg:px-8">
-				{/* Two column layout: ~70% Form + ~30% Summary */}
-				<div className="flex flex-col gap-8 md:flex-row">
-					{/* Left column: Form (~70%) */}
-					<div className="min-w-0 flex-1">
-						{/* Mobile Order Summary - collapsible, inside scrollable content */}
-						<div className="border-border bg-card mb-4 overflow-hidden rounded-lg border md:hidden">
-							<OrderSummary checkout={checkout} />
-						</div>
-						<div className="border-border bg-card rounded-lg border p-6 md:p-8">
-							<div ref={stepRef} tabIndex={-1} className="outline-none">
-								{currentStep.id === "INFO" && (
-									<InformationStep
-										checkout={checkout}
-										onNext={() => goToStep(isShippingRequired ? "SHIPPING" : "PAYMENT")}
-										onGoToPayment={() => goToStep("PAYMENT")}
-									/>
-								)}
-								{currentStep.id === "SHIPPING" && (
-									<ShippingStep
-										checkout={checkout}
-										onBack={() => goToStep("INFO", "replace")}
-										onNext={() => goToStep("PAYMENT")}
-										onGoToPayment={() => goToStep("PAYMENT")}
-									/>
-								)}
-								{currentStep.id === "PAYMENT" && (
-									<PaymentStep
-										checkout={checkout}
-										onBack={() => goToStep(isShippingRequired ? "SHIPPING" : "INFO", "replace")}
-										onGoToInformation={() => goToStep("INFO", "replace")}
-									/>
-								)}
-								{currentStep.id === "CONFIRMATION" && <ConfirmationStep checkout={checkout} />}
-							</div>
-						</div>
+			<main className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8 @max-[18rem]/checkout:px-3">
+				{currentStep.id !== "CONFIRMATION" && (
+					<div className="relative isolate flex items-center py-4 sm:py-7 lg:py-8">
+						<h1 className="before:bg-brand flex max-w-[65%] items-center gap-3 text-[1.75rem] leading-tight font-extrabold tracking-[-0.035em] before:h-0.5 before:w-6 before:shrink-0 sm:gap-4 sm:text-4xl sm:before:w-9 xl:text-[2.5rem] @max-[18rem]/checkout:max-w-full @max-[18rem]/checkout:before:hidden">
+							{t("meta.title")}
+						</h1>
+						<div
+							aria-hidden
+							className="art-mountains bg-brand/60 pointer-events-none absolute inset-y-0 right-0 -z-10 w-1/3 lg:w-[37%] @max-[18rem]/checkout:hidden"
+						/>
 					</div>
-
-					{/* Right column: Summary (~30%) - hidden on mobile, shown on desktop */}
-					<div className="hidden md:block md:shrink-0 md:basis-[30%]">
-						<div className="border-border bg-card overflow-hidden rounded-lg border md:sticky md:top-8">
-							<OrderSummary checkout={checkout} />
+				)}
+				<div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_37%] xl:gap-8">
+					<div className="border-border bg-card min-w-0 overflow-hidden rounded-lg border lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
+						<OrderSummary checkout={checkout} locked={paymentBusy} />
+					</div>
+					<div className="border-border bg-card min-w-0 rounded-lg border p-4 sm:p-7 lg:col-start-1 lg:row-start-1 xl:p-8 @max-[18rem]/checkout:p-3">
+						<div ref={stepRef} tabIndex={-1} className="outline-none">
+							{currentStep.id === "INFO" && (
+								<InformationStep
+									checkout={checkout}
+									onNext={() => goToStep(isShippingRequired ? "SHIPPING" : "PAYMENT")}
+									onGoToPayment={() => goToStep("PAYMENT")}
+								/>
+							)}
+							{currentStep.id === "SHIPPING" && (
+								<ShippingStep
+									checkout={checkout}
+									onBack={() => goToStep("INFO", "replace")}
+									onNext={() => goToStep("PAYMENT")}
+									onGoToPayment={() => goToStep("PAYMENT")}
+								/>
+							)}
+							{currentStep.id === "PAYMENT" && (
+								<PaymentStep
+									checkout={checkout}
+									onBack={() => goToStep(isShippingRequired ? "SHIPPING" : "INFO", "replace")}
+									onGoToInformation={() => goToStep("INFO", "replace")}
+								/>
+							)}
+							{currentStep.id === "CONFIRMATION" && <ConfirmationStep checkout={checkout} />}
 						</div>
 					</div>
 				</div>

@@ -88,6 +88,8 @@ fragment OrderFragment on Order {
 	number
 	userEmail
 	isPaid
+	# A missing charge can also mean pending authorization. Only an explicit payment status signals failure.
+	paymentStatus
 	channel {
 		slug
 	}

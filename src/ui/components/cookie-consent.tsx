@@ -33,6 +33,20 @@ function choice(value: EarlyConsentChoice) {
 	return { [CONSENT_CHOICE_ATTRIBUTE]: value };
 }
 
+/** Keep the cart action reachable while the first-visit notice wraps or changes language. */
+function reserveConsentSpace(bar: HTMLDivElement | null) {
+	if (!bar || typeof ResizeObserver === "undefined") return;
+	const root = document.documentElement;
+	const measure = () => root.style.setProperty("--consent-height", bar.offsetHeight + "px");
+	const observer = new ResizeObserver(measure);
+	measure();
+	observer.observe(bar);
+	return () => {
+		observer.disconnect();
+		root.style.removeProperty("--consent-height");
+	};
+}
+
 function readSaved(): StoredConsent | null {
 	try {
 		return readStoredConsent(localStorage);
@@ -172,6 +186,7 @@ export function CookieConsent() {
 
 	return (
 		<div
+			ref={reserveConsentSpace}
 			role="dialog"
 			aria-label={t("manageTitle")}
 			// Not a text a search result should quote: it is the same sentence on every page.

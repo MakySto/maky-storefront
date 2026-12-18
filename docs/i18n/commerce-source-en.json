@@ -8,20 +8,20 @@
 			"context": "Primary CTA in the cart (drawer footer + cart page) that hands off to the checkout. Navigation only — the legally binding order button is checkout.placeOrder.",
 			"kind": "cta",
 			"maxLength": 30,
-			"callSites": [
-				"src/app/[channel]/(main)/cart/checkout-link.tsx:23",
-				"src/ui/components/cart/cart-drawer.tsx:330"
-			],
-			"usageCount": 2,
+			"callSites": ["src/ui/components/cart/checkout-link.tsx"],
+			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
 		"cart.viewCart": {
 			"source": "View cart",
-			"context": "Secondary CTA in the cart drawer footer, between the checkout CTA and 'continue shopping' — opens the full cart page at its localized /{market}/{cart-segment} URL.",
+			"context": "Secondary link in the cart drawer and the checkout summary that opens the market's full cart.",
 			"kind": "cta",
 			"maxLength": 30,
-			"callSites": ["src/ui/components/cart/cart-drawer.tsx"],
-			"usageCount": 1,
+			"callSites": [
+				"src/ui/components/cart/cart-drawer-content.tsx",
+				"src/checkout/views/saleor-checkout/order-summary.tsx"
+			],
+			"usageCount": 2,
 			"runtimeStatus": "production"
 		},
 		"cart.continueShopping": {
@@ -128,6 +128,33 @@
 			"context": "Inline error under a cart line when changing its quantity or removing it fails. Keep the line visible so the shopper can retry.",
 			"kind": "error",
 			"maxLength": 70,
+			"callSites": ["src/ui/components/cart/cart-line-actions.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"cart.quantityUnavailable": {
+			"source": "We don’t have that many in stock.",
+			"context": "Saleor rejected the requested quantity for insufficient stock. The line can already be at its minimum quantity.",
+			"kind": "error",
+			"maxLength": 80,
+			"callSites": ["src/ui/components/cart/cart-line-actions.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"cart.quantityLimit": {
+			"source": "This quantity exceeds the purchase limit.",
+			"context": "Saleor rejected the requested quantity because of a purchase limit. Stock may still be available.",
+			"kind": "error",
+			"maxLength": 80,
+			"callSites": ["src/ui/components/cart/cart-line-actions.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"cart.quantityUnchanged": {
+			"source": "The quantity in your cart hasn’t changed.",
+			"context": "Follows the reason for a quantity refusal only when Saleor confirms the original quantity for this line.",
+			"kind": "error",
+			"maxLength": 80,
 			"callSites": ["src/ui/components/cart/cart-line-actions.tsx"],
 			"usageCount": 1,
 			"runtimeStatus": "production"
@@ -381,6 +408,14 @@
 			"context": "Dashed placeholder button in the collapsed address selector (4+ addresses) when no address is selected; opens the picker sheet",
 			"kind": "cta",
 			"callSites": ["src/checkout/components/shipping-address/hybrid-address-selector.tsx:147"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.addressForm.deliveryCompany": {
+			"source": "Company at the delivery address",
+			"context": "Delivery company field and its reveal button. The business purchase toggle and billing company are separate.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/saleor-checkout/address-form-fields.tsx"],
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
@@ -905,21 +940,16 @@
 			"context": "Fallback label of the mobile sticky bottom-bar button when the current step matches no known step.",
 			"kind": "cta",
 			"maxLength": 20,
-			"callSites": ["src/checkout/views/saleor-checkout/mobile-sticky-action.tsx:64"],
-			"usageCount": 1,
-			"runtimeStatus": "production"
+			"runtimeStatus": "dormant",
+			"dormantNote": "Each step now passes its own action label to the mobile button. Kept for translation compatibility."
 		},
 		"checkout.common.continueToPayment": {
 			"source": "Continue to payment",
-			"context": "Mobile sticky bottom-bar button on the shipping step, and on the information step for digital-only checkouts.",
+			"context": "Submit button on the shipping step on both desktop and mobile.",
 			"kind": "cta",
 			"maxLength": 28,
-			"callSites": [
-				"src/checkout/views/saleor-checkout/mobile-sticky-action.tsx:57",
-				"src/checkout/views/saleor-checkout/mobile-sticky-action.tsx:61",
-				"src/checkout/views/saleor-checkout/shipping-step.tsx:189"
-			],
-			"usageCount": 3,
+			"callSites": ["src/checkout/views/saleor-checkout/shipping-step.tsx"],
+			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
 		"checkout.common.continueToShipping": {
@@ -927,9 +957,8 @@
 			"context": "Mobile sticky bottom-bar button on the information step when the checkout contains physical products.",
 			"kind": "cta",
 			"maxLength": 28,
-			"callSites": ["src/checkout/views/saleor-checkout/mobile-sticky-action.tsx:57"],
-			"usageCount": 1,
-			"runtimeStatus": "production"
+			"runtimeStatus": "dormant",
+			"dormantNote": "Mobile now uses checkout.info.continueToShipping together with desktop. Kept for translation compatibility."
 		},
 		"checkout.common.loading": {
 			"source": "Loading…",
@@ -986,7 +1015,47 @@
 		},
 		"checkout.confirmation.paymentLabel": {
 			"source": "Payment",
-			"context": "Label of the payment row (banknote icon) on the order-confirmation card; shown only for an order paid on delivery.",
+			"context": "Payment row on the order receipt for payment at delivery or an unresolved online payment.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.confirmation.nothingDue": {
+			"source": "Nothing to pay",
+			"context": "Receipt badge when the order total is zero and there is nothing to collect.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.confirmation.paymentPending": {
+			"source": "We’re still processing your payment. Please don’t pay again.",
+			"context": "Receipt message for a payment awaiting confirmation. Discourage duplicate payment.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.confirmation.paymentAuthorized": {
+			"source": "Your payment has been authorized. You don’t need to pay again.",
+			"context": "The order shows full authorization without capture. Timing of capture varies by merchant.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.confirmation.paymentFailed": {
+			"source": "Your payment didn’t go through. We have your order. Please contact us with your order number.",
+			"context": "Receipt message when payment was explicitly refused or cancelled on a placed order. Invite contact with the order number.",
+			"kind": "visible",
+			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.confirmation.paymentPartial": {
+			"source": "We’ve received a partial payment. Please contact us with your order number before paying the balance.",
+			"context": "Receipt message for a partially paid online order. Invite contact before making another payment.",
 			"kind": "visible",
 			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
 			"usageCount": 1,
@@ -997,7 +1066,7 @@
 			"context": "Text of the payment row on the order-confirmation card for an order paid on delivery: what the courier will collect.",
 			"kind": "visible",
 			"placeholders": {
-				"total": "The order total, formatted with currency, e.g. '106,99 €'"
+				"total": "The outstanding amount due on delivery, formatted with currency, e.g. '106,99 €'"
 			},
 			"callSites": ["src/checkout/views/order-confirmation/order-confirmation.tsx"],
 			"usageCount": 1,
@@ -1713,8 +1782,8 @@
 			"runtimeStatus": "production"
 		},
 		"checkout.payment.authorizedBody": {
-			"source": "Your payment is authorized (it will be charged when the order is fulfilled). Complete the order with the button below — you will not be charged again.",
-			"context": "Body under the authorized-payment panel explaining capture-at-fulfillment; the charging-behavior claim must match the actual capture flow.",
+			"source": "We have a record of your payment. You can complete your order without paying again.",
+			"context": "Do not infer capture or authorization timing from checkout coverage.",
 			"kind": "visible",
 			"legallySensitive": true,
 			"callSites": ["src/checkout/hooks/use-checkout-payment-messages.ts:52"],
@@ -1722,18 +1791,10 @@
 			"runtimeStatus": "production"
 		},
 		"checkout.payment.authorizedTitle": {
-			"source": "Payment authorized — complete your order",
-			"context": "Panel title when the payment is fully authorized and only order completion remains.",
+			"source": "Please don’t pay again",
+			"context": "Finish-only recovery. Checkout coverage may include a pending transaction.",
 			"kind": "title",
 			"callSites": ["src/checkout/hooks/use-checkout-payment-messages.ts:51"],
-			"usageCount": 1,
-			"runtimeStatus": "production"
-		},
-		"checkout.payment.bankDeclined": {
-			"source": "Your bank declined the payment. Try again or use a different card.",
-			"context": "Error when the card is declined by the issuing bank.",
-			"kind": "error",
-			"callSites": ["src/checkout/hooks/use-checkout-payment-messages.ts:42"],
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
@@ -1742,6 +1803,58 @@
 			"context": "Heading of the billing-address section on the payment step.",
 			"kind": "title",
 			"callSites": ["src/checkout/components/payment/billing-address-section.tsx:168"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.orderFailed": {
+			"source": "We couldn’t place your order.",
+			"context": "A rejected cash-on-delivery or free order.",
+			"kind": "error",
+			"callSites": ["src/checkout/components/payment/payment-error.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.orderUnconfirmed": {
+			"source": "We can’t confirm your order yet.",
+			"context": "An interrupted order without a definitive response.",
+			"kind": "error",
+			"callSites": [
+				"src/checkout/views/saleor-checkout/order-verification.tsx",
+				"src/checkout/hooks/use-checkout-payment-messages.ts",
+				"src/checkout/lib/actions.ts"
+			],
+			"usageCount": 3,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.verifyOrderBody": {
+			"source": "Please don’t order or pay again yet. Check whether we received your order.",
+			"context": "Order outcome unknown. Discourage duplicate submissions.",
+			"kind": "error",
+			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.verifyOrder": {
+			"source": "Check order status",
+			"context": "Look for the order after an interrupted checkout.",
+			"kind": "button",
+			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.verifyOrderUnknown": {
+			"source": "We still can’t confirm the outcome. Check your email or contact the store.",
+			"context": "Checking the cart did not resolve the outcome.",
+			"kind": "error",
+			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.verifyOrderNotPlaced": {
+			"source": "We haven’t received your order yet. Check your email before placing it again.",
+			"context": "A free or cash-on-delivery checkout was still open on a second lookup. A late reply remains possible.",
+			"kind": "error",
+			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
@@ -2070,7 +2183,7 @@
 			"runtimeStatus": "production"
 		},
 		"checkout.payment.interruptedBeforeCharge": {
-			"source": "The payment was interrupted before anything was charged. You can safely try again.",
+			"source": "Payment wasn’t completed. You can try again.",
 			"context": "Interrupted-payment reconciliation: nothing was charged or authorized, safe to retry.",
 			"kind": "error",
 			"callSites": ["src/checkout/hooks/use-checkout-payment-messages.ts:48"],
@@ -2310,12 +2423,39 @@
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
+		"checkout.payment.partialCoverage": {
+			"source": "The payment we have on record doesn’t yet cover your order total. Don’t pay again. If you changed your cart or shipping method, undo the change. Contact us if you need help.",
+			"context": "Existing payment covers only part of the checkout total.",
+			"kind": "error",
+			"callSites": ["src/checkout/views/saleor-checkout/payment-step.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.coveredCod": {
+			"source": "We have a record of your payment. Don’t pay again. Choose a shipping option without cash on delivery before completing your order. Contact us if you need help.",
+			"context": "Existing payment covers the total but delivery still requires payment on receipt.",
+			"kind": "error",
+			"callSites": ["src/checkout/views/saleor-checkout/payment-step.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.removeCod": {
+			"source": "Continue without cash on delivery",
+			"context": "Remove the cash-on-delivery option and re-read the checkout. Never start a new payment.",
+			"kind": "cta",
+			"callSites": ["src/checkout/components/payment/cod/payment-method-choice.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
 		"checkout.payment.verificationUnavailable": {
 			"source": "We could not verify your previous payment attempt. Refresh the page — do not pay again until the status is verified.",
 			"context": "An interrupted payment attempt could not be verified against Saleor — blocks retry guidance.",
 			"kind": "error",
-			"callSites": ["src/checkout/hooks/use-checkout-payment-messages.ts:50"],
-			"usageCount": 1,
+			"callSites": [
+				"src/checkout/hooks/use-checkout-payment-messages.ts:50",
+				"src/checkout/views/saleor-checkout/payment-step.tsx"
+			],
+			"usageCount": 2,
 			"runtimeStatus": "production"
 		},
 		"checkout.phone": {
@@ -2482,8 +2622,8 @@
 		},
 		"checkout.steps.progress": {
 			"source": "Step {current} of {stepCount}",
-			"context": "Mobile progress line above the checkout progress bar on every step except confirmation (e.g. 'Krok 2 z 3').",
-			"kind": "visible",
+			"context": "Screen-reader progress line before the checkout steps, except on confirmation.",
+			"kind": "aria",
 			"placeholders": {
 				"current": "current 1-based step number",
 				"stepCount": "total number of visible checkout steps (2 or 3)"
@@ -4254,6 +4394,25 @@
 				"src/checkout/lib/promo-code.ts (dynamic: t(\"checkout.promo.empty\") / t(\"checkout.promo.invalid\") / t(\"checkout.promo.notApplicable\") / t(\"checkout.promo.paymentInProgress\") / t(\"checkout.promo.failed\") through a passed-in translator)"
 			],
 			"usageCount": 3,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.otherTab": {
+			"source": "Your order is being processed in another window. Continue there and don’t pay again.",
+			"context": "Another tab holds the order submission lock.",
+			"kind": "error",
+			"callSites": [
+				"src/checkout/hooks/use-checkout-payment-messages.ts",
+				"src/checkout/components/payment/cod/payment-method-choice.tsx"
+			],
+			"usageCount": 2,
+			"runtimeStatus": "production"
+		},
+		"checkout.payment.verifyOrderChecking": {
+			"source": "Checking order status…",
+			"context": "Progress text on the focused verification button.",
+			"kind": "button",
+			"callSites": ["src/checkout/views/saleor-checkout/order-verification.tsx"],
+			"usageCount": 1,
 			"runtimeStatus": "production"
 		}
 	}

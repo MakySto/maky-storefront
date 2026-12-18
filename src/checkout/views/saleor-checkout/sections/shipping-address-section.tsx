@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckoutHeading } from "@/checkout/views/saleor-checkout/checkout-heading";
+
 import { type FC } from "react";
 import { useTranslations } from "next-intl";
 import { Label } from "@/ui/components/ui/label";
@@ -80,8 +82,8 @@ export const ShippingAddressSection: FC<ShippingAddressSectionProps> = ({
 	const showAddressList = isAuthenticated && hasAddresses && !showNewAddressForm;
 
 	return (
-		<section className="space-y-4">
-			<h2 className="text-xl font-semibold">{t("info.shippingAddressTitle")}</h2>
+		<section className="border-border space-y-4 border-t pt-5 sm:pt-6">
+			<CheckoutHeading>{t("info.shippingAddressTitle")}</CheckoutHeading>
 
 			{showAddressList ? (
 				<>
@@ -100,6 +102,7 @@ export const ShippingAddressSection: FC<ShippingAddressSectionProps> = ({
 						<div className="space-y-3">
 							<p className="text-muted-foreground text-sm">{t("addressForm.savedAddressPhoneNote")}</p>
 							<AddressFields
+								autoCompleteScope="shipping"
 								orderedFields={["phone"]}
 								getFieldLabel={getFieldLabel}
 								isRequiredField={() => true}
@@ -126,7 +129,7 @@ export const ShippingAddressSection: FC<ShippingAddressSectionProps> = ({
 
 					{/* Country selector */}
 					<div className="space-y-2">
-						<Label htmlFor="country" className="text-sm font-medium">
+						<Label htmlFor="country" className="text-sm font-semibold">
 							{t("addressForm.countryRegion")}
 						</Label>
 						<FormSelect
@@ -134,13 +137,15 @@ export const ShippingAddressSection: FC<ShippingAddressSectionProps> = ({
 							value={countryCode}
 							onChange={onCountryChange}
 							placeholder={t("addressForm.selectCountry")}
-							autoComplete="country"
+							autoComplete="shipping country"
 							options={countryOptions(availableCountries, locale)}
 						/>
 					</div>
 
 					{/* Dynamic address fields */}
 					<AddressFields
+						autoCompleteScope="shipping"
+						compactDelivery
 						orderedFields={orderedAddressFields}
 						getFieldLabel={getFieldLabel}
 						isRequiredField={isRequiredField}

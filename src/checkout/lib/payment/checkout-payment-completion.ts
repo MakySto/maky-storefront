@@ -14,6 +14,14 @@ export const PAYMENT_COMPLETION_ERROR_STORAGE_KEY = "checkout:payment-completion
 
 const completingListeners = new Set<() => void>();
 const paymentActivityResetListeners = new Set<() => void>();
+const paymentBusyListeners = new Set<() => void>();
+
+/**
+ * True from the press of the order button until that attempt ends. The payment step owns it; the
+ * checkout around the step (header steps, logo, the summary's cart link) reads it, because a card is
+ * confirmed, 3-D Secure included, BEFORE the completing screen replaces the step.
+ */
+let paymentBusy = false;
 
 /** Bumped when the shopper aborts via browser Back — in-flight pay work must not re-lock the UI. */
 let paymentFlowGeneration = 0;
@@ -45,6 +53,26 @@ export function subscribePaymentCompleting(listener: () => void): () => void {
 	};
 }
 
+/** The payment step reports its attempt here. Nothing else writes it. */
+export function setCheckoutPaymentBusy(busy: boolean) {
+	if (paymentBusy === busy) return;
+	paymentBusy = busy;
+	for (const listener of paymentBusyListeners) {
+		listener();
+	}
+}
+
+export function isCheckoutPaymentBusy(): boolean {
+	return paymentBusy;
+}
+
+export function subscribeCheckoutPaymentBusy(listener: () => void): () => void {
+	paymentBusyListeners.add(listener);
+	return () => {
+		paymentBusyListeners.delete(listener);
+	};
+}
+
 /** Subscribe when payment UI should drop busy/overlay state (browser Back, flow abort). */
 export function subscribePaymentActivityReset(listener: () => void): () => void {
 	paymentActivityResetListeners.add(listener);
@@ -72,6 +100,7 @@ export function abortCheckoutPaymentFlow(message?: string) {
 		stashPaymentCompletionError(message);
 	}
 	clearPaymentCompleting();
+	setCheckoutPaymentBusy(false);
 	notifyPaymentActivityResetListeners();
 }
 
@@ -107,6 +136,18 @@ export function isPaymentCompletingOrphaned(checkoutId: string | null): boolean 
 	}
 
 	return isPaymentCompleting(checkoutId);
+}
+
+// This hand-off only crosses the verification screen's unmount. Do not replay a
+// previous checkout's notice as a payment failure on a later visit.
+let verificationNotice: { id: string; message: string } | null = null;
+export function stashVerificationNotice(id: string, message: string) {
+	verificationNotice = { id, message };
+}
+export function consumeVerificationNotice(id: string) {
+	const notice = verificationNotice;
+	verificationNotice = null;
+	return notice?.id === id ? notice.message : null;
 }
 
 /** Persist a payment error across the completing-screen transition. */

@@ -14,8 +14,10 @@ import {
 	clearPaymentCompleting,
 	isCheckoutPaymentFlowStale,
 	markPaymentCompleting,
-	stashPaymentCompletionError,
 } from "@/checkout/lib/payment/checkout-payment-completion";
+import { needsOrderVerification, requireOrderVerification } from "@/checkout/lib/payment/order-verification";
+import { isUncertainConfirmation, reconcileStripeAttempt } from "./reconcile-stripe-attempt";
+import { samePaymentTerms, paymentTerms } from "@/checkout/lib/payment/payment-quote";
 import { finalizeCheckoutOrder } from "@/checkout/lib/payment/finalize-checkout-order";
 import { formatStripePayError } from "@/checkout/lib/payment/format-stripe-pay-error";
 import {
@@ -37,7 +39,17 @@ import type { CheckoutPaymentMessages } from "@/checkout/hooks/use-checkout-paym
 
 export type StripeCheckoutPayResult =
 	| { ok: true }
-	| { ok: false; kind: "error"; message: string }
+	| {
+			ok: false;
+			kind: "error";
+			message: string;
+			/**
+			 * Set when the payment went through and Saleor then refused the order: the checkout that holds the payment.
+			 * The caller ADOPTS it (`setCheckout`), so the step shows the paid state with its "finish the order" panel
+			 * and never a card form over a payment that was already made.
+			 */
+			checkout?: CheckoutFragment;
+	  }
 	| { ok: false; kind: "billing"; errors: Record<string, string>; focusField?: string }
 	| {
 			ok: false;
@@ -52,6 +64,15 @@ export type StripeCheckoutPayResult =
 	  }
 	/** The preflight refused to start a payment: a payment already in progress, or an unconfirmed final state. */
 	| { ok: false; kind: "blocked"; code: "CHECKOUT_LOCKED" | "FINAL_STATE_UNCONFIRMED"; message: string };
+
+/**
+ * A wallet failure is a claim about the payment, not about the order.
+ * A checkout with full coverage (possibly pending), or one still under verification,
+ * must never ask Apple Pay or Google Pay to present another payment.
+ */
+export function shouldReportWalletFailure(checkoutId: string, result: StripeCheckoutPayResult): boolean {
+	return !result.ok && !(result.kind === "error" && result.checkout) && !needsOrderVerification(checkoutId);
+}
 
 type ExecuteStripeCheckoutPaymentParams = {
 	stripe: Stripe;
@@ -99,43 +120,6 @@ export async function executeStripeCheckoutPayment(
 	}
 }
 
-/**
- * The shopper aborted (browser Back) after Stripe already authorized the payment.
- * "Try again" here is the double-authorization path — instead, sync the existing
- * transaction into Saleor right away (no webhook wait) and refresh the snapshot so
- * authorizeStatus FULL hides the pay form and surfaces the "Complete order" banner.
- * transactionProcess only records the PaymentIntent outcome; it never moves money.
- */
-async function reconcileInterruptedAuthorizedPayment({
-	transactionId,
-	refreshCheckout,
-	messages,
-}: {
-	transactionId: string;
-	refreshCheckout: ExecuteStripeCheckoutPaymentParams["refreshCheckout"];
-	messages: CheckoutPaymentMessages;
-}): Promise<StripeCheckoutPayResult> {
-	try {
-		const processResult = await getCheckoutTransport().processTransaction({ id: transactionId });
-		const processError = processResult.ok
-			? getStripeTransactionError(processResult.data)
-			: processResult.error;
-
-		if (!processError) {
-			clearStripeTransactionId();
-		}
-
-		await refreshCheckout();
-	} catch (error) {
-		rethrowNextInternalError(error);
-		// Saleor will still reconcile via webhook; the message below keeps the shopper safe meanwhile.
-		console.error("Failed to sync interrupted authorized payment:", error);
-	}
-
-	stashPaymentCompletionError(messages.interruptedAfterAuthorize);
-	return { ok: false, kind: "error", message: messages.interruptedAfterAuthorize };
-}
-
 async function runStripeCheckoutPayment({
 	stripe,
 	elements,
@@ -146,24 +130,14 @@ async function runStripeCheckoutPayment({
 	paymentMethodContext,
 	messages,
 }: ExecuteStripeCheckoutPaymentParams): Promise<StripeCheckoutPayResult> {
-	let stripePaymentConfirmed = false;
+	let confirming = false;
 	const paymentFlowGeneration = beginCheckoutPaymentFlow();
-
-	const failAfterStripeConfirm = async (message: string): Promise<StripeCheckoutPayResult> => {
-		stashPaymentCompletionError(message);
-
-		// Pull the live authorize status before the payment step re-renders: once the
-		// transaction is processed the pay form must stay hidden (recovery banner instead).
-		try {
-			await refreshCheckout();
-		} catch (error) {
-			rethrowNextInternalError(error);
-			console.error("Failed to refresh checkout after payment error:", error);
-		}
-
+	const verify = (): StripeCheckoutPayResult => {
+		requireOrderVerification(checkout.id);
 		clearPaymentCompleting();
-		return { ok: false, kind: "error", message };
+		return { ok: false, kind: "error", message: messages.orderUnconfirmed };
 	};
+	if (needsOrderVerification(checkout.id)) return verify();
 
 	try {
 		const billingResult = await updateCheckoutBilling({
@@ -230,7 +204,16 @@ async function runStripeCheckoutPayment({
 			};
 		}
 
-		if (displayedAmount !== null && hasMaterialCheckoutTotalChange(displayedAmount, payAmount)) {
+		if (
+			!samePaymentTerms(checkout, liveCheckout) ||
+			displayedAmount === null ||
+			!liveCheckout.availablePaymentGateways?.some((gateway) => gateway.id === STRIPE_GATEWAY_ID)
+		) {
+			await refreshCheckout();
+			return { ok: false, kind: "error", message: messages.orderUpdated };
+		}
+
+		if (hasMaterialCheckoutTotalChange(displayedAmount, payAmount, 0.005)) {
 			return {
 				ok: false,
 				kind: "price_change",
@@ -274,18 +257,21 @@ async function runStripeCheckoutPayment({
 			return { ok: false, kind: "error", message: messages.interruptedBeforeCharge };
 		}
 
-		const initResult = await getCheckoutTransport().initializeTransaction({
-			checkoutId: liveCheckout.id,
-			amount: payAmount,
-			paymentGateway: {
-				id: STRIPE_GATEWAY_ID,
-				data: {
-					paymentIntent: {
-						paymentMethod: resolvedPaymentMethod,
+		const initResult = await getCheckoutTransport().initializeTransaction(
+			{
+				checkoutId: liveCheckout.id,
+				amount: payAmount,
+				paymentGateway: {
+					id: STRIPE_GATEWAY_ID,
+					data: {
+						paymentIntent: {
+							paymentMethod: resolvedPaymentMethod,
+						},
 					},
 				},
 			},
-		});
+			paymentTerms(checkout),
+		);
 
 		if (!initResult.ok) {
 			// The server preflight speaks in codes (zadanie 02, §4): a new quote is shown and confirmed again; a lock or
@@ -306,6 +292,7 @@ async function runStripeCheckoutPayment({
 				};
 			}
 			if (initResult.code === "CHECKOUT_LOCKED" || initResult.code === "FINAL_STATE_UNCONFIRMED") {
+				if (initResult.code === "FINAL_STATE_UNCONFIRMED" && initResult.checkout) await refreshCheckout();
 				return { ok: false, kind: "blocked", code: initResult.code, message: initResult.error };
 			}
 			return { ok: false, kind: "error", message: initResult.error };
@@ -323,7 +310,6 @@ async function runStripeCheckoutPayment({
 			return { ok: false, kind: "error", message: messages.detailsUnavailable };
 		}
 
-		storeStripeTransactionId(transactionId);
 		const returnUrl = buildStripeReturnUrl(searchParams, transactionId);
 
 		const stripeElementMounted =
@@ -346,6 +332,8 @@ async function runStripeCheckoutPayment({
 
 		const billingAddress = liveCheckout.billingAddress;
 
+		storeStripeTransactionId(transactionId, liveCheckout.id);
+		confirming = true;
 		const { error: confirmError } = await stripe.confirmPayment({
 			elements,
 			clientSecret,
@@ -371,53 +359,34 @@ async function runStripeCheckoutPayment({
 		});
 
 		if (confirmError) {
+			if (isUncertainConfirmation(confirmError)) return verify();
+			clearStripeTransactionId();
 			return { ok: false, kind: "error", message: formatStripePayError(confirmError, messages) };
 		}
 
-		if (isCheckoutPaymentFlowStale(paymentFlowGeneration)) {
-			// Aborted after authorization — never suggest retrying; reconcile instead.
-			return reconcileInterruptedAuthorizedPayment({ transactionId, refreshCheckout, messages });
-		}
-
-		// Stripe confirmed — safe to unmount Elements and show order-completion UI.
-		markPaymentCompleting(liveCheckout.id);
-		stripePaymentConfirmed = true;
-
-		const processResult = await getCheckoutTransport().processTransaction({ id: transactionId });
-		if (!processResult.ok) {
-			return failAfterStripeConfirm(processResult.error);
-		}
-
-		const processError = getStripeTransactionError(processResult.data);
-		if (processError) {
-			return failAfterStripeConfirm(processError);
-		}
-
-		clearStripeTransactionId();
-
-		const refreshed = await refreshCheckout({ updateState: false });
-		const checkoutToComplete = refreshed ?? liveCheckout;
-
-		const completeResult = await finalizeCheckoutOrder(
-			checkoutToComplete.id,
-			checkoutToComplete.channel.slug,
+		// Once confirmation started, an interrupted request must never lead to a second charge.
+		// Let the existing transaction settle and require a verified checkout before finalizing.
+		if (!isCheckoutPaymentFlowStale(paymentFlowGeneration)) markPaymentCompleting(liveCheckout.id);
+		const outcome = await reconcileStripeAttempt(liveCheckout.id, transactionId, () =>
+			refreshCheckout({ updateState: false }),
 		);
-		if (!completeResult.ok) {
-			return failAfterStripeConfirm(completeResult.error);
-		}
-
-		return { ok: true };
+		// Stripe.js has just confirmed this payment. If the checkout does not show it yet, or the payment app reads it
+		// otherwise, nothing is decided here: the transaction id stays stored and the verification screen asks about
+		// it again, where a payment that was not made is released and one that was is finished.
+		if (outcome.kind !== "authorized") return verify();
+		clearStripeTransactionId();
+		if (isCheckoutPaymentFlowStale(paymentFlowGeneration)) return verify();
+		const completeResult = await finalizeCheckoutOrder(liveCheckout.id, liveCheckout.channel.slug);
+		if (completeResult.ok) return { ok: true };
+		// No answer about the order: it may exist, so the customer verifies first.
+		if (completeResult.unconfirmed) return verify();
+		// Saleor refused the order and said why. The payment stays on the checkout: the step shows the reason
+		// (`finalizeCheckoutOrder` stashed it for the step that mounts again) next to "finish the order".
+		return { ok: false, kind: "error", message: completeResult.error, checkout: outcome.checkout };
 	} catch (error) {
 		rethrowNextInternalError(error);
-		console.error("Stripe payment failed:", error);
-		// Post-confirm failures must never read as "retry" — the authorization exists.
-		const message = stripePaymentConfirmed
-			? messages.interruptedAfterAuthorize
-			: formatStripePayError(error, messages);
-		if (stripePaymentConfirmed) {
-			stashPaymentCompletionError(message);
-		}
+		if (confirming) return verify();
 		clearPaymentCompleting();
-		return { ok: false, kind: "error", message };
+		return { ok: false, kind: "error", message: formatStripePayError(error, messages) };
 	}
 }

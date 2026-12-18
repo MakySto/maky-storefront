@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckoutHeading } from "@/checkout/views/saleor-checkout/checkout-heading";
+
 import { type FC, useState, useEffect } from "react";
 import { ChevronLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -23,6 +25,8 @@ export interface BillingAddressData {
 }
 
 export interface BillingAddressSectionProps {
+	disabled?: boolean;
+	defaultCountry?: CountryCode;
 	/** Current billing address from checkout */
 	billingAddress?: AddressFragment | null;
 	/** Current shipping address (for "same as" option) */
@@ -68,6 +72,8 @@ export interface BillingAddressSectionProps {
  * ```
  */
 export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
+	disabled = false,
+	defaultCountry = "US",
 	billingAddress,
 	shippingAddress,
 	userAddresses = [],
@@ -99,7 +105,7 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 	);
 
 	const [countryCode, setCountryCode] = useState<CountryCode>(
-		(billingAddress?.country?.code as CountryCode) || "US",
+		(billingAddress?.country?.code || shippingAddress?.country?.code || defaultCountry) as CountryCode,
 	);
 
 	const [formData, setFormData] = useState<Record<string, string>>({
@@ -133,11 +139,12 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 	};
 
 	const handleSelectSavedAddress = (id: string) => {
+		if (disabled) return;
 		setSelectedAddressId(id);
 		// Also populate formData from the selected address (for potential editing)
 		const address = userAddresses.find((a) => a.id === id);
 		if (address) {
-			setCountryCode((address.country?.code as CountryCode) || "US");
+			setCountryCode((address.country?.code as CountryCode) || defaultCountry);
 			setFormData({
 				firstName: address.firstName || "",
 				lastName: address.lastName || "",
@@ -165,18 +172,19 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 	const showForm = !sameAsBilling || !hasShippingAddress;
 
 	return (
-		<section className="space-y-4">
-			<h2 className="text-lg font-semibold">{t("payment.billingAddressTitle")}</h2>
+		<fieldset disabled={disabled} className="min-w-0 space-y-4">
+			<CheckoutHeading>{t("payment.billingAddressTitle")}</CheckoutHeading>
 
 			{/* Only show "Same as shipping" if there's a shipping address */}
 			{hasShippingAddress && (
 				<div className="flex items-center gap-3">
 					<Checkbox
 						id="same-billing"
+						disabled={disabled}
 						checked={sameAsBilling}
 						onCheckedChange={(checked) => handleSameAsShippingChange(checked === true)}
 					/>
-					<Label htmlFor="same-billing" className="cursor-pointer text-sm">
+					<Label htmlFor="same-billing" className="cursor-pointer text-sm peer-disabled:cursor-not-allowed">
 						{t("payment.sameAsShipping")}
 					</Label>
 				</div>
@@ -185,6 +193,7 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 			{/* Billing address form - shown when not same as shipping OR for digital products */}
 			{showForm && (
 				<div
+					inert={disabled}
 					className={cn(
 						"border-border space-y-4 rounded-lg border p-4",
 						hasShippingAddress && "bg-secondary/30",
@@ -214,13 +223,14 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 											value={countryCode}
 											onChange={handleCountryChange}
 											placeholder={t("addressForm.selectCountry")}
-											autoComplete="country"
+											autoComplete="billing country"
 											options={countryOptions(availableShippingCountries, locale)}
 										/>
 									</div>
 
 									{/* Dynamic address fields */}
 									<AddressFields
+										autoCompleteScope="billing"
 										orderedFields={orderedAddressFields}
 										getFieldLabel={getFieldLabel}
 										isRequiredField={isRequiredField}
@@ -246,6 +256,7 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 										addressType="BILLING"
 										sheetTitle={t("addressForm.selectBillingAddressTitle")}
 										onAddNew={() => {
+											if (disabled) return;
 											setShowNewAddressForm(true);
 											setSelectedAddressId(null);
 											// Clear form for new entry
@@ -280,13 +291,14 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 									value={countryCode}
 									onChange={handleCountryChange}
 									placeholder={t("addressForm.selectCountry")}
-									autoComplete="country"
+									autoComplete="billing country"
 									options={countryOptions(availableShippingCountries, locale)}
 								/>
 							</div>
 
 							{/* Dynamic address fields */}
 							<AddressFields
+								autoCompleteScope="billing"
 								orderedFields={orderedAddressFields}
 								getFieldLabel={getFieldLabel}
 								isRequiredField={isRequiredField}
@@ -302,7 +314,7 @@ export const BillingAddressSection: FC<BillingAddressSectionProps> = ({
 					)}
 				</div>
 			)}
-		</section>
+		</fieldset>
 	);
 };
 

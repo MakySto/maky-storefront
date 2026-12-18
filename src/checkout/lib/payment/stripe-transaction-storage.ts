@@ -1,4 +1,5 @@
 export const STRIPE_TRANSACTION_STORAGE_KEY = "stripeTransactionId";
+const CHECKOUT_KEY = "stripeTransactionCheckout";
 
 /**
  * Distinguishes "stored by the current page load" from "survived a reload".
@@ -7,8 +8,10 @@ export const STRIPE_TRANSACTION_STORAGE_KEY = "stripeTransactionId";
  */
 let storedByThisPageLoad = false;
 
-export function storeStripeTransactionId(transactionId: string) {
+export function storeStripeTransactionId(transactionId: string, checkoutId?: string) {
 	try {
+		if (checkoutId) sessionStorage.setItem(CHECKOUT_KEY, checkoutId);
+		else sessionStorage.removeItem(CHECKOUT_KEY);
 		sessionStorage.setItem(STRIPE_TRANSACTION_STORAGE_KEY, transactionId);
 		storedByThisPageLoad = true;
 	} catch {
@@ -19,14 +22,17 @@ export function storeStripeTransactionId(transactionId: string) {
 export function clearStripeTransactionId() {
 	try {
 		sessionStorage.removeItem(STRIPE_TRANSACTION_STORAGE_KEY);
+		sessionStorage.removeItem(CHECKOUT_KEY);
 	} catch {
 		// ignore
 	}
 	storedByThisPageLoad = false;
 }
 
-export function getStoredStripeTransactionId(): string | null {
+export function getStoredStripeTransactionId(checkoutId?: string): string | null {
 	try {
+		const owner = sessionStorage.getItem(CHECKOUT_KEY);
+		if (checkoutId && owner && owner !== checkoutId) return null;
 		return sessionStorage.getItem(STRIPE_TRANSACTION_STORAGE_KEY);
 	} catch {
 		return null;
@@ -34,10 +40,10 @@ export function getStoredStripeTransactionId(): string | null {
 }
 
 /** Transaction id left behind by a previous page load — an interrupted attempt to reconcile. */
-export function getOrphanedStripeTransactionId(): string | null {
+export function getOrphanedStripeTransactionId(checkoutId?: string): string | null {
 	if (storedByThisPageLoad) {
 		return null;
 	}
 
-	return getStoredStripeTransactionId();
+	return getStoredStripeTransactionId(checkoutId);
 }

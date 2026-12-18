@@ -74,18 +74,24 @@ export const B2bCompanyFields: FC<B2bCompanyFieldsProps> = ({
 			<h2 id="b2b-section-title" className="sr-only">
 				{t("b2b.sectionTitle")}
 			</h2>
-			<div className="flex items-start gap-3">
+			<div className="relative flex min-h-11 items-start gap-3">
 				<Checkbox
 					id="b2b-is-business"
+					aria-describedby="b2b-toggle-hint"
 					checked={value.isBusiness}
 					disabled={disabled}
 					onCheckedChange={(checked) => set({ isBusiness: checked === true })}
 				/>
 				<div className="space-y-0.5">
-					<Label htmlFor="b2b-is-business" className="cursor-pointer text-sm font-medium">
+					<Label
+						htmlFor="b2b-is-business"
+						className="block cursor-pointer text-sm leading-5 font-semibold after:absolute after:inset-0"
+					>
 						{t("b2b.toggle")}
 					</Label>
-					<p className="text-muted-foreground text-xs">{t("b2b.toggleHint")}</p>
+					<p id="b2b-toggle-hint" className="text-muted-foreground text-[0.8125rem] leading-relaxed">
+						{t("b2b.toggleHint")}
+					</p>
 				</div>
 			</div>
 
@@ -103,20 +109,23 @@ export const B2bCompanyFields: FC<B2bCompanyFieldsProps> = ({
 							error={errors.companyName}
 							icon={Building2}
 							maxLength={COMPANY_NAME_MAX_LENGTH}
-							autoComplete="organization"
+							autoComplete="billing organization"
 						/>
-						<FieldError error={errors.companyName} />
+						<FieldError id="b2b-company-name-error" error={errors.companyName} />
 					</div>
 
 					{canUseShippingAddress ? (
-						<div className="flex items-center gap-3">
+						<div className="relative flex min-h-11 items-center gap-3">
 							<Checkbox
 								id="b2b-billing-same"
 								checked={value.billingSameAsShipping}
 								disabled={disabled}
 								onCheckedChange={(checked) => set({ billingSameAsShipping: checked === true })}
 							/>
-							<Label htmlFor="b2b-billing-same" className="cursor-pointer text-sm">
+							<Label
+								htmlFor="b2b-billing-same"
+								className="cursor-pointer text-sm leading-snug after:absolute after:inset-0"
+							>
 								{t("b2b.billingSameAsShipping")}
 							</Label>
 						</div>
@@ -144,6 +153,7 @@ export const B2bCompanyFields: FC<B2bCompanyFieldsProps> = ({
 								/>
 							</div>
 							<AddressFields
+								autoCompleteScope="billing"
 								orderedFields={billingFields}
 								getFieldLabel={getFieldLabel}
 								isRequiredField={isRequiredField}
@@ -179,7 +189,7 @@ export const B2bCompanyFields: FC<B2bCompanyFieldsProps> = ({
 									maxLength={16}
 									autoComplete="off"
 								/>
-								<FieldError error={errors.registrationId} />
+								<FieldError id="b2b-registration-id-error" error={errors.registrationId} />
 							</div>
 							<div className="space-y-1.5">
 								<Label htmlFor="b2b-tax-id" className="text-sm font-medium">
@@ -195,7 +205,7 @@ export const B2bCompanyFields: FC<B2bCompanyFieldsProps> = ({
 									maxLength={16}
 									autoComplete="off"
 								/>
-								<FieldError error={errors.taxId} />
+								<FieldError id="b2b-tax-id-error" error={errors.taxId} />
 							</div>
 						</div>
 					) : null}
@@ -215,7 +225,7 @@ export const B2bCompanyFields: FC<B2bCompanyFieldsProps> = ({
 								maxLength={VAT_ID_MAX_LENGTH + 8}
 								autoComplete="off"
 							/>
-							<FieldError error={errors.vatId} />
+							<FieldError id="b2b-vat-id-error" error={errors.vatId} />
 							{/* The exemption sentence is about a company from ANOTHER member state: never for a Slovak one. */}
 							{isSlovak ? null : <p className="text-muted-foreground text-xs">{t("b2b.vatIdHint")}</p>}
 						</div>

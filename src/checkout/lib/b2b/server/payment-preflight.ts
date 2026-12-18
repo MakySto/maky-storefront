@@ -48,12 +48,17 @@ export async function runPaymentPreflight(
 		return { kind: "refresh_required", code: "B2B_CONTEXT_CHANGED", checkout, cause };
 
 	const liveAmount = getCheckoutPayAmount(checkout);
-	if (liveAmount === null)
+	if (
+		liveAmount === null ||
+		!Number.isFinite(liveAmount) ||
+		liveAmount < 0 ||
+		(params.expectedAmount != null && !Number.isFinite(params.expectedAmount))
+	)
 		return { kind: "blocked", code: "FINAL_STATE_UNCONFIRMED", checkout, cause: "no-total" };
 
 	if (
 		typeof params.expectedAmount === "number" &&
-		hasMaterialCheckoutTotalChange(params.expectedAmount, liveAmount)
+		hasMaterialCheckoutTotalChange(params.expectedAmount, liveAmount, 0.005)
 	) {
 		// A decision this run wrote is what moved the total (e.g. an exemption that ran out): say so.
 		const code = cause.startsWith("applied-") ? "B2B_CONTEXT_CHANGED" : "TOTAL_CHANGED";

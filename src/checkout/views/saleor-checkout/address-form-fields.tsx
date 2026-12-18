@@ -1,8 +1,8 @@
 "use client";
 
-import { type FC, type ReactNode } from "react";
+import { type FC, type ReactNode, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { User, MapPin, Building, Phone, type LucideIcon } from "lucide-react";
+import { User, MapPin, Building, Phone, Plus, type LucideIcon } from "lucide-react";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -66,8 +66,10 @@ export const FormSelect: FC<FormSelectProps> = ({
 		value={value}
 		onChange={(e) => onChange(e.target.value)}
 		autoComplete={autoComplete}
+		aria-invalid={error ? true : undefined}
+		aria-describedby={error ? `${id}-error` : undefined}
 		className={cn(
-			"border-input flex h-12 w-full items-center justify-between rounded-md border bg-white px-3 py-2 text-sm",
+			"border-border-strong bg-card flex h-12 w-full items-center justify-between rounded-sm border px-3 py-2 text-base",
 			"ring-offset-background focus:ring-ring focus:ring-2 focus:ring-offset-2 focus:outline-none",
 			"disabled:cursor-not-allowed disabled:opacity-50",
 			error && "border-destructive",
@@ -126,7 +128,12 @@ export const FormInput: FC<FormInputProps> = ({
 			inputMode={inputMode}
 			aria-invalid={error ? true : undefined}
 			aria-describedby={error ? `${id}-error` : undefined}
-			className={cn("h-12", Icon && "pl-10", error && "border-destructive", className)}
+			className={cn(
+				"border-border-strong h-12 min-w-0 rounded-sm shadow-none md:text-base",
+				Icon && "pl-10",
+				error && "border-destructive",
+				className,
+			)}
 		/>
 	</div>
 );
@@ -147,6 +154,8 @@ interface AddressFieldsProps {
 	 * field is labelled optional, since the rules may still require it.
 	 */
 	rulesKnown?: boolean;
+	/** Offer empty, optional delivery details on demand when the country's rules are known. */
+	compactDelivery?: boolean;
 	/** Current form values */
 	formData: Record<string, string>;
 	/** Validation errors */
@@ -157,6 +166,8 @@ interface AddressFieldsProps {
 	countryAreaChoices?: Array<{ raw?: unknown; verbose?: unknown }>;
 	/** ID prefix for form fields (e.g., "billing-") */
 	idPrefix?: string;
+	/** Keep browser autofill scoped to the intended recipient or invoice. */
+	autoCompleteScope?: "shipping" | "billing";
 	/** Country of this address: the phone field shows that country's example number and says how to write it. */
 	countryCode?: string;
 }
@@ -166,31 +177,55 @@ export const AddressFields: FC<AddressFieldsProps> = ({
 	getFieldLabel,
 	isRequiredField,
 	rulesKnown = true,
+	compactDelivery = false,
 	formData,
 	errors,
 	onFieldChange,
 	countryAreaChoices,
 	idPrefix = "",
+	autoCompleteScope,
 	countryCode,
 }) => {
 	const t = useTranslations("checkout");
 	const locale = useLocale();
 	const phoneHint = phoneHintValues(countryCode);
+	const [opened, setOpened] = useState<Partial<Record<AddressField, boolean>>>({});
 
 	const renderField = (field: AddressField): ReactNode => {
 		if (field === "countryCode") return null;
 
-		const label = getFieldLabel(field);
+		const label =
+			compactDelivery && field === "companyName" ? t("addressForm.deliveryCompany") : getFieldLabel(field);
 		const isRequired = isRequiredField(field);
 		const error = errors[field];
 		const Icon = addressFieldIcons[field];
 		const fieldId = `${idPrefix}${field}`;
-		const autoComplete = autocompleteTags[field];
+		const tag = autocompleteTags[field];
+		const autoComplete = autoCompleteScope && tag ? `${autoCompleteScope} ${tag}` : tag;
 		const inputType = typeTags[field] || "text";
+		const extra = compactDelivery && (field === "streetAddress2" || field === "companyName");
+		const reveal = () => setOpened((current) => ({ ...current, [field]: true }));
+
+		if (extra && rulesKnown && !isRequired && !formData[field] && !error && !opened[field]) {
+			return (
+				<button
+					key={field}
+					type="button"
+					className="text-brand focus-visible:ring-ring -mt-2 mb-1 flex min-h-11 items-center gap-2 rounded-sm text-left text-sm font-semibold underline-offset-4 hover:underline focus-visible:ring-2"
+					onClick={() => {
+						reveal();
+						requestAnimationFrame(() => document.getElementById(fieldId)?.focus());
+					}}
+				>
+					<Plus className="size-4 shrink-0" aria-hidden />
+					{label}
+				</button>
+			);
+		}
 
 		// Label with optional indicator
 		const fieldLabel = (
-			<Label htmlFor={fieldId} className="text-sm font-medium">
+			<Label htmlFor={fieldId} className="text-sm font-semibold">
 				{label}
 				{!isRequired && rulesKnown && (
 					<span className="text-muted-foreground ml-1 font-normal">{t("common.optional")}</span>
@@ -201,7 +236,7 @@ export const AddressFields: FC<AddressFieldsProps> = ({
 		// State/Province dropdown
 		if (field === "countryArea" && countryAreaChoices?.length) {
 			return (
-				<div key={field} className="space-y-1.5">
+				<div key={field} className="min-w-0 space-y-1.5">
 					{fieldLabel}
 					<FormSelect
 						id={fieldId}
@@ -226,12 +261,12 @@ export const AddressFields: FC<AddressFieldsProps> = ({
 			isPhone && error ? diagnosePhone(formData.phone, countryCode, locale.split("-")[1]) : null;
 		const suggestion = refused?.kind === "otherCountry" ? refused.suggestion : null;
 		return (
-			<div key={field} className="space-y-1.5">
+			<div key={field} className="min-w-0 space-y-1.5" onFocus={extra && !opened[field] ? reveal : undefined}>
 				{fieldLabel}
 				<FormInput
 					id={fieldId}
 					type={inputType}
-					placeholder={isPhone ? phoneExamplesFor(countryCode)?.national ?? label : label}
+					placeholder={isPhone ? phoneExamplesFor(countryCode)?.national ?? "" : ""}
 					value={formData[field] || ""}
 					onChange={(value) => onFieldChange(field, value)}
 					error={error}
@@ -277,7 +312,7 @@ export const AddressFields: FC<AddressFieldsProps> = ({
 
 			if (has1 && has2) {
 				elements.push(
-					<div key={pairKey} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<div key={pairKey} className="grid grid-cols-1 gap-3 min-[390px]:grid-cols-2 sm:gap-4">
 						{renderField(f1)}
 						{renderField(f2)}
 					</div>,

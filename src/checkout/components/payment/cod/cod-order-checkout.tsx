@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FC } from "react";
+import { runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
 import { useTranslations } from "next-intl";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { Button } from "@/ui/components/ui/button";
@@ -21,7 +22,7 @@ type CodOrderCheckoutProps = {
 	offer: CodOffer;
 	billing: StripeBillingContext;
 	disabled?: boolean;
-	onError: (message: string) => void;
+	onError: (message: string, kind?: "notice") => void;
 	onBillingErrors: (errors: Record<string, string>, focusField?: string) => void;
 	onPaymentActivityChange?: (active: boolean) => void;
 };
@@ -91,15 +92,23 @@ export const CodOrderCheckout: FC<CodOrderCheckoutProps> = ({
 	};
 
 	return (
-		<div className="bg-muted/30 border-border space-y-4 rounded-lg border p-6" data-testid="cod-order">
+		<div
+			className="bg-background border-border space-y-4 rounded-sm border p-4 sm:p-5 @max-[18rem]/checkout:border-0 @max-[18rem]/checkout:px-0"
+			data-testid="cod-order"
+		>
 			<p className="text-muted-foreground text-sm">{paymentMessages.codBody(totalStr, feeStr)}</p>
 			<OrderLegalNote channelSlug={checkout.channel.slug} />
 			<Button
 				type="button"
-				className="h-14 w-full text-base font-semibold"
+				className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal @max-[18rem]/checkout:px-1"
 				disabled={isLoading || disabled}
 				data-testid="cod-place-order"
-				onClick={() => void handleComplete()}
+				onClick={() => {
+					if (!disabled && !isLoading)
+						void runCheckoutSubmission(checkout.id, handleComplete, () =>
+							onError(paymentMessages.otherTab, "notice"),
+						);
+				}}
 			>
 				{isLoading ? (
 					<span className="flex items-center justify-center gap-2">

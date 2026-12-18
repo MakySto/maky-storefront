@@ -21,6 +21,7 @@ export function useCheckoutPaymentMessages() {
 	return useMemo(() => {
 		const messages = {
 			unavailable: t("unavailable"),
+			orderUnconfirmed: t("orderUnconfirmed"),
 			initFailed: t("initFailed"),
 			loadingGateway: (gateway: string) => t("loadingGateway", { gateway }),
 			loadingTotal: t("loadingTotal"),
@@ -39,7 +40,7 @@ export function useCheckoutPaymentMessages() {
 			detailsUnavailable: t("detailsUnavailable"),
 			expressReset: t("expressReset"),
 			formReset: t("formReset"),
-			bankDeclined: t("bankDeclined"),
+			otherTab: t("otherTab"),
 			sessionExpired: t("sessionExpired"),
 			channelUnresolved: t("channelUnresolved"),
 			stripeConfigFailed: t("stripeConfigFailed"),
@@ -73,6 +74,8 @@ export function useCheckoutPaymentMessages() {
 		// only run from user-triggered event handlers / post-mount effects, which cannot
 		// fire before the payment UI (and therefore this hook) has rendered.
 		registerCheckoutPaymentLibMessages({
+			orderUnconfirmed: messages.orderUnconfirmed,
+			totalsRefreshFailed: messages.totalsRefreshFailed,
 			billingSaveFailed: messages.billingSaveFailed,
 			invalidValue: messages.invalidValue,
 			gatewayInitFailed: messages.gatewayInitFailed,
