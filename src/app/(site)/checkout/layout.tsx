@@ -31,5 +31,5 @@ export const metadata = {
 // so the checkout layout is a plain nested layout under the shared root — no second <html> root
 // (variant C: no dual-root), no route group.
 export default function CheckoutLayout(props: { children: ReactNode }) {
-	return <main>{props.children}</main>;
+	return props.children;
 }

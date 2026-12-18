@@ -3,8 +3,10 @@
 import { useState, type FC } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { AlertTriangle } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { type CheckoutFragment } from "@/checkout/graphql";
+import { useLiveCheckoutSearchParams } from "@/checkout/lib/checkout-search-params";
+import { runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
 import { isCheckoutReadyToComplete } from "@/checkout/lib/payment/checkout-payment-status";
 import {
 	isCheckoutPaymentActive,
@@ -18,13 +20,13 @@ import { Button } from "@/ui/components/ui/button";
 
 type AuthorizedPaymentRecoveryProps = {
 	checkout: CheckoutFragment;
-	onError: (message: string) => void;
+	onError: (message: string, kind?: "notice") => void;
 };
 
 /** Fallback when authorizeStatus is FULL but checkoutComplete did not run. */
 export const AuthorizedPaymentRecovery: FC<AuthorizedPaymentRecoveryProps> = ({ checkout, onError }) => {
 	const t = useTranslations("checkout.payment");
-	const searchParams = useSearchParams();
+	const searchParams = useLiveCheckoutSearchParams(useSearchParams());
 	const paymentMessages = useCheckoutPaymentMessages();
 	const [isCompleting, setIsCompleting] = useState(false);
 
@@ -56,18 +58,24 @@ export const AuthorizedPaymentRecovery: FC<AuthorizedPaymentRecoveryProps> = ({ 
 	};
 
 	return (
-		<div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
-			<AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-			<div className="flex-1 space-y-3">
-				<div>
-					<p className="font-medium text-amber-900">{paymentMessages.authorizedTitle}</p>
-					<p className="mt-1 text-sm text-amber-800">{paymentMessages.authorizedBody}</p>
+		<div className="bg-card border-border flex items-start gap-3 rounded-sm border p-4">
+			<ShieldCheck aria-hidden className="text-primary mt-0.5 h-5 w-5 shrink-0" />
+			<div className="min-w-0 flex-1 space-y-3">
+				<div role="status">
+					<p className="text-foreground font-bold">{paymentMessages.authorizedTitle}</p>
+					<p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+						{paymentMessages.authorizedBody}
+					</p>
 				</div>
 				<Button
 					type="button"
-					variant="outline-solid"
+					className="h-auto min-h-12 w-full rounded-sm px-2 py-3 text-base leading-snug font-bold text-balance whitespace-normal sm:w-auto sm:px-5"
 					disabled={isCompleting}
-					onClick={() => void handleComplete()}
+					onClick={() =>
+						void runCheckoutSubmission(checkout.id, handleComplete, () =>
+							onError(paymentMessages.otherTab, "notice"),
+						)
+					}
 				>
 					{isCompleting ? (
 						<span className="flex items-center gap-2">

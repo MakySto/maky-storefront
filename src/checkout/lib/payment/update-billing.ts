@@ -2,6 +2,7 @@ import { getAddressInputData } from "@/checkout/components/address-form/utils";
 import { isCheckoutLockedCode, isTaxContextChangedCode } from "@/checkout/lib/b2b/contract";
 import { type CountryCode, type AddressFragment } from "@/checkout/graphql";
 import { getCheckoutTransport } from "@/checkout/lib/checkout-transport";
+import { rethrowNextInternalError } from "@/checkout/lib/rethrow-next-internal-error";
 import { getCheckoutPaymentLibMessages } from "@/checkout/lib/payment/gateway-messages";
 import { getBillingAddressOptions } from "@/checkout/lib/billing-addresses";
 import { getBillingSaveAddressFlag } from "@/checkout/lib/shipping-address-submit";
@@ -56,6 +57,16 @@ function stateFailure(code: BillingStateCode): BillingUpdateResult {
 
 /** Persists billing address on checkout before payment. */
 export async function updateCheckoutBilling(params: UpdateBillingParams): Promise<BillingUpdateResult> {
+	try {
+		return await saveBilling(params);
+	} catch (error) {
+		rethrowNextInternalError(error);
+		// The billing action may lose its reply before a payment or order has even begun.
+		return { ok: false, errors: { billing: getCheckoutPaymentLibMessages().billingSaveFailed } };
+	}
+}
+
+async function saveBilling(params: UpdateBillingParams): Promise<BillingUpdateResult> {
 	const {
 		checkoutId,
 		sameAsBilling,

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef, type FC } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useLocale } from "@/providers/locale-provider";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/ui/components/ui/button";
 import { type CheckoutFragment, type CountryCode } from "@/checkout/graphql";
 import {
@@ -55,7 +56,6 @@ import { useUser } from "@/checkout/hooks/use-user";
 import { useCheckout } from "@/checkout/hooks/use-checkout";
 import { syncAuthSurfacesAfterSignIn } from "@/lib/auth/sync-auth-surfaces-after-sign-in";
 import { getQueryParams, createQueryString } from "@/checkout/lib/utils/url";
-import { getStepNumber } from "./flow";
 
 // Extracted components
 import { SignInForm, ResetPasswordForm } from "@/checkout/components/contact";
@@ -191,7 +191,7 @@ export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, on
 				phone: shippingAddress.phone || "",
 			});
 		}
-	}, [shippingAddress, showNewAddressForm]);
+	}, [shippingAddress, showNewAddressForm, defaultCountry]);
 
 	// Update selected address when user data loads
 	useEffect(() => {
@@ -887,33 +887,39 @@ export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, on
 
 	return (
 		<form className="space-y-8" onSubmit={handleSubmit} noValidate aria-busy={locked || undefined}>
-			<fieldset disabled={locked} className="m-0 min-w-0 space-y-8 border-0 p-0">
-				<ContactSection
-					isSignedIn={authenticated}
-					user={user}
-					onSignOut={() => {}} // User signs out via header
-					onSignInClick={() => setContactView("signIn")}
-					email={email}
-					onEmailChange={handleEmailChange}
-					onEmailBlur={handleEmailBlur}
-					emailError={errors.email}
-					createAccount={createAccount}
-					onCreateAccountChange={setCreateAccount}
-					password={accountPassword}
-					onPasswordChange={setAccountPassword}
-					passwordError={errors.password}
-				/>
-
-				{/* Newsletter opt-in — persisted via checkout metadata, carried onto the order (auditable). */}
-				<div className="flex items-center gap-2">
-					<Checkbox
-						id="newsletterConsent"
-						checked={newsletterConsent}
-						onCheckedChange={(checked) => setNewsletterConsent(checked === true)}
+			<fieldset disabled={locked} className="m-0 min-w-0 space-y-5 border-0 p-0 sm:space-y-6">
+				<div className="space-y-3">
+					<ContactSection
+						isSignedIn={authenticated}
+						user={user}
+						onSignOut={() => {}} // User signs out via header
+						onSignInClick={() => setContactView("signIn")}
+						email={email}
+						onEmailChange={handleEmailChange}
+						onEmailBlur={handleEmailBlur}
+						emailError={errors.email}
+						createAccount={createAccount}
+						onCreateAccountChange={setCreateAccount}
+						password={accountPassword}
+						onPasswordChange={setAccountPassword}
+						passwordError={errors.password}
 					/>
-					<Label htmlFor="newsletterConsent" className="text-muted-foreground cursor-pointer text-sm">
-						{t("info.newsletterLabel")}
-					</Label>
+
+					{/* Newsletter opt-in — persisted via checkout metadata, carried onto the order (auditable). */}
+					<div className="flex items-start gap-3">
+						<Checkbox
+							id="newsletterConsent"
+							className="mt-0.5 shrink-0"
+							checked={newsletterConsent}
+							onCheckedChange={(checked) => setNewsletterConsent(checked === true)}
+						/>
+						<Label
+							htmlFor="newsletterConsent"
+							className="text-foreground cursor-pointer text-sm leading-snug font-medium"
+						>
+							{t("info.newsletterLabel")}
+						</Label>
+					</div>
 				</div>
 
 				{checkout.isShippingRequired && (
@@ -1000,19 +1006,13 @@ export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, on
 				<Button
 					type="submit"
 					disabled={isSubmitting}
-					className="hidden h-14 w-full text-base font-semibold md:flex"
+					className="hidden min-h-13 w-full rounded-sm text-base font-bold whitespace-normal md:flex"
 				>
 					{buttonText}
+					<ArrowRight className="size-5 shrink-0" aria-hidden />
 				</Button>
 
-				<MobileStickyAction
-					step={getStepNumber("INFO", checkout.isShippingRequired)}
-					isShippingRequired={checkout.isShippingRequired}
-					type="submit"
-					onAction={handleSubmit}
-					isLoading={isSubmitting}
-					loadingText={t("common.saving")}
-				/>
+				<MobileStickyAction label={buttonText} isLoading={isSubmitting} />
 			</fieldset>
 		</form>
 	);

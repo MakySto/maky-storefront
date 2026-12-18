@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FC } from "react";
-import { useTranslations } from "next-intl";
+import { runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
+import { useTranslations, useLocale } from "next-intl";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { Button } from "@/ui/components/ui/button";
 import { OrderLegalNote } from "@/checkout/components/payment/order-legal-note";
@@ -17,7 +18,7 @@ import { useCheckoutPaymentMessages } from "@/checkout/hooks/use-checkout-paymen
 type FreeOrderCheckoutProps = {
 	checkout: CheckoutFragment;
 	billing: StripeBillingContext;
-	onError: (message: string) => void;
+	onError: (message: string, kind?: "notice") => void;
 	onBillingErrors: (errors: Record<string, string>, focusField?: string) => void;
 	onPaymentActivityChange?: (active: boolean) => void;
 };
@@ -34,7 +35,8 @@ export const FreeOrderCheckout: FC<FreeOrderCheckoutProps> = ({
 	const { refreshCheckout } = useCheckoutData();
 	const paymentMessages = useCheckoutPaymentMessages();
 	const [isLoading, setIsLoading] = useState(false);
-	const totalStr = formatMoneyWithFallback(checkout.totalPrice?.gross);
+	const locale = useLocale();
+	const totalStr = formatMoneyWithFallback(checkout.totalPrice?.gross, locale);
 
 	const handleComplete = async () => {
 		onError("");
@@ -79,14 +81,18 @@ export const FreeOrderCheckout: FC<FreeOrderCheckoutProps> = ({
 	};
 
 	return (
-		<div className="bg-muted/30 border-border space-y-4 rounded-lg border p-6">
+		<div className="bg-background border-border space-y-4 rounded-sm border p-4 sm:p-5 @max-[18rem]/checkout:border-0 @max-[18rem]/checkout:px-0">
 			<p className="text-muted-foreground text-sm">{paymentMessages.freeOrderBody(totalStr)}</p>
 			<OrderLegalNote channelSlug={checkout.channel.slug} />
 			<Button
 				type="button"
-				className="h-14 w-full text-base font-semibold"
+				className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal @max-[18rem]/checkout:px-1"
 				disabled={isLoading}
-				onClick={() => void handleComplete()}
+				onClick={() =>
+					void runCheckoutSubmission(checkout.id, handleComplete, () =>
+						onError(paymentMessages.otherTab, "notice"),
+					)
+				}
 			>
 				{isLoading ? (
 					<span className="flex items-center justify-center gap-2">

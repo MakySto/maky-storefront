@@ -41,7 +41,12 @@ async function readCheckout(
 		return { ok: false };
 	}
 
-	return { ok: true, checkout: result.data.checkout ?? null };
+	// Only an explicit null permits order recovery. A broken response (e.g. data: {})
+	// must never turn a verification click into a checkoutComplete on an active cart.
+	const checkout = result.data.checkout;
+	if (checkout === null) return { ok: true, checkout: null };
+	if (!checkout || checkout.id !== checkoutId || !checkout.channel?.slug) return { ok: false };
+	return { ok: true, checkout };
 }
 
 /**

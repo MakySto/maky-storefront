@@ -21,6 +21,7 @@ import type {
 } from "@/checkout/lib/checkout-types";
 import { CheckoutSkeleton, SaleorCheckout } from "@/checkout/views/saleor-checkout";
 import { CheckoutUnavailable } from "@/checkout/views/checkout-unavailable";
+import { OrderVerification } from "@/checkout/views/saleor-checkout/order-verification";
 import { AuthProvider } from "@/lib/auth";
 
 import "./index.css";
@@ -73,13 +74,15 @@ export function CheckoutApp({
 								<CheckoutDocumentTitle />
 								<Suspense fallback={null}>
 									<CheckoutSessionCleanup />
-									<StripeCheckoutCompletionHost />
 								</Suspense>
 								{/* A page that failed while it was drawn is not a checkout that does not exist: the cart is
 								    still in Saleor, and loading the address again is the way on. */}
 								<ErrorBoundary FallbackComponent={CheckoutUnavailable}>
 									<Suspense fallback={<CheckoutSkeleton />}>
-										<SaleorCheckout />
+										<OrderVerification checkoutId={checkoutId}>
+											<StripeCheckoutCompletionHost />
+											<SaleorCheckout />
+										</OrderVerification>
 									</Suspense>
 								</ErrorBoundary>
 							</CheckoutPaymentReturnErrorProvider>

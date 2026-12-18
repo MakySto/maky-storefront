@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type FC } from "react";
+import { useCallback, useRef, useState, type FC } from "react";
 import { ExpressCheckoutElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import {
 	type StripeExpressCheckoutElementConfirmEvent,
@@ -10,10 +10,11 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { type CheckoutPriceChangeNotice } from "@/checkout/lib/payment/checkout-pay-amount";
+import { orderSubmitGate, runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
 import { clearPaymentCompleting } from "@/checkout/lib/payment/checkout-payment-completion";
 import { useLiveCheckoutSearchParams } from "@/checkout/lib/checkout-search-params";
 import { useCheckoutData } from "@/checkout/providers/checkout-data";
-import { executeStripeCheckoutPayment } from "./execute-stripe-checkout-payment";
+import { executeStripeCheckoutPayment, shouldReportWalletFailure } from "./execute-stripe-checkout-payment";
 import { type StripeBillingContext } from "./stripe-billing-context";
 import { useCheckoutPaymentMessages } from "@/checkout/hooks/use-checkout-payment-messages";
 import { usePaymentLockReporter } from "@/checkout/components/b2b/payment-lock-context";
@@ -36,7 +37,7 @@ const expressCheckoutOptions: StripeExpressCheckoutElementOptions = {
 type StripeExpressCheckoutProps = {
 	checkout: CheckoutFragment;
 	billing: StripeBillingContext;
-	onError: (message: string) => void;
+	onError: (message: string, kind?: "notice") => void;
 	onBillingErrors: (errors: Record<string, string>, focusField?: string) => void;
 	onPriceChangeNotice: (notice: CheckoutPriceChangeNotice) => void;
 	onPaymentActivityChange?: (active: boolean) => void;
@@ -59,6 +60,7 @@ export const StripeExpressCheckout: FC<StripeExpressCheckoutProps> = ({
 	const paymentMessages = useCheckoutPaymentMessages();
 	const reportPaymentLock = usePaymentLockReporter();
 	const [hasWallets, setHasWallets] = useState<boolean | null>(null);
+	const openedAt = useRef<number | null>(null);
 
 	const handleConfirm = useCallback(
 		async (event: StripeExpressCheckoutElementConfirmEvent) => {
@@ -109,9 +111,11 @@ export const StripeExpressCheckout: FC<StripeExpressCheckoutProps> = ({
 					// A payment already in progress: the sheet closes, the step offers the way out.
 					reportPaymentLock();
 				} else {
+					// A payment that went through and an order Saleor then refused: show the paid checkout, not a wallet button.
+					if (result.kind === "error" && result.checkout) setCheckout(result.checkout);
 					onError(result.message);
 				}
-				event.paymentFailed({ message: result.message });
+				if (shouldReportWalletFailure(checkout.id, result)) event.paymentFailed({ message: result.message });
 				return;
 			}
 		},
@@ -140,7 +144,35 @@ export const StripeExpressCheckout: FC<StripeExpressCheckoutProps> = ({
 		<div className="space-y-4">
 			<ExpressCheckoutElement
 				options={expressCheckoutOptions}
-				onConfirm={(event) => void handleConfirm(event)}
+				onClick={(event) => {
+					if (orderSubmitGate.running) {
+						event.reject();
+						return;
+					}
+					openedAt.current = orderSubmitGate.revision;
+					event.resolve();
+				}}
+				onCancel={() => {
+					openedAt.current = null;
+				}}
+				onConfirm={(event) => {
+					// A wallet can deliver a confirmation after the form was disabled. Close
+					// that sheet without affecting the active choice or the other submission.
+					const revision = openedAt.current;
+					openedAt.current = null;
+					if (orderSubmitGate.running || revision !== orderSubmitGate.revision) {
+						event.paymentFailed({ message: paymentMessages.unavailable });
+						return;
+					}
+					void runCheckoutSubmission(
+						checkout.id,
+						() => handleConfirm(event),
+						() => {
+							onError(paymentMessages.otherTab, "notice");
+							event.paymentFailed({ message: paymentMessages.otherTab });
+						},
+					);
+				}}
 				onAvailablePaymentMethodsChange={({ paymentMethods }) => {
 					const available = Boolean(
 						paymentMethods?.applePay?.available ||

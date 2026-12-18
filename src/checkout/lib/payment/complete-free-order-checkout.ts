@@ -1,5 +1,6 @@
 import { type AddressFragment, type CheckoutFragment } from "@/checkout/graphql";
 import { type BillingAddressData } from "@/checkout/components/payment";
+import { hasPaymentQuote, samePaymentTerms, paymentTerms } from "./payment-quote";
 import { isCheckoutFreeOrder } from "@/checkout/lib/payment/checkout-pay-amount";
 import { getCheckoutPaymentLibMessages } from "@/checkout/lib/payment/gateway-messages";
 import { updateCheckoutBilling } from "@/checkout/lib/payment/update-billing";
@@ -51,14 +52,14 @@ export async function completeFreeOrderCheckout({
 		return { ok: false, kind: "billing", errors: billingResult.errors, focusField: billingResult.focusField };
 	}
 
-	const liveCheckout = await refreshCheckout({ updateState: false });
-	const checkoutToComplete = liveCheckout ?? checkout;
+	const checkoutToComplete = await refreshCheckout();
+	if (!hasPaymentQuote(checkout, checkoutToComplete)) {
+		return { ok: false, kind: "complete", error: getCheckoutPaymentLibMessages().totalsRefreshFailed };
+	}
 
 	// Re-verify the live total is still exactly $0 — billing/tax sync above can change it.
 	// A now-positive total must go through the payment flow, not a bare checkoutComplete.
 	if (!isCheckoutFreeOrder(checkoutToComplete)) {
-		// Adopt the live snapshot so the payment step re-renders with the paid flow.
-		await refreshCheckout();
 		return {
 			ok: false,
 			kind: "complete",
@@ -66,7 +67,14 @@ export async function completeFreeOrderCheckout({
 		};
 	}
 
-	const completeResult = await finalizeCheckoutOrder(checkoutToComplete.id, checkoutToComplete.channel.slug);
+	if (!isCheckoutFreeOrder(checkout) || !samePaymentTerms(checkout, checkoutToComplete)) {
+		return { ok: false, kind: "complete", error: getCheckoutPaymentLibMessages().orderUpdated };
+	}
+
+	const completeResult = await finalizeCheckoutOrder(checkoutToComplete.id, checkoutToComplete.channel.slug, {
+		kind: "free",
+		terms: paymentTerms(checkout),
+	});
 
 	if (!completeResult.ok) {
 		// The zero-total preflight (company tax state) answered with a new quote: show it, so the next click is a

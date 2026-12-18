@@ -68,6 +68,8 @@ export function formatGatewayList(gateways: ReadonlyArray<GatewayLike> | null | 
 
 /** Copy needed by plain payment libs — catalog keys live under `checkout.payment.*`. */
 export type CheckoutPaymentLibMessages = {
+	orderUnconfirmed: string;
+	totalsRefreshFailed: string;
 	/** `checkout.payment.billingSaveFailed` */
 	billingSaveFailed: string;
 	/** `checkout.payment.invalidValue` */
@@ -102,6 +104,8 @@ export type CheckoutPaymentLibMessages = {
  * `src/i18n/messages/en-US.json`.
  */
 const FALLBACK_PAYMENT_LIB_MESSAGES: CheckoutPaymentLibMessages = {
+	orderUnconfirmed: "We can’t confirm your order yet.",
+	totalsRefreshFailed: "The order total could not be refreshed. Please try again.",
 	billingSaveFailed: "The billing address could not be saved.",
 	invalidValue: "Invalid value",
 	gatewayInitFailed: "Payment gateway initialization failed.",

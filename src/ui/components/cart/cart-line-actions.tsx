@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { AlertCircle, LoaderCircle, Minus, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { PaymentLockRecovery } from "@/checkout/components/b2b/payment-lock-reco
 import { buildCheckoutPath } from "@/session-bridge";
 import { pushEcommerceEvent, type EcommerceItem } from "@/lib/analytics/ecommerce";
 import { cartChangeEvent } from "@/lib/analytics/items";
+import { useCartChange } from "./cart-context";
 import { deleteCartLine, updateCartLineQuantity, type CartMutationResult } from "./actions";
 
 type CartLineActionsProps = {
@@ -50,6 +51,29 @@ export function resolveMaximumQuantity({
 	return Math.max(quantity, configuredLimit);
 }
 
+type LineFailure = Extract<CartMutationResult, { ok: false }>;
+
+export function CartLineError({ failure, quantity }: { failure: LineFailure; quantity: number }) {
+	const t = useTranslations("cart");
+	const message =
+		failure.reason === "out-of-stock"
+			? t("quantityUnavailable")
+			: failure.reason === "quantity-limit"
+				? t("quantityLimit")
+				: t("updateFailed");
+	return (
+		<p role="alert" className="text-destructive flex basis-full items-start gap-1.5 text-xs leading-relaxed">
+			<AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+			<span>
+				{message}
+				{"unchangedQuantity" in failure &&
+					failure.unchangedQuantity === quantity &&
+					` ${t("quantityUnchanged")}`}
+			</span>
+		</p>
+	);
+}
+
 export function CartLineActions({
 	channel,
 	checkoutId,
@@ -64,9 +88,9 @@ export function CartLineActions({
 }: CartLineActionsProps) {
 	const t = useTranslations("cart");
 	const tCommon = useTranslations("common");
-	const [isPending, startTransition] = useTransition();
+	const [isPending, startTransition] = useCartChange();
 	const [operation, setOperation] = useState<"update" | "remove" | null>(null);
-	const [failed, setFailed] = useState(false);
+	const [failure, setFailure] = useState<LineFailure | null>(null);
 	// A change refused because a payment is in progress: the way out instead of "try again". The key starts it afresh.
 	const [paymentLock, setPaymentLock] = useState({ key: 0, shown: false });
 	const settle = (result: CartMutationResult, nextQuantity: number) => {
@@ -75,11 +99,11 @@ export function CartLineActions({
 			if (change) pushEcommerceEvent(change.event, change.payload);
 		}
 		if (!result.ok && result.reason === "payment-locked") {
-			setFailed(false);
+			setFailure(null);
 			setPaymentLock((current) => ({ key: current.key + 1, shown: true }));
 			return;
 		}
-		setFailed(!result.ok);
+		setFailure(result.ok ? null : result);
 	};
 	const maximum = resolveMaximumQuantity({
 		quantity,
@@ -91,13 +115,16 @@ export function CartLineActions({
 	const update = (nextQuantity: number) => {
 		if (isPending || nextQuantity < 1 || nextQuantity > maximum) return;
 		setOperation("update");
-		setFailed(false);
+		setFailure(null);
 		setPaymentLock((current) => (current.shown ? { ...current, shown: false } : current));
 		startTransition(async () => {
 			try {
-				settle(await updateCartLineQuantity(channel, checkoutId, lineId, nextQuantity), nextQuantity);
+				settle(
+					await updateCartLineQuantity(channel, checkoutId, lineId, nextQuantity, quantity),
+					nextQuantity,
+				);
 			} catch {
-				setFailed(true);
+				setFailure({ ok: false });
 			} finally {
 				setOperation(null);
 			}
@@ -107,13 +134,13 @@ export function CartLineActions({
 	const remove = () => {
 		if (isPending) return;
 		setOperation("remove");
-		setFailed(false);
+		setFailure(null);
 		setPaymentLock((current) => (current.shown ? { ...current, shown: false } : current));
 		startTransition(async () => {
 			try {
 				settle(await deleteCartLine(channel, checkoutId, lineId), 0);
 			} catch {
-				setFailed(true);
+				setFailure({ ok: false });
 			} finally {
 				setOperation(null);
 			}
@@ -121,15 +148,15 @@ export function CartLineActions({
 	};
 
 	const controlClass =
-		"inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md transition-colors " +
-		"hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring " +
+		"inline-flex size-11 shrink-0 items-center justify-center rounded-xs transition-colors " +
+		"hover:bg-surface-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring " +
 		"disabled:pointer-events-none disabled:opacity-40";
 	const isUpdating = isPending && operation === "update";
 	const isRemoving = isPending && operation === "remove";
 
 	return (
-		<div className={cn("flex flex-wrap items-center gap-3", className)}>
-			<div className="border-border bg-background inline-flex h-11 items-center rounded-lg border">
+		<div className={cn("flex min-w-0 flex-wrap items-center gap-1", className)}>
+			<div className="border-border-default bg-surface-primary inline-flex items-center rounded-sm border">
 				<button
 					type="button"
 					onClick={() => update(quantity - 1)}
@@ -140,12 +167,16 @@ export function CartLineActions({
 					<Minus className="h-4 w-4" aria-hidden />
 				</button>
 				<span
-					className="w-9 text-center text-sm font-semibold tabular-nums"
+					className="grid min-w-7 place-items-center text-center text-base font-semibold tabular-nums"
 					role="status"
 					aria-live="polite"
 					aria-label={t("quantityLabel", { quantity })}
 				>
-					{quantity}
+					{isUpdating ? (
+						<LoaderCircle className="text-brand size-4 motion-safe:animate-spin" aria-hidden />
+					) : (
+						quantity
+					)}
 				</span>
 				<button
 					type="button"
@@ -162,14 +193,14 @@ export function CartLineActions({
 				type="button"
 				onClick={remove}
 				disabled={isPending}
-				className={cn(controlClass, "text-muted-foreground hover:text-destructive")}
+				className={cn(controlClass, "text-text-secondary hover:bg-status-danger-bg hover:text-status-danger")}
 				aria-label={t("removeItemAria", { product: productName })}
 				title={isRemoving ? t("removing") : t("remove")}
 			>
 				{isRemoving ? (
-					<LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
+					<LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden />
 				) : (
-					<Trash2 className="h-4 w-4" aria-hidden />
+					<Trash2 className="size-[1.125rem]" strokeWidth={1.75} aria-hidden />
 				)}
 			</button>
 
@@ -179,12 +210,7 @@ export function CartLineActions({
 				</span>
 			) : null}
 
-			{failed && (
-				<p role="alert" className="text-destructive flex basis-full items-center gap-1.5 text-xs">
-					<AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
-					{t("updateFailed")}
-				</p>
-			)}
+			{failure && <CartLineError failure={failure} quantity={quantity} />}
 
 			{paymentLock.shown ? (
 				<PaymentLockRecovery

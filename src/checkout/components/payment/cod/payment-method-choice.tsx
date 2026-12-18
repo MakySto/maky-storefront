@@ -1,5 +1,7 @@
 "use client";
 
+import { CheckoutHeading } from "@/checkout/views/saleor-checkout/checkout-heading";
+
 import { useState, type FC } from "react";
 import { Banknote, CreditCard } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -7,7 +9,10 @@ import { type CheckoutFragment } from "@/checkout/graphql";
 import { cn } from "@/lib/utils";
 import { checkoutDeliveryMethodUpdateAction } from "@/checkout/lib/actions";
 import { isCheckoutLockedCode } from "@/checkout/lib/b2b/contract";
-import { codTotal, isWithinCodMax, type CodOffer } from "@/checkout/lib/cod";
+import { codOffer, codTotal, isWithinCodMax, type CodOffer } from "@/checkout/lib/cod";
+import { runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
+import { hasPaymentQuote, type PaymentChoiceState } from "@/checkout/lib/payment/payment-quote";
+import { rethrowNextInternalError } from "@/checkout/lib/rethrow-next-internal-error";
 import { getCheckoutPayAmount } from "@/checkout/lib/payment/checkout-pay-amount";
 import { formatMoneyWithFallback } from "@/checkout/lib/utils/money";
 import { useCheckoutData } from "@/checkout/providers/checkout-data";
@@ -18,7 +23,7 @@ type PaymentMethodChoiceProps = {
 	offer: CodOffer;
 	disabled?: boolean;
 	/** Tells the step a choice is being saved, so nothing can be ordered or paid on the total that is about to change. */
-	onSavingChange?: (saving: boolean) => void;
+	onChoiceChange: (choice: PaymentChoiceState) => void;
 };
 
 type Way = "online" | "cod";
@@ -31,11 +36,11 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 	checkout,
 	offer,
 	disabled,
-	onSavingChange,
+	onChoiceChange,
 }) => {
 	const t = useTranslations("checkout.payment");
 	const { locale } = useLocale();
-	const { refreshCheckout } = useCheckoutData();
+	const { refreshCheckout, setCheckout } = useCheckoutData();
 	const [saving, setSaving] = useState<Way | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
@@ -50,29 +55,52 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 		if (saving || disabled || way === current) return;
 		if (way === "cod" && !withinMax) return;
 
-		setError(null);
-		setSaving(way);
-		onSavingChange?.(true);
-		try {
-			const result = await checkoutDeliveryMethodUpdateAction(
-				{ checkoutId: checkout.id, deliveryMethodId: way === "cod" ? offer.cod.id : offer.base.id },
-				locale,
-			);
-			const fieldErrors = result.data?.checkoutDeliveryMethodUpdate?.errors;
-			if (fieldErrors?.some((fieldError) => isCheckoutLockedCode(fieldError.code))) {
-				setError(t("checkoutLocked"));
-			} else if (result.error || fieldErrors?.length) {
-				setError(t("methodChangeFailed"));
-			}
-			// Either way the step shows what Saleor holds now.
-			await refreshCheckout();
-		} catch (cause) {
-			console.error("Changing the way of paying failed:", cause);
-			setError(t("methodChangeFailed"));
-		} finally {
-			setSaving(null);
-			onSavingChange?.(false);
-		}
+		// The same gate protects order handlers (including the wallet callback) before React
+		// has a chance to disable the controls, and refuses a change during a submission.
+		await runCheckoutSubmission(
+			checkout.id,
+			async () => {
+				setError(null);
+				setSaving(way);
+				onChoiceChange("saving");
+				const deliveryMethodId = way === "cod" ? offer.cod.id : offer.base.id;
+				let verified = false;
+				try {
+					let locked = false;
+					try {
+						const result = await checkoutDeliveryMethodUpdateAction(
+							{ checkoutId: checkout.id, deliveryMethodId },
+							locale,
+						);
+						const fieldErrors = result.data?.checkoutDeliveryMethodUpdate?.errors;
+						locked = Boolean(fieldErrors?.some((fieldError) => isCheckoutLockedCode(fieldError.code)));
+					} catch (error) {
+						// The write may have reached Saleor even when its reply was lost.
+						rethrowNextInternalError(error);
+					}
+
+					const quote = await refreshCheckout({ updateState: false });
+					if (!hasPaymentQuote(checkout, quote)) return;
+					setCheckout(quote);
+					verified = true;
+					if (locked) {
+						setError(t("checkoutLocked"));
+					} else if (
+						quote.deliveryMethod?.id !== deliveryMethodId ||
+						Boolean(codOffer(quote)?.selected) !== (way === "cod")
+					) {
+						setError(t("methodChangeFailed"));
+					}
+				} catch (error) {
+					rethrowNextInternalError(error);
+					// A failed read leaves the last confirmed choice visible. Only a fresh read can unlock submission.
+				} finally {
+					setSaving(null);
+					onChoiceChange(verified ? "ready" : "unverified");
+				}
+			},
+			() => setError(t("otherTab")),
+		);
 	};
 
 	const options: Array<{
@@ -103,7 +131,7 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 
 	return (
 		<section className="space-y-4" data-testid="payment-method-choice">
-			<h2 className="text-lg font-semibold">{t("methodTitle")}</h2>
+			<CheckoutHeading>{t("methodTitle")}</CheckoutHeading>
 			{error ? (
 				<p className="text-destructive text-sm" role="alert">
 					{error}
@@ -118,9 +146,9 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 							key={way}
 							data-testid={`payment-method-${way}`}
 							className={cn(
-								"flex min-h-14 items-center gap-4 rounded-lg border p-4 transition-colors",
-								"focus-within:ring-foreground focus-within:ring-2 focus-within:ring-offset-2",
-								isSelected ? "bg-secondary/50 border-foreground" : "border-border",
+								"flex min-h-14 items-center gap-3 rounded-sm border p-3.5 transition-colors sm:gap-4 sm:p-4 @max-[18rem]/checkout:flex-wrap",
+								"has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2",
+								isSelected ? "bg-status-success-bg/60 border-cta ring-cta ring-1" : "border-border",
 								isDisabled && !isSelected
 									? "cursor-not-allowed opacity-60"
 									: "hover:border-muted-foreground/50 cursor-pointer",
@@ -138,14 +166,20 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 							<div
 								className={cn(
 									"flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-									isSelected ? "border-foreground" : "border-muted-foreground/50",
+									isSelected ? "border-cta" : "border-muted-foreground/50",
 								)}
 							>
-								{isSelected && <div className="bg-foreground h-2.5 w-2.5 rounded-full" />}
+								{isSelected && <div className="bg-cta size-2.5 rounded-full" />}
 							</div>
-							<Icon className="text-muted-foreground h-5 w-5 shrink-0" />
+							<Icon
+								aria-hidden
+								className={cn(
+									"hidden size-6 shrink-0 min-[370px]:block",
+									isSelected ? "text-cta" : "text-brand",
+								)}
+							/>
 							<div className="min-w-0 flex-1">
-								<span className="block font-medium">{label}</span>
+								<span className="block font-semibold [overflow-wrap:anywhere]">{label}</span>
 								<span
 									className={cn(
 										"block text-sm",
@@ -155,7 +189,11 @@ export const PaymentMethodChoice: FC<PaymentMethodChoiceProps> = ({
 									{note}
 								</span>
 							</div>
-							{price ? <span className="shrink-0 font-medium tabular-nums">{price}</span> : null}
+							{price ? (
+								<span className="shrink-0 font-bold tabular-nums @max-[18rem]/checkout:basis-full">
+									{price}
+								</span>
+							) : null}
 						</label>
 					);
 				})}

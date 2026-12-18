@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cartSummary, type CartSummaryCheckout } from "./cart-summary";
+import { cartShippingState, cartSummary, type CartSummaryCheckout } from "./cart-summary";
 
 const money = (amount: number) => ({ gross: { amount } });
 const line = (unit: number, quantity: number, total: number) => ({
@@ -30,6 +30,7 @@ describe("cartSummary", () => {
 			appliedDiscount: 0,
 			lineTotals: [100, 110.98],
 			voucherCode: null,
+			shippingState: "pending",
 		});
 	});
 
@@ -82,5 +83,27 @@ describe("cartSummary", () => {
 			appliedDiscount: 21.1,
 			lineTotals: [90, 99.88],
 		});
+	});
+});
+
+describe("cartShippingState", () => {
+	it("does not read a price of 0 as a delivery that is still to be chosen", () => {
+		// Nothing chosen yet: the price is 0 because there is no delivery.
+		expect(cartShippingState(cart({ isShippingRequired: true, deliveryMethod: null }))).toBe("pending");
+		// Personal pick-up, or a delivery a voucher made free: chosen, and it costs nothing.
+		expect(cartShippingState(cart({ isShippingRequired: true, deliveryMethod: { id: "pickup" } }))).toBe(
+			"chosen",
+		);
+		expect(cartShippingState(cart({ shippingPrice: money(5.9), deliveryMethod: { id: "courier" } }))).toBe(
+			"chosen",
+		);
+		// Goods that are not shipped have no delivery to choose.
+		expect(cartShippingState(cart({ isShippingRequired: false, deliveryMethod: null }))).toBe("notRequired");
+	});
+
+	it("falls back to the price for a cart read without the two fields", () => {
+		expect(cartShippingState(cart({}))).toBe("pending");
+		expect(cartShippingState(cart({ shippingPrice: money(5.9) }))).toBe("chosen");
+		expect(cartSummary(cart({ isShippingRequired: false })).shippingState).toBe("notRequired");
 	});
 });

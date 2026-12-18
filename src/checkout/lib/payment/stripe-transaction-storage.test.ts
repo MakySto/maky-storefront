@@ -24,6 +24,14 @@ describe("stripe-transaction-storage", () => {
 		expect(storage.getOrphanedStripeTransactionId()).toBeNull();
 	});
 
+	it("does not resume a different cart's transaction after reload", async () => {
+		const tab = await freshModule();
+		tab.storeStripeTransactionId("txn-1", "cart-1");
+		const reloaded = await freshModule();
+		expect(reloaded.getOrphanedStripeTransactionId("cart-2")).toBeNull();
+		expect(reloaded.getOrphanedStripeTransactionId("cart-1")).toBe("txn-1");
+	});
+
 	it("reports an id that survived a reload as orphaned", async () => {
 		sessionStorage.setItem(STRIPE_TRANSACTION_STORAGE_KEY, "txn-from-previous-load");
 		const storage = await freshModule();

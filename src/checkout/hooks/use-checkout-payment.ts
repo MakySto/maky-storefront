@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type AddressFragment, type CheckoutFragment } from "@/checkout/graphql";
 import { type BillingAddressData } from "@/checkout/components/payment";
 import {
@@ -26,11 +26,15 @@ import {
 import { focusFirstInvalidField } from "@/checkout/lib/focus-invalid";
 import { navigateToOrderConfirmation } from "@/checkout/lib/navigate-to-order";
 import { billingErrorFieldIds } from "@/checkout/lib/payment/billing-field-ids";
+import { rethrowNextInternalError } from "@/checkout/lib/rethrow-next-internal-error";
+import { samePaymentTerms, paymentTerms } from "@/checkout/lib/payment/payment-quote";
+import { runCheckoutSubmission } from "@/checkout/lib/payment/order-submit-gate";
 import { useCheckoutGatewayMessages } from "@/checkout/hooks/use-checkout-gateway-messages";
 import { useCheckoutPaymentMessages } from "@/checkout/hooks/use-checkout-payment-messages";
 
 type UseCheckoutPaymentParams = {
 	checkout: CheckoutFragment;
+	submissionBlocked?: boolean;
 	billingData: BillingAddressData;
 	sameAsBilling: boolean;
 	hasShippingAddress: boolean;
@@ -45,6 +49,7 @@ type UseCheckoutPaymentParams = {
 // comes from @/checkout/lib/navigate-to-order (B.4.3 file, no lib/payment/navigate-to-order).
 export function useCheckoutPayment({
 	checkout,
+	submissionBlocked = false,
 	billingData,
 	sameAsBilling,
 	hasShippingAddress,
@@ -61,23 +66,27 @@ export function useCheckoutPayment({
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [priceChangeNotice, setPriceChangeNotice] = useState<CheckoutPriceChangeNotice | null>(null);
 
-	const setPaymentError = useCallback((message: string) => {
-		setErrors((current) => {
-			if (!message) {
-				const { payment: _payment, ...rest } = current;
-				return rest;
-			}
-			return { ...current, payment: message };
-		});
+	const setPaymentError = useCallback((message: string, kind: "payment" | "notice" = "payment") => {
+		// Each new client submission starts with onError(""). A previous billing error
+		// must not survive it and mask the result of the latest attempt.
+		setErrors(message ? { [kind]: message } : {});
 	}, []);
 
-	// A refused billing address takes the customer to the first refused input (`billing-field-ids`); the inputs are
-	// there before the errors are, an error only marks them. `focusField` says that a save was refused just now: a
-	// call without it (errors dropped when the billing country changes) moves nobody.
+	// Wait for the fieldset to be enabled again. Trying to focus it in the server callback fails
+	// while the form is still locked. A saved address has no editable fields, so show the alert instead.
+	const pendingBillingFocus = useRef(false);
 	const setBillingErrors = useCallback((fieldErrors: Record<string, string>, focusField?: string) => {
-		setErrors(fieldErrors);
-		if (focusField) focusFirstInvalidField(billingErrorFieldIds(fieldErrors));
+		const editable =
+			focusField && billingErrorFieldIds(fieldErrors).some((id) => document.getElementById(id));
+		pendingBillingFocus.current = Boolean(editable);
+		setErrors(focusField && !editable ? { ...fieldErrors, billing: fieldErrors[focusField] } : fieldErrors);
 	}, []);
+
+	useEffect(() => {
+		if (!pendingBillingFocus.current || submissionBlocked || isProcessing) return;
+		pendingBillingFocus.current = false;
+		focusFirstInvalidField(billingErrorFieldIds(errors));
+	}, [errors, isProcessing, submissionBlocked]);
 
 	const setPriceChangeNoticeState = useCallback((notice: CheckoutPriceChangeNotice | null) => {
 		setPriceChangeNotice(notice);
@@ -85,119 +94,151 @@ export function useCheckoutPayment({
 
 	const provider: ResolvedPaymentProvider = resolvePaymentProvider(checkout.availablePaymentGateways);
 
+	const processOrder = useCallback(async () => {
+		setErrors({});
+		setIsProcessing(true);
+		let orderPlaced = false;
+		let phase: "billing" | "quote" | "payment" = "billing";
+
+		const displayedAmount = getCheckoutPayAmount(checkout);
+
+		try {
+			const billingResult = await updateCheckoutBilling({
+				checkoutId: checkout.id,
+				sameAsBilling,
+				hasShippingAddress,
+				billingData,
+				shippingAddress,
+				userAddresses,
+				authenticated,
+				preserveBilling,
+			});
+
+			if (!billingResult.ok) {
+				setBillingErrors(billingResult.errors, billingResult.focusField);
+				return;
+			}
+
+			phase = "quote";
+			const liveCheckout = await refreshCheckout();
+			if (!liveCheckout) {
+				setErrors({
+					payment: paymentMessages.totalsRefreshFailed,
+				});
+				return;
+			}
+
+			const payAmount = getCheckoutPayAmount(liveCheckout);
+			if (payAmount === null) {
+				setErrors({
+					payment: paymentMessages.totalUnavailable,
+				});
+				return;
+			}
+
+			const currency = getCheckoutPayCurrency(liveCheckout);
+			if (!currency) {
+				setErrors({
+					payment: paymentMessages.currencyUnavailable,
+				});
+				return;
+			}
+
+			const liveProvider = resolvePaymentProvider(liveCheckout.availablePaymentGateways);
+			if (
+				!samePaymentTerms(checkout, liveCheckout) ||
+				displayedAmount === null ||
+				(payAmount > 0 &&
+					(provider.type !== "dummy" ||
+						liveProvider.type !== "dummy" ||
+						liveProvider.gateway.id !== provider.gateway.id))
+			) {
+				setErrors({ payment: paymentMessages.orderUpdated });
+				return;
+			}
+
+			if (hasMaterialCheckoutTotalChange(displayedAmount, payAmount, 0.005)) {
+				setPriceChangeNotice(buildCheckoutPriceChangeNotice(displayedAmount, payAmount, currency));
+				return;
+			}
+
+			setPriceChangeNotice(null);
+			phase = "payment";
+			markPaymentCompleting(liveCheckout.id);
+
+			const payResult = await executePayment(
+				provider,
+				{
+					checkoutId: liveCheckout.id,
+					amount: payAmount,
+					terms: paymentTerms(checkout),
+				},
+				gatewayMessages,
+			);
+
+			if (!payResult.ok) {
+				const nextErrors: Record<string, string> = {};
+				if (payResult.errorKey) {
+					nextErrors[payResult.errorKey] = payResult.error;
+				}
+				if (payResult.fieldErrors) {
+					Object.assign(nextErrors, payResult.fieldErrors);
+				}
+				if (!payResult.errorKey && !payResult.fieldErrors) {
+					nextErrors.payment = payResult.error;
+				}
+				const paymentMessage = nextErrors.payment;
+				if (paymentMessage) {
+					stashPaymentCompletionError(paymentMessage);
+				}
+				setErrors(nextErrors);
+				return;
+			}
+
+			orderPlaced = true;
+			navigateToOrderConfirmation(payResult.orderId);
+		} catch (error) {
+			rethrowNextInternalError(error);
+			if (phase === "billing") {
+				setBillingErrors({ billing: paymentMessages.billingSaveFailed });
+			} else if (phase === "quote") {
+				setPaymentError(paymentMessages.totalsRefreshFailed);
+			} else {
+				stashPaymentCompletionError(paymentMessages.unexpectedError);
+				setPaymentError(paymentMessages.unexpectedError);
+			}
+		} finally {
+			setIsProcessing(false);
+			if (!orderPlaced) {
+				clearPaymentCompleting();
+			}
+		}
+	}, [
+		checkout,
+		setBillingErrors,
+		setPaymentError,
+		sameAsBilling,
+		hasShippingAddress,
+		billingData,
+		shippingAddress,
+		userAddresses,
+		authenticated,
+		preserveBilling,
+		provider,
+		refreshCheckout,
+		paymentMessages,
+		gatewayMessages,
+	]);
+
 	const submit = useCallback(
 		async (event?: React.FormEvent) => {
-			if (event) {
-				event.preventDefault();
-			}
-
-			setErrors({});
-			setIsProcessing(true);
-			let orderPlaced = false;
-
-			const displayedAmount = getCheckoutPayAmount(checkout);
-
-			try {
-				const billingResult = await updateCheckoutBilling({
-					checkoutId: checkout.id,
-					sameAsBilling,
-					hasShippingAddress,
-					billingData,
-					shippingAddress,
-					userAddresses,
-					authenticated,
-					preserveBilling,
-				});
-
-				if (!billingResult.ok) {
-					setErrors(billingResult.errors);
-					if (billingResult.focusField) focusFirstInvalidField(billingErrorFieldIds(billingResult.errors));
-					return;
-				}
-
-				const liveCheckout = await refreshCheckout();
-				if (!liveCheckout) {
-					setErrors({
-						payment: paymentMessages.totalsRefreshFailed,
-					});
-					return;
-				}
-
-				const payAmount = getCheckoutPayAmount(liveCheckout);
-				if (payAmount === null) {
-					setErrors({
-						payment: paymentMessages.totalUnavailable,
-					});
-					return;
-				}
-
-				const currency = getCheckoutPayCurrency(liveCheckout);
-				if (!currency) {
-					setErrors({
-						payment: paymentMessages.currencyUnavailable,
-					});
-					return;
-				}
-
-				if (displayedAmount !== null && hasMaterialCheckoutTotalChange(displayedAmount, payAmount)) {
-					setPriceChangeNotice(buildCheckoutPriceChangeNotice(displayedAmount, payAmount, currency));
-					return;
-				}
-
-				setPriceChangeNotice(null);
-				markPaymentCompleting(liveCheckout.id);
-
-				const payResult = await executePayment(
-					provider,
-					{
-						checkoutId: liveCheckout.id,
-						amount: payAmount,
-					},
-					gatewayMessages,
-				);
-
-				if (!payResult.ok) {
-					const nextErrors: Record<string, string> = {};
-					if (payResult.errorKey) {
-						nextErrors[payResult.errorKey] = payResult.error;
-					}
-					if (payResult.fieldErrors) {
-						Object.assign(nextErrors, payResult.fieldErrors);
-					}
-					if (!payResult.errorKey && !payResult.fieldErrors) {
-						nextErrors.payment = payResult.error;
-					}
-					const paymentMessage = nextErrors.payment;
-					if (paymentMessage) {
-						stashPaymentCompletionError(paymentMessage);
-					}
-					setErrors(nextErrors);
-					return;
-				}
-
-				orderPlaced = true;
-				navigateToOrderConfirmation(payResult.orderId);
-			} finally {
-				setIsProcessing(false);
-				if (!orderPlaced) {
-					clearPaymentCompleting();
-				}
-			}
+			event?.preventDefault();
+			if (submissionBlocked || isProcessing) return;
+			await runCheckoutSubmission(checkout.id, processOrder, () =>
+				setPaymentError(paymentMessages.otherTab, "notice"),
+			);
 		},
-		[
-			checkout,
-			sameAsBilling,
-			hasShippingAddress,
-			billingData,
-			shippingAddress,
-			userAddresses,
-			authenticated,
-			preserveBilling,
-			provider,
-			refreshCheckout,
-			paymentMessages,
-			gatewayMessages,
-		],
+		[checkout.id, submissionBlocked, isProcessing, processOrder, paymentMessages.otherTab, setPaymentError],
 	);
 
 	return {

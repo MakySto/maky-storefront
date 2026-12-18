@@ -119,6 +119,17 @@ query CheckoutFind($id: ID!, $languageCode: LanguageCodeEnum!) {
 				currency
 			}
 		}
+		# Whether the cart needs a delivery at all, and whether one has been chosen (the customer came back from the
+		# checkout): a delivery for 0 € and goods that are not shipped are not "calculated at checkout" (`lib/cart-summary`).
+		isShippingRequired
+		deliveryMethod {
+			... on ShippingMethod {
+				id
+			}
+			... on Warehouse {
+				id
+			}
+		}
 		# A discount code or gift cards the customer applied (`checkout/lib/promo-code`), shown under the cart's total.
 		voucherCode
 		discountName

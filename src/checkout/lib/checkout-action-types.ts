@@ -39,10 +39,25 @@ export type CheckoutCompleteActionResult =
 	| {
 			ok: false;
 			error: string;
+			/** checkoutComplete may have succeeded. Do a read before offering any further submission. */
+			unconfirmed?: true;
 			fieldErrors?: CheckoutFieldError[];
 			code?: PaymentPreflightCode;
 			checkout?: ServerCheckout | null;
 	  };
+
+/**
+ * What Saleor holds for a checkout whose order request got no answer (`findPlacedOrderAction`):
+ * - `placed`: the checkout is gone and Saleor returned the order that was made from it;
+ * - `open`: the checkout still exists at read time. An earlier submission may still be in flight;
+ * - `gone`: neither the checkout nor an order from it exists;
+ * - `unknown`: Saleor could not be read, or its answer says nothing either way.
+ */
+export type PlacedOrderLookupResult =
+	| { status: "placed"; orderId: string }
+	| { status: "open"; checkout: ServerCheckout }
+	| { status: "gone" }
+	| { status: "unknown" };
 
 export type PaymentGatewayInitializePayload = {
 	errors?: ReadonlyArray<{ message?: string | null }> | null;
