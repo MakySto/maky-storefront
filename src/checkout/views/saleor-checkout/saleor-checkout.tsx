@@ -18,10 +18,12 @@ import { PageNotFound } from "../page-not-found";
 import { checkoutGate } from "./checkout-gate";
 import { CheckoutSkeleton } from "./checkout-skeleton";
 import { PaymentCompletingScreen } from "./payment-completing-screen";
-import { getCheckoutSteps } from "./flow";
+import { getCheckoutSteps, heldStep } from "./flow";
 import { useCheckoutStep } from "@/checkout/hooks/use-checkout-step";
 import { useCheckoutTransition } from "@/checkout/hooks/use-checkout-transition";
 import { useCheckoutMeasurement } from "@/checkout/hooks/use-checkout-measurement";
+import { useCheckoutPaymentBusy } from "@/checkout/hooks/use-checkout-payment-busy";
+import { marketHref } from "@/lib/channel-map";
 
 /**
  * Saleor checkout view with multi-step flow.
@@ -48,7 +50,13 @@ export const SaleorCheckout: FC = () => {
 	const isShippingRequired = checkout?.isShippingRequired ?? true;
 
 	// Current step + shallow `?step=` navigation (History API, no RSC re-run — B.4.3, MIGRATION 6).
-	const { currentStep, stepRef, goToStep } = useCheckoutStep(isShippingRequired);
+	const { currentStep: addressStep, stepRef, goToStep } = useCheckoutStep(isShippingRequired);
+
+	// A payment attempt holds the payment step. The header steps, the logo and the summary's cart link are off
+	// while it runs, and Back in the browser changes the address but not the screen: the step the address names
+	// is shown once the attempt has ended. Only the payment step reports an attempt, so it is the step to hold.
+	const paymentBusy = useCheckoutPaymentBusy();
+	const currentStep = heldStep(addressStep, paymentBusy, getCheckoutSteps(isShippingRequired));
 
 	// Payment → order transition (B.8): while confirm/process/complete runs (incl. 3DS return),
 	// the step UI must be unreachable so the shopper cannot trigger a second payment.
@@ -85,7 +93,7 @@ export const SaleorCheckout: FC = () => {
 	if (transition === "completing") {
 		return (
 			<div className="bg-background min-h-screen overscroll-none">
-				<CheckoutHeader />
+				<CheckoutHeader locked />
 				<main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-8 lg:px-8">
 					<PaymentCompletingScreen />
 				</main>
@@ -112,9 +120,11 @@ export const SaleorCheckout: FC = () => {
 							}
 				}
 				isShippingRequired={isShippingRequired}
+				homeHref={checkout ? marketHref(checkout.channel.slug) : undefined}
+				locked={paymentBusy}
 			/>
 
-			<main className="mx-auto max-w-7xl px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:px-6 md:pb-10 lg:px-8">
+			<main className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8">
 				{currentStep.id !== "CONFIRMATION" && (
 					<div className="relative isolate flex items-center py-4 sm:py-7 lg:py-8">
 						<h1 className="before:bg-brand flex max-w-[65%] items-center gap-3 text-[1.75rem] leading-tight font-extrabold tracking-[-0.035em] before:h-0.5 before:w-6 before:shrink-0 sm:gap-4 sm:text-4xl sm:before:w-9 xl:text-[2.5rem]">
@@ -128,7 +138,7 @@ export const SaleorCheckout: FC = () => {
 				)}
 				<div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_37%] xl:gap-8">
 					<div className="border-border bg-card min-w-0 overflow-hidden rounded-lg border lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
-						<OrderSummary checkout={checkout} />
+						<OrderSummary checkout={checkout} locked={paymentBusy} />
 					</div>
 					<div className="border-border bg-card min-w-0 rounded-lg border p-4 sm:p-7 lg:col-start-1 lg:row-start-1 xl:p-8">
 						<div ref={stepRef} tabIndex={-1} className="outline-none">

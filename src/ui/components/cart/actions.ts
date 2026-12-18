@@ -17,12 +17,23 @@ import { getLocaleFromChannel } from "@/config/locale";
  * (`B2B_CHECKOUT_LOCKED`, contract MAKY-B2B-V1 revision 2). A payment state, not a failed request: the customer is
  * offered the way out (end the payment, then change the cart) instead of "try again".
  */
-export type CartMutationResult = { ok: true } | { ok: false; reason?: "payment-locked" };
+export type CartMutationResult = { ok: true } | { ok: false; reason?: "payment-locked" | "out-of-stock" };
 
+/** Saleor refused the quantity itself: the stock fell since the page was drawn, or the limit per customer did. */
+const QUANTITY_REFUSALS: ReadonlySet<unknown> = new Set([
+	"INSUFFICIENT_STOCK",
+	"QUANTITY_GREATER_THAN_LIMIT",
+]);
+
+/**
+ * `out-of-stock`: the quantity is not available any more. "Try again" is the wrong advice for it, the same
+ * request is refused again, so the line says to lower the quantity.
+ */
 function refusal(errors: ReadonlyArray<{ code?: unknown }>): CartMutationResult {
-	return errors.some((error) => isCheckoutLockedCode(error.code))
-		? { ok: false, reason: "payment-locked" }
-		: { ok: false };
+	if (errors.some((error) => isCheckoutLockedCode(error.code)))
+		return { ok: false, reason: "payment-locked" };
+	if (errors.some((error) => QUANTITY_REFUSALS.has(error.code))) return { ok: false, reason: "out-of-stock" };
+	return { ok: false };
 }
 
 /**

@@ -6,6 +6,7 @@ import type { CheckoutFragment } from "@/checkout/graphql";
 import messages from "@/i18n/messages/sk-SK.json";
 import { AddressFields } from "./address-form-fields";
 import { CheckoutHeader } from "./checkout-header";
+import { getCheckoutSteps, heldStep } from "./flow";
 import { MobileStickyAction } from "./mobile-sticky-action";
 import { OrderSummary } from "./order-summary";
 
@@ -163,5 +164,56 @@ describe("mobile order action", () => {
 		expect(html).toContain(label);
 		expect(html).toContain("123,00 €");
 		expect(html.includes(" disabled=")).toBe(isLoading);
+	});
+});
+
+describe("a payment in progress", () => {
+	it("offers no step, no logo link and no way back to the cart", () => {
+		const header = (locked: boolean) =>
+			render(
+				createElement(CheckoutHeader, { step: 3, onStepClick: () => undefined, homeHref: "/de", locked }),
+			);
+		const open = header(false);
+		expect(open).toContain('href="/de"');
+		expect(open.match(/<button/g)).toHaveLength(2);
+
+		const locked = header(true);
+		expect(locked).not.toContain("<button");
+		expect(locked).not.toContain("<a ");
+		for (const label of [information, shipping, payment]) expect(locked).toContain(label);
+
+		const summaryOf = (isLocked: boolean) =>
+			render(createElement(OrderSummary, { checkout, locked: isLocked }));
+		expect(summaryOf(false)).toContain('href="/sk/kosik"');
+		const lockedSummary = summaryOf(true);
+		expect(lockedSummary).not.toContain("<a ");
+		expect(lockedSummary).toContain(messages.cart.viewCart);
+		expect(lockedSummary).toContain('aria-disabled="true"');
+	});
+
+	it("keeps the payment step on screen whatever step the address names", () => {
+		for (const isShippingRequired of [true, false]) {
+			const steps = getCheckoutSteps(isShippingRequired);
+			const paymentStep = steps.find((step) => step.id === "PAYMENT");
+			for (const named of steps) {
+				expect(heldStep(named, false, steps)).toBe(named);
+				expect(heldStep(named, true, steps)).toBe(paymentStep);
+			}
+		}
+	});
+
+	it("leads the logo to the market's home, not to the default market", () => {
+		expect(render(createElement(CheckoutHeader, { homeHref: "/de" }))).toContain('href="/de"');
+		expect(render(createElement(CheckoutHeader, {}))).toContain('href="/"');
+	});
+});
+
+describe("room for the fixed order button", () => {
+	it("is taken by the button itself, so a step without one has no empty band", () => {
+		const html = render(
+			createElement(MobileStickyAction, { label: messages.checkout.placeOrder, isLoading: false }),
+		);
+		expect(html).toContain("data-mobile-sticky-spacer");
+		expect(html.indexOf("data-mobile-sticky-spacer")).toBeLessThan(html.indexOf('type="submit"'));
 	});
 });

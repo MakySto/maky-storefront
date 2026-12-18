@@ -11,10 +11,19 @@ import { summaryAmounts, type SummaryAmounts } from "@/checkout/lib/summary-amou
 
 type Gross = { gross: { amount: number } };
 
+/**
+ * What the cart can say about delivery. The price alone cannot tell: 0 is the price of a delivery that has not
+ * been chosen, of a chosen delivery that costs nothing (personal pick-up) and of goods that are not shipped.
+ */
+export type CartShippingState = "pending" | "chosen" | "notRequired";
+
 export type CartSummaryCheckout = PromoCheckoutLike & {
 	subtotalPrice: Gross;
 	shippingPrice: Gross;
 	totalPrice: Gross;
+	/** Absent from a caller that does not ask Saleor for them: the price then decides, as before. */
+	isShippingRequired?: boolean | null;
+	deliveryMethod?: object | null;
 	lines: ReadonlyArray<{
 		quantity: number;
 		totalPrice: Gross;
@@ -28,7 +37,17 @@ export type CartSummary = Pick<
 	"subtotal" | "discount" | "giftCard" | "appliedDiscount" | "lineTotals"
 > & {
 	voucherCode: string | null;
+	shippingState: CartShippingState;
 };
+
+/** The same rule as the checkout's own summary (`order-summary.tsx`): a chosen delivery is chosen at any price. */
+export function cartShippingState(
+	checkout: Pick<CartSummaryCheckout, "isShippingRequired" | "deliveryMethod" | "shippingPrice">,
+): CartShippingState {
+	if (checkout.isShippingRequired === false) return "notRequired";
+	if (checkout.deliveryMethod || checkout.shippingPrice.gross.amount > 0) return "chosen";
+	return "pending";
+}
 
 export function cartSummaryAmounts(checkout: CartSummaryCheckout): SummaryAmounts {
 	return summaryAmounts({
@@ -56,5 +75,6 @@ export function cartSummary(checkout: CartSummaryCheckout): CartSummary {
 		appliedDiscount,
 		lineTotals,
 		voucherCode: checkout.voucherCode?.trim() || null,
+		shippingState: cartShippingState(checkout),
 	};
 }

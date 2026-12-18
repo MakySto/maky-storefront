@@ -37,6 +37,7 @@ describe("cart page and drawer", () => {
 						giftCard: 25,
 						appliedDiscount: 0,
 						lineTotals: [100],
+						shippingState: "pending",
 					},
 					subtotal: money(90),
 					total: money(65),
@@ -67,6 +68,7 @@ describe("cart page and drawer", () => {
 					giftCard: 0,
 					appliedDiscount: 10,
 					lineTotals: [90],
+					shippingState: "chosen",
 				},
 				subtotal: money(90),
 				total: money(95.99),
@@ -79,6 +81,51 @@ describe("cart page and drawer", () => {
 		expect(html).toContain(messages.cart.total);
 		expect(html).toContain("95,99");
 	});
+
+	// Until 2026-12-18 the price alone decided: a chosen pick-up for 0 € and goods that are not shipped both read
+	// "calculated at checkout" and "total without shipping", as if nothing had been chosen.
+	it.each(["cart", "drawer"] as const)(
+		"tells a delivery for 0 € from one not chosen yet in %s",
+		(surface) => {
+			const totals = (shippingState: "pending" | "chosen" | "notRequired") =>
+				render(
+					createElement(CartTotals, {
+						surface,
+						locale: "sk-SK",
+						summary: {
+							subtotal: 100,
+							discount: 0,
+							voucherCode: null,
+							giftCard: 0,
+							appliedDiscount: 0,
+							lineTotals: [100],
+							shippingState,
+						},
+						subtotal: money(100),
+						total: money(100),
+						shipping: money(0),
+					}),
+				);
+
+			const pending = totals("pending");
+			expect(pending).toContain(messages.cart.shippingAtCheckout);
+			expect(pending).toContain(messages.cart.totalWithoutShipping);
+
+			const chosen = totals("chosen");
+			expect(chosen).toContain(`data-testid="${surface}-shipping"`);
+			expect(chosen).toContain("0,00");
+			expect(chosen).not.toContain(messages.cart.shippingAtCheckout);
+			expect(chosen).not.toContain(messages.cart.totalWithoutShipping);
+
+			const notShipped = totals("notRequired");
+			expect(notShipped).not.toContain(`data-testid="${surface}-shipping"`);
+			expect(notShipped).not.toContain(messages.cart.shippingAtCheckout);
+			expect(notShipped).not.toContain(messages.cart.totalWithoutShipping);
+
+			// A screen reader hears the amount to pay when the cart changes, not every row.
+			for (const html of [pending, chosen, notShipped]) expect(html.match(/aria-live=/g)).toHaveLength(1);
+		},
+	);
 
 	it("keeps the full model and variant, localized URL, stock limits and the pre-code amount together", () => {
 		const line = {

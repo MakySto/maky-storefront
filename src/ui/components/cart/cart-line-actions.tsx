@@ -66,7 +66,8 @@ export function CartLineActions({
 	const tCommon = useTranslations("common");
 	const [isPending, startTransition] = useTransition();
 	const [operation, setOperation] = useState<"update" | "remove" | null>(null);
-	const [failed, setFailed] = useState(false);
+	// What the line says after a refused change: "try again", or that the quantity is not there to be had.
+	const [failure, setFailure] = useState<"generic" | "stock" | null>(null);
 	// A change refused because a payment is in progress: the way out instead of "try again". The key starts it afresh.
 	const [paymentLock, setPaymentLock] = useState({ key: 0, shown: false });
 	const settle = (result: CartMutationResult, nextQuantity: number) => {
@@ -75,11 +76,11 @@ export function CartLineActions({
 			if (change) pushEcommerceEvent(change.event, change.payload);
 		}
 		if (!result.ok && result.reason === "payment-locked") {
-			setFailed(false);
+			setFailure(null);
 			setPaymentLock((current) => ({ key: current.key + 1, shown: true }));
 			return;
 		}
-		setFailed(!result.ok);
+		setFailure(result.ok ? null : result.reason === "out-of-stock" ? "stock" : "generic");
 	};
 	const maximum = resolveMaximumQuantity({
 		quantity,
@@ -91,13 +92,13 @@ export function CartLineActions({
 	const update = (nextQuantity: number) => {
 		if (isPending || nextQuantity < 1 || nextQuantity > maximum) return;
 		setOperation("update");
-		setFailed(false);
+		setFailure(null);
 		setPaymentLock((current) => (current.shown ? { ...current, shown: false } : current));
 		startTransition(async () => {
 			try {
 				settle(await updateCartLineQuantity(channel, checkoutId, lineId, nextQuantity), nextQuantity);
 			} catch {
-				setFailed(true);
+				setFailure("generic");
 			} finally {
 				setOperation(null);
 			}
@@ -107,13 +108,13 @@ export function CartLineActions({
 	const remove = () => {
 		if (isPending) return;
 		setOperation("remove");
-		setFailed(false);
+		setFailure(null);
 		setPaymentLock((current) => (current.shown ? { ...current, shown: false } : current));
 		startTransition(async () => {
 			try {
 				settle(await deleteCartLine(channel, checkoutId, lineId), 0);
 			} catch {
-				setFailed(true);
+				setFailure("generic");
 			} finally {
 				setOperation(null);
 			}
@@ -183,10 +184,10 @@ export function CartLineActions({
 				</span>
 			) : null}
 
-			{failed && (
+			{failure && (
 				<p role="alert" className="text-destructive flex basis-full items-center gap-1.5 text-xs">
 					<AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
-					{t("updateFailed")}
+					{failure === "stock" ? t("quantityUnavailable") : t("updateFailed")}
 				</p>
 			)}
 

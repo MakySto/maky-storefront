@@ -11,9 +11,25 @@ interface CheckoutHeaderProps {
 	step?: number;
 	onStepClick?: (step: number) => void;
 	isShippingRequired?: boolean;
+	/**
+	 * The home of the market the customer is buying in (`marketHref(channel)`). Without it the logo leads to
+	 * `/`, which redirects to the default market: a German customer landed in the Slovak shop.
+	 */
+	homeHref?: string;
+	/**
+	 * A payment is in progress: no step and no logo leads away, whatever `onStepClick` says. Leaving here is
+	 * how an order got changed while the bank was still confirming the old one.
+	 */
+	locked?: boolean;
 }
 
-export function CheckoutHeader({ step, onStepClick, isShippingRequired = true }: CheckoutHeaderProps) {
+export function CheckoutHeader({
+	step,
+	onStepClick,
+	isShippingRequired = true,
+	homeHref = "/",
+	locked = false,
+}: CheckoutHeaderProps) {
 	const t = useTranslations("checkout");
 	const steps = getCheckoutSteps(isShippingRequired).filter((entry) => entry.id !== "CONFIRMATION");
 
@@ -21,12 +37,18 @@ export function CheckoutHeader({ step, onStepClick, isShippingRequired = true }:
 		<header className="bg-card border-border border-b">
 			<div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center gap-x-3 px-4 sm:px-6 lg:grid-cols-[1fr_auto_1fr] lg:px-8">
 				<div className="flex items-center py-3 lg:py-4">
-					<Link
-						href="/"
-						className="focus-visible:ring-ring flex min-h-11 items-center rounded-sm focus-visible:ring-2"
-					>
-						<Logo />
-					</Link>
+					{locked ? (
+						<span data-testid="checkout-logo-locked" className="flex min-h-11 items-center">
+							<Logo />
+						</span>
+					) : (
+						<Link
+							href={homeHref}
+							className="focus-visible:ring-ring flex min-h-11 items-center rounded-sm focus-visible:ring-2"
+						>
+							<Logo />
+						</Link>
+					)}
 					{process.env.NEXT_PUBLIC_STAGING_TEST_MODE === "true" && (
 						<span className="bg-status-warning-bg text-status-warning ml-1 rounded px-1 text-[10px] font-bold">
 							TEST
@@ -47,7 +69,7 @@ export function CheckoutHeader({ step, onStepClick, isShippingRequired = true }:
 							{steps.map(({ index, labelKey }) => {
 								const done = step > index;
 								const current = step === index;
-								const previous = done && onStepClick;
+								const previous = done && !locked && onStepClick;
 								const content = (
 									<>
 										<span
