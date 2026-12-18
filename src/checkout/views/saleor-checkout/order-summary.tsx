@@ -69,6 +69,8 @@ interface OrderSummaryData {
 interface OrderSummaryProps {
 	checkout?: CheckoutFragment;
 	order?: OrderFragment;
+	/** A payment is in progress: the way back to the cart is shown but leads nowhere until it has ended. */
+	locked?: boolean;
 }
 
 // ============================================================================
@@ -159,7 +161,7 @@ function extractOrderData(order: OrderFragment, productNameFallback: string): Or
 // Component
 // ============================================================================
 
-export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
+export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order, locked = false }) => {
 	const t = useTranslations("checkout");
 	const { locale } = useLocale();
 	const tCart = useTranslations("cart");
@@ -425,13 +427,24 @@ export const OrderSummary: FC<OrderSummaryProps> = ({ checkout, order }) => {
 
 					{checkout && (
 						<footer className="border-border border-t px-4 py-1 lg:px-5 xl:px-6">
-							<Link
-								href={marketHref(checkout.channel.slug, "/cart")}
-								className="text-brand hover:text-brand-strong inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline"
-							>
-								<ArrowLeft className="size-4" aria-hidden />
-								{tCart("viewCart")}
-							</Link>
+							{locked ? (
+								<span
+									data-testid="summary-cart-link-locked"
+									aria-disabled="true"
+									className="text-text-tertiary inline-flex min-h-11 items-center gap-2 text-sm font-semibold"
+								>
+									<ArrowLeft className="size-4" aria-hidden />
+									{tCart("viewCart")}
+								</span>
+							) : (
+								<Link
+									href={marketHref(checkout.channel.slug, "/cart")}
+									className="text-brand hover:text-brand-strong inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline"
+								>
+									<ArrowLeft className="size-4" aria-hidden />
+									{tCart("viewCart")}
+								</Link>
+							)}
 						</footer>
 					)}
 				</div>

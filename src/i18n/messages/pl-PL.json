@@ -409,6 +409,7 @@
 		"emptyCartHint": "Nie masz jeszcze żadnych produktów w koszyku.",
 		"loadFailed": "Nie udało się wczytać koszyka. Spróbuj ponownie za chwilę.",
 		"updateFailed": "Nie udało się zaktualizować koszyka. Spróbuj ponownie.",
+		"quantityUnavailable": "Nie mamy już tylu sztuk. Zmniejsz ilość.",
 		"startShopping": "Rozpocznij zakupy",
 		"shippingAtCheckout": "Obliczana podczas składania zamówienia",
 		"decreaseQuantity": "Zmniejsz ilość",

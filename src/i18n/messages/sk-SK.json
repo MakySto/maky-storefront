@@ -409,6 +409,7 @@
 		"emptyCartHint": "Zatiaľ ste si do košíka nič nepridali.",
 		"loadFailed": "Košík sa nepodarilo načítať. Skúste to prosím o chvíľu.",
 		"updateFailed": "Košík sa nepodarilo aktualizovať. Skúste to znova.",
+		"quantityUnavailable": "Toľko kusov už nemáme. Znížte množstvo.",
 		"startShopping": "Začať nakupovať",
 		"shippingAtCheckout": "Vypočíta sa v pokladni",
 		"decreaseQuantity": "Znížiť množstvo",

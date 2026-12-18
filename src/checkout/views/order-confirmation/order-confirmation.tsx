@@ -32,7 +32,11 @@ export function OrderConfirmation() {
 
 	return (
 		<div className="bg-background text-foreground min-h-screen">
-			<CheckoutHeader step={getStepNumber("CONFIRMATION", withDelivery)} isShippingRequired={withDelivery} />
+			<CheckoutHeader
+				step={getStepNumber("CONFIRMATION", withDelivery)}
+				isShippingRequired={withDelivery}
+				homeHref={marketHref(channel.slug)}
+			/>
 
 			<main className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8">
 				<header className="relative isolate py-6 sm:py-9 lg:py-11">

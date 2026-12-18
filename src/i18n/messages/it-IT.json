@@ -403,6 +403,7 @@
 		"shipping": "Spedizione",
 		"total": "Totale",
 		"updateFailed": "Non è stato possibile aggiornare il carrello. Riprova.",
+		"quantityUnavailable": "Questa quantità non è più disponibile. Riduci la quantità.",
 		"checkout": "Vai alla cassa",
 		"viewCart": "Vedi il carrello",
 		"remove": "Rimuovi",

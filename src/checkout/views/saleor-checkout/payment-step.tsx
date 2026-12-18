@@ -24,7 +24,10 @@ import { getFormattedMoney, formatMoneyWithFallback } from "@/checkout/lib/utils
 import { isCheckoutFreeOrder } from "@/checkout/lib/payment/checkout-pay-amount";
 import { shouldShowPaymentMethodArea } from "@/checkout/lib/payment/should-show-payment-method-area";
 import { usesClientPaymentSubmit } from "@/checkout/lib/payment";
-import { consumePaymentCompletionError } from "@/checkout/lib/payment/checkout-payment-completion";
+import {
+	consumePaymentCompletionError,
+	setCheckoutPaymentBusy,
+} from "@/checkout/lib/payment/checkout-payment-completion";
 import { AuthorizedPaymentRecovery } from "@/checkout/components/payment/stripe/authorized-payment-recovery";
 import { useCheckoutPaymentReturnError } from "@/checkout/providers/checkout-payment-return-error";
 import { useCheckoutB2b } from "@/checkout/providers/checkout-b2b";
@@ -244,6 +247,14 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 	const deliveryPhoneMissing = isShippingRequired && hasShippingAddress && !shippingAddress?.phone?.trim();
 
 	const isDisabled = isLoading || (!canSubmit && !isFreeOrder) || !b2b.gate.allowed || deliveryPhoneMissing;
+
+	// The checkout around this step locks its own ways out (header steps, logo, the summary's cart link) while an
+	// attempt runs: the customer must not change the order that is being paid for.
+	const paymentInProgress = isPaymentBusy || isLoading;
+	useEffect(() => {
+		setCheckoutPaymentBusy(paymentInProgress);
+	}, [paymentInProgress]);
+	useEffect(() => () => setCheckoutPaymentBusy(false), []);
 
 	const b2bStatus = b2bChecksTax
 		? b2bStatusMessage({

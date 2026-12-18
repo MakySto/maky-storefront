@@ -409,6 +409,7 @@
 		"emptyCartHint": "Sie haben noch nichts in den Warenkorb gelegt.",
 		"loadFailed": "Der Warenkorb konnte nicht geladen werden. Bitte versuchen Sie es gleich erneut.",
 		"updateFailed": "Der Warenkorb konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.",
+		"quantityUnavailable": "So viele Stück sind nicht mehr verfügbar. Bitte verringern Sie die Menge.",
 		"startShopping": "Einkauf starten",
 		"shippingAtCheckout": "Wird an der Kasse berechnet",
 		"decreaseQuantity": "Menge verringern",

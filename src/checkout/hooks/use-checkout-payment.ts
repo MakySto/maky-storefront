@@ -26,6 +26,7 @@ import {
 import { focusFirstInvalidField } from "@/checkout/lib/focus-invalid";
 import { navigateToOrderConfirmation } from "@/checkout/lib/navigate-to-order";
 import { billingErrorFieldIds } from "@/checkout/lib/payment/billing-field-ids";
+import { orderSubmitGate } from "@/checkout/lib/payment/order-submit-gate";
 import { useCheckoutGatewayMessages } from "@/checkout/hooks/use-checkout-gateway-messages";
 import { useCheckoutPaymentMessages } from "@/checkout/hooks/use-checkout-payment-messages";
 
@@ -91,12 +92,16 @@ export function useCheckoutPayment({
 				event.preventDefault();
 			}
 
+			// A second tap inside the frame of the first reaches this handler before the button is drawn disabled.
+			if (orderSubmitGate.running) return;
+
 			setErrors({});
 			setIsProcessing(true);
 			let orderPlaced = false;
 
 			const displayedAmount = getCheckoutPayAmount(checkout);
 
+			orderSubmitGate.enter();
 			try {
 				const billingResult = await updateCheckoutBilling({
 					checkoutId: checkout.id,
@@ -178,6 +183,7 @@ export function useCheckoutPayment({
 				orderPlaced = true;
 				navigateToOrderConfirmation(payResult.orderId);
 			} finally {
+				orderSubmitGate.leave();
 				setIsProcessing(false);
 				if (!orderPlaced) {
 					clearPaymentCompleting();

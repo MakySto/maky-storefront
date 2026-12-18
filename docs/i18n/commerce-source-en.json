@@ -132,6 +132,15 @@
 			"usageCount": 1,
 			"runtimeStatus": "production"
 		},
+		"cart.quantityUnavailable": {
+			"source": "That many are no longer available. Please lower the quantity.",
+			"context": "Inline error under a cart line when Saleor refuses the quantity itself (stock fell or the limit per customer did). Never say 'try again': the same request is refused again.",
+			"kind": "error",
+			"maxLength": 80,
+			"callSites": ["src/ui/components/cart/cart-line-actions.tsx"],
+			"usageCount": 1,
+			"runtimeStatus": "production"
+		},
 		"cart.remove": {
 			"source": "Remove",
 			"context": "Remove-line text button on cart drawer line items.",

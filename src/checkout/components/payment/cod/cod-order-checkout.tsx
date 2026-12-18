@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FC } from "react";
+import { orderSubmitGate } from "@/checkout/lib/payment/order-submit-gate";
 import { useTranslations } from "next-intl";
 import { type CheckoutFragment } from "@/checkout/graphql";
 import { Button } from "@/ui/components/ui/button";
@@ -102,7 +103,7 @@ export const CodOrderCheckout: FC<CodOrderCheckoutProps> = ({
 				className="h-auto min-h-14 w-full rounded-sm px-3 text-base leading-snug font-bold text-balance whitespace-normal"
 				disabled={isLoading || disabled}
 				data-testid="cod-place-order"
-				onClick={() => void handleComplete()}
+				onClick={() => void orderSubmitGate.run(handleComplete)}
 			>
 				{isLoading ? (
 					<span className="flex items-center justify-center gap-2">

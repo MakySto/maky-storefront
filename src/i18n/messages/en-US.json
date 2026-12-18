@@ -409,6 +409,7 @@
 		"emptyCartHint": "Looks like you haven't added anything to your cart yet.",
 		"loadFailed": "We couldn't load your cart. Please try again in a moment.",
 		"updateFailed": "We couldn't update your cart. Please try again.",
+		"quantityUnavailable": "That many are no longer available. Please lower the quantity.",
 		"startShopping": "Start shopping",
 		"shippingAtCheckout": "Calculated at checkout",
 		"decreaseQuantity": "Decrease quantity",

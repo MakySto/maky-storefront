@@ -409,6 +409,7 @@
 		"emptyCartHint": "Még nem tett terméket a kosarába.",
 		"loadFailed": "A kosarat nem sikerült betölteni. Kérjük, próbálja újra egy pillanat múlva.",
 		"updateFailed": "A kosarat nem sikerült frissíteni. Kérjük, próbálja újra.",
+		"quantityUnavailable": "Ennyi darab már nincs készleten. Kérjük, csökkentse a mennyiséget.",
 		"startShopping": "Vásárlás megkezdése",
 		"shippingAtCheckout": "A pénztárnál számítjuk ki",
 		"decreaseQuantity": "Mennyiség csökkentése",

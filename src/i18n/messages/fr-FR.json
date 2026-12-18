@@ -409,6 +409,7 @@
 		"emptyCartHint": "Vous n'avez encore rien ajouté à votre panier.",
 		"loadFailed": "Impossible de charger votre panier. Réessayez dans un instant.",
 		"updateFailed": "Impossible de mettre à jour votre panier. Veuillez réessayer.",
+		"quantityUnavailable": "Cette quantité n'est plus disponible. Veuillez la réduire.",
 		"startShopping": "Commencer mes achats",
 		"shippingAtCheckout": "Calculée lors de la commande",
 		"decreaseQuantity": "Diminuer la quantité",

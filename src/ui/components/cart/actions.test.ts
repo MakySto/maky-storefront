@@ -57,6 +57,22 @@ describe("cart line actions", () => {
 			},
 		});
 
+		// The quantity itself was refused: the line says to lower it, not to try again.
+		await expect(updateCartLineQuantity("sk-eur", "checkout-1", "line-1", 2)).resolves.toEqual({
+			ok: false,
+			reason: "out-of-stock",
+		});
+		expect(mocks.revalidateStorefrontBrowsePath).not.toHaveBeenCalled();
+
+		mocks.executeAuthenticatedGraphQL.mockResolvedValue({
+			ok: true,
+			data: {
+				checkoutLinesUpdate: {
+					checkout: checkout(),
+					errors: [{ field: "lines", message: "Something else", code: "GRAPHQL_ERROR" }],
+				},
+			},
+		});
 		await expect(updateCartLineQuantity("sk-eur", "checkout-1", "line-1", 2)).resolves.toEqual({
 			ok: false,
 		});
