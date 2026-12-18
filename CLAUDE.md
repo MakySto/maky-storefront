@@ -874,9 +874,17 @@ the box) and never removed it. The sitemap names some 238 000 URLs; 19 501 pages
   `NEXT_OUTPUT=standalone`, development or tests). `next start` reads it from the `next.config.js` of the checkout, not
   from the build: an older build put back from a snapshot runs with it too, and a checkout without the file brings the
   stock cache, and its disk growth, back (checked with the stock build in a project directory that has the handler). It is Next's own `FileSystemCache` with one change in `set`:
-  an entry is written to disk only while the build runs, or when its file is already there (a page the build made
-  is refreshed in place, so a restart still picks up the regenerated version). Anything else lives in the memory
-  LRU and nowhere else. `get` is untouched for every request except one that can be a Server Action (below), so
+  an entry is written to disk only while the build runs, or when it is one the build made (a page of the build is
+  refreshed on disk, so a restart still picks up the regenerated version). Anything else lives in the memory
+  LRU and nowhere else. Since Next 16.5 (upgrade to 16.5.3, 2026-12-18) the server no longer rewrites a build page
+  in `server/app`: Next hands the handler a key that carries the owning route
+  (`/route-cache/APP_PAGE/<sha256 of the route>/$/<path>`), copies a page of the build to
+  `.next/server/route-cache/…` on its first read and replaces that copy when the page is regenerated. `server/app`
+  is the build's and nothing rewrites it; `server/route-cache` holds copies of pages the build made, one of each at
+  most (the handler takes a page for the build's when the copy is there, or when the build's `.meta` names the key
+  as its own, `routeCache.key`). Measured on a local build of this repository: 1 030 files in `server/app` before
+  and after 17 pages of seven markets were visited, and 41 files in `server/route-cache`, the copies of the five
+  build pages among them. `get` is untouched for every request except one that can be a Server Action (below), so
   tags, `revalidatePath` / `revalidateTag` and stale-while-revalidate work exactly as before. Any doubt (an unknown
   kind, a path that cannot be built) means memory only: this class can write less than the stock one, never more.
   The second change is in `get` and is about Server Actions, not about the disk: **a Server Action on a page whose
@@ -891,7 +899,11 @@ the box) and never removed it. The sitemap names some 238 000 URLs; 19 501 pages
   fresh, so the second render is never scheduled. It returns a copy and writes nothing; the resumable state is
   the same. A Next upgrade may fix it upstream (the same app on 16.4.5 answers 200; the lookup is still in the
   code of 16.3.8, which was read and not run), after which this can go; until then
-  `src/config/cache-handler.test.ts` pins it, through Next's own `IncrementalCache`. Never answer it by a
+  `src/config/cache-handler.test.ts` pins it, through Next's own `IncrementalCache`. On 16.5.3 the lookup and the
+  scheduled re-render are still in the code, and whether an action on a stale copy still fails without the answer
+  was not established (2026-12-18: an action sent as text answered 200 with the answer switched off, but it did so
+  on 16.3.6 as well, so that request does not reproduce the fault; it takes a form post). The answer stays, and it
+  is dated on the clock Next compares with since 16.5, the monotonic one. Never answer it by a
   proxy rule that skips the action or by a rewrite table (PR 91, reverted): the stale copy is looked up in any
   case. `cacheMaxMemorySize` is 256 MB (Next's default is 50), for the page
   store and for the `"use cache"` store each: about a thousand market pages next to the whole prerendered set, 412 MB
@@ -905,7 +917,8 @@ the box) and never removed it. The sitemap names some 238 000 URLs; 19 501 pages
 - **The deploy.** The build that goes live is installed without `cache/turbopack`, the compile cache `next start`
   never reads (141 MB). After the commit point, `scripts/ops/slim-next-dir.mjs` takes the snapshot it just made down
   to the build: the page-cache files whose route is neither a route nor a dynamic route of the snapshot's own
-  `prerender-manifest.json` (the pages the build never made), `cache/images`, `cache/turbopack`. It keeps the build's
+  `prerender-manifest.json` (the pages the build never made; under `server/app` and, for a server on Next 16.5 or
+  later, under `server/route-cache`), `cache/images`, `cache/turbopack`. It keeps the build's
   own pages, `cache/fetch-cache` and the snapshot's modification time (that orders the pruning), and it refuses a
   directory without a `BUILD_ID`, one named `.next`, and one whose manifest and files do not belong together. A
   failure is a post-deploy step (exit `75` names "snapshot slimming"); a rollback never reaches it, so a snapshot
@@ -968,12 +981,20 @@ differ and are accepted:
   it would send the optimised images through the handler, which keeps what it does not know in memory only.
 - A Next upgrade means reading `node_modules/next/dist/server/lib/incremental-cache/file-system-cache.js` again: the
   handler extends that class. If it moves, the build and `next start` fail on the import (loud), and
-  `src/config/cache-handler.test.ts` fails first.
-- Do not delete files under the live `.next` to free space. Measure: `du -sb .next/server/app .next/cache/*` and
-  `find .next/server/app -type f | wc -l`, and `du -sm /opt/storefront-rollbacks/.next.rollback-*` for the
-  snapshots. With this handler `server/app` stays the size the last build left it, whatever was visited since (887
-  files and 11 MB in the sandbox after 3 000 foreign pages; the stock cache had 21 000 files and 627 MB more by
-  then); a count that keeps growing with the traffic is the old behaviour or a different handler.
+  `src/config/cache-handler.test.ts` fails first. Four more things were version-bound at the upgrade to 16.5.3 and
+  are worth the same look: what a throw out of `"use cache"` does (`src/lib/cache-fault.test.ts` pins the version and
+  says how to repeat the comparison; up to 16.3.6 it was a 500, on 16.5.3 the page is kept without that part for the
+  reader's whole lifetime), the format of a shell's stored resume state (`pnpm check:shells` after a build),
+  `scripts/ops/slim-next-dir.mjs` against the directories the server writes to, and the `"use cache"` store
+  (`use-cache-handler.mjs`; since 16.5 Next's own stores bytes as ours does).
+- Do not delete files under the live `.next` to free space. Measure:
+  `du -sb .next/server/app .next/server/route-cache .next/cache/*` and
+  `find .next/server/app .next/server/route-cache -type f | wc -l`, and
+  `du -sm /opt/storefront-rollbacks/.next.rollback-*` for the snapshots. With this handler `server/app` stays the
+  size the last build left it, whatever was visited since (887 files and 11 MB in the sandbox after 3 000 foreign
+  pages; the stock cache had 21 000 files and 627 MB more by then), and `server/route-cache` (Next 16.5 and later)
+  stops at one copy of each page the build made; a count that keeps growing with the traffic is the old behaviour
+  or a different handler.
 - An old snapshot made before this change holds the pages its server wrote. Slim it by hand, dry run first, and only
   with the owner's go-ahead (it deletes files on the box):
   `node scripts/ops/slim-next-dir.mjs /opt/storefront-rollbacks/.next.rollback-<sha>-<BUILD_ID>-<UTC>`, then the same

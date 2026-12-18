@@ -62,6 +62,12 @@ const config = {
 	// See: https://nextjs.org/docs/app/getting-started/cache-components
 	cacheComponents: true,
 
+	// Link prefetching as it was when this app adopted Cache Components. Next 16.5 asks for the choice
+	// to be written down (unset means `false` and a warning at every start). `true` prefetches one
+	// shell per route in place of one prefetch per visible link; that changes what a shopper's browser
+	// asks for on every page with links, so it is switched on by itself and measured, not with an upgrade.
+	partialPrefetching: false,
+
 	// Google's crawlers get the metadata in <head>, like Bingbot and the share previews already
 	// do — see src/config/html-limited-bots.js. Visitors keep the streamed metadata.
 	htmlLimitedBots: HTML_LIMITED_BOTS,
