@@ -122,6 +122,13 @@ export const TILE_SCENERY: Readonly<Partial<Record<string, SceneryPhoto>>> = {
 	},
 };
 
+/** The photo behind the homepage's entry to the advice pages. Thule Epos in a pine forest (product 310). */
+export const ADVICE_SCENERY: SceneryPhoto = {
+	productId: "UHJvZHVjdDozMTA=",
+	mediaId: "UHJvZHVjdE1lZGlhOjg2MA==",
+	position: "55% 45%",
+};
+
 /**
  * Category banners, by the category's base slug. A sub-category without its own entry uses its
  * parent's; a category with neither gets the designed banner without a photo.
@@ -135,11 +142,24 @@ export const BANNER_SCENERY: Readonly<Partial<Record<string, SceneryPhoto>>> = {
 		position: "50% 52%",
 		mobilePosition: "62% 58%",
 	},
-	// The crossbars under Nordrive's ski carrier, and SnowDrive's winter landscape.
-	// All three scenes are already loaded by HomeImagery for the homepage.
-	"stresne-nosice": TILE_SCENERY["nosice-lyzi"],
-	"snehove-retaze": { ...HERO_SCENERY.winter.photo, position: "50% 83%", mobilePosition: "50% 82%" },
-	"nosice-bicyklov": TILE_SCENERY["nosice-bicyklov"],
+	// Menabo Delta bars on the car, without a ski rack (24796, media 120836).
+	"stresne-nosice": {
+		productId: "UHJvZHVjdDoyNDc5Ng==",
+		mediaId: "UHJvZHVjdE1lZGlhOjEyMDgzNg==",
+		position: "50% 53%",
+	},
+	// Close view of a fitted SnowDrive chain (30317, media 148667).
+	"snehove-retaze": {
+		productId: "UHJvZHVjdDozMDMxNw==",
+		mediaId: "UHJvZHVjdE1lZGlhOjE0ODY2Nw==",
+		position: "50% 50%",
+	},
+	// Epos at the trailhead. Leave room above the cyclist on a short phone banner.
+	"nosice-bicyklov": {
+		...ADVICE_SCENERY,
+		position: "50% 43%",
+		mobilePosition: "50% 42%",
+	},
 	// Thule Epos on a silver car by a lake (product 299).
 	"nosice-bicyklov-na-tazne-zariadenie": {
 		productId: "UHJvZHVjdDoyOTk=",
@@ -152,15 +172,8 @@ export const BANNER_SCENERY: Readonly<Partial<Record<string, SceneryPhoto>>> = {
 		mediaId: "UHJvZHVjdE1lZGlhOjE2MjM=",
 		position: "60% 52%",
 	},
-	// Thule SnowPack, skis on the roof (product 242).
-	"nosice-lyzi": { productId: "UHJvZHVjdDoyNDI=", mediaId: "UHJvZHVjdE1lZGlhOjU2OA==", position: "50% 70%" },
-};
-
-/** The photo behind the homepage's entry to the advice pages. Thule Epos in a pine forest (product 310). */
-export const ADVICE_SCENERY: SceneryPhoto = {
-	productId: "UHJvZHVjdDozMTA=",
-	mediaId: "UHJvZHVjdE1lZGlhOjg2MA==",
-	position: "55% 45%",
+	// Give Nordrive’s open ski rack its own shelf.
+	"nosice-lyzi": TILE_SCENERY["nosice-lyzi"],
 };
 
 /** Every product whose gallery the scenery reads, for one query. */
