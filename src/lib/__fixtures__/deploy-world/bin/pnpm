@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # A stand-in for pnpm: `vitest` passes, `build` writes a small but complete-looking .next into the
-# current directory. Controls (files in $FAKE_WORLD/ctl): build-fail, tests-fail, next-behavior
+# current directory, `run generate:all` writes the gitignored GraphQL types of the commit it runs in. `vitest`
+# fails while the checkout holds the types of an earlier commit, as the real suite does when a commit brings a
+# new document. Controls (files in $FAKE_WORLD/ctl): build-fail, tests-fail, generate-fail, next-behavior
 # (copied into the build as FAKE_BEHAVIOR), catalog-status.json / catalog-status-later.json /
 # catalog-status-lag.json (copied in as the documents the app serves on /api/catalog/status),
 # build-generates-types (the build writes the gitignored GraphQL types, as `prebuild` does),
@@ -14,7 +16,26 @@ log() { printf '%s %s\n' "$(date +%s.%N)" "$*" >>"$world/events.log"; }
 case "${1:-}" in
 	vitest)
 		log "pnpm vitest in $PWD"
+		if grep -qs '^types of an earlier commit' src/gql/graphql.ts; then
+			echo "fake vitest: TypeError: Cannot read properties of undefined (reading 'toString')" >&2
+			exit 1
+		fi
 		[[ ! -e "$world/ctl/tests-fail" ]]
+		;;
+	run)
+		if [[ "${2:-}" != "generate:all" ]]; then
+			echo "fake pnpm: unsupported: $*" >&2
+			exit 2
+		fi
+		log "pnpm generate:all in $PWD"
+		if [[ -e "$world/ctl/generate-fail" ]]; then
+			echo "fake codegen: Saleor refused a document" >&2
+			exit 1
+		fi
+		sha=$(git rev-parse HEAD)
+		mkdir -p src/gql src/checkout/graphql/generated
+		printf 'generated for %s\n' "$sha" >src/gql/graphql.ts
+		printf 'generated for %s\n' "$sha" >src/checkout/graphql/generated/index.ts
 		;;
 	build)
 		log "pnpm build in $PWD envfiles=$(ls -A | grep -E '^\.env' | sort | paste -sd, -)"
