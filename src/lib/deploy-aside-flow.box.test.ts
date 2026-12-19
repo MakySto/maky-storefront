@@ -906,6 +906,45 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 		SLOW,
 	);
 
+	// The hero warm-up is a courtesy to the first visitor. Whatever the image optimizer does, the gate
+	// that decides the deploy goes on: a failed image is the first case of this file, these are the two
+	// ways it can take its time.
+	it(
+		"waits three seconds for a hero image that never answers, does not ask for the second, and passes the gate",
+		async () => {
+			const w = await bridgeWorld();
+			w.setCtl("hero", "silent\n");
+			const run = await deployUnderLoad(w, ["--rehearse"]);
+
+			expect(run.code, run.out).toBe(0);
+			expect(run.out).toContain("rehearsal passed");
+			expect(run.out).toContain("[hero] 828w unavailable");
+			// The helper gave up by itself, so the deploy has nothing to warn about, and the wider image was left alone.
+			expect(run.out).not.toContain("optional hero image warm-up skipped");
+			expect(readFileSync(join(w.root, "hero.log"), "utf8").trim().split("\n")).toEqual([
+				`${w.ports.bridge} 828`,
+			]);
+		},
+		SLOW,
+	);
+
+	it(
+		"cuts off a hero image that never ends after six seconds, says so, and passes the gate",
+		async () => {
+			const w = await bridgeWorld();
+			w.setCtl("hero", "endless\n");
+			const run = await deployUnderLoad(w, ["--rehearse"]);
+
+			expect(run.code, run.out).toBe(0);
+			expect(run.out).toContain("rehearsal passed");
+			expect(run.out).toContain("optional hero image warm-up skipped");
+			expect(readFileSync(join(w.root, "hero.log"), "utf8").trim().split("\n")).toEqual([
+				`${w.ports.bridge} 828`,
+			]);
+		},
+		SLOW,
+	);
+
 	it(
 		"says it was left behind, in its exit code, when a rehearsal cannot clean up",
 		async () => {

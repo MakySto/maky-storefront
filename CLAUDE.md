@@ -553,6 +553,18 @@ warmed its categories. So the deploy registers the bridge with `MAKY_SITEMAP_PRE
 that is already set) and the live process without it. A crawler that asks the bridge for a product shard walks
 that market on demand, as on any process.
 
+**The gate warms the home page's first photo, and that never decides a deploy.** A process that has just started
+has an empty image cache (`.next/cache/images`), so the first visitor of the home page waited for the photo to be
+encoded: 576 ms against 388 on a phone and 760 against 300 on a desktop, measured locally for PR 194. When the gate
+has passed the home page, `scripts/ops/warm-home-hero.py` reads from that same HTML the photo the page itself
+preloads and asks the process under the gate for its 828 and 1200 pixel AVIF, on loopback only and for nothing but a
+`/_next/image` of `cdn.maky.store` or `cms-media.maky.store`. It runs on the bridge and again on the live process,
+since each starts cold. It is a courtesy and not a check: an image that fails is reported (`[hero] 828w skipped`),
+one that does not answer costs three seconds and the second is not asked for (`[hero] 828w unavailable`), and
+anything longer is cut off after six seconds with the warning `optional hero image warm-up skipped`. None of them
+stops the gate. `MAKY_HERO_PREWARM=0` leaves the step out for one run. It warms two sizes of one photo of the
+Slovak home page; every other image of every market still starts cold after a deploy.
+
 The bridge's Saleor queue is what `.env` says, as the live process's (`BRIDGE_SALEOR_MAX_CONCURRENT` empty). PR 164
 gave it 3 slots and the deploy of PR 165 ran it with 4 (2026-11-28): customers on the bridge met 281 and 288
 product-presence deadlines starved in its queue, and with 4 crawlers got 213 answers 503. A number in
@@ -755,7 +767,7 @@ What differs from a plain restart, and is accepted:
 ### 13.2.2 Changing the deploy scripts
 
 `deploy-production.sh` and `nginx-upstream.sh` have a regression suite that runs them for real:
-`pnpm test:deploy-box`, about nine minutes (102 cases). It is not part of `pnpm vitest run`, which the deploy
+`pnpm test:deploy-box`, about nine minutes (104 cases). It is not part of `pnpm vitest run`, which the deploy
 preflight runs on the live box before every deploy.
 
 The suite builds a whole box in a temporary directory (`src/lib/__fixtures__/deploy-world`): a git
@@ -780,6 +792,11 @@ process was registered from a shell that exported an agent session's variables, 
 registration see them go (in the bridge, restart and classic flows), the log paths of the old record kept, a
 daemon whose own environment leaks into what it starts, a `maky-smtp-app` with a `next-server` of its own, and PM2
 refusing to delete the old record.
+
+The hero warm-up of the gate has three: the first deploy of the suite, where one of the two images answers 503
+and both gates still ask for both, an image optimizer that never answers (three seconds, the second image left
+alone, no warning) and one that starts an image and never finishes it (cut off after six seconds, the warning, the
+gate passed).
 
 The bridge without a catalogue walk and the hand-back have their own cases: the bridge is given no sitemap warm-up
 over an `.env` that holds production's values and runs the queue `.env` gives (read back from its boot line), the

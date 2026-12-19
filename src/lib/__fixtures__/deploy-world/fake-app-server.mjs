@@ -167,6 +167,16 @@ const server = http.createServer((req, res) => {
 	if (p === "/_next/image") {
 		const width = url.searchParams.get("w");
 		fs.appendFileSync(path.join(world, "hero.log"), `${port} ${width}\n`);
+		// `ctl/hero` says how the image optimizer behaves: "silent" never answers, "endless" starts an
+		// image and never finishes it (a byte now and then, so no read ever times out).
+		const mode = fs.readFileSync(path.join(world, "ctl", "hero"), "utf8").trim();
+		if (mode === "silent") return;
+		if (mode === "endless") {
+			res.writeHead(200, { "content-type": "image/avif" });
+			const drip = setInterval(() => res.write("x"), 500);
+			res.on("close", () => clearInterval(drip));
+			return;
+		}
 		return width === "828" ? send(503, "text/plain", "offline") : send(200, "image/avif", "fixture");
 	}
 	if (p.startsWith("/_next/static/")) {
