@@ -18,6 +18,7 @@ import {
 	visibilityOf,
 } from "@/lib/catalog-content/publication";
 import { canonicalCatalogPath } from "@/lib/catalog-content/category-aliases";
+import { copyLinkable } from "@/lib/catalog-content/copy-links";
 import { catalogRedirectTarget } from "@/lib/catalog-content/redirects";
 import {
 	catalogLanguageForChannel,
@@ -359,7 +360,7 @@ async function VehiclePage({ params, searchParams }: Params) {
 	const t = await getTranslations({ locale });
 
 	/**
-	 * Never emit a link to a page this same application will refuse to serve.
+	 * Never emit a link to a page this same application will refuse to serve (`copy-links.ts`).
 	 *
 	 * Before publication every page was `draft`, so nothing rendered and nothing could
 	 * link anywhere. The 2026-09-12 delivery published 1 474 and held one back, and that
@@ -367,21 +368,8 @@ async function VehiclePage({ params, searchParams }: Params) {
 	 * below it are both published. Measured on the served HTML, it was linked from three
 	 * directions at once: the make page's tiles, the generation's breadcrumb, and the
 	 * inline copy of two published pages.
-	 *
-	 * Visibility, not indexability, is the right test here: a page kept out of the index
-	 * is still a page a visitor may follow. Only one that does not render is a dead link.
 	 */
-	const isLinkable = (urlPath: string): boolean => {
-		// A retired page is a redirect, and the copy linking to it names the car that page used
-		// to describe — the Legacy Kombi and H-1 Van model pages link to the BP and TQ generations
-		// CFM retired, in nine languages (RELEASE-4 corrected only the Slovak copy). Following the
-		// link would land somewhere the words do not describe, so the words stay and the anchor goes.
-		if (catalogRedirectTarget(market, urlPath)) return false;
-		const target = view.tree.byUrlPath.get(urlPath);
-		// Unknown paths are left alone: this predicate exists to catch pages that are
-		// known AND withheld, not to police every href in the copy.
-		return !target?.page || isPubliclyVisible(target.page);
-	};
+	const isLinkable = copyLinkable(view.tree, market);
 
 	// Tiles for children a visitor can actually open. A tile onto a not-found body is a
 	// worse experience than one fewer tile.

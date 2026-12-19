@@ -234,7 +234,7 @@ describe.skipIf(!available)("the delivered catalogue content, end to end", () =>
 	 * still does not render, because its car left the tree. So "renders" here is the route's
 	 * own test — a node whose page is visible. RELEASE-4 corrected the Slovak copy that linked
 	 * to the retired BP and TQ generations; where copy still does, the renderer drops the
-	 * anchor because the target is a redirect source — see `isLinkable` in the vehicle route.
+	 * anchor because the target is a redirect source — see `copyLinkable` (`copy-links.ts`).
 	 *
 	 * This asserts the copy half. The route halves are fixed where they are rendered: the
 	 * tiles filter on visibility and an unpublished breadcrumb ancestor loses its href.
