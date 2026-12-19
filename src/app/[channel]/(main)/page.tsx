@@ -5,7 +5,7 @@ import { marketOpenGraph } from "@/lib/seo/metadata";
 import { formatPageTitle } from "@/config/brand";
 import { categoriesFor } from "@/config/categories";
 import { getMarketAssortment, offersCategory, offersFullRange } from "@/lib/market-assortment";
-import { transformToProductCard } from "@/ui/components/plp";
+import { transformToProductCard } from "@/ui/components/plp/utils";
 import { FeaturedShowcase } from "@/ui/components/homepage/featured-showcase";
 import {
 	HeroSection,

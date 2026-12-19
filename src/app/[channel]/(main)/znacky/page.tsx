@@ -12,7 +12,7 @@ import { buildCanonicalUrl } from "@/lib/seo/hreflang";
 import { marketOpenGraph } from "@/lib/seo/metadata";
 import { BrandMark } from "@/ui/components/brands/brand-mark";
 import { BrandsUnavailable } from "@/ui/components/brands/brands-unavailable";
-import { CategoryHero } from "@/ui/components/plp";
+import { CategoryHero } from "@/ui/components/plp/category-hero";
 
 /**
  * `/{market}/znacky` — every maker this market sells, each to its own page (owner, 2026-09-24).
