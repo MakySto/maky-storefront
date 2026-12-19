@@ -102,6 +102,29 @@ function expectOldServerFilesBack(w: World) {
 	}
 }
 
+/** The optimised image the displaced server had made, with the bytes the fixture gave it. */
+const OLD_IMAGE = "cache/images/key1/60.1.etag.up.webp";
+const OLD_IMAGE_BYTES = `old ${OLD_IMAGE}\n`;
+/** The fixture's app says when a process has indexed the image cache it found, where, and how many images were in it. */
+const IMAGE_INDEX = (port: number, tree: "app" | "build", entries: number) =>
+	new RegExp(`^image index built on ${port} in ${tree}: ${entries} entries$`);
+
+/**
+ * The optimised images of the displaced build serve the new one (CLAUDE.md §13.3.1): moved into it, bytes untouched,
+ * and no longer in the snapshot, which `expectSlimSnapshot` looks at.
+ */
+function expectImagesCarried(w: World, run: { out: string }) {
+	expect(read(join(w.app, ".next", OLD_IMAGE)), "the image the old server made is in the live build").toBe(
+		OLD_IMAGE_BYTES,
+	);
+	expect(plain(run.out)).toContain("the optimised images of the displaced build are in the new one");
+	expect(plain(run.out)).toMatch(/taken over from the displaced build: 1 images, \d+ MB/);
+	expect(plain(run.out)).toMatch(/maky-storefront answered an image after \d+s: its index of them is built/);
+	expect(readFileSync(w.env.DEPLOY_LOG!, "utf8")).toMatch(
+		/^images: {3}carried over: 1 images, \d+ MB; maky-storefront answered an image after \d+s$/m,
+	);
+}
+
 /** What the build that goes live is made of: its pages, and not the compile cache `next start` never reads. */
 function expectLiveWithoutCompileCache(w: World) {
 	expect(existsSync(join(w.app, ".next/server/app/index.html")), "the pages the build made are live").toBe(
@@ -326,13 +349,22 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 				run.lines,
 				BUILD_IN_SCRATCH,
 				PM2_START_BRIDGE,
+				IMAGE_INDEX(w.ports.bridge, "build", 0), // the bridge has no images of its own to begin with
 				NGINX_RELOAD, // customers to the bridge
 				PM2_STOP_LIVE,
 				PM2_DELETE_LIVE, // the record the process was registered with goes ...
 				PM2_START_LIVE, // ... and it is registered again
-				NGINX_RELOAD, // customers back
+				IMAGE_INDEX(w.ports.canonical, "app", 1), // it has indexed the images it took over ...
+				NGINX_RELOAD, // ... before customers are back
 				PM2_DELETE_BRIDGE,
 			);
+			// The optimised images the old server had made went into the new build, and the home photo the live process
+			// warmed in its gate went in beside them. Nothing of them was ever in the tree the bridge served.
+			expectImagesCarried(w, run);
+			expect(read(join(w.app, ".next/cache/images/hero-1200/60.1.etag.up.avif"))).toBe(
+				`made on ${w.ports.canonical}\n`,
+			);
+			expect(count(run.lines, IMAGE_INDEX(w.ports.bridge, "build", 1))).toBe(0);
 			expect(count(run.lines, /^pnpm build in /)).toBe(1);
 			expect(count(run.lines, BUILD_IN_LIVE_TREE)).toBe(0);
 			expect(count(run.lines, NGINX_RELOAD)).toBe(2);
@@ -790,6 +822,14 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 			expect(liveBuildId(w)).toBe("old-build");
 			expect(liveTree(w)).toBe(before);
 			expectOldServerFilesBack(w);
+			// The optimised images had gone into the new build; they came back with the old one, untouched.
+			inOrder(
+				plain(run.out).split("\n"),
+				/the optimised images of the displaced build are in the new one/,
+				/the optimised images went back into the snapshot/,
+				/previous build is back up/,
+			);
+			expect(read(join(w.app, ".next", OLD_IMAGE))).toBe(OLD_IMAGE_BYTES);
 			expect(snapshots(w)).toEqual([]);
 			expect(w.pm2(LIVE_APP)).toBe("online");
 			expect(w.pm2(BRIDGE_APP)).toBe("absent");
@@ -906,6 +946,45 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 		SLOW,
 	);
 
+	// The hero warm-up is a courtesy to the first visitor. Whatever the image optimizer does, the gate
+	// that decides the deploy goes on: a failed image is the first case of this file, these are the two
+	// ways it can take its time.
+	it(
+		"waits three seconds for a hero image that never answers, does not ask for the second, and passes the gate",
+		async () => {
+			const w = await bridgeWorld();
+			w.setCtl("hero", "silent\n");
+			const run = await deployUnderLoad(w, ["--rehearse"]);
+
+			expect(run.code, run.out).toBe(0);
+			expect(run.out).toContain("rehearsal passed");
+			expect(run.out).toContain("[hero] 828w unavailable");
+			// The helper gave up by itself, so the deploy has nothing to warn about, and the wider image was left alone.
+			expect(run.out).not.toContain("optional hero image warm-up skipped");
+			expect(readFileSync(join(w.root, "hero.log"), "utf8").trim().split("\n")).toEqual([
+				`${w.ports.bridge} 828`,
+			]);
+		},
+		SLOW,
+	);
+
+	it(
+		"cuts off a hero image that never ends after six seconds, says so, and passes the gate",
+		async () => {
+			const w = await bridgeWorld();
+			w.setCtl("hero", "endless\n");
+			const run = await deployUnderLoad(w, ["--rehearse"]);
+
+			expect(run.code, run.out).toBe(0);
+			expect(run.out).toContain("rehearsal passed");
+			expect(run.out).toContain("optional hero image warm-up skipped");
+			expect(readFileSync(join(w.root, "hero.log"), "utf8").trim().split("\n")).toEqual([
+				`${w.ports.bridge} 828`,
+			]);
+		},
+		SLOW,
+	);
+
 	it(
 		"says it was left behind, in its exit code, when a rehearsal cannot clean up",
 		async () => {
@@ -936,6 +1015,10 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 			expect(run.out).toContain(`register ${LIVE_APP} afresh from a clean environment`);
 			expect(run.out).toContain("without cache/turbopack");
 			expect(run.out).toContain("slim the snapshot");
+			expect(run.out).toContain("move the optimised images of the displaced build into the new one");
+			expect(run.out).toContain(
+				`once ${LIVE_APP} is up, wait for it to answer one image (up to 120s, warn only)`,
+			);
 			expect(count(run.lines, /^pnpm build /)).toBe(0);
 			expect(count(run.lines, NGINX_RELOAD)).toBe(0);
 			expect(count(run.lines, /^pm2 (stop|start|delete|restart)/)).toBe(0);
@@ -1085,10 +1168,18 @@ describe("deploy-production.sh, bridge: no catalogue walk on it, and customers b
 			const before = liveTree(w);
 			// The bridge's tree answers every shard; the same build served from the live directory fails one.
 			w.setCtl("next-behavior", "shard500in=app\n");
+			w.setCtl("hero");
 			const run = await deployUnderLoad(w, ["-m", "x"]);
 
 			expect(run.code, run.out).toBe(1);
 			const out = plain(run.out);
+			// The new build had the old server's optimised images and added the home photo to them while it was live.
+			// Both are in the old build again: an image is the same file whichever of the two builds asks for it.
+			expect(out).toContain("the optimised images went back into the snapshot");
+			expect(read(join(w.app, ".next", OLD_IMAGE))).toBe(OLD_IMAGE_BYTES);
+			expect(read(join(w.app, ".next/cache/images/hero-1200/60.1.etag.up.avif"))).toBe(
+				`made on ${w.ports.canonical}\n`,
+			);
 			expect(out).toContain("/sitemap.xml or one of its shards is broken");
 			expect(out).toContain("deploy failed before the commit point");
 			expect(out).toContain("=== customers → bridge again, while the previous build is put back ===");
@@ -1748,6 +1839,10 @@ describe("deploy-production.sh, restart: nginx not prepared", () => {
 			expect(existsSync(w.build)).toBe(false);
 			expect(run.lines).toContain(`sudo rmdir -- ${w.build}`);
 			expect(w.pm2(BRIDGE_APP)).toBe("absent");
+			// The optimised images went from the old build into the new one inside the gap, and the process that
+			// came up indexed them.
+			expectImagesCarried(w, run);
+			inOrder(run.lines, PM2_STOP_LIVE, PM2_START_LIVE, IMAGE_INDEX(w.ports.canonical, "app", 1));
 			const log = readFileSync(w.env.DEPLOY_LOG!, "utf8");
 			expect(log).toContain("flow:     restart");
 			expect(log).toMatch(/probes:   \d+ of \d+ probe requests failed/);
@@ -1783,6 +1878,8 @@ describe("deploy-production.sh, restart: nginx not prepared", () => {
 			expect(liveBuildId(w)).toBe("old-build");
 			expect(liveTree(w)).toBe(before);
 			expectOldServerFilesBack(w);
+			expect(plain(run.out)).toContain("the optimised images went back into the snapshot");
+			expect(read(join(w.app, ".next", OLD_IMAGE))).toBe(OLD_IMAGE_BYTES);
 			expect(snapshots(w)).toEqual([]);
 			expect(w.pm2(LIVE_APP)).toBe("online");
 			expect(existsSync(w.build)).toBe(false);
@@ -1861,6 +1958,9 @@ describe("deploy-production.sh, classic: the old flow stays as the fallback", ()
 			const [snapshot] = snapshots(w);
 			expectSlimSnapshot(w, snapshot, buildOnly);
 			expectLiveWithoutCompileCache(w);
+			// The build made in place takes the optimised images over once it is finished, never before.
+			expectImagesCarried(w, run);
+			inOrder(run.lines, /^pnpm build made /, PM2_START_LIVE, IMAGE_INDEX(w.ports.canonical, "app", 1));
 			expect(readFileSync(w.env.DEPLOY_LOG!, "utf8")).toContain("flow:     classic");
 		},
 		SLOW,
@@ -2007,6 +2107,142 @@ describe("deploy-production.sh, the disk: what a snapshot keeps and what a deplo
 			const log = readFileSync(w.env.DEPLOY_LOG!, "utf8");
 			expect(log).toMatch(/^snapshot: \.next\.rollback-\S+ \(\d+ MB\)$/m);
 			expect(log).toMatch(/^disk: +\d+ MB free$/m);
+		},
+		SLOW,
+	);
+});
+
+describe("deploy-production.sh, the optimised images: carried from the displaced build into the new one", () => {
+	it(
+		"waits for the live process to index them before it asks for the home photo or sends customers back",
+		async () => {
+			const w = await bridgeWorld();
+			w.setCtl("hero");
+			// Four seconds for each image it finds: longer than the home photo's warm-up is willing to wait.
+			w.setCtl("image-index", "4000\n");
+			const run = await deployUnderLoad(w, ["-m", "x"]);
+
+			expect(run.code, run.out).toBe(0);
+			expect(run.customers.failures, JSON.stringify(run.customers.failures)).toEqual([]);
+			expectImagesCarried(w, run);
+			expect(plain(run.out)).toMatch(
+				/maky-storefront answered an image after [4-9]s: its index of them is built/,
+			);
+			// So the gate's own two requests for the home photo found the index built: both were asked and none gave up.
+			expect(readFileSync(join(w.root, "hero.log"), "utf8").trim().split("\n")).toEqual(
+				[w.ports.bridge, w.ports.canonical].flatMap((port) => [`${port} 828`, `${port} 1200`]),
+			);
+			expect(plain(run.out)).not.toContain("unavailable");
+			expect(plain(run.out)).not.toContain("optional hero image warm-up skipped");
+			inOrder(
+				run.lines,
+				NGINX_RELOAD, // customers to the bridge
+				PM2_START_LIVE,
+				IMAGE_INDEX(w.ports.canonical, "app", 1),
+				NGINX_RELOAD, // customers back
+				PM2_DELETE_BRIDGE,
+			);
+		},
+		SLOW,
+	);
+
+	it(
+		"waits no longer than it is told for a process that answers no image, says so, and deploys",
+		async () => {
+			const w = await bridgeWorld();
+			w.setCtl("image-index", "never\n");
+			const run = await deployUnderLoad(w, ["-m", "x"], { IMAGE_INDEX_WAIT_S: "2" });
+
+			expect(run.code, run.out).toBe(0);
+			expect(run.customers.failures, JSON.stringify(run.customers.failures)).toEqual([]);
+			expect(plain(run.out)).toMatch(
+				/warn: maky-storefront did not answer \/_next\/image\?url=%2Ffavicon-32x32\.png&w=64&q=75 within [2-4]s \(HTTP 000\)/,
+			);
+			expect(run.out).toContain("POST_DEPLOY_FAILED: none");
+			expect(liveBuildId(w)).not.toBe("old-build");
+			expect(read(join(w.app, ".next", OLD_IMAGE))).toBe(OLD_IMAGE_BYTES);
+			expect(upstreamState(w)).toBe("canonical-only");
+			expect(readFileSync(w.env.DEPLOY_LOG!, "utf8")).toMatch(
+				/^images: {3}carried over: 1 images, \d+ MB; maky-storefront did not answer an image within [2-4]s \(HTTP 000\)$/m,
+			);
+		},
+		SLOW,
+	);
+
+	it(
+		"leaves them with the snapshot when another Next made them, and the new process starts without",
+		async () => {
+			const w = await plainWorld();
+			const buildOnly = liveBuildOnly(w);
+			w.setCtl("build-next-version", "17.0.0\n");
+			const run = await deployUnderLoad(w, ["-m", "x"]);
+
+			expect(run.code, run.out).toBe(0);
+			expect(plain(run.out)).toContain(
+				"the optimised images stay with the snapshot: Next 16.0.0-fixture made them and this build is Next 17.0.0",
+			);
+			expect(existsSync(join(w.app, ".next/cache/images")), "nothing was moved into the new build").toBe(
+				false,
+			);
+			expect(count(run.lines, /^image index built/), "and so nothing was there to wait for").toBe(0);
+			expect(plain(run.out)).not.toContain("=== image cache ===");
+			// What stayed with the snapshot is slimmed out of it after the commit point, as it always was.
+			const [snapshot] = snapshots(w);
+			expectSlimSnapshot(w, snapshot, buildOnly);
+			expect(readFileSync(w.env.DEPLOY_LOG!, "utf8")).toContain(
+				"images:   not carried over (made by Next 16.0.0-fixture, this build is Next 17.0.0)",
+			);
+		},
+		SLOW,
+	);
+
+	it(
+		"starts without them for one run when asked to, and says so in the plan and in the log",
+		async () => {
+			const w = await plainWorld();
+			const buildOnly = liveBuildOnly(w);
+			const plan = await w.run(["--dry-run"], { CARRY_IMAGE_CACHE: "0" });
+			expect(plan.code, plan.out).toBe(0);
+			expect(plan.out).toContain(
+				`leave the optimised images with the snapshot (CARRY_IMAGE_CACHE=0): ${LIVE_APP} starts without them`,
+			);
+			expect(plan.out).not.toContain("move the optimised images");
+
+			const run = await deployUnderLoad(w, ["-m", "x"], { CARRY_IMAGE_CACHE: "0" });
+
+			expect(run.code, run.out).toBe(0);
+			expect(plain(run.out)).toContain("the optimised images stay with the snapshot (CARRY_IMAGE_CACHE=0)");
+			expect(existsSync(join(w.app, ".next/cache/images"))).toBe(false);
+			expect(count(run.lines, /^image index built/)).toBe(0);
+			const [snapshot] = snapshots(w);
+			expectSlimSnapshot(w, snapshot, buildOnly);
+			expect(readFileSync(w.env.DEPLOY_LOG!, "utf8")).toContain(
+				"images:   not carried over (CARRY_IMAGE_CACHE=0)",
+			);
+		},
+		SLOW,
+	);
+
+	it(
+		"refuses a setting that would not do what it says, before anything starts",
+		async () => {
+			const w = await bridgeWorld();
+			const before = liveTree(w);
+			const carry = await deployUnderLoad(w, ["-m", "x"], { CARRY_IMAGE_CACHE: "yes" });
+			expect(carry.code, carry.out).toBe(1);
+			expect(carry.out).toContain("CARRY_IMAGE_CACHE must be 1");
+			expectLiveSiteUntouched(w, before, carry);
+
+			const wait = await deployUnderLoad(w, ["-m", "x"], { IMAGE_INDEX_WAIT_S: "0" });
+			expect(wait.code, wait.out).toBe(1);
+			expect(wait.out).toContain("IMAGE_INDEX_WAIT_S must be a whole number of seconds, 1 or more");
+			expect(count(wait.lines, /^pnpm build /)).toBe(0);
+			expectLiveSiteUntouched(w, before, wait);
+
+			const probe = await deployUnderLoad(w, ["-m", "x"], { IMAGE_INDEX_PROBE: "https://example.com/a.png" });
+			expect(probe.code, probe.out).toBe(1);
+			expect(probe.out).toContain("IMAGE_INDEX_PROBE must be a /_next/image request of this server");
+			expectLiveSiteUntouched(w, before, probe);
 		},
 		SLOW,
 	);

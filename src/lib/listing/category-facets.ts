@@ -172,14 +172,27 @@ async function computeCategoryFacets(
 	if (!page || (page.totalCount ?? 0) > READ_ALL_LIMIT) return null;
 	const expected = page.totalCount;
 	const nodes: Node[] = page.edges.map(({ node }) => node);
-	if (tailSize) {
-		if (!tail || expected !== categorySize || nodes.length !== PAGE || tail.edges.length !== tailSize)
-			return null;
-		nodes.push(...tail.edges.map(({ node }) => node));
-		if (new Set(nodes.map(({ id }) => id)).size !== expected) return null;
+	// The size is a hint from a page that can be minutes older than the shelf. The two ends are used
+	// only when they are exactly the shelf Saleor counts now. When a product has come or gone since
+	// (the count differs, or the ends overlap or leave a gap), the shelf is read forward from the first
+	// page below, as it is without a hint: one more request. Answering "no filters" there took the maker
+	// and volume filters off the shelf until the page with the old count was itself replaced.
+	let whole = false;
+	if (
+		tailSize &&
+		tail &&
+		expected === categorySize &&
+		nodes.length === PAGE &&
+		tail.edges.length === tailSize
+	) {
+		const end = tail.edges.map(({ node }) => node);
+		if (new Set([...nodes, ...end].map(({ id }) => id)).size === expected) {
+			nodes.push(...end);
+			whole = true;
+		}
 	}
 	const cursors = new Set<string>();
-	while (!tailSize && page.pageInfo.hasNextPage) {
+	while (!whole && page.pageInfo.hasNextPage) {
 		const cursor = page.pageInfo.endCursor;
 		if (!cursor || cursors.has(cursor) || nodes.length >= READ_ALL_LIMIT) return null;
 		cursors.add(cursor);

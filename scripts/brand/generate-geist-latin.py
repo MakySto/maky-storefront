@@ -4,8 +4,13 @@
 
 Keep the variable axis and all OpenType features (including kerning and tabular digits).
 The original file remains available on demand, e.g. for Cyrillic customer names.
+
+Also writes unicode-ranges.json: the characters each face is declared for in document-shell.tsx.
+Without a declared range a browser cannot know what the second file holds, so any character the
+subset lacks (a star, a check mark) made it download all of it, even where it has no such glyph.
 """
 import argparse
+import json
 import subprocess
 import sys
 import tempfile
@@ -18,6 +23,19 @@ GEIST = ROOT / "node_modules/geist"
 ORIGINAL = GEIST / "dist/fonts/geist-sans/Geist-Variable.woff2"
 OUTPUT = ROOT / "src/styles/fonts"
 RANGES = "U+0000-036F,U+1E00-1EFF,U+2000-20FF,U+2100-21FF,U+2200-22FF,U+25A0-25FF,U+FB00-FB06"
+
+
+def unicode_range(codepoints):
+    """A CSS unicode-range for a set of code points, neighbours merged into ranges."""
+    parts, ordered = [], sorted(codepoints)
+    start = previous = ordered[0]
+    for code in ordered[1:] + [None]:
+        if code is not None and code == previous + 1:
+            previous = code
+            continue
+        parts.append(f"U+{start:04X}" if start == previous else f"U+{start:04X}-{previous:04X}")
+        start = previous = code
+    return ",".join(parts)
 
 
 def generate(destination):
@@ -34,6 +52,8 @@ def generate(destination):
             if needed - present:
                 raise SystemExit(f"{catalog.name}: missing {sorted(needed - present)}")
         print(f"{len(present)} of {len(available)} glyph mappings, {destination.stat().st_size} bytes")
+        # The second face is declared only for what the subset lacks, so it is fetched for nothing else.
+        return {"latin": unicode_range(present), "full": unicode_range(available - present)}
 
 
 if __name__ == "__main__":
@@ -42,7 +62,14 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         result = Path(folder) / "Geist-Latin.woff2"
-        generate(result)
+        ranges = generate(result)
+        declared = OUTPUT / "unicode-ranges.json"
+        if args.check:
+            if not declared.exists() or json.loads(declared.read_text(encoding="utf-8")) != ranges:
+                raise SystemExit(f"Regenerate {declared.name} with {__file__}")
+        else:
+            OUTPUT.mkdir(parents=True, exist_ok=True)
+            declared.write_text(json.dumps(ranges, indent="\t") + "\n", encoding="utf-8")
         for src, name in [(result, result.name), (GEIST / "LICENSE.TXT", "OFL.txt")]:
             if args.check:
                 if (OUTPUT / name).read_bytes() != src.read_bytes():
