@@ -220,7 +220,8 @@ usage() {
 	      --mode MODE   auto (default), bridge, restart or classic
 	      --classic     same as --mode classic
 	      --rehearse    build aside and gate it on the spare port; switch nothing
-	      --dry-run     run preflight, print the plan, change nothing
+	      --dry-run     run preflight, print the plan, change nothing that is live or tracked
+	                    (the preflight writes the generated GraphQL types its tests import)
 	  -h, --help        this text
 
 	There is deliberately no --allow-dirty: a deploy from an uncommitted tree would
@@ -619,6 +620,25 @@ assert_not_root() {
 	[[ "${EUID:-$(id -u)}" -ne 0 ]] || die "run as ubuntu, not root — a root build makes .next unwritable for PM2"
 }
 
+# The tests of the preflight import the generated GraphQL types (src/gql, src/checkout/graphql/generated). They are
+# gitignored build output, so what the checkout holds is what the last deploy left there: the types of the commit
+# that is live. A commit that adds or changes a .graphql document was therefore tested against types that do not
+# have it, and vitest does not say so: the document is undefined, and the test that uses it fails on something else
+# (25 tests of page.metadata.test.ts with "Cannot read properties of undefined (reading 'toString')" before the
+# deploy of PR 192 on 2026-12-19, the same with PR 170 on 2026-12-01, both times got around by hand). So the types
+# of this commit are generated first, the way `prebuild` generates them for the build a few minutes later: both
+# codegens, against the Saleor that .env names. A document Saleor refuses stops the deploy here, before anything
+# was built. Nothing running reads these files (the server serves .next), which is why a dry run and a rehearsal
+# write them too: their tests need them just as much.
+generate_types_for_tests() {
+	local log="${BUILD_LOG}.types"
+	if ! pnpm run generate:all >"$log" 2>&1; then
+		tail -n 12 "$log" 2>/dev/null | sed 's/^/    /' >&2 || true
+		die "the GraphQL types of this commit could not be generated — see $log. The tests import them and the build generates them the same way, so neither would get further"
+	fi
+	info "GraphQL types of this commit generated (src/gql, src/checkout/graphql/generated)"
+}
+
 preflight() {
 	step "preflight"
 
@@ -649,6 +669,8 @@ preflight() {
 		|| die "node_modules/.pnpm/lock.yaml is missing — cannot tell which dependencies are installed"
 	cmp -s pnpm-lock.yaml node_modules/.pnpm/lock.yaml \
 		|| die "pnpm-lock.yaml differs from what node_modules was installed from — a dependency change needs its own procedure (PM2 stopped, node_modules set aside, pnpm install --frozen-lockfile), not this script"
+
+	generate_types_for_tests
 
 	# Cheap and worth it: about two seconds, and it is what catches a drift between
 	# public/ and src/lib/routing.generated.ts. That list decides which paths
@@ -2413,11 +2435,11 @@ check_catalog_parity() {
 	return 0
 }
 
-# `prebuild` generates the GraphQL types next to the code it builds, so the scratch tree now holds the types of
-# this commit. They are gitignored build output, and the preflight tests of the NEXT deploy import them from
-# $APP_DIR. The build in place used to refresh them on every deploy; a build made aside has to hand them over,
-# or they fall further behind the code with every deploy until a test cannot import what a new query needs.
-# Nothing running reads them: the server serves .next.
+# `prebuild` generates the GraphQL types next to the code it builds, so the scratch tree now holds the types the
+# live build was made from. They are gitignored build output, and they go into $APP_DIR so that the checkout holds
+# exactly those. This is no longer what the next preflight depends on: it generates the types of its own commit
+# before its tests (generate_types_for_tests), because types handed over by the last deploy are those of the
+# last commit. Nothing running reads them: the server serves .next.
 refresh_generated_types() {
 	local rel from to handed=0
 	for rel in src/gql src/checkout/graphql/generated; do
@@ -2429,7 +2451,7 @@ refresh_generated_types() {
 		handed=1
 	done
 	if (( handed == 1 )); then
-		info "the GraphQL types this build generated are now in $APP_DIR/src, where the next preflight reads them"
+		info "the GraphQL types this build generated are now in $APP_DIR/src"
 	else
 		info "this build generated no GraphQL types — nothing to hand over"
 	fi
@@ -2692,7 +2714,7 @@ print_plan() {
 			  $(image_plan)
 			  register $PM2_APP afresh from a clean environment   <- the gap ends when it answers
 			  gate (rollback if it fails):  homepage/PLP/category/PDP + every referenced CSS/JS, on disk and over local HTTP
-			  hand the GraphQL types the build generated to $APP_DIR/src (the next preflight imports them)
+			  hand the GraphQL types the build generated to $APP_DIR/src (what the live build was made from)
 			  verify (warn only), slim the snapshot (scripts/ops/slim-next-dir.mjs), append to $DEPLOY_LOG, prune snapshots
 			A probe request every ${PROBE_INTERVAL_S}s from just before the stop counts what customers saw.
 			Before the stop a failure changes nothing; after it, the snapshot goes back and PM2 restarts.
@@ -2722,13 +2744,13 @@ print_plan() {
 				  keep customers on the bridge until $PM2_APP serves the bridge's catalogue release (up to ${CATALOG_PARITY_WAIT_S}s, warn only)
 				  $NGINX_TOOL set canonical-only                     <- customers move back; the bridge stands by
 				  read every sitemap shard and the floor of $MIN_SITEMAP_URLS URLs on $PM2_APP   <- the commit point
-				  hand the GraphQL types the build generated to $APP_DIR/src (the next preflight imports them)
+				  hand the GraphQL types the build generated to $APP_DIR/src (what the live build was made from)
 				  stop the bridge, remove $BUILD_DIR
 				EOF
 			else
 				cat <<-EOF
 				  run the whole gate on it, every sitemap shard included   <- the commit point
-				  hand the GraphQL types the build generated to $APP_DIR/src (the next preflight imports them)
+				  hand the GraphQL types the build generated to $APP_DIR/src (what the live build was made from)
 				  keep customers on the bridge until $PM2_APP serves the bridge's catalogue release (up to ${CATALOG_PARITY_WAIT_S}s, warn only)
 				  $NGINX_TOOL set canonical-only                     <- customers move back
 				  stop the bridge, remove $BUILD_DIR

@@ -1698,9 +1698,50 @@ describe("deploy-production.sh, bridge: what the new process must show before cu
 	);
 });
 
-describe("deploy-production.sh, the GraphQL types a build generates", () => {
+describe("deploy-production.sh, the generated GraphQL types", () => {
 	it(
-		"hands them to the live checkout after the commit point, and leaves the checkout clean for git",
+		"generates those of the commit before the preflight tests, on a dry run too: a commit with a new document passes them",
+		async () => {
+			const w = await bridgeWorld();
+			const before = liveTree(w);
+			seedStaleTypes(w);
+			const run = await deployUnderLoad(w, ["--dry-run"]);
+
+			expect(run.code, run.out).toBe(0);
+			const generated = run.lines.findIndex((line) => line === `pnpm generate:all in ${w.app}`);
+			const tested = run.lines.findIndex((line) => line === `pnpm vitest in ${w.app}`);
+			expect(generated, run.lines.join("\n")).toBeGreaterThanOrEqual(0);
+			expect(tested, "the tests run after the types were generated").toBeGreaterThan(generated);
+			expect(typesIn(w)).toEqual([`generated for ${head(w)}\n`, `generated for ${head(w)}\n`]);
+			expect(gitStatus(w), "generated types are ignored build output").toBe("");
+			expect(run.out).toContain("GraphQL types of this commit generated");
+			expectLiveSiteUntouched(w, before, run);
+		},
+		SLOW,
+	);
+
+	it(
+		"does not deploy when they cannot be generated, and runs no test against the old ones",
+		async () => {
+			const w = await bridgeWorld();
+			const before = liveTree(w);
+			seedStaleTypes(w);
+			w.setCtl("generate-fail");
+			const run = await deployUnderLoad(w, ["-m", "x"]);
+
+			expect(run.code, run.out).toBe(1);
+			expect(run.out).toContain("the GraphQL types of this commit could not be generated");
+			expect(run.out, "the last lines of the codegen are shown").toContain("Saleor refused a document");
+			expect(count(run.lines, /^pnpm vitest /)).toBe(0);
+			expect(count(run.lines, /^pnpm build /)).toBe(0);
+			expect(count(run.lines, NGINX_RELOAD)).toBe(0);
+			expectLiveSiteUntouched(w, before, run);
+		},
+		SLOW,
+	);
+
+	it(
+		"hands the build's own to the live checkout after the commit point, and leaves the checkout clean for git",
 		async () => {
 			const w = await bridgeWorld();
 			seedStaleTypes(w);
@@ -1733,7 +1774,7 @@ describe("deploy-production.sh, the GraphQL types a build generates", () => {
 	);
 
 	it(
-		"does not touch them when the deploy is rolled back",
+		"hands nothing over when the deploy is rolled back: the checkout keeps the types its preflight generated",
 		async () => {
 			const w = await bridgeWorld();
 			seedStaleTypes(w);
@@ -1742,7 +1783,8 @@ describe("deploy-production.sh, the GraphQL types a build generates", () => {
 			const run = await deployUnderLoad(w, ["-m", "x"]);
 
 			expect(run.code, run.out).toBe(1);
-			expect(typesIn(w)).toEqual(["types of an earlier commit\n", "types of an earlier commit\n"]);
+			expect(typesIn(w)).toEqual([`generated for ${head(w)}\n`, `generated for ${head(w)}\n`]);
+			expect(run.out).not.toContain("the GraphQL types this build generated are now in");
 		},
 		SLOW,
 	);
@@ -1755,7 +1797,10 @@ describe("deploy-production.sh, the GraphQL types a build generates", () => {
 
 			expect(run.code, run.out).toBe(0);
 			expect(run.out).toContain("this build generated no GraphQL types — nothing to hand over");
-			expect(existsSync(join(w.app, "src/gql"))).toBe(false);
+			expect(typesIn(w), "the checkout holds what the preflight generated").toEqual([
+				`generated for ${head(w)}\n`,
+				`generated for ${head(w)}\n`,
+			]);
 		},
 		SLOW,
 	);

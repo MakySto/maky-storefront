@@ -429,7 +429,7 @@ assigned deploy (§13.3) need no further go-ahead.
 
 ```bash
 cd /opt/storefront
-./scripts/ops/deploy-production.sh --dry-run                    # preflight, the plan, changes nothing
+./scripts/ops/deploy-production.sh --dry-run                    # preflight, the plan; changes nothing live or tracked
 ./scripts/ops/deploy-production.sh --rehearse                   # build aside, gate it on a spare port, switch nothing
 ./scripts/ops/deploy-production.sh -m "why this is going out"   # the deploy
 ```
@@ -456,9 +456,9 @@ The bridge flow, in this order:
 
 ```
 lock        flock — Claude, Codex and a human share this box; two deploys must not race
-preflight   memory, disk (refuses below 10 GB, warns below 20 GB: §13.3.1), clean tree, tests,
-            current BUILD_ID + its sha, NEXT_OUTPUT unset, sudo, PM2 app, nginx state
-            (canonical-only), spare port free
+preflight   memory, disk (refuses below 10 GB, warns below 20 GB: §13.3.1), clean tree, the GraphQL
+            types of this commit generated and then the tests, current BUILD_ID + its sha,
+            NEXT_OUTPUT unset, sudo, PM2 app, nginx state (canonical-only), spare port free
 secrets     copy the keys other systems issue from AWS SSM into .env (§13.9) — warn-only
 scratch     /opt/storefront-build: git archive HEAD, node_modules, .env
 build       pnpm build there; the log is teed to a file; the finished build must carry its own
@@ -493,8 +493,8 @@ back        nginx-upstream.sh set canonical-only: customers back on the live pro
 sitemap     every sitemap shard and the floor `MIN_SITEMAP_URLS`, read on the live process with
             customers on it; a failure puts them on the bridge again before the old build goes back
 ─────────── the commit point ────────────────────────────────────────────────────
-types       the GraphQL types the build generated go into /opt/storefront/src, where the next
-            preflight imports them from (build output, ignored by git)
+types       the GraphQL types the build generated go into /opt/storefront/src, so the checkout holds
+            what the live build was made from (build output, ignored by git)
 bridge off  wait for the bridge's requests, pm2 delete the bridge, remove the scratch tree
 verify      nginx via --resolve, then the public URL — retried, warn only; the live process's own
             category read-back
@@ -673,6 +673,19 @@ really an interlock against deploying while an agent is holding several gigabyte
 it per-run (`MIN_FREE_MEM_MB=6144 ./scripts/ops/deploy-production.sh`) rather than lowering
 the default, until a real cgroup `memory.peak` has been measured across a few deploys.
 
+**The preflight generates the GraphQL types of the commit before it tests it.** The generated types
+(`src/gql`, `src/checkout/graphql/generated`) are ignored build output, so the checkout holds those of the
+commit that is live. A commit with a new or changed `.graphql` document was therefore tested against types
+that do not have it, and vitest does not name the cause: the document is `undefined`, and before the deploy of
+PR 192 (2026-12-19) 25 tests of `page.metadata.test.ts` failed with "Cannot read properties of undefined
+(reading 'toString')". The same had happened with PR 170 (2026-12-01); both times somebody ran
+`pnpm run generate:all` in `/opt/storefront` by hand first. The preflight now runs it itself, before the tests
+and in every mode, against the Saleor `.env` names, which is how `prebuild` generates them for the build a few
+minutes later. If it fails the deploy stops there, with the last lines of the codegen and the log
+(`/tmp/maky-deploy-<UTC>.log.types`): a document Saleor refuses is found before anything is built. A dry run
+and a rehearsal therefore write those two directories, and nothing else that is live or tracked; no running
+process reads them (the server serves `.next`). How long the step takes on the box is not measured.
+
 **A new build starts with a cold `.next/cache`.** That is load-bearing, not hygiene: on the CMS
 pilot cutover a warm `fetch-cache` baked a pre-cleanup CMS document into the build and shipped a
 duplicated company block. Content changes in the CMS must precede the build, and the build must not
@@ -815,7 +828,7 @@ What differs from a plain restart, and is accepted:
 ### 13.2.2 Changing the deploy scripts
 
 `deploy-production.sh` and `nginx-upstream.sh` have a regression suite that runs them for real:
-`pnpm test:deploy-box`, about ten minutes (109 cases). It is not part of `pnpm vitest run`, which the deploy
+`pnpm test:deploy-box`, about ten minutes (111 cases). It is not part of `pnpm vitest run`, which the deploy
 preflight runs on the live box before every deploy.
 
 The suite builds a whole box in a temporary directory (`src/lib/__fixtures__/deploy-world`): a git
@@ -834,7 +847,10 @@ listens on), and the fixture's app answers a market page with the redirect to it
 there. The read-backs have their own cases: the category list (loaded, loaded
 after a retry, never loaded, no endpoint, refused slugs), the catalogue release (the bridge behind and
 catching up, behind for good, behind on fitment only, not following the manifest, behind after the swap)
-and the GraphQL types handed over after the commit point and not before. The fixture's `pm2` keeps, as the real
+and the GraphQL types: those of the commit generated before the preflight tests, on a dry run too (the
+fixture's `vitest` fails on the types of an earlier commit, as the real suite does when a commit brings a new
+document), a codegen that fails refusing the deploy before a test or a build ran, and the build's own handed over
+after the commit point and not before. The fixture's `pm2` keeps, as the real
 one does, the environment of the shell that registered a process and starts it again from that record. Its live
 process was registered from a shell that exported an agent session's variables, so the cases for the clean
 registration see them go (in the bridge, restart and classic flows), the log paths of the old record kept, a
