@@ -236,6 +236,33 @@ describe("the makers a market sells, read from Saleor", () => {
 		expect(executePublicGraphQL).not.toHaveBeenCalled();
 	});
 
+	it("shares a single count between boot and a separate page bundle, even if a visitor wins the race", async () => {
+		vi.stubEnv("MAKY_LIVE_MARKETS", "sk");
+		try {
+			vi.resetModules();
+			const page = await import("./catalog");
+			expect(page.stockedBrandSlugs).not.toBe(stockedBrandSlugs);
+			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(makers("thule") as never);
+			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(counts(7) as never);
+
+			const boot = prewarmBrandMakers({ gapMs: 0 });
+			expect([...(await page.stockedBrandSlugs(SK))]).toEqual(["thule"]);
+			await boot;
+			expect([...(await page.stockedBrandSlugs(SK))]).toEqual(["thule"]);
+			expect(executePublicGraphQL).toHaveBeenCalledTimes(2);
+
+			__forgetBrandMakers();
+			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(makers("yakima") as never);
+			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(counts(1) as never);
+			await page.stockedBrandSlugs(SK);
+			await prewarmBrandMakers({ gapMs: 0 });
+			expect([...(await stockedBrandSlugs(SK))]).toEqual(["yakima"]);
+			expect(executePublicGraphQL).toHaveBeenCalledTimes(4);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
 	it("warm-up asks one market at a time and never rejects", async () => {
 		let running = 0;
 		let overlap = 0;
