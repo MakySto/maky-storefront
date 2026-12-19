@@ -126,34 +126,42 @@ describe("settle", () => {
 
 /**
  * What this whole module rests on, and what vitest cannot show — it needs the build pipeline.
- * Established on production builds (`next build` + `next start`) of this exact version on
- * 2026-10-06, with a fake Saleor and a fake CMS that were made to fail one operation at a time:
+ * Established on production builds (`next build` + `next start`) with an upstream that was made to
+ * fail one operation at a time: on 16.3.6 on 2026-10-06 (a fake Saleor and a fake CMS), and again on
+ * 2026-12-18 on 16.3.6 and 16.5.3 side by side, in a small app with `cacheComponents` whose pages call
+ * this module's own readers (one channel prerendered by the build, the visits made to another one):
  *
- *  1. An error thrown out of a `"use cache"` function fails the static prerender it happens in,
- *     whether or not the caller catches it: the build's own `Error:` line, then a 500 for the
- *     visitor whose request was being prerendered (no stored shell yet, a shell past `expire`, a
- *     tag expired by `/api/revalidate`). One optional reader was enough.
- *  2. The same reader handing the fault out as a value does not: the page renders without that
- *     part and answers 200.
+ *  1. An error thrown out of a `"use cache"` function, which the caller catches.
+ *     Up to 16.3.6 it fails the static prerender it happens in: the build's own `Error:` line, then a
+ *     500 for the visitor whose request was being prerendered (no stored shell yet, a shell past
+ *     `expire`, a tag expired by `/api/revalidate`), on every visit until the upstream answers.
+ *     On 16.5.3 the `Error:` line is still printed, once, but the prerender is kept: the visitor gets
+ *     200 without that part, and the page is stored that way for the lifetime the reader asked for
+ *     (`s-maxage=3600` for `hours`). The upstream was not asked again when it answered. So a throw is
+ *     no longer a 500, it is an outage that is remembered.
+ *  2. The same reader handing the fault out as a value: the page renders without that part and
+ *     answers 200, on both versions.
  *  3. `cacheLife(FAULT_CACHE_LIFE)` called after the awaits, in the fault branch, shortens an entry
- *     that asked for `hours`: the next prerender after a few seconds asks again, and the shell it
- *     makes shows the part again. Shorter `stale` or `expire` is a dynamic hole and a failed render.
- *  4. An error caught INSIDE the cache function (`settle`) is never reported.
+ *     that asked for `hours` (the page says `s-maxage=5`): the next prerender after a few seconds asks
+ *     again, and the shell it makes shows the part again. Shorter `stale` or `expire` is a dynamic
+ *     hole and a failed render. On both versions.
+ *  4. An error caught INSIDE the cache function (`settle`) is never reported, and the page behaves as
+ *     in 2 and 3. On both versions.
  *
  * So this pins the version. If Next is upgraded, repeat the failure matrix on a production build
- * before the constant is changed; if a newer Next stops failing the prerender on (1), this module
- * is harmless but no longer needed, and the guard test can go with it.
+ * before the constant is changed. The module is needed on 16.5.3 for a reason other than the one it
+ * was written for: without it a fault is no longer a 500, it is kept for hours.
  */
 describe("the cache-fault pattern is version-pinned", () => {
-	const VERIFIED_AGAINST = "16.3.6";
+	const VERIFIED_AGAINST = "16.5.3";
 
 	it(`was verified on next@${VERIFIED_AGAINST}`, () => {
 		expect(
 			nextPkg.version,
 			`Next changed from ${VERIFIED_AGAINST} to ${nextPkg.version}. Re-verify on a production build ` +
-				`that (1) an error thrown out of "use cache" still fails the prerender, (2) a fault handed out as a ` +
-				`value does not, (3) cacheLife(FAULT_CACHE_LIFE) in the fault branch still shortens the entry, before ` +
-				`updating this constant. See src/lib/cache-fault.ts.`,
+				`(1) what an error thrown out of "use cache" does to the prerender and to the stored page, that ` +
+				`(2) a fault handed out as a value leaves the page at 200, and that (3) cacheLife(FAULT_CACHE_LIFE) ` +
+				`in the fault branch still shortens the entry, before updating this constant. See src/lib/cache-fault.ts.`,
 		).toBe(VERIFIED_AGAINST);
 	});
 });

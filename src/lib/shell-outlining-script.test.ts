@@ -131,6 +131,34 @@ describe("pnpm check:shells", () => {
 		expect(r.code).toBe(0);
 	});
 
+	// Next 16.5 names the params a shell does not know in front of the state, `<n><array of n characters>`,
+	// and writes that for a shell with nothing to resume too: `2[]null` where 16.3 wrote `null`.
+	it("reads a state with the shell's unknown params in front of it", () => {
+		const withParams = (nextSegmentId: number) => {
+			const params = JSON.stringify(["channel"]);
+			const state = `${params.length}${params}${JSON.stringify([1, { nextSegmentId }])}`;
+			return { postponed: `${state.length}:${state}{"store":{}}` };
+		};
+
+		const fine = run({
+			"sk-eur.html": { html: page(), meta: postponed(12) },
+			"sk-eur/orders.html": {
+				html: "<html><body></body></html>",
+				meta: { status: "307", postponed: '7:2[]nulleJzF{"store":{}}' },
+			},
+			"sk-eur/with-params.html": { html: page(), meta: withParams(12) },
+		});
+		const reused = run({
+			"sk-eur.html": { html: page(), meta: postponed(12) },
+			"sk-eur/with-params.html": { html: page(), meta: withParams(10) },
+		});
+
+		expect(fine.out).toContain("3 shells checked (3 market): 0 failure(s)");
+		expect(fine.code).toBe(0);
+		expect(reused.code).toBe(1);
+		expect(reused.out).toContain("FAIL B sk-eur/with-params.html");
+	});
+
 	it("accepts route shells without the market layout, but still checks their ids", () => {
 		const ok = run({
 			"sk-eur.html": { html: page(), meta: postponed(12) },

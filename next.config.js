@@ -55,12 +55,27 @@ const pageCache = {
  */
 const IMAGE_DISK_CACHE_BYTES = 3 * 1024 ** 3;
 
+/**
+ * Image hosts for a checkout that runs against a Saleor Cloud instance, which is what `.env.example`
+ * points a new one at: development and the Dockerfile's standalone build admit them. The live shop
+ * does not (2026-12-18). Its Saleor is self-hosted, so they matched none of its images (nginx log of
+ * 2026-09-26: cdn.maky.store, api.maky.store and local files, nothing else), while anyone can open an
+ * instance under that domain and have this server fetch and re-encode whatever it serves there.
+ */
+const SALEOR_CLOUD_IMAGE_HOSTS = [{ hostname: "*.saleor.cloud" }, { hostname: "*.media.saleor.cloud" }];
+
 /** @type {import('next').NextConfig} */
 const config = {
 	// Cache Components (Partial Prerendering)
 	// Enables mixing static, cached, and dynamic content in a single route.
 	// See: https://nextjs.org/docs/app/getting-started/cache-components
 	cacheComponents: true,
+
+	// Link prefetching as it was when this app adopted Cache Components. Next 16.5 asks for the choice
+	// to be written down (unset means `false` and a warning at every start). `true` prefetches one
+	// shell per route in place of one prefetch per visible link; that changes what a shopper's browser
+	// asks for on every page with links, so it is switched on by itself and measured, not with an upgrade.
+	partialPrefetching: false,
 
 	// Google's crawlers get the metadata in <head>, like Bingbot and the share previews already
 	// do — see src/config/html-limited-bots.js. Visitors keep the streamed metadata.
@@ -109,14 +124,6 @@ const config = {
 		maximumDiskCacheSize: IMAGE_DISK_CACHE_BYTES,
 		remotePatterns: [
 			{
-				// Saleor Cloud CDN
-				hostname: "*.saleor.cloud",
-			},
-			{
-				// Saleor Media (common pattern)
-				hostname: "*.media.saleor.cloud",
-			},
-			{
 				// Payload public media CDN — the runtime parser enforces the same origin.
 				protocol: cmsMediaBaseUrl.protocol.slice(0, -1),
 				hostname: cmsMediaBaseUrl.hostname,
@@ -126,8 +133,8 @@ const config = {
 			{
 				// Every product image on the live site comes from here — 284 of them on a
 				// single crawl of /sk, /sk/products and one category. Saleor is SELF-HOSTED,
-				// so the two *.saleor.cloud patterns above match nothing in this deployment
-				// and provide no cover for it.
+				// so the *.saleor.cloud hosts a new checkout is pointed at match nothing in
+				// this deployment (SALEOR_CLOUD_IMAGE_HOSTS below).
 				protocol: "https",
 				hostname: "cdn.maky.store",
 			},
@@ -255,7 +262,15 @@ export function resolveNextConfig(phase, runLiveBuildGuard = guardLiveBuild) {
 	// The Dockerfile builds with NEXT_OUTPUT=standalone: a container's disk is not this box's, and a
 	// standalone server keeps Next's stock cache. Development keeps it too.
 	const isProduction = phase === PHASE_PRODUCTION_BUILD || phase === PHASE_PRODUCTION_SERVER;
-	return withNextIntl(isProduction && !process.env.NEXT_OUTPUT ? { ...config, ...pageCache } : config);
+	if (isProduction && !process.env.NEXT_OUTPUT) return withNextIntl({ ...config, ...pageCache });
+
+	return withNextIntl({
+		...config,
+		images: {
+			...config.images,
+			remotePatterns: [...SALEOR_CLOUD_IMAGE_HOSTS, ...config.images.remotePatterns],
+		},
+	});
 }
 
 /** @param {string} phase */
