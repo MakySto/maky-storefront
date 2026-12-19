@@ -1,10 +1,15 @@
 import { type MetadataRoute } from "next";
-import { fetchStockedCategorySlugs, REVALIDATE_SECONDS, sitemapTag } from "@/lib/seo/catalogue-walk";
+import {
+	fetchStockedCategorySlugs,
+	PAGE_SIZE,
+	REVALIDATE_SECONDS,
+	sitemapTag,
+} from "@/lib/seo/catalogue-walk";
 import {
 	fetchProductPage,
 	fetchProductSlugs,
 	localizedEntries,
-	peekProductSlugs,
+	planProductCount,
 } from "@/lib/seo/product-walk";
 
 export { sitemapTag };
@@ -369,16 +374,14 @@ async function fetchProductCount(channel: string): Promise<number | null> {
  */
 async function productShardPlan(market: string): Promise<SitemapShard[]> {
 	const { saleorSlug: channel, locale } = CHANNEL_MAP[market];
-	// A kept list is the exact count, in the very state the shards will serve it: no round trip at
-	// all. The count below is for a process that has not built one yet.
-	const kept = peekProductSlugs(channel, locale);
-	if (kept) return planShards(market, "products", kept.length);
-
-	const total = await fetchProductCount(channel);
-	if (total !== null && total <= MAX_URLS_PER_SITEMAP && (await countIsExact(channel, locale, total))) {
-		return planShards(market, "products", total);
-	}
-	return planShards(market, "products", (await productEntriesFor(market)).length);
+	const count = await planProductCount(channel, locale, async () => {
+		const total = await fetchProductCount(channel);
+		if (total !== null && total <= MAX_URLS_PER_SITEMAP && (await countIsExact(channel, locale, total))) {
+			return total;
+		}
+		return (await fetchProductSlugs(channel, locale)).length;
+	});
+	return planShards(market, "products", count);
 }
 
 /**
@@ -393,26 +396,28 @@ async function productShardPlan(market: string): Promise<SitemapShard[]> {
  * 9 157). So abroad the first page must show one accepted product; if it does not, the exact walk
  * decides. The first page is read through the data cache (`cached`), tagged with the channel.
  */
-/** Cold, one page takes ~150 ms (a 92-page walk is ~14 s); warm, it is a cache read. */
+// Usually the first product qualifies. Only ask for the original full page if the
+// sample is inconclusive, with the same deadline for BOTH reads together.
+const INDEX_SAMPLE_SIZE = 5;
 const FIRST_PAGE_DEADLINE_MS = 5_000;
 
 async function countIsExact(channel: string, locale: string, total: number): Promise<boolean> {
 	if (total === 0 || isSourceLocale(locale)) return true;
-	const first = await fetchProductPage(channel, locale, null, {
-		deadlineMs: FIRST_PAGE_DEADLINE_MS,
-		cached: true,
-	});
-	// The page did not come: nothing is learned about the translations, so the count stands, as it
-	// did before this check. Falling back to the walk would only send the request that just failed
-	// again, with a full retry ladder (review 2026-09-27), and the shard fails loudly by itself if
-	// Saleor stays down.
-	if (!first) return true;
-	return (
-		localizedEntries(
-			first.edges.map((edge) => edge.node),
-			locale,
-		).length > 0
-	);
+	const signal = AbortSignal.timeout(FIRST_PAGE_DEADLINE_MS);
+	for (const first of [INDEX_SAMPLE_SIZE, PAGE_SIZE]) {
+		const page = await fetchProductPage(channel, locale, null, { first, signal });
+		// Keep the count on failure. A walk would retry the failed read with a full retry ladder.
+		if (!page) return true;
+		if (
+			localizedEntries(
+				page.edges.map((edge) => edge.node),
+				locale,
+			).length > 0
+		)
+			return true;
+		if (!page.pageInfo.hasNextPage) return false;
+	}
+	return false;
 }
 
 export type SitemapShardKind = "pages" | "products" | "vehicles";

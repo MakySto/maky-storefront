@@ -29,7 +29,7 @@ async function warm(name: string, run: () => Promise<void>): Promise<void> {
 }
 
 /** Starts in the background. The first live market (Slovakia when live) no longer waits for
- * all other categories and brand counts before it can serve its own search results. */
+ * all other categories before it can serve its own search results and brand list. */
 export function startBootWarmups({
 	brands,
 	sitemap,
@@ -55,11 +55,21 @@ export function startBootWarmups({
 				await prewarmShelfIndexes(batch, readTypes);
 			});
 
-		if (categories) await warmCategories(markets.slice(0, 1));
-		if (search) await warmSearch(markets.slice(0, 1));
-		if (categories && markets.length > 1) await warmCategories(markets.slice(1));
-		if (brands) await warm("brands", async () => (await import("./brands/catalog")).prewarmBrandMakers());
-		if (search && markets.length > 1) await warmSearch(markets.slice(1));
+		let pass: ReturnType<typeof import("./brands/catalog").createBrandWarmup> | undefined;
+		const warmBrands = (batch: readonly string[]) =>
+			warm("brands", async () => {
+				pass ??= (await import("./brands/catalog")).createBrandWarmup();
+				await pass(batch);
+			});
+
+		const first = markets.slice(0, 1);
+		const rest = markets.slice(1);
+		if (categories) await warmCategories(first);
+		if (search) await warmSearch(first);
+		if (brands) await warmBrands(first);
+		if (categories && rest.length) await warmCategories(rest);
+		if (brands && rest.length) await warmBrands(rest);
+		if (search && rest.length) await warmSearch(rest);
 		if (sitemap)
 			await warm("sitemap", async () => (await import("./seo/product-walk")).prewarmProductWalks());
 	})();

@@ -74,6 +74,7 @@ interface Slot {
 	readonly channel: string;
 	entry: Entry | null;
 	inFlight: Promise<unknown> | null;
+	planning?: Promise<number>;
 	/** Not before: a failed rebuild is not retried on every request. */
 	retryAt: number;
 }
@@ -106,7 +107,23 @@ function slotFor(key: string, channel: string): Slot {
 
 /** A catalogue event for this channel: the answer built before it is due for a rebuild. */
 export function markSitemapStale(channel: string): void {
-	registry().events.set(channel, Date.now());
+	const { events, slots } = registry();
+	events.set(channel, Date.now());
+	// A later request must not join an index read started before this event.
+	for (const slot of slots.values()) {
+		if (slot.channel === channel) delete slot.planning;
+	}
+}
+
+/** Join only overlapping index reads. A plan is never a snapshot or a cached answer. */
+export function shareIndexCount(key: string, channel: string, count: () => Promise<number>): Promise<number> {
+	const slot = slotFor(key, channel);
+	if (slot.planning) return slot.planning;
+	const task = count().finally(() => {
+		if (slot.planning === task) delete slot.planning;
+	});
+	slot.planning = task;
+	return task;
 }
 
 function isDue(slot: Slot, now: number): boolean {

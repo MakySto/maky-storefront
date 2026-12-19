@@ -6,7 +6,7 @@ import { indexableMarkets } from "@/lib/market-state";
 import { isSourceLocale, resolveExactLocaleProduct } from "@/lib/saleor/exact-locale";
 import { logUpstreamError, upstreamError } from "@/lib/saleor/resource-outcome";
 import { collectConnection, PAGE_SIZE, REVALIDATE_SECONDS, sitemapTag } from "@/lib/seo/catalogue-walk";
-import { peekSnapshot, readSnapshot, warmSnapshot } from "@/lib/seo/sitemap-snapshot";
+import { peekSnapshot, readSnapshot, shareIndexCount, warmSnapshot } from "@/lib/seo/sitemap-snapshot";
 
 /**
  * The product walk behind the sitemap's product shards, and the snapshot it is kept in.
@@ -39,9 +39,15 @@ export function fetchProductSlugs(channel: string, locale: string): Promise<Prod
 	return readSnapshot(snapshotKey(channel, locale), channel, () => walkProductSlugs(channel, locale));
 }
 
-/** The kept list if there is one — no walk. The index counts from it when it can. */
-export function peekProductSlugs(channel: string, locale: string): ProductEntry[] | undefined {
-	return peekSnapshot(snapshotKey(channel, locale), channel, () => walkProductSlugs(channel, locale));
+/** Always prefer the list the shards will serve. Only cold indexes need the count query. */
+export async function planProductCount(
+	channel: string,
+	locale: string,
+	count: () => Promise<number>,
+): Promise<number> {
+	const key = snapshotKey(channel, locale);
+	const kept = peekSnapshot(key, channel, () => walkProductSlugs(channel, locale));
+	return kept ? kept.length : shareIndexCount(key, channel, count);
 }
 
 /**
@@ -99,24 +105,22 @@ type ProductNode = NonNullable<Awaited<ReturnType<typeof fetchProductPage>>>["ed
  *
  * The WALK reads past Next's data cache (`no-store`): its result is kept whole by the snapshot, and a
  * foreign market's page is 0.5 to 1 MB, which the memory-only fetch cache held in the LRU every page
- * render shares. The INDEX's first-page look (`cached`, with a deadline) keeps the tag and the hour: it
- * is one page per market, read only while no snapshot exists, and `/api/revalidate` can still expire it.
+ * render shares. The INDEX's sample and fallback page share a deadline and keep the tag and the hour:
+ * they are read only while no snapshot exists, and `/api/revalidate` can still expire them.
  */
 export async function fetchProductPage(
 	channel: string,
 	locale: string,
 	after: string | null,
-	options: { readonly deadlineMs?: number; readonly cached?: boolean } = {},
+	probe?: { readonly first: number; readonly signal: AbortSignal },
 ) {
 	const localized = !isSourceLocale(locale);
 	const lang = getLocaleConfigByLocale(locale).graphqlLanguageCode;
 	const result = await executePublicGraphQL(SitemapProductsDocument, {
-		variables: { channel, first: PAGE_SIZE, after, lang, localized },
-		...(options.cached
-			? { revalidate: REVALIDATE_SECONDS, tags: [sitemapTag(channel)] }
+		variables: { channel, first: probe?.first ?? PAGE_SIZE, after, lang, localized },
+		...(probe
+			? { revalidate: REVALIDATE_SECONDS, tags: [sitemapTag(channel)], retry: false, signal: probe.signal }
 			: { cache: "no-store" as const }),
-		// A bounded single attempt, for the index's look at the first page.
-		...(options.deadlineMs ? { retry: false, signal: AbortSignal.timeout(options.deadlineMs) } : {}),
 	});
 	if (!result.ok) {
 		logUpstreamError("sitemap-products", upstreamError(result), {

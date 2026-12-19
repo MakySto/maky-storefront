@@ -88,7 +88,7 @@ describe("homepage photo priorities", () => {
 			tiles: { "stresne-nosice": tiles["stresne-nosice"] },
 		});
 		expect(getHomeCategoryImages).toHaveBeenCalledTimes(1);
-		expect(getHomeCategoryImages).toHaveBeenCalledWith(channel);
+		expect(getHomeCategoryImages).toHaveBeenCalledWith(channel, ["stresne-boxy"]);
 		expect(grid?.props).not.toHaveProperty("photos.nosice-bicyklov");
 		const html = renderToStaticMarkup(grid);
 		expect(html).toContain("rack.webp");

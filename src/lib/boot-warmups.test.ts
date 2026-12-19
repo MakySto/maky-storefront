@@ -17,7 +17,7 @@ import { resetSitemapSnapshotsForTests } from "./seo/sitemap-snapshot";
 vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ graphql: vi.fn(), brands: vi.fn(), sitemap: vi.fn() }));
 vi.mock("@/lib/graphql", () => ({ executePublicGraphQL: mocks.graphql }));
-vi.mock("./brands/catalog", () => ({ prewarmBrandMakers: mocks.brands }));
+vi.mock("./brands/catalog", () => ({ createBrandWarmup: () => mocks.brands }));
 vi.mock("./seo/product-walk", () => ({ prewarmProductWalks: mocks.sitemap }));
 
 const all = { brands: true, sitemap: true, categories: true, search: true };
@@ -73,7 +73,7 @@ afterEach(async () => {
 });
 
 describe("catalogue warm-up", () => {
-	it("starts local search before the other markets, with one complete type list and the same bike filters as a request", async () => {
+	it("starts local search and brands before the other markets, with one complete type list and the same bike filters as a request", async () => {
 		let finish!: () => void;
 		mocks.brands.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
 		startBootWarmups(all);
@@ -84,10 +84,11 @@ describe("catalogue warm-up", () => {
 			expect(search).toHaveLength(1);
 			expect(search[0]![1].variables).toMatchObject({ channel: sk, productTypes: ["2", "3"] });
 			const navigation = calls(CategoryNavigationDocument);
-			expect(navigation.map(([, options]) => options.variables.channel)).toEqual([sk, "de-eur"]);
+			expect(navigation.map(([, options]) => options.variables.channel)).toEqual([sk]);
+			expect(mocks.brands).toHaveBeenCalledWith(["sk"]);
 			expect(navigation[0]![1].variables.accessoryTypes).toEqual(["3"]);
 			const order = mocks.graphql.mock.calls;
-			expect(order.indexOf(search[0]!)).toBeLessThan(order.indexOf(navigation[1]!));
+			expect(order.indexOf(navigation[0]!)).toBeLessThan(order.indexOf(search[0]!));
 			expect(calls(CategoryFacetsDocument)).toHaveLength(1);
 			expect(
 				calls(CategoryPricesDocument).filter(([, options]) => options.variables.slug === bikes),
@@ -101,6 +102,11 @@ describe("catalogue warm-up", () => {
 			finish();
 		}
 		await __bootWarmupsSettled();
+		expect(mocks.brands.mock.calls).toEqual([[["sk"]], [["de"]]]);
+		expect(calls(CategoryNavigationDocument).map(([, options]) => options.variables.channel)).toEqual([
+			sk,
+			"de-eur",
+		]);
 		expect(calls(ListingProductTypesDocument)).toHaveLength(1);
 		expect(calls(SearchShelfProductsDocument).map(([, options]) => options.variables.channel)).toEqual([
 			sk,

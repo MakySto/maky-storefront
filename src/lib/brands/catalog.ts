@@ -5,7 +5,6 @@ import { CHANNEL_MAP } from "@/lib/channel-map";
 import { runDetached } from "@/lib/async/detached";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { getCmsBrands, type CmsBrand } from "@/lib/cms/brands";
-import { liveMarkets } from "@/lib/market-state";
 import { __forgetStockedBrands, publishStockedBrands } from "./stocked-slugs";
 
 /**
@@ -154,13 +153,13 @@ async function whileCounting<T>(job: () => Promise<T>): Promise<T> {
  * Saleor's makers with products in this channel, once at a time per channel. Never throws. A market
  * whose last attempt failed is not asked again until `FAULT_PAUSE_MS` has passed.
  */
-function loadMakers(channel: string): Promise<Loaded> {
+function loadMakers(channel: string, readValues = readBrandValues): Promise<Loaded> {
 	const running = loading.get(channel);
 	if (running) return running;
 	const pause = paused.get(channel);
 	if (pause && pause.until > Date.now()) return Promise.resolve({ ok: false, message: pause.message });
 
-	const job = whileCounting(() => askSaleorForMakers(channel))
+	const job = whileCounting(() => askSaleorForMakers(channel, readValues))
 		.catch(
 			(error: unknown): Loaded => ({
 				ok: false,
@@ -190,15 +189,20 @@ function countsDocument(chunk: readonly { slug: string }[]) {
 	);
 }
 
-async function askSaleorForMakers(channel: string): Promise<Loaded> {
-	const values = await executePublicGraphQL(BrandValuesDocument, {
+function readBrandValues() {
+	return executePublicGraphQL(BrandValuesDocument, {
 		revalidate: 0,
 		retry: false,
 		signal: AbortSignal.timeout(MAKERS_DEADLINE_MS),
 	});
+}
+
+async function askSaleorForMakers(channel: string, readValues: typeof readBrandValues): Promise<Loaded> {
+	const values = await readValues();
 	if (!values.ok) return { ok: false, message: `[Brands] makers unavailable: ${values.error.message}` };
 
-	const makers = (values.data.attribute?.choices?.edges ?? [])
+	if (!values.data.attribute?.choices) return { ok: false, message: "[Brands] missing manufacturer choices" };
+	const makers = values.data.attribute.choices.edges
 		.map(({ node }) => ({ slug: node.slug ?? "", name: node.name ?? "" }))
 		.filter((maker) => maker.slug && maker.name && !NOT_A_BRAND.has(maker.slug));
 
@@ -220,9 +224,12 @@ async function askSaleorForMakers(channel: string): Promise<Loaded> {
 			signal: AbortSignal.timeout(COUNTS_DEADLINE_MS),
 		});
 		if (!counts.ok) return { ok: false, message: `[Brands] counts unavailable: ${counts.error.message}` };
-		chunk.forEach((maker, index) => {
-			counted.push({ ...maker, productCount: counts.data[`b${index}`]?.totalCount ?? 0 });
-		});
+		for (const [index, maker] of chunk.entries()) {
+			const productCount = counts.data[`b${index}`]?.totalCount;
+			if (productCount == null || !Number.isInteger(productCount) || productCount < 0)
+				return { ok: false, message: "[Brands] incomplete maker counts" };
+			counted.push({ ...maker, productCount });
+		}
 	}
 	const stocked = counted.filter((maker) => maker.productCount > 0);
 	kept.set(channel, { makers: stocked, at: Date.now() });
@@ -268,41 +275,45 @@ async function readSaleorBrands(channel: string): Promise<CachedRead<Maker[]>> {
 }
 
 /**
- * Builds every live market's list once, one market at a time with a pause between them, so that a
- * restart does not send all of them to Saleor together with the first visitors. The first market that
- * cannot be built ends the warm-up: Saleor is struggling, and the rest are built by the requests that
- * need them, each at most once a minute. Never rejects.
+ * One sequential boot pass, which may be split around other work. BrandValues is
+ * independent of market and locale. Only this pass shares it, never a later refresh.
+ * Keep the pause and the stop on first failure even across batches.
  */
-export async function prewarmBrandMakers({
-	gapMs = WARMUP_GAP_MS,
-}: { readonly gapMs?: number } = {}): Promise<void> {
-	const started = Date.now();
-	const channels = [
-		...new Set(
-			liveMarkets()
+export function createBrandWarmup(gapMs = WARMUP_GAP_MS) {
+	let values: ReturnType<typeof readBrandValues> | undefined;
+	const readValues = () => (values ??= readBrandValues());
+	let stopped = false;
+	let nextAt = 0;
+	return async function prewarmBrandMakers(markets: readonly string[]): Promise<void> {
+		if (stopped) return;
+		const started = Date.now();
+		const channels = new Set(
+			markets
 				.map((market) => CHANNEL_MAP[market]?.saleorSlug)
 				.filter((channel): channel is string => Boolean(channel)),
-		),
-	];
-	let built = 0;
-	for (const channel of channels) {
-		let ok = false;
-		try {
-			// A request may have finished the work before this market's turn.
+		);
+		let built = 0;
+		for (const channel of channels) {
+			const delay = nextAt - Date.now();
+			if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+			// A visitor may have already finished the work.
 			const existing = kept.get(channel);
-			ok = (existing && Date.now() - existing.at < FRESH_MS) || (await loadMakers(channel)).ok;
-		} catch {
-			// loadMakers does not throw; nothing here may stop the warm-up.
+			if (!existing || Date.now() - existing.at >= FRESH_MS) {
+				const loaded = await loadMakers(channel, readValues);
+				if (!loaded.ok) {
+					stopped = true;
+					break;
+				}
+			}
+			built += 1;
+			nextAt = Date.now() + gapMs;
 		}
-		if (!ok) break;
-		built += 1;
-		if (gapMs > 0 && built < channels.length) await new Promise((resolve) => setTimeout(resolve, gapMs));
-	}
-	console.log(
-		`[brands] warm-up: ${built} of ${channels.length} maker lists built in ${Math.round(
-			(Date.now() - started) / 1000,
-		)} s${built < channels.length ? " (stopped at the first market that could not be built)" : ""}`,
-	);
+		console.log(
+			`[brands] warm-up: ${built} of ${channels.size} maker lists built in ${Math.round(
+				(Date.now() - started) / 1000,
+			)} s${built < channels.size ? " (stopped at the first market that could not be built)" : ""}`,
+		);
+	};
 }
 
 /**

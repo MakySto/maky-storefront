@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CHANNEL_MAP } from "@/lib/channel-map";
+import { liveMarkets } from "@/lib/market-state";
 import { cacheLife } from "next/cache";
 import { FAULT_CACHE_LIFE } from "@/lib/cache-fault";
 import { executePublicGraphQL, executeRawGraphQL } from "@/lib/graphql";
@@ -8,7 +10,7 @@ vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock("@/lib/graphql", () => ({ executePublicGraphQL: vi.fn(), executeRawGraphQL: vi.fn() }));
 vi.mock("@/lib/cms/brands", () => ({ getCmsBrands: vi.fn() }));
 
-const { mergeBrands, HOMEPAGE_BRAND_SLUGS, stockedBrandSlugs, prewarmBrandMakers, __forgetBrandMakers } =
+const { mergeBrands, HOMEPAGE_BRAND_SLUGS, stockedBrandSlugs, createBrandWarmup, __forgetBrandMakers } =
 	await import("./catalog");
 
 const logo = {
@@ -196,7 +198,7 @@ describe("the makers a market sells, read from Saleor", () => {
 		vi.mocked(executePublicGraphQL).mockClear();
 
 		await expect(stockedBrandSlugs(SK)).rejects.toThrow("[Brands] counts unavailable");
-		await prewarmBrandMakers({ gapMs: 0 });
+		await createBrandWarmup(0)(liveMarkets());
 		expect(executePublicGraphQL).not.toHaveBeenCalled();
 	});
 
@@ -245,7 +247,7 @@ describe("the makers a market sells, read from Saleor", () => {
 			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(makers("thule") as never);
 			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(counts(7) as never);
 
-			const boot = prewarmBrandMakers({ gapMs: 0 });
+			const boot = createBrandWarmup(0)(liveMarkets());
 			expect([...(await page.stockedBrandSlugs(SK))]).toEqual(["thule"]);
 			await boot;
 			expect([...(await page.stockedBrandSlugs(SK))]).toEqual(["thule"]);
@@ -255,12 +257,54 @@ describe("the makers a market sells, read from Saleor", () => {
 			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(makers("yakima") as never);
 			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(counts(1) as never);
 			await page.stockedBrandSlugs(SK);
-			await prewarmBrandMakers({ gapMs: 0 });
+			await createBrandWarmup(0)(liveMarkets());
 			expect([...(await stockedBrandSlugs(SK))]).toEqual(["yakima"]);
 			expect(executePublicGraphQL).toHaveBeenCalledTimes(4);
 		} finally {
 			vi.unstubAllEnvs();
 		}
+	});
+
+	it("reads the public dictionary once per boot, retaining separate counts per market", async () => {
+		const markets = Object.keys(CHANNEL_MAP);
+		const channels = markets.map((m) => CHANNEL_MAP[m]!.saleorSlug);
+		const seen: string[] = [];
+		vi.mocked(executePublicGraphQL).mockImplementation((async (
+			doc: unknown,
+			options: { variables: { channel: string } },
+		) => {
+			if (!String(doc).includes("BrandCounts")) return makers("thule");
+			const { channel } = options.variables;
+			seen.push(channel);
+			return counts(channel === SK ? 2 : 0);
+		}) as never);
+		const warm = createBrandWarmup(0);
+		await warm(markets.slice(0, 1));
+		await warm(markets.slice(1));
+		expect(seen).toEqual(channels);
+		expect([...(await stockedBrandSlugs(SK))]).toEqual(["thule"]);
+		expect([...(await stockedBrandSlugs("de-eur"))]).toEqual([]);
+		await createBrandWarmup(0)(markets);
+		expect(executePublicGraphQL).toHaveBeenCalledTimes(1 + markets.length);
+		__forgetBrandMakers();
+		await createBrandWarmup(0)(["sk"]);
+		expect(executePublicGraphQL).toHaveBeenCalledTimes(3 + markets.length);
+	});
+
+	it("stops both batches on incomplete counts without publishing a missing maker as zero", async () => {
+		vi.mocked(executePublicGraphQL)
+			.mockResolvedValueOnce(makers("thule", "yakima") as never)
+			.mockResolvedValueOnce(counts(2) as never);
+		const warm = createBrandWarmup(0);
+		await warm(["sk"]);
+		await warm(["de"]);
+		await expect(stockedBrandSlugs(SK)).rejects.toThrow("incomplete maker counts");
+		expect(executePublicGraphQL).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not mistake an unavailable manufacturer dictionary for an empty one", async () => {
+		vi.mocked(executePublicGraphQL).mockResolvedValueOnce({ ok: true, data: { attribute: null } } as never);
+		await expect(stockedBrandSlugs(SK)).rejects.toThrow("missing manufacturer choices");
 	});
 
 	it("warm-up asks one market at a time and never rejects", async () => {
@@ -274,19 +318,19 @@ describe("the makers a market sells, read from Saleor", () => {
 			return String(document).includes("BrandCounts") ? counts(1) : makers("thule");
 		}) as never);
 
-		await expect(prewarmBrandMakers({ gapMs: 0 })).resolves.toBeUndefined();
+		await expect(createBrandWarmup(0)(liveMarkets())).resolves.toBeUndefined();
 		expect(overlap).toBe(1);
 
 		vi.mocked(executePublicGraphQL).mockResolvedValue(down as never);
 		__forgetBrandMakers();
-		await expect(prewarmBrandMakers({ gapMs: 0 })).resolves.toBeUndefined();
+		await expect(createBrandWarmup(0)(liveMarkets())).resolves.toBeUndefined();
 	});
 
 	it("warm-up stops at the first market Saleor cannot count, instead of asking the rest", async () => {
 		vi.mocked(executePublicGraphQL).mockImplementation((async (document: unknown) =>
 			String(document).includes("BrandCounts") ? down : makers("thule")) as never);
 
-		await prewarmBrandMakers({ gapMs: 0 });
+		await createBrandWarmup(0)(liveMarkets());
 
 		// One market's list and its failed count: two requests, not two per live market.
 		expect(executePublicGraphQL).toHaveBeenCalledTimes(2);

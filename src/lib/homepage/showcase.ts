@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { answered, faulted, valueOrThrow, type CachedRead } from "@/lib/cache-fault";
+import { runDetached } from "@/lib/async/detached";
+import { answered, faulted, settle, valueOrThrow, type CachedRead } from "@/lib/cache-fault";
 import { HomeCategoryImagesDocument, HomeHeroProductDocument } from "@/gql/graphql";
 import { formatPrice, getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { categoriesFor } from "@/config/categories";
@@ -39,29 +40,55 @@ const PHOTO_DEADLINE_MS = 1_500;
  * and nothing is invented in its place. Inside the cache it is a value that is remembered for seconds
  * only, see `@/lib/cache-fault`.
  */
-export async function getHomeCategoryImages(channel: string): Promise<CategoryImages> {
-	return valueOrThrow(await readHomeCategoryImages(channel));
+export async function getHomeCategoryImages(
+	channel: string,
+	missing?: readonly string[],
+): Promise<CategoryImages> {
+	// Saleor resolves the first product for each requested shelf. Skip shelves already
+	// illustrated by scenery, and use the same key regardless of a market's tile order.
+	const slugs = categoriesFor("home")
+		.map(({ slug }) => slug)
+		.filter((slug) => !missing || missing.includes(slug));
+	if (!slugs.length) return {};
+	return valueOrThrow(await readHomeCategoryImages(channel, slugs));
 }
 
-async function readHomeCategoryImages(channel: string): Promise<CachedRead<CategoryImages>> {
+async function readHomeCategoryImages(channel: string, slugs: string[]): Promise<CachedRead<CategoryImages>> {
 	"use cache";
 	const locale = getLocaleFromChannel(channel);
-	const slugs = categoriesFor("home").map((category) => category.slug);
 
 	// A category event (a new photo included) expires `category:{channel}:{locale}:{slug}`.
 	cacheLife(CACHE_PROFILES.categories.cacheProfile);
 	for (const slug of slugs) cacheTag(buildTag(CACHE_PROFILES.categories, { channel, locale, slug }));
 
+	return settle(() => sharedCategoryImages(slugs));
+}
+
+// Only this public, fixed-source query is identical across markets. Share the work
+// while it runs, not the result: each caller keeps its own tags and fault lifetime.
+const pendingPhotos = new Map<string, Promise<CategoryImages>>();
+
+function sharedCategoryImages(slugs: string[]): Promise<CategoryImages> {
+	const key = slugs.join(",");
+	const pending = pendingPhotos.get(key);
+	if (pending) return pending;
+	const load = runDetached(() => loadCategoryImages(slugs)).finally(() => pendingPhotos.delete(key));
+	pendingPhotos.set(key, load);
+	return load;
+}
+
+async function loadCategoryImages(slugs: string[]): Promise<CategoryImages> {
 	const result = await executePublicGraphQL(HomeCategoryImagesDocument, {
 		variables: { slugs, channel: PHOTO_SOURCE_CHANNEL },
 		revalidate: 0,
 		retry: false,
 		signal: AbortSignal.timeout(PHOTO_DEADLINE_MS),
 	});
-	if (!result.ok) return faulted(`[Homepage] category images unavailable: ${result.error.message}`);
+	if (!result.ok) throw new Error(`[Homepage] category images unavailable: ${result.error.message}`);
+	if (!result.data.categories) throw new Error("[Homepage] category images unavailable: missing categories");
 
 	const images: Record<string, string> = {};
-	for (const { node } of result.data.categories?.edges ?? []) {
+	for (const { node } of result.data.categories.edges) {
 		// The category's own picture first; else one of its products' stored photos, never a
 		// grey "no image" placeholder.
 		const own = node.backgroundImage?.url;
@@ -69,7 +96,7 @@ async function readHomeCategoryImages(channel: string): Promise<CachedRead<Categ
 		const url = own || product;
 		if (url) images[node.slug] = url;
 	}
-	return answered(images);
+	return images;
 }
 
 /**
