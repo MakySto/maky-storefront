@@ -51,7 +51,9 @@ import { TyreRimPicker } from "@/ui/components/fitment/tyre-rim-picker";
 import { TYRE_HEADING, TYRE_SIZE_LINK, TyreSizeLinks } from "@/ui/components/fitment/tyre-size-links";
 import { TyreListingFilter } from "@/ui/components/fitment/tyre-listing-filter";
 import { MarketSwitchTargets } from "@/ui/components/header/market-switch-targets";
-import { ProductGrid, transformToProductCard, type ProductCardData } from "@/ui/components/plp";
+import type { ProductCardData } from "@/ui/components/plp/product-card";
+import { ProductGrid } from "@/ui/components/plp/product-grid";
+import { transformToProductCard } from "@/ui/components/plp/utils";
 import { buildFilterVariables } from "@/ui/components/plp/filter-utils";
 import { baseNamesById } from "@/lib/analytics/base-names";
 

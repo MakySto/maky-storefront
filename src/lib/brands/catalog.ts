@@ -109,13 +109,22 @@ type Loaded =
  * Not a second cache layer for the page: Next's `"use cache"` entry below still decides what a
  * prerender contains and when it is regenerated.
  */
-const kept = new Map<string, Kept>();
-const loading = new Map<string, Promise<Loaded>>();
-/** Markets whose last count failed, and until when they are left alone. */
-const paused = new Map<string, { readonly until: number; readonly message: string }>();
-
-let counting = 0;
-const waitingToCount: Array<() => void> = [];
+// Instrumentation, pages and route handlers have separate module graphs. A module-local
+// map would make the first page repeat the expensive counts just completed at boot.
+// Only public maker totals live here. Each channel retains its own lifetime and retry pause.
+const MAKERS_KEY = Symbol.for("maky.brands.counts.v1");
+function makeStore() {
+	return {
+		kept: new Map<string, Kept>(),
+		loading: new Map<string, Promise<Loaded>>(),
+		paused: new Map<string, { readonly until: number; readonly message: string }>(),
+		counting: 0,
+		waitingToCount: [] as Array<() => void>,
+	};
+}
+const shared = globalThis as typeof globalThis & { [MAKERS_KEY]?: ReturnType<typeof makeStore> };
+const store = (shared[MAKERS_KEY] ??= makeStore());
+const { kept, loading, paused, waitingToCount } = store;
 
 /** For tests. */
 export function __forgetBrandMakers(): void {
@@ -123,20 +132,21 @@ export function __forgetBrandMakers(): void {
 	__forgetStockedBrands();
 	loading.clear();
 	paused.clear();
-	counting = 0;
+	store.counting = 0;
 	waitingToCount.length = 0;
 }
 
 /** At most `MAX_COUNTING_MARKETS` markets are counted at once, however many ask. */
 async function whileCounting<T>(job: () => Promise<T>): Promise<T> {
-	if (counting >= MAX_COUNTING_MARKETS) await new Promise<void>((resolve) => waitingToCount.push(resolve));
-	else counting += 1;
+	if (store.counting >= MAX_COUNTING_MARKETS)
+		await new Promise<void>((resolve) => waitingToCount.push(resolve));
+	else store.counting += 1;
 	try {
 		return await job();
 	} finally {
 		const next = waitingToCount.shift();
 		if (next) next();
-		else counting -= 1;
+		else store.counting -= 1;
 	}
 }
 
@@ -278,7 +288,9 @@ export async function prewarmBrandMakers({
 	for (const channel of channels) {
 		let ok = false;
 		try {
-			ok = (await loadMakers(channel)).ok;
+			// A request may have finished the work before this market's turn.
+			const existing = kept.get(channel);
+			ok = (existing && Date.now() - existing.at < FRESH_MS) || (await loadMakers(channel)).ok;
 		} catch {
 			// loadMakers does not throw; nothing here may stop the warm-up.
 		}

@@ -299,6 +299,7 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 		"builds beside the live site, moves customers onto a verified bridge, swaps, and moves them back",
 		async () => {
 			const w = await bridgeWorld();
+			w.setCtl("hero");
 			const buildOnly = liveBuildOnly(w);
 			// The live process starts out the way the real one was found: carrying what the shell that registered it held.
 			for (const name of POLLUTION) expect(w.processEnvNames(LIVE_APP)).toContain(name);
@@ -306,6 +307,10 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 
 			expect(run.code, run.out).toBe(0);
 			expect(run.out).toContain("switching with: bridge");
+			// A 503 on the phone image must not abort the second width or either gate.
+			expect(readFileSync(join(w.root, "hero.log"), "utf8").trim().split("\n")).toEqual(
+				[w.ports.bridge, w.ports.canonical].flatMap((port) => [`${port} 828`, `${port} 1200`]),
+			);
 			expect(run.out).not.toContain("Terminated");
 			expect(run.out).toMatch(/customers: 0 of \d+ probe requests failed/);
 			expect(run.out).toContain("POST_DEPLOY_FAILED: none");

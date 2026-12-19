@@ -38,7 +38,9 @@ const TAGLINES: Readonly<Record<string, string>> = {
 };
 
 /** Keep the labels on a solid surface. Photos, studio cutouts and the icon fallback
- * occupy the same space so deferred photos never move the catalogue. */
+ * occupy the same space so deferred photos never move the catalogue.
+ * Native lazy loading starts visible tiles at layout. Eager images add extra preloads
+ * to the document head and compete with the hero on the first connection. */
 export function CategoryGrid({
 	photos,
 	offered,
@@ -99,7 +101,7 @@ export function CategoryGrid({
 											src={photo.url}
 											alt=""
 											fill
-											loading={index < 2 ? "eager" : "lazy"}
+											loading="lazy"
 											sizes={layout.sizes}
 											style={{ objectPosition: photo.position }}
 											className={cn(

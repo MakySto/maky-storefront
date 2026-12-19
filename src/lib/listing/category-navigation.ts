@@ -1,7 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import {
 	CategoryNavigationDocument,
-	ListingProductTypesDocument,
 	type CategoryNavigationQuery,
 	type CategoryNavigationNodeFragment,
 } from "@/gql/graphql";
@@ -13,6 +12,7 @@ import { CACHE_PROFILES, CATEGORY_PAGE_LIFE, buildTag } from "@/lib/cache-manife
 import { marketHref } from "@/lib/channel-map";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { resolveExactLocaleCategory } from "@/lib/saleor/exact-locale";
+import type { ListingTypesReader } from "./listing-types";
 import { getProductTypeGroups, splitProductTypes } from "./product-groups";
 
 /**
@@ -116,20 +116,19 @@ export function __forgetCategoryNavigation(): void {
 	keptNavigation.forget();
 }
 
-/**
- * Reads the row of one category into the process, waiting for all of it. For the boot warm-up. It asks
- * for the product types itself (a `"use cache"` reader cannot be called from outside a render) and
- * resolves to whether the process now holds an answer.
- */
-export async function prewarmCategoryNavigation(baseSlug: string, channel: string): Promise<boolean> {
-	const types = await executePublicGraphQL(ListingProductTypesDocument, {
-		revalidate: 3600,
-		signal: AbortSignal.timeout(LOAD_DEADLINE_MS),
+/** The boot pass shares one complete, unscoped type list across all markets. */
+export async function prewarmCategoryNavigation(
+	baseSlug: string,
+	channel: string,
+	readTypes: ListingTypesReader,
+): Promise<boolean> {
+	// Never keep a differently ordered row when Saleor could not provide the type split.
+	const types = await readTypes().catch((error: unknown) => {
+		console.warn("[categories] warm-up skipped navigation:", error instanceof Error ? error.message : error);
+		return null;
 	});
-	// Without the split the row would be ordered differently from the one a visit builds, so an answer
-	// read without it is not kept: the warm-up stops here and the first visit loads it.
-	if (!types.ok) return false;
-	const accessoryTypes = splitProductTypes(types.data.productTypes)?.accessories ?? null;
+	if (!types) return false;
+	const accessoryTypes = splitProductTypes(types)?.accessories ?? null;
 	return keptNavigation.prewarm(navigationKey(baseSlug, channel), { baseSlug, channel, accessoryTypes });
 }
 

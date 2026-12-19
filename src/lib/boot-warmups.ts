@@ -1,20 +1,35 @@
-/**
- * The warm-ups a production server runs in the background after it starts, ONE AFTER THE OTHER:
- * the big categories' side reads first, then the makers' counts, then the search's shelf indexes, then the sitemap's product lists (why they do not run side by side is
- * written at the call in `src/instrumentation.ts`).
- *
- * Its own module, and not a closure in `register()`, so that the chain has a name and a handle: a test
- * that starts it must be able to wait until it has finished, and cannot do that by guessing how many
- * ticks a dynamic import takes. A chain left running at the end of one test calls its mocks in the next.
- */
+import type { ListingTypesReader } from "./listing/listing-types";
+import { liveMarkets } from "./market-state";
 
 const running = new Set<Promise<void>>();
 
 /**
- * Starts the chain and returns at once. The chain never rejects: each warm-up is cut off from the other
- * (one failing or switched off does not stop the next), and a warm-up that cannot even load must not
- * stop the start, so the import is inside the chain on purpose.
+ * ListingProductTypes has no market or language. Keep one complete answer for this
+ * sequential boot pass only. A failed read leaves the next warm-up free to try again.
+ * Subsequent search rebuilds and page requests use their own regular readers.
  */
+function bootTypes(): ListingTypesReader {
+	let types: Awaited<ReturnType<ListingTypesReader>> | undefined;
+	return async () => {
+		if (!types) {
+			const { readListingTypes } = await import("./listing/listing-types");
+			types = await readListingTypes(AbortSignal.timeout(8_000));
+		}
+		return types;
+	};
+}
+
+/** One slow workload at a time. Even an import failure must leave the next step runnable. */
+async function warm(name: string, run: () => Promise<void>): Promise<void> {
+	try {
+		await run();
+	} catch (error) {
+		console.warn(`[${name}] warm-up failed:`, error instanceof Error ? error.message : error);
+	}
+}
+
+/** Starts in the background. The first live market (Slovakia when live) no longer waits for
+ * all other categories and brand counts before it can serve its own search results. */
 export function startBootWarmups({
 	brands,
 	sitemap,
@@ -23,40 +38,30 @@ export function startBootWarmups({
 }: {
 	readonly brands: boolean;
 	readonly sitemap: boolean;
-	/** The search's own index of each market's shelf, before the sitemap: a customer may be searching. */
 	readonly search?: boolean;
-	/** The big categories' price bands and sub-category rows, first: a visitor can be waiting for them. */
 	readonly categories?: boolean;
 }): void {
 	const chain = (async () => {
-		if (categories) {
-			await import("./listing/category-prewarm")
-				.then(({ prewarmBigCategories }) => prewarmBigCategories())
-				.catch((error: unknown) => {
-					console.warn("[categories] warm-up failed:", error instanceof Error ? error.message : error);
-				});
-		}
-		if (brands) {
-			await import("./brands/catalog")
-				.then(({ prewarmBrandMakers }) => prewarmBrandMakers())
-				.catch((error: unknown) => {
-					console.warn("[brands] warm-up failed:", error instanceof Error ? error.message : error);
-				});
-		}
-		if (search) {
-			await import("./search/shelf-source")
-				.then(({ prewarmShelfIndexes }) => prewarmShelfIndexes())
-				.catch((error: unknown) => {
-					console.warn("[search] warm-up failed:", error instanceof Error ? error.message : error);
-				});
-		}
-		if (sitemap) {
-			await import("./seo/product-walk")
-				.then(({ prewarmProductWalks }) => prewarmProductWalks())
-				.catch((error: unknown) => {
-					console.warn("[sitemap] warm-up failed:", error instanceof Error ? error.message : error);
-				});
-		}
+		const markets = liveMarkets();
+		const readTypes = bootTypes();
+		const warmCategories = (batch: readonly string[]) =>
+			warm("categories", async () => {
+				const { prewarmBigCategories } = await import("./listing/category-prewarm");
+				await prewarmBigCategories({ markets: batch, readTypes });
+			});
+		const warmSearch = (batch: readonly string[]) =>
+			warm("search", async () => {
+				const { prewarmShelfIndexes } = await import("./search/shelf-source");
+				await prewarmShelfIndexes(batch, readTypes);
+			});
+
+		if (categories) await warmCategories(markets.slice(0, 1));
+		if (search) await warmSearch(markets.slice(0, 1));
+		if (categories && markets.length > 1) await warmCategories(markets.slice(1));
+		if (brands) await warm("brands", async () => (await import("./brands/catalog")).prewarmBrandMakers());
+		if (search && markets.length > 1) await warmSearch(markets.slice(1));
+		if (sitemap)
+			await warm("sitemap", async () => (await import("./seo/product-walk")).prewarmProductWalks());
 	})();
 	running.add(chain);
 	void chain.finally(() => running.delete(chain));

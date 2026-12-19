@@ -7,6 +7,7 @@ import { ChannelsListDocument } from "@/gql/graphql";
 import { DefaultChannelSlug } from "@/app/config";
 import { getLocaleFromChannel, LOCALE_MAP } from "@/config/locale";
 import { LocaleProvider } from "@/providers/locale-provider";
+import { storefrontClientMessages } from "@/i18n/storefront-client-messages";
 import { CookieConsent } from "@/ui/components/cookie-consent";
 import { consentFirstPaintScript } from "@/lib/consent/first-paint";
 import { DocumentShell } from "@/ui/components/document-shell";
@@ -80,7 +81,7 @@ export default async function ChannelLayout({
 
 	return (
 		<DocumentShell lang={LOCALE_MAP[locale]?.locale ?? locale}>
-			<NextIntlClientProvider locale={locale} messages={messages}>
+			<NextIntlClientProvider locale={locale} messages={storefrontClientMessages(messages)}>
 				<LocaleProvider locale={locale}>
 					{children}
 					{/* Run by the parser before the bar after it is painted: a visitor who has already answered never

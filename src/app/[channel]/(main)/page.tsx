@@ -5,7 +5,7 @@ import { marketOpenGraph } from "@/lib/seo/metadata";
 import { formatPageTitle } from "@/config/brand";
 import { categoriesFor } from "@/config/categories";
 import { getMarketAssortment, offersCategory, offersFullRange } from "@/lib/market-assortment";
-import { transformToProductCard } from "@/ui/components/plp";
+import { transformToProductCard } from "@/ui/components/plp/utils";
 import { FeaturedShowcase } from "@/ui/components/homepage/featured-showcase";
 import {
 	HeroSection,
@@ -129,7 +129,7 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 			/>
 
 			<Suspense fallback={<CategoryGrid photos={null} offered={offered} />}>
-				<CategoryGridPhotos params={props.params} offered={offered} />
+				<CategoryGridPhotos channel={channel} offered={offered} tiles={scenery?.tiles} />
 			</Suspense>
 
 			{/* Snow chains by rim, in the season and where they are sold. Cached reads only, inline
@@ -175,8 +175,18 @@ async function FeaturedProducts({
 		getTranslations({ locale, namespace: "home" }),
 		getTranslations({ locale, namespace: "nav" }),
 	]);
-	const card = (product: Parameters<typeof transformToProductCard>[0]) =>
-		transformToProductCard(product, channel, locale);
+	const card = (product: Parameters<typeof transformToProductCard>[0]) => {
+		// This row has no filter, sort or list-impression events. Keep those fields off
+		// the wire. Add-to-cart measurement uses the result of the action itself.
+		const {
+			analytics: _analytics,
+			colors: _colors,
+			sizes: _sizes,
+			createdAt: _createdAt,
+			...display
+		} = transformToProductCard(product, channel, locale);
+		return display;
+	};
 
 	// The same card as a category page — one product card across the shop — in the homepage's
 	// five-column rows. The owner's collection keeps his order and gets a tab per category among

@@ -2,14 +2,14 @@ import "server-only";
 
 import { baseSlugOfCategory } from "@/config/category-routes";
 import { getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
-import { ListingProductTypesDocument, SearchShelfProductsDocument } from "@/gql/graphql";
+import { SearchShelfProductsDocument } from "@/gql/graphql";
 import { catalogLanguageForChannel } from "@/lib/catalog-content/language";
 import { CHANNEL_MAP } from "@/lib/channel-map";
 import { executePublicGraphQL } from "@/lib/graphql";
-import { liveMarkets } from "@/lib/market-state";
+import { readListingTypes, type ListingTypesReader } from "@/lib/listing/listing-types";
 import { isSourceLocale, resolveExactLocaleProduct } from "@/lib/saleor/exact-locale";
 import { logUpstreamError, upstreamError } from "@/lib/saleor/resource-outcome";
-import { collectConnection, PAGE_SIZE, SitemapIncompleteError } from "@/lib/seo/catalogue-walk";
+import { collectConnection, PAGE_SIZE } from "@/lib/seo/catalogue-walk";
 import { peekSnapshot, warmSnapshot } from "@/lib/seo/sitemap-snapshot";
 import { toShelfDoc } from "./shelf-docs";
 import { buildShelfIndex, type ShelfDoc, type ShelfIndex } from "./shelf-index";
@@ -81,18 +81,20 @@ export async function readShelfIndex(
 }
 
 /**
- * Have every live market's index built before the first customer searches. Never rejects: a market
+ * Have this batch of live markets' indexes built before the first customer searches. Never rejects: a market
  * that could not be built is built by the first search that needs it.
  */
-export async function prewarmShelfIndexes(): Promise<void> {
+export async function prewarmShelfIndexes(
+	markets: readonly string[],
+	readTypes: ListingTypesReader,
+): Promise<void> {
 	const started = Date.now();
-	const markets = liveMarkets().filter((market) => CHANNEL_MAP[market]);
 	let built = 0;
 	// One market after another: a walk is short, and Saleor is asked for nothing in parallel here.
 	for (const market of markets) {
 		const { saleorSlug: channel, locale } = CHANNEL_MAP[market]!;
 		const ready = await warmSnapshot(snapshotKey(channel, locale), channel, () =>
-			buildMarketIndex(channel, locale),
+			buildMarketIndex(channel, locale, readTypes),
 		);
 		if (ready) built += 1;
 	}
@@ -103,10 +105,17 @@ export async function prewarmShelfIndexes(): Promise<void> {
 	);
 }
 
-async function buildMarketIndex(channel: string, locale: string): Promise<ShelfIndex> {
+async function buildMarketIndex(
+	channel: string,
+	locale: string,
+	readTypes: ListingTypesReader = readListingTypes,
+): Promise<ShelfIndex> {
 	const language = catalogLanguageForChannel(channel) ?? locale.split("-")[0]!.toLowerCase();
 	const localized = !isSourceLocale(locale);
-	const productTypes = await shelfProductTypes();
+	const productTypes = (await readTypes()).edges
+		.map(({ node }) => node)
+		.filter((type) => type.slug !== ROOF_RACK_SET_TYPE_SLUG)
+		.map((type) => type.id);
 	if (productTypes.length === 0) return buildShelfIndex([], language);
 
 	const nodes = await collectConnection(`${channel}: search shelf`, (after) =>
@@ -143,24 +152,6 @@ async function buildMarketIndex(channel: string, locale: string): Promise<ShelfI
 		);
 	}
 	return buildShelfIndex(docs, language);
-}
-
-/** Every product type's id except the roof-rack sets'. Throws when Saleor cannot say. */
-async function shelfProductTypes(): Promise<string[]> {
-	const result = await executePublicGraphQL(ListingProductTypesDocument, { cache: "no-store" });
-	if (!result.ok) {
-		logUpstreamError("search-shelf-types", upstreamError(result), {});
-		throw new SitemapIncompleteError("search shelf: product types did not resolve");
-	}
-	const connection = result.data.productTypes;
-	// A partial list would silently leave whole kinds of product out of the search.
-	if (!connection || connection.pageInfo.hasNextPage) {
-		throw new SitemapIncompleteError("search shelf: the product types do not fit one page");
-	}
-	return connection.edges
-		.map(({ node }) => node)
-		.filter((type) => type.slug !== ROOF_RACK_SET_TYPE_SLUG)
-		.map((type) => type.id);
 }
 
 async function fetchShelfPage(

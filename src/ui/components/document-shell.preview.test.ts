@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // next/font and next/script only work inside a Next build; stand-ins that keep what matters
 // here — which scripts the document asks for — visible in the markup.
-vi.mock("geist/font/sans", () => ({ GeistSans: { variable: "font-geist-sans" } }));
+vi.mock("next/font/local", () => ({ default: ({ variable }: { variable: string }) => ({ variable }) }));
 vi.mock("next/script", () => ({
 	default: (props: { id?: string; src?: string }) =>
 		createElement("script", { id: props.id, "data-src": props.src }),

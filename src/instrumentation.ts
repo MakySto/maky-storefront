@@ -163,20 +163,19 @@ export async function register(): Promise<void> {
 		await prewarmLiveCategories();
 	}
 
-	// Two warm-ups ask Saleor for a lot — the makers' counts and the sitemap's product walks — and they
-	// go ONE AFTER THE OTHER, makers first. Together with the deploy's own checks they used to open every
-	// market's reads at the same moment, and three restarts within nine minutes (2026-11-04) left Saleor's
-	// database running dozens of COUNTs at once. Each stops at the first thing Saleor does not answer, and
-	// what it did not build is built by the request that needs it. Neither is awaited: they take minutes
-	// and must not hold the start.
+	// Heavy warm-ups go ONE AFTER THE OTHER. The first live market starts its search index as soon as its
+	// category reads finish. The other markets follow, with maker counts still ahead of the sitemap.
+	// Together with the deploy's own checks they used to open every market's reads at the same moment.
+	// Three restarts within nine minutes (2026-11-04) left Saleor's database running dozens of COUNTs
+	// at once. None of these tasks may hold the start, and a request can build any missing answer.
 	//
 	// The makers each market sells, asked one market at a time before the first visitors do. Without it
 	// every market asked for its brand counts at once on its first page, and the reads that ran out of
 	// time were the 500s on `/znacky` right after a restart (2026-11-03). The lists are kept in the
 	// process; a later fault shows the last answer instead of nothing. Off with MAKY_BRANDS_PREWARM=0.
 	//
-	// The roof-rack category's price bands and row of sub-categories, read before the first visitor needs
-	// them (Saleor takes 1.5 to 1.9 s for each, longer than a visit waits). Off with MAKY_CATEGORIES_PREWARM=0.
+	// The roof-rack category's price bands and row of sub-categories, and the Slovak bike listing's
+	// price and maker filters, before the first visit. Off with MAKY_CATEGORIES_PREWARM=0.
 	//
 	// The search's own index of each market's shelf (`lib/search/shelf-source.ts`): under a thousand
 	// products per market, read one market after another, about a minute in all. Without it the first
