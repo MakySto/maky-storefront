@@ -1157,6 +1157,13 @@ gate_page_assets() {
 	(( css_count > 0 )) || die "$label at $path references no CSS chunk"
 	(( js_count > 0 )) || die "$label at $path references no JavaScript chunk"
 	info "$label assets: ${css_count} CSS + ${js_count} JS references verified ($path)"
+
+	# Both the bridge and the new server start with cold image caches. Use the
+	# already verified HTML, before traffic moves. A slow CDN must never fail a gate.
+	if [[ "$label" == homepage && "${MAKY_HERO_PREWARM:-1}" != 0 ]]; then
+		timeout 6s python3 "$(dirname "${BASH_SOURCE[0]}")/warm-home-hero.py" "$GATE_URL" "$html" \
+			|| warn "optional hero image warm-up skipped"
+	fi
 }
 
 # The rollback gate. Only things the artifact itself controls belong here: if nginx or

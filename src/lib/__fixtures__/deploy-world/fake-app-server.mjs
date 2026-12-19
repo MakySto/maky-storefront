@@ -120,7 +120,12 @@ function html() {
 				: `<script src="/_next/static/chunks/${name}" async></script>`,
 		)
 		.join("\n");
-	return `<!doctype html><html><head>${links}</head><body>${"<p>storefront</p>".repeat(120)}</body></html>`;
+	const hero = fs.existsSync(path.join(world, "ctl", "hero"))
+		? '<link rel="preload" as="image" fetchPriority="high" imageSrcSet="/_next/image?url=https%3A%2F%2Fcdn.maky.store%2Fhero.png&amp;w=828&amp;q=75 828w, /_next/image?url=https%3A%2F%2Fcdn.maky.store%2Fhero.png&amp;w=1200&amp;q=75 1200w">'
+		: "";
+	return `<!doctype html><html><head>${links}${hero}</head><body>${"<p>storefront</p>".repeat(
+		120,
+	)}</body></html>`;
 }
 
 const PAGES = new Set(["/sk", "/sk/products", "/sk/stresne-nosice", "/checkout"]);
@@ -159,6 +164,11 @@ const server = http.createServer((req, res) => {
 		return;
 	}
 
+	if (p === "/_next/image") {
+		const width = url.searchParams.get("w");
+		fs.appendFileSync(path.join(world, "hero.log"), `${port} ${width}\n`);
+		return width === "828" ? send(503, "text/plain", "offline") : send(200, "image/avif", "fixture");
+	}
 	if (p.startsWith("/_next/static/")) {
 		const file = path.join(cwd, ".next", p.slice("/_next/".length));
 		if (p.endsWith(".css") && b.css404in && cwd.endsWith(b.css404in)) return send(404, "text/plain", "gone");

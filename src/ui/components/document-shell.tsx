@@ -1,10 +1,25 @@
-import { GeistSans } from "geist/font/sans";
+import localFont from "next/font/local";
 import Script from "next/script";
 import { type ReactNode } from "react";
 
 import { isDraftModeEnabled } from "@/lib/cms/preview-session";
 import { CONSENT_MAX_AGE_MS, CONSENT_STORAGE_KEY } from "@/lib/consent/stored-consent";
 import { analyticsUrlRedactionScript } from "./analytics-url-redaction";
+
+// Keep the full face available for names and catalogue copy outside the Latin subset.
+// Only the second face supplies the metric-adjusted system fallback, after both Geist faces.
+const GeistSans = localFont({
+	src: "../../styles/fonts/Geist-Latin.woff2",
+	variable: "--font-geist-sans",
+	weight: "100 900",
+	adjustFontFallback: false,
+});
+const GeistFull = localFont({
+	src: "../../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2",
+	variable: "--font-geist-full",
+	weight: "100 900",
+	preload: false,
+});
 
 const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
 const CF_WEB_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN;
@@ -43,7 +58,7 @@ const CF_WEB_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN;
  */
 export function DocumentShell({ lang, children }: { lang: string; children: ReactNode }) {
 	return (
-		<html lang={lang} className={`${GeistSans.variable} min-h-dvh`}>
+		<html lang={lang} className={`${GeistSans.variable} ${GeistFull.variable} min-h-dvh`}>
 			<body className="min-h-dvh font-sans">
 				<TagManagerNoscript />
 
