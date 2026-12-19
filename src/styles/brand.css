@@ -177,6 +177,7 @@
 
   /* ── Text ── */
   --color-text-primary:    var(--text-primary);
+  --color-category-heading: var(--category-heading);
   --color-text-secondary:  var(--text-secondary);
   --color-text-tertiary:   var(--text-tertiary);
   --color-text-inverse:    var(--text-inverse);
@@ -342,6 +343,7 @@
 
   /* ── Text ── */
   --text-primary:   var(--color-gray-900);
+  --category-heading: var(--color-copper-600);
   --text-secondary: var(--color-gray-600);
   --text-tertiary:  var(--color-gray-550);  /* was gray-500 — failed AA contrast */
   --text-inverse:   oklch(1 0 0);

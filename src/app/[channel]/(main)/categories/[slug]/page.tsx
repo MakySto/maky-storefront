@@ -105,7 +105,7 @@ import { readCategoryOutcome, type CategoryRead as Category } from "@/lib/listin
 import { READ_ALL_LIMIT, getCategoryPriceBands } from "@/lib/listing/category-prices";
 import { getCategoryFacets } from "@/lib/listing/category-facets";
 import { parseBrandParam, volumeBand, volumeRange } from "@/lib/listing/facet-params";
-import { carrierOrder, carrierWindow, type CarrierOrder } from "@/lib/listing/carrier-order";
+import { carrierWindow, hasCarrierPriority, type CarrierOrder } from "@/lib/listing/carrier-order";
 import { listingGroupFilter, firstBrandChoices } from "@/lib/listing/product-roles";
 import { getProductTypeGroups } from "@/lib/listing/product-groups";
 import { isGroupCursor, loadGroupedPage, parseGroupPosition } from "@/lib/listing/grouped-listing";
@@ -171,8 +171,13 @@ async function getCategoryOutcomeCached(
 	// An empty category and a category without its translation are states that end on their own,
 	// when the products or the texts arrive, and `noindex` is the one answer a crawler does not
 	// come back to soon. So they are not kept for the entry's life: stale after 5 s, gone after 300 s,
-	// the same short life a fault gets (`@/lib/cache-fault`).
-	if (outcome.status === "not-found" || (outcome.status === "found" && categoryIsEmpty(outcome.resource))) {
+	// the same short life a fault gets (`@/lib/cache-fault`). A temporarily incomplete
+	// carrier index is retried on the same short schedule without losing the category.
+	if (
+		outcome.status === "not-found" ||
+		(outcome.status === "found" &&
+			(categoryIsEmpty(outcome.resource) || outcome.resource.carrierOrder === null))
+	) {
 		rememberBriefly();
 	}
 	return outcome;
@@ -463,7 +468,7 @@ async function CategoryContent({
 					// What the category lookup above already counted: the side reads of a shelf this big skip the
 					// hundred-product page they would otherwise read only to find that out.
 					categorySize={category.products?.totalCount ?? 0}
-					order={carrierOrder(category, baseSlug)}
+					order={category.carrierOrder ?? undefined}
 					categoryId={category.id}
 					// The family's own listing holds every sub-shelf's sets; a sub-shelf only its own.
 					familyRoot={Boolean(navigation?.chips?.some((chip) => chip.current && chip.label === null))}
@@ -796,7 +801,8 @@ async function CategoryProducts({
 		// large shelf keeps the original type-based groups and their count guard.
 		const ids = order?.groups ?? facets?.productGroups;
 		// Brand and price filters must still be evaluated over the entire category by Saleor.
-		const slots = !filter ? order?.slots : undefined;
+		const useFamilyOrder = !filter && hasCarrierPriority(baseSlug);
+		const slots = useFamilyOrder ? order?.slots : undefined;
 		const mainFilter = listingGroupFilter(filter, groups?.main ?? [], ids?.main);
 		const accessoriesFilter = listingGroupFilter(filter, groups?.accessories ?? [], ids?.accessories);
 		const outcome = await loadGroupedPage(
@@ -844,15 +850,17 @@ async function CategoryProducts({
 
 		if (outcome.status === "not-found") notFound();
 		if (outcome.status === "incomplete") {
-			// A product whose type is in neither group — a type created after the list was read.
-			// Saleor's own order hides nothing, so that is what this page falls back to.
+			// A catalogue change between pages can invalidate the saved groups. A grouped cursor
+			// cannot resume in Saleor's native order, so moving forward can return to page one below.
 			console.warn(
 				`[Listing] grouped order skipped for ${baseSlug}: main ${outcome.main} + accessories ${outcome.accessories} ≠ ${outcome.all}`,
 			);
 		} else {
 			const { page, category } = outcome;
 			const headed = page.totals.main > 0 && page.totals.accessories > 0;
-			openingMainPage = !slots && !page.pageInfo.hasPreviousPage && page.items[0]?.group === "main";
+			// If no recommended model is available, a second brand-based shuffle
+			// must not bring an unavailable carrier back to the front.
+			openingMainPage = !useFamilyOrder && !page.pageInfo.hasPreviousPage && page.items[0]?.group === "main";
 			listing = {
 				category,
 				products: page.items.map((item) => item.node),

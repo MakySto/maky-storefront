@@ -15,9 +15,9 @@ export interface ProductIdGroups {
 	readonly accessories: readonly string[];
 }
 
-// Verified standalone parts currently filed as carriers in CFM. Match the exact base
-// slug AND type in every language. As soon as CFM corrects the type, the normal
-// grouping takes over. Never match fragments of a SKU (whole sets also contain GP019).
+// Temporary until CFM supplies the corrected role for these three standalone parts.
+// Match the exact base slug AND current Saleor type in every language, so a type
+// correction takes precedence. Never match SKU fragments (whole sets also contain GP019).
 const carrierParts = new Map([
 	["adapter-pre-nosice-bicykla-pureinstinct-na-stvorhranne-tyce-pz-859", "bike-carrier"],
 	["gp-peruzzo-platforma-saturn-na-tazne-zariadenie-pz-gp019", "bike-carrier"],

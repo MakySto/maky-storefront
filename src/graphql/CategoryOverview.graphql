@@ -8,6 +8,7 @@ query CategoryOverview(
 	$first: Int!
 	$withIndex: Boolean!
 	$withTail: Boolean!
+	$withPriority: Boolean!
 ) {
 	category(slug: $slug, slugLanguageCode: $slugLang) {
 		id
@@ -46,7 +47,8 @@ fragment CategoryOrderItem on ProductCountableEdge {
 	node {
 		id
 		slug
-		defaultVariant {
+		isAvailable @include(if: $withPriority)
+		defaultVariant @include(if: $withPriority) {
 			sku
 		}
 		productType {

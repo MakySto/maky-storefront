@@ -95,6 +95,7 @@ describe("category card selection cues", () => {
 			expect(renderCard({ badge: "sale", compareAtPrice })).not.toContain("line-through");
 		}
 		const html = renderCard({ badge: "sale", compareAtPrice: 899 });
+		expect(html).toContain("text-price-sale");
 		expect(html).toMatch(/line-through[^>]*>899/);
 		expect(html).toContain(messages.common.sale);
 	});

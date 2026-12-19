@@ -5,9 +5,15 @@ import { loadGroupedPage, parseGroupPosition, type ListingWindow } from "./group
 
 const bikes = "nosice-bicyklov";
 const priority = ["TK91759", "TKS30011", "TH944100", "TH978100", "PZ-708W"];
-const edge = (sku: string, type = "bike-carrier") => ({
+const edge = (sku: string, type = "bike-carrier", isAvailable: boolean | null = true) => ({
 	cursor: "key-" + sku,
-	node: { id: "p-" + sku, slug: "model-" + sku, defaultVariant: { sku }, productType: { slug: type } },
+	node: {
+		id: "p-" + sku,
+		slug: "model-" + sku,
+		defaultVariant: { sku },
+		productType: { slug: type },
+		isAvailable,
+	},
 });
 const overview = (items: ReturnType<typeof edge>[]) => ({
 	id: "category",
@@ -47,6 +53,38 @@ describe("recommended carriers", () => {
 		);
 		expect(carrierOrder(data, "nosice-bicyklov-na-strechu")?.slots).toBeUndefined();
 	});
+	it("promotes only the first available alternative and keeps unavailable models in the ordinary list", () => {
+		const data = overview([
+			edge("first"),
+			edge("TK91759", "bike-carrier", false),
+			edge("TK91764"),
+			edge("TH978100", "bike-carrier", false),
+			edge("TH979100", "bike-carrier", null),
+			edge("TKS30011", "bike-carrier", null),
+			edge("TKS30012"),
+			edge("TK91763"),
+			edge("PZ-708W"),
+		]);
+		expect(carrierOrder(data, bikes)?.slots?.map((s) => s.id)).toEqual(
+			ids([
+				"TK91763",
+				"TKS30012",
+				"PZ-708W",
+				"first",
+				"TK91759",
+				"TK91764",
+				"TH978100",
+				"TH979100",
+				"TKS30011",
+			]),
+		);
+	});
+	it("does not reserve positions when no family can be bought", () => {
+		const data = overview([edge("first"), ...priority.map((sku) => edge(sku, "bike-carrier", false))]);
+		expect(carrierOrder(data, bikes)).toEqual({
+			groups: { main: ids(["first", ...priority]), accessories: [] },
+		});
+	});
 	it("still separates a mislabeled part if the optional filter read is missing", () => {
 		const data = overview([edge("PZ-859"), edge("TK91759")]);
 		data.products.edges[0]!.node.slug = "adapter-pre-nosice-bicykla-pureinstinct-na-stvorhranne-tyce-pz-859";
@@ -61,6 +99,11 @@ describe("recommended carriers", () => {
 		expect(carrierOrder({ ...data, products: null }, bikes)).toBeUndefined();
 		expect(carrierOrder(overview([...input, ...others]), bikes)).toBeUndefined();
 		data.tail.edges[0] = edge("moved");
+		expect(carrierOrder(data, bikes)).toBeUndefined();
+	});
+	it("rejects a changed product with the same boundary cursor", () => {
+		const data = overview(input);
+		data.tail.edges[0] = { ...edge("replaced"), cursor: data.tail.edges[0]!.cursor };
 		expect(carrierOrder(data, bikes)).toBeUndefined();
 	});
 	it("does not claim a partial slice or an unrelated cursor", () => {

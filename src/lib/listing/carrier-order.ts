@@ -3,7 +3,7 @@ import type { GroupConnection, ListingWindow } from "./grouped-listing";
 import { partitionShelf, type ProductIdGroups } from "./product-roles";
 
 // One complete rack per family. Prefer two-bike models. Alternatives stay
-// in their catalogue positions unless the preferred model is absent here.
+// in their catalogue positions unless the preferred model can't be bought here.
 const bikeFamilies = [
 	["TK91759", "TK91763", "TK91764"], // Pro-USER Diamant FG
 	["TKS30011", "TKS30012"], // Spinder TX
@@ -13,6 +13,9 @@ const bikeFamilies = [
 ];
 
 type Slot = { id: string; cursor: string };
+export const hasCarrierPriority = (slug: string) =>
+	slug === "nosice-bicyklov" || slug === "nosice-bicyklov-na-tazne-zariadenie";
+
 export interface CarrierOrder {
 	groups: ProductIdGroups;
 	/** Native cursors identify positions in the original main group. */
@@ -32,24 +35,29 @@ export function carrierOrder(
 	// Both ends are returned in catalogue order. Validate even the portion
 	// that won't be appended, so a moving boundary cannot duplicate a card.
 	for (let i = 0; i < overlap; i++) {
-		if (head[head.length - overlap + i]?.cursor !== tail[i]?.cursor) return;
+		const left = head[head.length - overlap + i];
+		const right = tail[i];
+		if (!left || !right || left.cursor !== right.cursor || left.node.id !== right.node.id) return;
 	}
 	const edges = [...head, ...tail.slice(overlap)];
+	if (edges.some(({ cursor }) => !cursor) || new Set(edges.map(({ cursor }) => cursor)).size !== count)
+		return;
 	const split = partitionShelf(
 		edges.map(({ node }) => node),
 		count,
 	);
 	if (!split) return;
 	const groups = { main: split.main, accessories: split.accessories };
-	if (baseSlug !== "nosice-bicyklov" && baseSlug !== "nosice-bicyklov-na-tazne-zariadenie") {
-		return { groups };
-	}
+	if (!hasCarrierPriority(baseSlug)) return { groups };
 	const main = new Set(groups.main);
 	const candidates = edges.filter(({ node }) => main.has(node.id));
 	const skuIds = new Map<string, string>();
 	for (const { node } of candidates) {
 		const sku = node.defaultVariant?.sku;
-		if (node.productType.slug === "bike-carrier" && sku) skuIds.set(sku, node.id);
+		// Unknown availability is not permission to promote. Keep every other model
+		// in the ordinary list so counts and native page boundaries stay intact.
+		if (node.isAvailable === true && node.productType.slug === "bike-carrier" && sku)
+			skuIds.set(sku, node.id);
 	}
 	const chosen = new Set<string>();
 	for (const family of bikeFamilies) {

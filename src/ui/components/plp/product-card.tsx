@@ -273,7 +273,7 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				"has-[h2_a:focus-visible]:ring-ring has-[h2_a:focus-visible]:ring-2 has-[h2_a:focus-visible]:ring-offset-2",
 			)}
 		>
-			<div className={MEDIA_COLUMN}>
+			<div data-card-media="" className={MEDIA_COLUMN}>
 				{/* The product whole, never cropped: wide boxes and bars fill the window, a tall carrier
 				    stands in it. The window is a fixed ratio so nothing jumps while photographs load; in
 				    a list it is the card's full height. */}
@@ -315,7 +315,7 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 			</div>
 
 			{/* The facts and the full title share one grid track across each row. */}
-			<div className={cn(FACTS_COLUMN, listing && "pt-2")}>
+			<div data-card-facts="" className={cn(FACTS_COLUMN, listing && "pt-2")}>
 				{/* The maker and the shelf, only what the name does not already say. */}
 				{listing
 					? overline && (
@@ -495,7 +495,7 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 							className={cn(
 								"text-price-current text-2xl leading-tight font-extrabold tracking-[-0.035em] tabular-nums sm:text-[1.375rem]",
 								listing && "sm:text-2xl",
-								comparison !== null && (listing ? "text-promo" : "text-price-sale"),
+								comparison !== null && "text-price-sale",
 							)}
 						>
 							{money.format(product.price)}
@@ -528,7 +528,7 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 
 			{/* The purchase row, pinned to the foot of the card. Above the card-wide link
 			    (`relative`), so the stepper and the button stay clickable. */}
-			<div className={ACTION_ROW}>
+			<div data-card-actions="" className={ACTION_ROW}>
 				{canAddDirectly ? (
 					<CartForm action={addListingItemToCartAction} quietSuccess>
 						<div className="flex items-stretch gap-2">

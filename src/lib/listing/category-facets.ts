@@ -109,7 +109,8 @@ export async function getCategoryFacets(
 interface FacetsRequest {
 	readonly baseSlug: string;
 	readonly channel: string;
-	readonly categorySize: number;
+	/** Optional for a cold read before the category total is known. */
+	readonly categorySize?: number;
 }
 
 const keptFacets = createKeptRead<FacetsRequest, CategoryFacets | null>({
@@ -142,7 +143,7 @@ async function readCategoryFacets(
 }
 
 async function computeCategoryFacets(
-	{ baseSlug, channel, categorySize }: FacetsRequest,
+	{ baseSlug, channel, categorySize = 0 }: FacetsRequest,
 	signal: AbortSignal,
 ): Promise<CategoryFacets | null> {
 	// Only the first page selects the count: Saleor counts the whole category for each page that does.

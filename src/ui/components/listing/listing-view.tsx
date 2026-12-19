@@ -35,7 +35,7 @@ export type ListingViewLabels = { group: string; grid: string; list: string };
  * "Mriežka / Zoznam". Two native buttons in a labelled group: focusable, operable with Enter and
  * Space, and each says its state with `aria-pressed`. The words arrive as props so the toggle is the
  * same component on a server-rendered page and in a client toolbar, and needs no translation
- * context. Not shown below `sm`: a phone has one card layout, so the choice would change nothing there.
+ * context. Only the toolbars with compact phone cards opt in below `sm`.
  * The icon is decoration: the words are always in the DOM, so assistive technology gets the same names
  * a sighted reader gets.
  */
@@ -60,7 +60,7 @@ export function ListingViewToggle({ labels, className }: { labels: ListingViewLa
 						aria-pressed={active}
 						onClick={() => setView(option)}
 						className={cn(
-							"focus-visible:ring-ring inline-flex h-9 items-center gap-1.5 rounded-xs px-2.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden",
+							"focus-visible:ring-ring inline-flex h-9 items-center gap-1.5 rounded-xs px-2.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden max-sm:size-11 max-sm:justify-center",
 							active ? "bg-surface-card text-brand shadow-sm" : "text-text-secondary hover:text-brand",
 						)}
 					>

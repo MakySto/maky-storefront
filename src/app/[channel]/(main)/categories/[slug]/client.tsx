@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import mobileCards from "@/ui/components/plp/mobile-cards.module.css";
 import { useTranslations } from "next-intl";
 import type { BrandFacet, VolumeFacet } from "@/lib/listing/category-facets";
 import { parseBrandParam, volumeBand } from "@/lib/listing/facet-params";
@@ -208,7 +209,7 @@ export function CategoryPageClient({
 						</div>
 					</aside>
 				)}
-				<div className="min-w-0">
+				<div className={`min-w-0 ${mobileCards.switchable}`}>
 					<ListingToolbar
 						resultCount={resultCount}
 						sortValue={sortValue}

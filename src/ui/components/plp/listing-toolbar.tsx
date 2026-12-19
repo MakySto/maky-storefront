@@ -109,7 +109,7 @@ export function ListingToolbar({
 					{t("productCount", { count: resultCount })}
 				</p>
 
-				<div className="flex min-w-0 items-center gap-2">
+				<div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between">
 					{panel && (
 						<Sheet open={open} onOpenChange={setOpen}>
 							<SheetTrigger asChild>
@@ -136,7 +136,7 @@ export function ListingToolbar({
 						</Sheet>
 					)}
 
-					<ListingViewSwitch />
+					<ListingViewSwitch className="inline-flex" />
 
 					<label className="relative flex min-w-0 items-center gap-2">
 						<span className="text-text-secondary hidden text-sm md:inline">{tCommon("sortBy")}</span>

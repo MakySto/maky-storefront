@@ -134,7 +134,8 @@ export const OTHER_CATEGORY_SLUGS: readonly string[] = [
  * The Saleor product type CFM gives every accessory and spare part — bags, covers, adapters,
  * locks, mounting kits — as opposed to the product a shopper came for (a roof box, a bike
  * carrier, a car fridge). This is the default split, including large vehicle shelves.
- * A handful of parts are still listed as carriers (see product-roles.ts).
+ * Correct a wrong product type in CFM. Until the source supplies the corrected role,
+ * product-roles.ts accounts for three standalone parts listed as carriers.
  *
  * A category listing's recommended order shows the other types first and this one after
  * them (`src/lib/listing/grouped-listing.ts`). The type is looked up by this slug, never by
