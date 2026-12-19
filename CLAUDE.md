@@ -479,8 +479,11 @@ flip        nginx-upstream.sh set bridge-primary: nginx -t, graceful reload, a r
             nginx's loopback listener must be answered by the bridge; then the public path too
 swap        wait for the requests the live process holds, pm2 stop maky-storefront,
             sudo mv -T .next → rollbacks/.next.rollback-<prev-sha>-<prev-BUILD_ID>-<UTC>,
-            the clean copy → .next, register maky-storefront afresh (pm2 delete, then pm2 start from
+            the clean copy → .next, the optimised images of the displaced build → .next/cache/images
+            (see below), register maky-storefront afresh (pm2 delete, then pm2 start from
             a clean environment, see §13.2.1), wait for the port to answer, say what it was started with
+images      one image asked of the live process and waited for, up to IMAGE_INDEX_WAIT_S: Next reads the
+            whole image cache it finds before it answers its first image — warn only
 gate        127.0.0.1:3000 — the same gate as on the bridge, now on the live process: of the sitemap
             the index and one shard
 release     customers stay on the bridge until the live process serves the catalogue release the
@@ -504,8 +507,9 @@ prune       keep the newest 2 snapshots plus any pinned with a sidecar .keep
 `restart` is the same without the bridge and the two nginx steps: the finished build is swapped in
 and the gap is the stop-to-answer in the middle. `classic` is the original sequence: stop, snapshot,
 build in place, start, gate. In all three the live process is started by registering it afresh (§13.2.1),
-the build that goes live is made without `cache/turbopack`, and the snapshot is slimmed after the commit
-point, never before it, so a rollback restores it exactly as it was moved (§13.3.1).
+the build that goes live is made without `cache/turbopack` and takes over the optimised images of the build it
+displaces, and the snapshot is slimmed after the commit point, never before it, so a rollback restores it as it
+was moved, with those images back in it (§13.3.1).
 
 **What the bridge has to show before customers are sent to it.** The gate looks at pages and files.
 Two things it cannot see are decided by the environment the process starts in, and the bridge starts
@@ -553,17 +557,59 @@ warmed its categories. So the deploy registers the bridge with `MAKY_SITEMAP_PRE
 that is already set) and the live process without it. A crawler that asks the bridge for a product shard walks
 that market on demand, as on any process.
 
-**The gate warms the home page's first photo, and that never decides a deploy.** A process that has just started
-has an empty image cache (`.next/cache/images`), so the first visitor of the home page waited for the photo to be
+**The gate warms the home page's first photo, and that never decides a deploy.** A process that starts with
+an empty image cache (`.next/cache/images`: the bridge always, the live process when it could not take the images
+of the displaced build over, next paragraph) makes its first visitor of the home page wait for the photo to be
 encoded: 576 ms against 388 on a phone and 760 against 300 on a desktop, measured locally for PR 194. When the gate
 has passed the home page, `scripts/ops/warm-home-hero.py` reads from that same HTML the photo the page itself
 preloads and asks the process under the gate for its 828 and 1200 pixel AVIF, on loopback only and for nothing but a
-`/_next/image` of `cdn.maky.store` or `cms-media.maky.store`. It runs on the bridge and again on the live process,
-since each starts cold. It is a courtesy and not a check: an image that fails is reported (`[hero] 828w skipped`),
+`/_next/image` of `cdn.maky.store` or `cms-media.maky.store`. It runs on the bridge and again on the live process.
+It is a courtesy and not a check: an image that fails is reported (`[hero] 828w skipped`),
 one that does not answer costs three seconds and the second is not asked for (`[hero] 828w unavailable`), and
 anything longer is cut off after six seconds with the warning `optional hero image warm-up skipped`. None of them
 stops the gate. `MAKY_HERO_PREWARM=0` leaves the step out for one run. It warms two sizes of one photo of the
-Slovak home page; every other image of every market still starts cold after a deploy.
+Slovak home page, which is all the bridge has; every other image is the next paragraph's.
+
+**The optimised images go from the displaced build into the new one.** Until this was added every deploy started
+the live process without them, so every image of every market was fetched and encoded again on its first request,
+AVIF first, for hours. An entry of `.next/cache/images` is named after the image's address, width, quality and
+format (and the cache format of the Next that wrote it), not after the build: on Next 16.5.3 the four images one
+build's server had made were answered by another build as cache hits with the same ETag, 0.002 s where the first
+server had needed 0.08 to 0.69 s (two local builds, 2026-12-19). So in the swap, with the old process stopped and
+the new one not yet started, the deploy moves `cache/images` out of the snapshot it has just made into the new
+`.next` (`carry_image_cache`; a rename, never a copy). Three limits, each of them the old behaviour:
+
+- Only `cache/images`. The rest of the build's cache stays as the build made it (the last paragraph of this section).
+- Only between two builds of the same Next (`.next/diagnostics/framework.json` of both). After a Next upgrade the
+  images stay with the snapshot and the process starts without them: what another version makes of these files is
+  not known, and a file it cannot read would never be evicted.
+- `CARRY_IMAGE_CACHE=0` starts without them for one run. That is also how a deploy still clears an image that was
+  replaced under the same address: an entry is fresh for as long as its source allows and four hours at least
+  (`max-age=14400` on the images of `cdn.maky.store`, 30 days on local files, read on the live site 2026-12-19), is
+  then answered once more and fetched again behind that answer, and is encoded again only when the source changed
+  (read in `image-optimizer.js`, not timed). A deploy used to cut that short by accident; now it is as on a process
+  that was never restarted.
+
+What it costs is the index. At its first `/_next/image` request a process reads every file of the image cache it
+finds, one after another, and answers no image before it has (`image-optimizer.js`, `initCacheEntries`, behind
+`getOrInitDiskLRU`). Measured with Next 16.5.3 on a made-up cache, on a cloud machine and not on the box: 863 MB in
+24 529 files (the size the box had after 2.4 days) kept the first image 5.0 s with the files in memory and 8.1 s
+read from disk; 3 GB in 85 000 files (the cap) 15.8 and 26.7 s. An empty cache adds nothing. Only images wait:
+while the 3 GB were read, a public file, `robots.txt` and a build chunk were answered in 1 to 25 ms. So after the start the deploy asks the live process for one small local image
+itself (`IMAGE_INDEX_PROBE`) and waits for the answer, up to `IMAGE_INDEX_WAIT_S` (120): in the bridge flow
+customers are still on the bridge, which has no such index to build, and come back to a process whose images
+answer. `restart` and `classic` have nobody else to serve them, so there the first images after the start wait
+those seconds, where before they were each encoded again. The step reports and never fails (`=== image cache ===`:
+how many images, how many MB, after how many seconds the answer came; a process that does not answer in time gets a
+warning and the deploy goes on), and the log block carries it as `images:`.
+
+**A plain `pm2 restart` pays the same index**, and did before this was added: the image cache stays where it is
+on a restart, so the first image after one waits those seconds too. That is Next's doing, not the deploy's.
+
+A rollback puts them back: before the old build is restored, `cache/images` goes from the new `.next` into the
+snapshot again (`return_image_cache`), with whatever the new process added to it in the meantime, which is the
+same kind of file. If either move fails the process concerned starts without images and nothing else changes. The
+bridge never has them: two processes that each evict from one directory by their own count would not keep to the cap.
 
 The bridge's Saleor queue is what `.env` says, as the live process's (`BRIDGE_SALEOR_MAX_CONCURRENT` empty). PR 164
 gave it 3 slots and the deploy of PR 165 ran it with 4 (2026-11-28): customers on the bridge met 281 and 288
@@ -703,7 +749,9 @@ What differs from a plain restart, and is accepted:
   first `--rehearse`, 2026-10-06; reproduced on a minimal app with the same Next 16.3.6, where no `-H` and
   `-H 0.0.0.0` answer 200). Do not put `-H` back. Whether a port is reachable from outside is the security
   group's doing and cannot be read from the box: 3100 has to stay closed there, as 3000 should be.
-- **The image cache starts cold twice** (bridge, then the live process), where a restart did it once.
+- **The bridge's image cache starts cold.** The live process takes over the images of the build it displaces
+  (§13.2); the bridge has only what the gate warmed and what the customers on it asked for, each encoded on its
+  first request, and that goes with the scratch tree.
 - **A process that has just started takes the catalogue release in the background.** Until it has, it
   serves the older `MAKY_CATALOG_CONTENT_*` files. That is what the release check above is for: the
   bridge is not used until it serves what the live process serves, and the live process on the new
@@ -767,7 +815,7 @@ What differs from a plain restart, and is accepted:
 ### 13.2.2 Changing the deploy scripts
 
 `deploy-production.sh` and `nginx-upstream.sh` have a regression suite that runs them for real:
-`pnpm test:deploy-box`, about nine minutes (104 cases). It is not part of `pnpm vitest run`, which the deploy
+`pnpm test:deploy-box`, about ten minutes (109 cases). It is not part of `pnpm vitest run`, which the deploy
 preflight runs on the live box before every deploy.
 
 The suite builds a whole box in a temporary directory (`src/lib/__fixtures__/deploy-world`): a git
@@ -797,6 +845,15 @@ The hero warm-up of the gate has three: the first deploy of the suite, where one
 and both gates still ask for both, an image optimizer that never answers (three seconds, the second image left
 alone, no warning) and one that starts an image and never finishes it (cut off after six seconds, the warning, the
 gate passed).
+
+The optimised images have theirs. The fixture's old build holds one, both builds say which Next made them, and its
+app indexes the image cache it finds at the first image request of a process, taking as long for each image as a
+control file says, and logs when it is done, where and over how many. So the cases see the image go into the new
+build in the bridge, restart and classic flows with its bytes untouched, the live process index it before customers
+come back (and before the gate asks for the home photo, with an index slower than that warm-up would wait), the
+bridge start with none, a process that answers no image cost the wait it was given and a warning, the images stay
+with the snapshot across a different Next and with `CARRY_IMAGE_CACHE=0`, a setting that would not do what it says
+refused, and every rollback after a swap put the image back, with the home photo the new process had added to it.
 
 The bridge without a catalogue walk and the hand-back have their own cases: the bridge is given no sitemap warm-up
 over an `.env` that holds production's values and runs the queue `.env` gives (read back from its boot line), the
@@ -855,6 +912,11 @@ sudo chown -R ubuntu:ubuntu .next              # PM2 runs as ubuntu and writes I
 git checkout <git_sha from MAKY_DEPLOY_META>   # keep the tree in sync with the artifact
 pm2 start maky-storefront
 ```
+
+A manual rollback starts without the optimised images: since the deploy carries them forward (§13.2) they are in
+the live `.next/cache/images`, which the `rm -rf .next` above removes, and a slimmed snapshot has none. They are
+made again on demand. Whoever wants to keep them moves that one directory aside before the `rm -rf` and into the
+restored `.next/cache/` before the start, and only when `diagnostics/framework.json` names the same Next in both.
 
 **Do not rebuild from a branch during an incident** — slow, and the result is unverified
 at the worst possible moment. Restore the artifact, then diagnose.
@@ -939,7 +1001,10 @@ the box) and never removed it. The sitemap names some 238 000 URLs; 19 501 pages
   own pages, `cache/fetch-cache` and the snapshot's modification time (that orders the pruning), and it refuses a
   directory without a `BUILD_ID`, one named `.next`, and one whose manifest and files do not belong together. A
   failure is a post-deploy step (exit `75` names "snapshot slimming"); a rollback never reaches it, so a snapshot
-  that is put back is exactly what was moved out. The log block carries `snapshot: <name> (N MB)` and
+  that is put back is what was moved out. One directory leaves the snapshot before that: `cache/images` goes into
+  the new build in the swap and comes back on a rollback (§13.2), so after a deploy the optimised images are in the
+  live `.next` and the slimming finds none to remove, unless they stayed behind (another Next, `CARRY_IMAGE_CACHE=0`).
+  The log block carries `snapshot: <name> (N MB)`, `images:` and
   `disk: N MB free`, and the preflight warns below 20 GB free (`WARN_FREE_DISK_MB`) as it refuses below 10 GB.
   `cache/fetch-cache` is kept on purpose and is small only in a `.next` that this handler served: the build's own is 7
   files and 69 KB, but the stock server that ran before had written 4 593 entries, 1.8 GB, into it in 9.6 hours (93 %
@@ -974,9 +1039,10 @@ differ and are accepted:
   down was shown from the disk copy after the restart; now it is rendered with the current one.
 - During a Saleor outage a page that is not in memory cannot be served stale from disk.
 - A snapshot is now the build and its fetch cache, not a copy of the server's whole working set. A rollback starts
-  without the optimised-image cache (each image is encoded again on its first request, AVIF slowest) and without the
-  pages the old server had written (rendered again on their first visit); before, it started warm from a snapshot of
-  5 to 16 GB. Images and pages come back by themselves within the first hours.
+  without the pages the old server had written (rendered again on their first visit); before, it started warm from a
+  snapshot of 5 to 16 GB. The optimised images come back with an automatic rollback (§13.2) and not with a manual
+  one from an older snapshot (each image is then encoded again on its first request, AVIF slowest). Images and pages
+  come back by themselves within the first hours.
 - The process is bigger and has surges. Read on 2026-10-18, 57 hours after the handler went live (GB here are kB /
   1 000 000): between surges `next-server` sits near 3.5 GB (3.46 GB at the last reading), where the 62-hour stock-cache
   process before it had a median of 2.5 GB and a maximum of 2.9 GB. At 9.6 hours old the two were level (stock 2.13,
@@ -1022,7 +1088,10 @@ differ and are accepted:
   and 12.4 MB, `cache/fetch-cache` 7 files and 69 KB, unchanged; free disk fell 469 MB in 2.4 days (53 283 to
   52 814 MB) where it had fallen 5 to 8 GB a day. `cache/images` is what still grows, about 380 MB a day (905 MB in
   24 529 files after 2.4 days); at that rate it reaches its 3 GB (`3 * 1024 ** 3` bytes) in about a week and then
-  evicts the least recently used. If it passes 3.3 GB, `images.maximumDiskCacheSize` is not in force.
+  evicts the least recently used. If it passes 3.3 GB, `images.maximumDiskCacheSize` is not in force. Until the
+  deploy carried it forward (§13.2) every deploy emptied it, so it rarely got there; now it stays at the cap, and a
+  process that starts with it full reads all of it before its first image (15.8 to 26.7 s for 3 GB on a cloud
+  machine, not measured on the box): the `images:` line of `/opt/DEPLOYMENTS.log` says what it was on each deploy.
 - Memory is read from history, not from one reading, because `next-server` moves by gigabytes in a minute. `/var/log/atop`
   holds a sample a minute of every process (readable without `sudo`, kept since 2026-09-19):
   `atop -r /var/log/atop/atop_YYYYMMDD -P PRM | awk '$7 == PID && $8 == "(next-server" {print $4, $5, $13}'` prints date,

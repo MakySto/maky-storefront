@@ -19,6 +19,12 @@
 //                                              reading of every shard finds broken
 //   shardslowin=<app|build>, shardslowms=N     /sitemaps/cz-products-1.xml answers after N ms in that tree: a market
 //                                              whose catalogue walk the live process has not finished yet
+// Images, as next start serves them: at the first /_next/image request of a process it indexes the image cache it finds in
+// its tree, and no image is answered before that is done. <world>/ctl/image-index says how long the indexing takes here
+// for each image it finds (milliseconds, or `never`), so a process that starts with none has its index at once; when it is
+// done the process writes `image index built on <port> in <app|build>: N entries` to <world>/events.log. A local image (`url=/...`, what the deploy asks for to wait for the index) is then answered 200; the
+// home page's photo goes by <world>/ctl/hero as before, and one that is answered 200 leaves its entry in the cache
+// (cache/images/hero-<width>), as an optimised image does.
 // `--title <t>` is the process title (a next-server of another version: maky-smtp-app, Next 15).
 // And one property of how the process was started, `--hostname <h>` (what `-H <h>` gives next start): an explicit
 // loopback address reproduces what Next 16.3.6 did on the box when the bridge was started with -H 127.0.0.1
@@ -138,6 +144,42 @@ const SHARDS = {
 
 // Like next start, which writes ISR shells and the image cache into the tree it serves: every request
 // leaves the working directory of the process that answered it in .next/cache/touched.log.
+let imageIndex;
+function indexImages() {
+	imageIndex ??= new Promise((resolve) => {
+		let entries = 0;
+		try {
+			entries = fs.readdirSync(path.join(cwd, ".next", "cache", "images")).length;
+		} catch {
+			// a process that starts without an image cache has nothing to index
+		}
+		let mode = "0";
+		try {
+			mode = fs.readFileSync(path.join(world, "ctl", "image-index"), "utf8").trim();
+		} catch {
+			// no control file: the index is there at once
+		}
+		if (mode === "never" && entries > 0) return;
+		setTimeout(
+			() => {
+				try {
+					fs.appendFileSync(
+						path.join(world, "events.log"),
+						`${(Date.now() / 1000).toFixed(3)} image index built on ${port} in ${path.basename(
+							cwd,
+						)}: ${entries} entries\n`,
+					);
+				} catch {
+					// the log is for the cases; the answer does not depend on it
+				}
+				resolve();
+			},
+			(Number(mode) || 0) * entries,
+		);
+	});
+	return imageIndex;
+}
+
 function touch() {
 	try {
 		fs.mkdirSync(path.join(cwd, ".next", "cache"), { recursive: true });
@@ -166,18 +208,35 @@ const server = http.createServer((req, res) => {
 
 	if (p === "/_next/image") {
 		const width = url.searchParams.get("w");
-		fs.appendFileSync(path.join(world, "hero.log"), `${port} ${width}\n`);
-		// `ctl/hero` says how the image optimizer behaves: "silent" never answers, "endless" starts an
-		// image and never finishes it (a byte now and then, so no read ever times out).
-		const mode = fs.readFileSync(path.join(world, "ctl", "hero"), "utf8").trim();
-		if (mode === "silent") return;
-		if (mode === "endless") {
-			res.writeHead(200, { "content-type": "image/avif" });
-			const drip = setInterval(() => res.write("x"), 500);
-			res.on("close", () => clearInterval(drip));
-			return;
-		}
-		return width === "828" ? send(503, "text/plain", "offline") : send(200, "image/avif", "fixture");
+		const local = (url.searchParams.get("url") ?? "").startsWith("/");
+		if (!local) fs.appendFileSync(path.join(world, "hero.log"), `${port} ${width}\n`);
+		return void indexImages().then(() => {
+			if (local) return send(200, "image/png", "fixture");
+			// `ctl/hero` says how the image optimizer behaves: "silent" never answers, "endless" starts an
+			// image and never finishes it (a byte now and then, so no read ever times out).
+			let mode = "";
+			try {
+				mode = fs.readFileSync(path.join(world, "ctl", "hero"), "utf8").trim();
+			} catch {
+				// no control file: the optimizer answers
+			}
+			if (mode === "silent") return;
+			if (mode === "endless") {
+				res.writeHead(200, { "content-type": "image/avif" });
+				const drip = setInterval(() => res.write("x"), 500);
+				res.on("close", () => clearInterval(drip));
+				return;
+			}
+			if (width === "828") return send(503, "text/plain", "offline");
+			try {
+				const entry = path.join(cwd, ".next", "cache", "images", `hero-${width}`);
+				fs.mkdirSync(entry, { recursive: true });
+				fs.writeFileSync(path.join(entry, "60.1.etag.up.avif"), `made on ${port}\n`);
+			} catch {
+				// the tree may be mid-move; the image still gets answered
+			}
+			return send(200, "image/avif", "fixture");
+		});
 	}
 	if (p.startsWith("/_next/static/")) {
 		const file = path.join(cwd, ".next", p.slice("/_next/".length));

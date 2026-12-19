@@ -190,6 +190,12 @@ function createApp(app: string): void {
 		"git_sha=0000000000000000000000000000000000000000\nbuild_id=old-build\n",
 	);
 	writeFileSync(join(next, "required-server-files.json"), JSON.stringify({ appDir: app }));
+	// Which Next made the build: every build says so, and the deploy carries the optimised images only between two of the same.
+	mkdirSync(join(next, "diagnostics"), { recursive: true });
+	writeFileSync(
+		join(next, "diagnostics/framework.json"),
+		`${JSON.stringify({ name: "Next.js", version: "16.0.0-fixture" })}\n`,
+	);
 	writeFileSync(
 		join(next, "prerender-manifest.json"),
 		JSON.stringify({
