@@ -1119,6 +1119,7 @@
 		"viewAllBrands": "Toate mărcile",
 		"viewRoofEmpty": "Pentru tipul de acoperiș {roof} nu avem aici niciun set.",
 		"viewRoofYearEmpty": "Pentru tipul de acoperiș {roof} și anul {year} nu avem aici niciun set.",
+		"viewAnswersEmpty": "Pentru o mașină cu aceste date nu avem aici niciun set.",
 		"viewYearEmpty": "Pentru anul {year} nu avem aici niciun set.",
 		"viewEmptyHint": "Alegeți alt tip de acoperiș sau alt an."
 	},

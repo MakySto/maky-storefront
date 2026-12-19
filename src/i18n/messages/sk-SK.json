@@ -1119,6 +1119,7 @@
 		"viewAllBrands": "Všetky značky",
 		"viewRoofEmpty": "Pre typ strechy {roof} tu zostavu nemáme.",
 		"viewRoofYearEmpty": "Pre typ strechy {roof} a rok {year} tu zostavu nemáme.",
+		"viewAnswersEmpty": "Pre auto s týmito údajmi tu zostavu nemáme.",
 		"viewYearEmpty": "Pre rok {year} tu zostavu nemáme.",
 		"viewEmptyHint": "Vyberte iný typ strechy alebo rok."
 	},

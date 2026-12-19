@@ -1119,6 +1119,7 @@
 		"viewAllBrands": "Toutes les marques",
 		"viewRoofEmpty": "Nous n'avons ici aucun ensemble pour le type de toit {roof}.",
 		"viewRoofYearEmpty": "Nous n'avons ici aucun ensemble pour le type de toit {roof} et l'année {year}.",
+		"viewAnswersEmpty": "Nous n'avons ici aucun ensemble pour une voiture avec ces caractéristiques.",
 		"viewYearEmpty": "Nous n'avons ici aucun ensemble pour l'année {year}.",
 		"viewEmptyHint": "Choisissez un autre type de toit ou une autre année."
 	},

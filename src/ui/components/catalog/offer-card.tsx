@@ -46,16 +46,19 @@ export type OfferCardLabels = {
  * This page lists a whole generation and no car has been matched to anyone, so the card says what
  * the SET is for and never that it fits: no green promise, no "compatible" on a card.
  *
- * The action is the category card's own one-click add (`ListingAddToCart`) where nothing is left
- * to choose — the page names one roof, so the set printed on the card is the set for that roof —
- * and the set is orderable. Where the page mixes roofs the shopper still has to say which one
- * theirs is, so the same green button opens the set's page instead. The garage plays no part in
- * either: an empty one does not stop an unambiguous set from being bought.
+ * The action is the category card's own one-click add (`ListingAddToCart`) where the caller says
+ * nothing is left to decide: on a vehicle page, where the resolver accepts this set for the whole
+ * car the address names (`vehicle-page-fit.ts`), and the set is orderable. Otherwise the same green
+ * button opens the set's page, which asks what is missing. The garage plays no part in either: the
+ * address is the car.
  */
 export function OfferCard({
 	offer,
 	href,
 	fit,
+	conditions,
+	conditionsIncomplete,
+	caution,
 	specs,
 	includes,
 	complete,
@@ -69,6 +72,12 @@ export function OfferCard({
 	href: string;
 	/** The roof and the years from the set's own application; null when there is not exactly one. */
 	fit: { roof: string | null; years: string } | null;
+	/** The mounting conditions, in the market's words, that hold for this set on this list (`vehicle-page-fit.ts`). */
+	conditions?: readonly string[];
+	/** Said when a condition exists that cannot be stated in this market's language. */
+	conditionsIncomplete?: string | null;
+	/** What still stands between the address's car and a fit: the month, or an answer to give on the set's page. */
+	caution?: string | null;
 	specs: readonly ListingSpec[];
 	/** What CFM documents the set to contain, in words; null when it does not say. */
 	includes: string | null;
@@ -200,6 +209,14 @@ export function OfferCard({
 						{labels.years(fit.years)}
 					</p>
 				) : null}
+				{caution ? (
+					<p
+						className="text-fitment-unconfirmed mt-1 text-[0.8125rem] leading-snug font-medium"
+						data-testid="offer-caution"
+					>
+						{caution}
+					</p>
+				) : null}
 			</div>
 
 			<div className={SPECS_BLOCK}>
@@ -210,6 +227,21 @@ export function OfferCard({
 						data-testid="offer-includes"
 					>
 						{includes}
+					</p>
+				) : null}
+				{conditions && conditions.length > 0 ? (
+					<ul
+						className="text-text-secondary mt-2 list-disc space-y-1 pl-4 text-[0.8125rem] leading-snug"
+						data-testid="offer-conditions"
+					>
+						{conditions.map((text) => (
+							<li key={text}>{text}</li>
+						))}
+					</ul>
+				) : null}
+				{conditionsIncomplete ? (
+					<p className="text-fitment-unconfirmed mt-2 text-[0.8125rem] leading-snug">
+						{conditionsIncomplete}
 					</p>
 				) : null}
 			</div>

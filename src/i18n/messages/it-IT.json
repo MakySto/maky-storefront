@@ -1119,6 +1119,7 @@
 		"viewAllBrands": "Tutte le marche",
 		"viewRoofEmpty": "Qui non abbiamo un set per il tipo di tetto {roof}.",
 		"viewRoofYearEmpty": "Qui non abbiamo un set per il tipo di tetto {roof} e l'anno {year}.",
+		"viewAnswersEmpty": "Qui non abbiamo un set per un'auto con questi dati.",
 		"viewYearEmpty": "Qui non abbiamo un set per l'anno {year}.",
 		"viewEmptyHint": "Scelga un altro tipo di tetto o un altro anno."
 	},

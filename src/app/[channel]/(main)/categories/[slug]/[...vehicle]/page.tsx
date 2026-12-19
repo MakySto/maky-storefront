@@ -39,12 +39,13 @@ import { productSetFacts } from "@/lib/fitment/set-facts";
 import { setVehicleOf, type SetVehicle } from "@/lib/fitment/set-vehicle";
 import { offerFitsByProduct, productionYearsOf } from "@/lib/fitment/offer-fit";
 import {
-	applicationsForYear,
+	applicationsForView,
 	parseVehicleView,
 	yearsOnOffer,
 	type ViewSearch,
 } from "@/lib/fitment/vehicle-view";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
+import { addressView, cardFits, pageSelection, settleView } from "@/lib/fitment/vehicle-page-fit";
 import { Breadcrumbs, type BreadcrumbItem } from "@/ui/components/breadcrumbs";
 import { ContentBlocks } from "@/ui/components/catalog/content-blocks";
 import { CatalogOfferList } from "@/ui/components/catalog/offer-list";
@@ -279,15 +280,27 @@ async function Offers({
 	// The parameters first: they are request data, and the clock is read only after them.
 	const asked = (await search) ?? {};
 	const currentYear = new Date().getUTCFullYear();
-	const chosen = parseVehicleView(asked, span, currentYear);
-	const applications = applicationsForYear(every, chosen.year);
-
 	const fitment = await loadFitmentDataset();
-	const offers = await resolveFitmentOffers(uniqueProductRefs([...applications]), channel, locale, {
-		dataset: fitment.dataset,
-	});
-	// The car of this page's applications, named the shop's way, for the sets whose names say it.
 	const dataset = fitment.dataset;
+	// The other answers (doors, glass roof, body, roof height, month) as this generation reads them, and the
+	// applications that hold for all of them at once. A set none of whose applications holds is not listed.
+	const read = parseVehicleView(asked, span, currentYear);
+	const chosen = settleView(dataset, vehicleId, read);
+	const applications = applicationsForView(every, chosen);
+
+	const offers = await resolveFitmentOffers(uniqueProductRefs([...applications]), channel, locale, {
+		dataset,
+	});
+	// What each card may do for the car the address names: the resolver's verdict for the whole selection,
+	// the same gate the cart applies. No year, no roof or an open question leaves the card a link to the set.
+	const cards = cardFits(
+		dataset,
+		pageSelection(dataset, vehicleId, chosen),
+		applications,
+		offers.offers,
+		chosen.roof,
+	);
+	// The car of this page's applications, named the shop's way, for the sets whose names say it.
 	const vehicles = dataset
 		? [...new Set(applications.map((application) => application.generationId))]
 				.map((generationId) => setVehicleOf(dataset, generationId, language))
@@ -303,8 +316,9 @@ async function Offers({
 			makes={dataset ? datasetMakeNames(dataset) : undefined}
 			vehicles={vehicles}
 			facts={dataset ? productSetFacts(dataset) : undefined}
+			cards={cards}
 			fits={offerFitsByProduct(applications, undefined, dataset ? productionYearsOf(dataset) : undefined)}
-			view={{ ...chosen, years: yearsOnOffer(every, span, currentYear), path }}
+			view={{ ...addressView(chosen, read), years: yearsOnOffer(every, span, currentYear), path }}
 		/>
 	);
 }

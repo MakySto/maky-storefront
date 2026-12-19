@@ -7,7 +7,7 @@ import { describeIncludes, isCompleteSet, offerSpecs, withAttributeSpecs } from 
 import { KARGO_CATEGORY_SLUGS } from "@/config/kargo-slugs";
 import { withComposedLabels } from "@/ui/components/listing/listing-specs";
 import { type RoofType } from "@/lib/fitment/contract";
-import { ROOF_LABEL_KEY } from "@/ui/components/fitment/verdict-presentation";
+import { CONDITION_LABEL_KEY, ROOF_LABEL_KEY } from "@/ui/components/fitment/verdict-presentation";
 import { CARD_GRID } from "@/ui/components/listing/card-layout";
 import { ListingViewRoot, ListingViewToggle } from "@/ui/components/listing/listing-view";
 import { splitSetTitle } from "@/lib/fitment/set-title";
@@ -15,6 +15,9 @@ import { type SetFacts } from "@/lib/fitment/set-facts";
 import { type SetVehicle } from "@/lib/fitment/set-vehicle";
 import { cn } from "@/lib/utils";
 import { brandKey, vehicleViewQuery, type VehicleView } from "@/lib/fitment/vehicle-view";
+import { type CardFit } from "@/lib/fitment/vehicle-page-fit";
+import { renderConditions } from "@/lib/fitment/conditions";
+import { monthCaveatText } from "@/lib/fitment/month-caveat";
 import { OfferCard, type OfferCardLabels } from "./offer-card";
 import { OfferViewBusy, OfferViewLink } from "./offer-view-navigation";
 import { OfferViewSelect } from "./offer-view-select";
@@ -68,6 +71,7 @@ export async function CatalogOfferList({
 	channel,
 	locale,
 	fits,
+	cards,
 	makes,
 	vehicles,
 	facts,
@@ -106,6 +110,12 @@ export async function CatalogOfferList({
 	 */
 	fits?: ReadonlyMap<string, readonly OfferFit[]>;
 	/**
+	 * What each card may say and do for the car the address names, keyed by Saleor product id
+	 * (`vehicle-page-fit.ts`). Given, it is the ONLY thing that opens a card's add button: the resolver's
+	 * verdict for the whole selection, the cart's own gate. Absent, the list adds where it always did.
+	 */
+	cards?: ReadonlyMap<string, CardFit>;
+	/**
 	 * The year and the roof the address names. With it the roofs are links that narrow the list, the
 	 * year can be chosen, and a set of the chosen roof adds to the cart from its card. Without it the
 	 * list is every set, with nothing to narrow it by.
@@ -126,6 +136,30 @@ export async function CatalogOfferList({
 		);
 	}
 
+	// The car the address describes (doors, glass roof, body, month) has nothing here. Said in those words,
+	// with the way back to the whole page, never as "nothing fits" the generation: the other version has sets.
+	// The answers stay in the address: a three-door Fiesta MK4 is still a three-door car with no set.
+	const answered =
+		view !== undefined &&
+		(view.doors !== undefined ||
+			Boolean(view.glassRoof || view.roofHeight || view.bodyType || view.manufactureMonth));
+	if (offers.offers.length === 0 && view && answered) {
+		return (
+			<section className="mt-8" data-testid="catalog-offers">
+				<h2 className="text-text-primary text-lg font-semibold">{t("configurator.resultsTitle")}</h2>
+				<p className="text-text-secondary mt-3 text-sm">
+					{t("catalog.viewAnswersEmpty")}{" "}
+					<Link
+						href={view.path}
+						scroll={false}
+						className="text-text-primary font-medium underline underline-offset-2"
+					>
+						{t("plp.clearAllFilters")}
+					</Link>
+				</p>
+			</section>
+		);
+	}
 	// A year with nothing in it says so, and offers the way back to every year. The sentences below
 	// are about the car as a whole and would be untrue of it: other years may well have sets.
 	if (offers.offers.length === 0 && view && view.year !== null) {
@@ -199,6 +233,25 @@ export async function CatalogOfferList({
 
 	// Only the first card of the page asks for a preload: it is the one LCP candidate.
 	const card = (offer: FitmentOffer, priority: boolean, direct = false) => {
+		// The resolver's word for this set and the address's car. Its conditions are printed in the market's own
+		// words; one that cannot be said here keeps the add button shut, as a condition nobody can read is not
+		// one the shopper accepted.
+		const cardFit = cards?.get(offer.saleorProductId);
+		const rendered = cardFit
+			? renderConditions(cardFit.conditions, locale, (code) => {
+					const key = CONDITION_LABEL_KEY[code];
+					return key ? tFit(key) : null;
+				})
+			: null;
+		const caution =
+			cardFit?.verdict === "MAY_FIT_BY_MONTH"
+				? monthCaveatText(cardFit.monthCaveat ?? null, tFit)
+				: cardFit?.needsAnswers
+					? tFit("verdictAmbiguous")
+					: cardFit?.verdict === "NEEDS_DETAIL"
+						? tFit("verdictNeedsDetail")
+						: null;
+		const addable = !cards || (cardFit?.addable === true && rendered?.unresolvedCount === 0);
 		const described = fits ? describeOfferFit(fits.get(offer.saleorProductId), tFit, ROOF_LABEL_KEY) : null;
 		// The name is only taken apart for a set whose roof and years are known from its own
 		// application: those lines replace what the long name said, so they must exist.
@@ -227,7 +280,12 @@ export async function CatalogOfferList({
 				labels={labels}
 				locale={locale}
 				priority={priority}
-				directAdd={direct && described ? { channel } : null}
+				conditions={rendered?.resolved.map((condition) => condition.text)}
+				conditionsIncomplete={
+					rendered && rendered.unresolvedCount > 0 ? tc("cardConditionsIncomplete") : null
+				}
+				caution={caution}
+				directAdd={direct && described && addable ? { channel } : null}
 			/>
 		);
 	};
@@ -330,11 +388,14 @@ export async function CatalogOfferList({
 	// roof has a set of it, so an address does not carry a maker its own list ignores.
 	const hrefFor = (next: Partial<VehicleView>) =>
 		`${view?.path ?? ""}${vehicleViewQuery({
+			...view,
 			year: view?.year ?? null,
 			roof: active,
 			brand,
 			sort,
 			...next,
+			manufactureMonth:
+				next.year !== undefined && next.year !== view?.year ? undefined : view?.manufactureMonth,
 		})}`;
 	const brandUnder = (roof: RoofType | null) =>
 		brand && ofRoof(roof).some((row) => keyOf(row) === brand) ? brand : null;
@@ -459,11 +520,13 @@ export async function CatalogOfferList({
 					// The roof the address names has no set here (for this year). Said in those words, with
 					// the other roofs and their counts one row above, never as "nothing fits your car".
 					<p className="text-text-secondary mt-4 max-w-prose text-sm">
-						{active && view?.year != null
-							? t("catalog.viewRoofYearEmpty", { roof: tFit(ROOF_LABEL_KEY[active]), year: view.year })
-							: active
-								? t("catalog.viewRoofEmpty", { roof: tFit(ROOF_LABEL_KEY[active]) })
-								: null}{" "}
+						{answered
+							? t("catalog.viewAnswersEmpty")
+							: active && view?.year != null
+								? t("catalog.viewRoofYearEmpty", { roof: tFit(ROOF_LABEL_KEY[active]), year: view.year })
+								: active
+									? t("catalog.viewRoofEmpty", { roof: tFit(ROOF_LABEL_KEY[active]) })
+									: null}{" "}
 						{t("catalog.viewEmptyHint")}{" "}
 						<Link
 							href={marketHref(channel, "/kontakt")}

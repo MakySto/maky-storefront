@@ -1119,6 +1119,7 @@
 		"viewAllBrands": "Wszystkie marki",
 		"viewRoofEmpty": "Dla typu dachu {roof} nie mamy tu zestawu.",
 		"viewRoofYearEmpty": "Dla typu dachu {roof} i rocznika {year} nie mamy tu zestawu.",
+		"viewAnswersEmpty": "Dla auta o tych danych nie mamy tu zestawu.",
 		"viewYearEmpty": "Dla rocznika {year} nie mamy tu zestawu.",
 		"viewEmptyHint": "Wybierz inny typ dachu lub rok."
 	},

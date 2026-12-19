@@ -64,6 +64,7 @@ import {
 import { BODY_LABEL_KEYS, candidateLabel } from "./candidate-label";
 import { chooseVehicle } from "@/lib/garage/actions";
 import { GARAGE_MAX_VEHICLES } from "@/lib/garage/limits";
+import { viewForSelection } from "@/lib/fitment/vehicle-view";
 import {
 	searchWithoutPagination,
 	vehicleConfirmDestination,
@@ -401,7 +402,10 @@ export function VehicleSelectorSheet({
 				const ownPage = vehiclePageDestination(
 					pathname,
 					await loadVehiclePagePath(channel, selection.generationId),
-					{ year: selection.year, roof: roofType ?? null },
+					// Every answer the shopper gave travels in the address (doors, glass roof, body, month), so the
+					// page lists the sets for this car and not for its other versions. Values the generation settles
+					// itself are left out: the page settles them the same way (`settleView`).
+					viewForSelection({ ...selection, doors: draft.doors, bodyType: draft.bodyType }),
 				);
 				if (ownPage) {
 					router.push(ownPage);
