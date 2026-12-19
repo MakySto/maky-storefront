@@ -175,15 +175,55 @@ describe("maker and volume filters", () => {
 		expect(result?.productGroups?.accessories).toEqual(["part"]);
 		expect(mocks.executePublicGraphQL).toHaveBeenCalledTimes(2);
 	});
+	// The hint comes from a page that can be older than the shelf. A product added or removed since
+	// must not cost the shelf its filters: the two ends are dropped and the shelf is read forward.
+	const part = product("part", "adapter-pre-nosice-bicykla-pureinstinct-na-stvorhranne-tyce-pz-859");
+	const rest = (...nodes: Array<ReturnType<typeof product>>) => {
+		const last = page(nodes[0]!, null);
+		last.data.category.products.edges = nodes.map((node) => ({ node }));
+		return last;
+	};
 	it.each([
-		[102, "new"],
-		[101, "1"],
-	] as const)("rejects an outdated count or overlapping ends (%s, %s)", async (count, id) => {
+		// One product more than the page knew.
+		[102, "new", [product("101", "product-100"), part]],
+		// One came and one went: the count is the same and the ends overlap.
+		[101, "1", [part]],
+	] as const)(
+		"reads the shelf forward when the two ends are not the shelf (%s, %s)",
+		async (count, id, remaining) => {
+			mocks.executePublicGraphQL
+				.mockResolvedValueOnce(ends(count))
+				.mockResolvedValueOnce(page(product(id, "tail"), null))
+				.mockResolvedValueOnce(rest(...remaining));
+			const result = await getCategoryFacets("nosice-bicyklov", SK, 101);
+			expect(result?.productGroups?.main).toHaveLength(count - 1);
+			expect(result?.productGroups?.accessories).toEqual(["part"]);
+			// The third request continues from the first page's cursor and does not count the shelf again.
+			expect(mocks.executePublicGraphQL).toHaveBeenCalledTimes(3);
+			expect(mocks.executePublicGraphQL.mock.calls[2]?.[1].variables).toMatchObject({
+				first: 100,
+				last: undefined,
+				after: "first-page",
+				withTotal: false,
+			});
+		},
+	);
+	it("reads the shelf forward when the end of it does not answer", async () => {
 		mocks.executePublicGraphQL
-			.mockResolvedValueOnce(ends(count))
-			.mockResolvedValueOnce(page(product(id, "tail"), null));
+			.mockResolvedValueOnce(ends(101))
+			.mockResolvedValueOnce({ ok: true, data: { category: null } })
+			.mockResolvedValueOnce(rest(part));
+		const result = await getCategoryFacets("nosice-bicyklov", SK, 101);
+		expect(result?.productGroups?.main).toHaveLength(100);
+		expect(result?.productGroups?.accessories).toEqual(["part"]);
+		expect(mocks.executePublicGraphQL).toHaveBeenCalledTimes(3);
+	});
+	it("still has no answer when the forward read cannot be completed either", async () => {
+		mocks.executePublicGraphQL
+			.mockResolvedValueOnce(ends(102))
+			.mockResolvedValueOnce(page(product("new", "tail"), null))
+			.mockResolvedValueOnce({ ok: true, data: { category: null } });
 		await expect(getCategoryFacets("nosice-bicyklov", SK, 101)).resolves.toBeNull();
-		expect(mocks.executePublicGraphQL).toHaveBeenCalledTimes(2);
 	});
 	it("abandons incomplete pagination on a repeated cursor", async () => {
 		mocks.executePublicGraphQL.mockResolvedValue(page(product("main", "nosic"), "next"));
