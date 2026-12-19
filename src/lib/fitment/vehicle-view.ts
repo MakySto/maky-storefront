@@ -1,5 +1,5 @@
 /**
- * The year and the roof a vehicle page is narrowed to, carried in its ADDRESS.
+ * The vehicle answers a page is narrowed to, carried in its ADDRESS.
  *
  * `/sk/stresne-nosice/ford/kuga/dfk?year=2024&roof=flush-rails` shows the sets of that generation
  * made for 2024 and for flush rails, to whoever opens it: the address is the whole state, so it can
@@ -7,21 +7,64 @@
  * the visitor's garage. The page without parameters stays what it was and stays the canonical one;
  * the parameters only choose which of its sets are shown.
  *
- * This narrows a LIST. It is not the resolver's verdict on anybody's car: the facts it reads are the
- * application's own window and roof, the same two a card prints, and the comparison of the window is
- * the resolver's (`matchWindow`), so a year the selector offered a roof for is a year this view has
- * sets for.
+ * Besides the year and the roof, the address carries the other answers the selector asked: doors,
+ * glass roof, roof height, body and the month of manufacture (2026-12-19). Without them a shopper who
+ * said "three doors" was shown the five-door sets too, with a one-click add on each (VW Polo 6R, 2012:
+ * 30 sets instead of 8). An answer narrows the list by the resolver's own comparison
+ * (`matchQualifiers`, `matchWindow`); whether a set may be added from its card is the resolver's
+ * verdict for the whole selection (`vehicle-page-fit.ts`), never this narrowing.
  *
  * Pure and free of `server-only`: the page, the selector's destination and the tests share it.
  */
 
-import { ROOF_TYPES, matchWindow, type FitmentApplication, type RoofType } from "./contract";
+import {
+	BODY_TYPES,
+	GLASS_ROOF_VALUES,
+	ROOF_HEIGHT_VALUES,
+	ROOF_TYPES,
+	matchWindow,
+	type FitmentApplication,
+	type RoofType,
+	type VehicleSelection,
+} from "./contract";
+import { matchQualifiers } from "./resolve";
 
 /** The orders a vehicle page can be read in, named as the category listing names them (`?sort=`). */
 export const VIEW_SORTS = ["price_asc", "price_desc"] as const;
 export type ViewSort = (typeof VIEW_SORTS)[number];
 
-export type VehicleView = {
+/** The answers besides the year and the roof. Absent = not answered (or "Neviem"): never filled in here. */
+export type ViewAnswers = Pick<
+	VehicleSelection,
+	"doors" | "glassRoof" | "roofHeight" | "bodyType" | "manufactureMonth"
+>;
+
+/**
+ * The address of a confirmed selection: the year, the roof and every other answer the shopper GAVE.
+ * Pass the answers as given, not as filled in: a value the generation settles by itself (its only body,
+ * its only number of doors) is settled again by the page (`settleView`), so the address need not say it.
+ */
+export function viewForSelection({
+	year,
+	roofType,
+	doors,
+	glassRoof,
+	roofHeight,
+	bodyType,
+	manufactureMonth,
+}: Pick<VehicleSelection, "year" | "roofType"> & Partial<ViewAnswers>): VehicleView {
+	return {
+		year,
+		roof: roofType ?? null,
+		...(doors !== undefined ? { doors } : {}),
+		...(glassRoof ? { glassRoof } : {}),
+		...(roofHeight ? { roofHeight } : {}),
+		...(bodyType ? { bodyType } : {}),
+		...(manufactureMonth ? { manufactureMonth } : {}),
+	};
+}
+
+export type VehicleView = ViewAnswers & {
 	year: number | null;
 	roof: RoofType | null;
 	/** The maker the list is narrowed to, as `brandKey` spells it. Absent and null are the same: every maker. */
@@ -60,7 +103,8 @@ export function lastYearOf(span: ProductionSpan, currentYear: number): number {
 }
 
 /**
- * Read `?year=`, `?roof=`, `?brand=` and `?sort=`. Anything that is not a year of this generation, not a
+ * Read `?year=`, `?roof=`, `?doors=`, `?glassRoof=`, `?roofHeight=`, `?bodyType=`, `?month=`, `?brand=`
+ * and `?sort=`. Whether an answer is one THIS generation asks is the page's to settle (`settleView`). Anything that is not a year of this generation, not a
  * roof type the dataset knows, not spelled like a maker or not an order the page has is dropped without a
  * word: a mistyped address shows the whole page, never an error and never an empty list for a year the
  * car was not built in. Whether the page HAS a set of that maker is the list's to say: it knows the sets.
@@ -71,21 +115,33 @@ export function parseVehicleView(search: ViewSearch, span: ProductionSpan, curre
 	const rawRoof = first(search.roof);
 	const inSpan =
 		year !== null && (span.from == null || year >= span.from) && year <= lastYearOf(span, currentYear);
+	const rawDoors = first(search.doors) ?? "";
+	const month = first(search.month) ?? "";
 	const rawBrand = first(search.brand) ?? "";
 	const rawSort = first(search.sort);
 	return {
 		year: inSpan ? year : null,
+		doors: /^[1-7]$/.test(rawDoors) ? Number(rawDoors) : undefined,
+		glassRoof: GLASS_ROOF_VALUES.find((value) => value === first(search.glassRoof)),
+		roofHeight: ROOF_HEIGHT_VALUES.find((value) => value === first(search.roofHeight)),
+		bodyType: BODY_TYPES.find((value) => value === first(search.bodyType)),
+		manufactureMonth: inSpan && /^(?:[1-9]|1[0-2])$/.test(month) ? Number(month) : undefined,
 		roof: (ROOF_TYPES as readonly string[]).includes(rawRoof ?? "") ? (rawRoof as RoofType) : null,
 		brand: rawBrand.length <= 40 && BRAND_KEY.test(rawBrand) ? rawBrand : null,
 		sort: (VIEW_SORTS as readonly string[]).includes(rawSort ?? "") ? (rawSort as ViewSort) : null,
 	};
 }
 
-/** The query string of a view, always in one order (year, roof, brand, sort): "" for the whole page. */
+/** The query string of a view, always in one order: "" for the whole page. */
 export function vehicleViewQuery(view: VehicleView): string {
 	const params = new URLSearchParams();
 	if (view.year !== null) params.set("year", String(view.year));
 	if (view.roof !== null) params.set("roof", view.roof);
+	if (view.doors !== undefined) params.set("doors", String(view.doors));
+	if (view.glassRoof) params.set("glassRoof", view.glassRoof);
+	if (view.roofHeight) params.set("roofHeight", view.roofHeight);
+	if (view.bodyType) params.set("bodyType", view.bodyType);
+	if (view.year !== null && view.manufactureMonth) params.set("month", String(view.manufactureMonth));
 	if (view.brand) params.set("brand", view.brand);
 	if (view.sort) params.set("sort", view.sort);
 	const query = params.toString();
@@ -128,4 +184,25 @@ export function yearsOnOffer(
 		if (positive.some((application) => matchWindow(application.window, year) !== "out")) years.push(year);
 	}
 	return years;
+}
+
+/**
+ * The applications the address's answers leave, before Saleor is asked and the roofs and makers are
+ * counted. Each application is judged on its own, against every answer at once: a set reached through
+ * a three-door application and a five-door one stays for a three-door car through the first, never by
+ * pairing the doors of one with the window of the other.
+ *
+ * The roof is not compared here: the list still counts the other roofs for its roof links. An
+ * unanswered question leaves the application in (the shopper may browse it), and that is all it does:
+ * it is not a fit and it does not open the card's add button. A negative row is kept, as above.
+ */
+export function applicationsForView(rows: readonly FitmentApplication[], view: VehicleView) {
+	return applicationsForYear(rows, view.year).filter(
+		(row) =>
+			row.negative ||
+			(matchQualifiers(row.qualifiers, view) !== "miss" &&
+				(view.year === null ||
+					!view.manufactureMonth ||
+					matchWindow(row.window, view.year, view.manufactureMonth) !== "out")),
+	);
 }

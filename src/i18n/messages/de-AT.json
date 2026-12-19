@@ -1119,6 +1119,7 @@
 		"viewAllBrands": "Alle Marken",
 		"viewRoofEmpty": "Für den Dachtyp {roof} haben wir hier kein Set.",
 		"viewRoofYearEmpty": "Für den Dachtyp {roof} und das Baujahr {year} haben wir hier kein Set.",
+		"viewAnswersEmpty": "Für ein Fahrzeug mit diesen Angaben haben wir hier kein Set.",
 		"viewYearEmpty": "Für das Baujahr {year} haben wir hier kein Set.",
 		"viewEmptyHint": "Wählen Sie einen anderen Dachtyp oder ein anderes Baujahr."
 	},

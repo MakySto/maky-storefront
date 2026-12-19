@@ -1119,6 +1119,7 @@
 		"viewAllBrands": "Minden márka",
 		"viewRoofEmpty": "Ehhez a tetőtípushoz ({roof}) itt nincs szettünk.",
 		"viewRoofYearEmpty": "Ehhez a tetőtípushoz ({roof}) és a {year}. évhez itt nincs szettünk.",
+		"viewAnswersEmpty": "Ilyen adatokkal rendelkező autóhoz itt nincs szettünk.",
 		"viewYearEmpty": "A {year}. évhez itt nincs szettünk.",
 		"viewEmptyHint": "Válasszon másik tetőtípust vagy évet."
 	},

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { type FitmentApplication } from "./contract";
 import {
 	applicationsForYear,
+	applicationsForView,
+	viewForSelection,
 	brandKey,
 	parseVehicleView,
 	vehicleViewQuery,
@@ -158,5 +160,77 @@ describe("the years the page offers", () => {
 	it("is empty when only negative rows exist", () => {
 		expect(yearsOnOffer([row(2019, 2020, true)], KUGA, NOW)).toEqual([]);
 		expect(yearsOnOffer([], KUGA, NOW)).toEqual([]);
+	});
+});
+
+describe("Polo 6R selector to catalogue", () => {
+	const car = {
+		makeId: "volkswagen",
+		modelId: "polo",
+		generationId: "6r",
+		year: 2012,
+		roofType: "naked-roof" as const,
+		bodyType: "hatchback" as const,
+	};
+	function app(id: string, doors: number, glass = false): FitmentApplication {
+		return {
+			...row(2009, 2017),
+			generationId: car.generationId,
+			applicationId: id,
+			products: [
+				{
+					saleorProductId: id,
+					saleorVariantId: id + "-v",
+					externalReference: "test-" + id,
+					productKind: "roof-rack-set",
+					evidence: { kind: "manufacturer-application" },
+					qaStatus: "accepted",
+					verification: "not-independently-verified",
+					eligibility: { sellable: true, reasons: [] },
+				},
+			],
+			qualifiers: { doors: [doors], roofTypes: ["naked-roof"], ...(glass ? { glassRoof: ["without"] } : {}) },
+			conditions: glass
+				? [{ code: "application-note", text: { "sk-SK": "Iba bez okna.", "de-DE": "Nur ohne Schiebedach." } }]
+				: [],
+		};
+	}
+	const candidates = [app("28G", 3), app("29G", 5), app("C127", 5, true)];
+	it.each([
+		[3, "without", ["28G"]],
+		[5, "without", ["29G", "C127"]],
+		[5, "with", ["29G"]],
+	] as const)("retains %i doors and roof %s on a shared link", (doors, glassRoof, ids) => {
+		const view = viewForSelection({ ...car, doors, glassRoof });
+		const url = vehicleViewQuery(view);
+		const parsed = parseVehicleView(
+			Object.fromEntries(new URLSearchParams(url)),
+			{ from: 2009, to: 2017 },
+			2026,
+		);
+		expect(applicationsForView(candidates, parsed).map((a) => a.applicationId)).toEqual(ids);
+		expect(vehicleViewQuery(parsed)).toBe(url);
+	});
+	it("drops what is not an answer, and leaves the rest of the address alone", () => {
+		const v = parseVehicleView(
+			{ doors: "3.5", month: "13", bodyType: "truck", glassRoof: "yes", roofHeight: "x", year: "2012" },
+			{},
+			2026,
+		);
+		expect(vehicleViewQuery(v)).toBe("?year=2012");
+		expect(vehicleViewQuery(parseVehicleView({ month: "3" }, {}, 2026))).toBe("");
+	});
+	it("keeps the production month and height in the address, and narrows by every answer at once", () => {
+		const v = viewForSelection({ ...car, doors: 5, manufactureMonth: 2, roofHeight: "high" });
+		expect(vehicleViewQuery(v)).toContain("roofHeight=high&bodyType=hatchback&month=2");
+		const a = app("fromMarch", 5);
+		a.window.from = { year: 2012, month: 3 };
+		a.window.startPrecision = "month";
+		const wrongHeight = app("low", 5);
+		wrongHeight.qualifiers.roofHeight = ["standard"];
+		const otherBody = app("van", 5);
+		otherBody.qualifiers.bodyTypes = ["van"];
+		const neg = { ...otherBody, negative: true };
+		expect(applicationsForView([a, neg, wrongHeight, otherBody], v)).toEqual([neg]);
 	});
 });

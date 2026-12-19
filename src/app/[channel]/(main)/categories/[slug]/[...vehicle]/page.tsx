@@ -18,6 +18,7 @@ import {
 	visibilityOf,
 } from "@/lib/catalog-content/publication";
 import { canonicalCatalogPath } from "@/lib/catalog-content/category-aliases";
+import { copyLinkable } from "@/lib/catalog-content/copy-links";
 import { catalogRedirectTarget } from "@/lib/catalog-content/redirects";
 import {
 	catalogLanguageForChannel,
@@ -39,12 +40,13 @@ import { productSetFacts } from "@/lib/fitment/set-facts";
 import { setVehicleOf, type SetVehicle } from "@/lib/fitment/set-vehicle";
 import { offerFitsByProduct, productionYearsOf } from "@/lib/fitment/offer-fit";
 import {
-	applicationsForYear,
+	applicationsForView,
 	parseVehicleView,
 	yearsOnOffer,
 	type ViewSearch,
 } from "@/lib/fitment/vehicle-view";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
+import { addressView, cardFits, pageSelection, settleView } from "@/lib/fitment/vehicle-page-fit";
 import { Breadcrumbs, type BreadcrumbItem } from "@/ui/components/breadcrumbs";
 import { ContentBlocks } from "@/ui/components/catalog/content-blocks";
 import { CatalogOfferList } from "@/ui/components/catalog/offer-list";
@@ -279,15 +281,27 @@ async function Offers({
 	// The parameters first: they are request data, and the clock is read only after them.
 	const asked = (await search) ?? {};
 	const currentYear = new Date().getUTCFullYear();
-	const chosen = parseVehicleView(asked, span, currentYear);
-	const applications = applicationsForYear(every, chosen.year);
-
 	const fitment = await loadFitmentDataset();
-	const offers = await resolveFitmentOffers(uniqueProductRefs([...applications]), channel, locale, {
-		dataset: fitment.dataset,
-	});
-	// The car of this page's applications, named the shop's way, for the sets whose names say it.
 	const dataset = fitment.dataset;
+	// The other answers (doors, glass roof, body, roof height, month) as this generation reads them, and the
+	// applications that hold for all of them at once. A set none of whose applications holds is not listed.
+	const read = parseVehicleView(asked, span, currentYear);
+	const chosen = settleView(dataset, vehicleId, read);
+	const applications = applicationsForView(every, chosen);
+
+	const offers = await resolveFitmentOffers(uniqueProductRefs([...applications]), channel, locale, {
+		dataset,
+	});
+	// What each card may do for the car the address names: the resolver's verdict for the whole selection,
+	// the same gate the cart applies. No year, no roof or an open question leaves the card a link to the set.
+	const cards = cardFits(
+		dataset,
+		pageSelection(dataset, vehicleId, chosen),
+		applications,
+		offers.offers,
+		chosen.roof,
+	);
+	// The car of this page's applications, named the shop's way, for the sets whose names say it.
 	const vehicles = dataset
 		? [...new Set(applications.map((application) => application.generationId))]
 				.map((generationId) => setVehicleOf(dataset, generationId, language))
@@ -303,8 +317,9 @@ async function Offers({
 			makes={dataset ? datasetMakeNames(dataset) : undefined}
 			vehicles={vehicles}
 			facts={dataset ? productSetFacts(dataset) : undefined}
+			cards={cards}
 			fits={offerFitsByProduct(applications, undefined, dataset ? productionYearsOf(dataset) : undefined)}
-			view={{ ...chosen, years: yearsOnOffer(every, span, currentYear), path }}
+			view={{ ...addressView(chosen, read), years: yearsOnOffer(every, span, currentYear), path }}
 		/>
 	);
 }
@@ -345,7 +360,7 @@ async function VehiclePage({ params, searchParams }: Params) {
 	const t = await getTranslations({ locale });
 
 	/**
-	 * Never emit a link to a page this same application will refuse to serve.
+	 * Never emit a link to a page this same application will refuse to serve (`copy-links.ts`).
 	 *
 	 * Before publication every page was `draft`, so nothing rendered and nothing could
 	 * link anywhere. The 2026-09-12 delivery published 1 474 and held one back, and that
@@ -353,21 +368,8 @@ async function VehiclePage({ params, searchParams }: Params) {
 	 * below it are both published. Measured on the served HTML, it was linked from three
 	 * directions at once: the make page's tiles, the generation's breadcrumb, and the
 	 * inline copy of two published pages.
-	 *
-	 * Visibility, not indexability, is the right test here: a page kept out of the index
-	 * is still a page a visitor may follow. Only one that does not render is a dead link.
 	 */
-	const isLinkable = (urlPath: string): boolean => {
-		// A retired page is a redirect, and the copy linking to it names the car that page used
-		// to describe — the Legacy Kombi and H-1 Van model pages link to the BP and TQ generations
-		// CFM retired, in nine languages (RELEASE-4 corrected only the Slovak copy). Following the
-		// link would land somewhere the words do not describe, so the words stay and the anchor goes.
-		if (catalogRedirectTarget(market, urlPath)) return false;
-		const target = view.tree.byUrlPath.get(urlPath);
-		// Unknown paths are left alone: this predicate exists to catch pages that are
-		// known AND withheld, not to police every href in the copy.
-		return !target?.page || isPubliclyVisible(target.page);
-	};
+	const isLinkable = copyLinkable(view.tree, market);
 
 	// Tiles for children a visitor can actually open. A tile onto a not-found body is a
 	// worse experience than one fewer tile.

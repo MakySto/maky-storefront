@@ -41,6 +41,7 @@ vi.mock("@/ui/components/plp/listing-add-to-cart", () => ({
 import { type FitmentOffer, type FitmentOffers } from "@/lib/fitment/offers";
 import { type OfferFit } from "@/lib/fitment/offer-fit";
 import { CatalogOfferList, type OfferListView } from "./offer-list";
+import { type CardFit } from "@/lib/fitment/vehicle-page-fit";
 
 /** The page's address and what it narrows to: nothing, unless a test says otherwise. */
 const PAGE = "/sk/stresne-nosice/ford/kuga/dfk";
@@ -464,4 +465,81 @@ describe("in every market's own words", () => {
 			}
 		});
 	}
+});
+
+describe("a vehicle page that names a car (vehicle-page-fit.ts)", () => {
+	const NOTE = {
+		code: "application-note",
+		text: { "sk-SK": "Len pre 5-dverové vozidlá.", "de-DE": "Nur für Fahrzeuge mit 5 Türen." },
+	};
+	const render = async (locale: string, cards: Map<string, CardFit>) =>
+		renderToStaticMarkup(
+			await CatalogOfferList({
+				offers: offers({ offers: [offer(1), offer(2), offer(3)] }),
+				channel: locale === "sk-SK" ? "sk-eur" : "de-eur",
+				locale,
+				fits: new Map([
+					["p1", [fit()]],
+					["p2", [fit()]],
+					["p3", [fit()]],
+				]),
+				view: view({ year: 2019, roof: "flush-rails", doors: 5, glassRoof: "without", years: [2019, 2020] }),
+				cards,
+			}),
+		);
+
+	it("opens the add button only where the resolver accepts the set, and prints what holds for it", async () => {
+		const html = await render(
+			"sk-SK",
+			new Map<string, CardFit>([
+				["p1", { addable: true, verdict: "MANUFACTURER_FIT", conditions: [NOTE] }],
+				["p2", { addable: false, verdict: "AMBIGUOUS", conditions: [], needsAnswers: true }],
+				[
+					"p3",
+					{
+						addable: true,
+						verdict: "MAY_FIT_BY_MONTH",
+						conditions: [],
+						monthCaveat: { kind: "from", from: "03/2019" },
+					},
+				],
+			]),
+		);
+		expect(html.match(/data-add="v\d"/g)).toEqual(['data-add="v1"', 'data-add="v3"']);
+		expect(html).toContain("Len pre 5-dverové vozidlá.");
+		expect(html).toContain("Doplňte údaje o vozidle");
+		expect(html).toContain("Platí od 03/2019, overte mesiac výroby.");
+		// Every link of the list keeps the car: the doors and the glass roof are not lost on a click.
+		expect(html).toContain("doors=5&amp;glassRoof=without");
+	});
+
+	it("keeps the add button shut when a condition cannot be said in the market's language", async () => {
+		const unreadable = { code: "some-new-code", text: { "sk-SK": "Len slovensky." } };
+		const html = await render(
+			"de-DE",
+			new Map<string, CardFit>([
+				["p1", { addable: true, verdict: "MANUFACTURER_FIT", conditions: [NOTE] }],
+				["p2", { addable: true, verdict: "MANUFACTURER_FIT", conditions: [unreadable] }],
+				["p3", { addable: false, verdict: null, conditions: [] }],
+			]),
+		);
+		expect(html.match(/data-add="v\d"/g)).toEqual(['data-add="v1"']);
+		expect(html).toContain("Nur für Fahrzeuge mit 5 Türen.");
+		expect(html).not.toContain("Len slovensky.");
+	});
+
+	it("says the car has nothing here when the answers leave no set, and keeps the way back", async () => {
+		const html = renderToStaticMarkup(
+			await CatalogOfferList({
+				offers: offers({ offers: [] }),
+				channel: "sk-eur",
+				locale: "sk-SK",
+				fits: new Map(),
+				view: view({ year: 2005, roof: "naked-roof", doors: 3, years: [2005] }),
+				cards: new Map(),
+			}),
+		);
+		expect(html).toContain("Pre auto s týmito údajmi tu zostavu nemáme.");
+		expect(html).toContain(`href="${PAGE}"`);
+	});
 });

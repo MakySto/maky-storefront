@@ -1,0 +1,52 @@
+# Every vehicle page against the fitment release CFM publishes: a card may be added only when the
+# resolver offers that set for the car the address names, and a set is listed only through an
+# application that holds for it (scripts/checks/vehicle-pages.mjs, src/lib/fitment/vehicle-page.check.test.ts).
+#
+# It runs on changes to the code that decides what a vehicle page offers, and by hand (Actions →
+# "Vehicle pages" → Run workflow) after a new CFM release. A schedule would only run from the default
+# branch, which is not the live one.
+name: Vehicle pages
+
+on:
+  pull_request:
+    branches: [codex/maky-storefront-premium-1-4]
+    paths:
+      - "src/lib/fitment/**"
+      - "src/lib/garage/**"
+      - "src/ui/components/catalog/**"
+      - "src/app/*/(main)/categories/**"
+      - "scripts/checks/vehicle-pages.mjs"
+      - ".github/workflows/vehicle-pages.yml"
+  push:
+    branches: [codex/maky-storefront-premium-1-4]
+    paths:
+      - "src/lib/fitment/**"
+      - "src/lib/garage/**"
+      - "src/ui/components/catalog/**"
+      - "src/app/*/(main)/categories/**"
+      - "scripts/checks/vehicle-pages.mjs"
+      - ".github/workflows/vehicle-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vehicle-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2 # v4.0.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: "package.json"
+          cache: "pnpm"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check every vehicle page against the CFM release
+        run: pnpm check:vehicle-pages

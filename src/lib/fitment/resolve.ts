@@ -108,7 +108,9 @@ function matchQualifier<T>(constrained: T[] | undefined, answer: T | undefined):
 	return constrained.includes(answer) ? "match" : "miss";
 }
 
-function matchQualifiers(qualifiers: FitmentQualifiers, selection: VehicleSelection): QualifierMatch {
+type VehicleAnswers = Pick<VehicleSelection, "bodyType" | "doors" | "roofType" | "glassRoof" | "roofHeight">;
+
+export function matchQualifiers(qualifiers: FitmentQualifiers, selection: VehicleAnswers): QualifierMatch {
 	return matchQualifiersDetailed(qualifiers, selection).outcome;
 }
 
@@ -127,7 +129,7 @@ function matchQualifiers(qualifiers: FitmentQualifiers, selection: VehicleSelect
  */
 function matchQualifiersDetailed(
 	qualifiers: FitmentQualifiers,
-	selection: VehicleSelection,
+	selection: VehicleAnswers,
 ): { outcome: QualifierMatch; variantMiss: boolean; unanswered: VariantKey[] } {
 	const others: QualifierMatch[] = [
 		matchQualifier(qualifiers.roofTypes, selection.roofType),
