@@ -117,6 +117,11 @@ const keptFacets = createKeptRead<FacetsRequest, CategoryFacets | null>({
 	load: ({ baseSlug, channel }, signal) => computeCategoryFacets(baseSlug, channel, signal),
 });
 
+/** Shares the existing kept answer and in-flight read with the first listing request. */
+export function prewarmCategoryFacets(baseSlug: string, channel: string): Promise<boolean> {
+	return keptFacets.prewarm(`${channel}\u0000${baseSlug}`, { baseSlug, channel });
+}
+
 /** For tests. */
 export function __forgetCategoryFacets(): void {
 	keptFacets.forget();

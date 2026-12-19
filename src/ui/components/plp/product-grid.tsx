@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { cn } from "@/lib/utils";
 import { ListingViewRoot } from "@/ui/components/listing/listing-view";
 import { ItemListMeasurement, type ItemList } from "./item-list-measurement";
-import { ProductCard, type ProductCardData, type ProductCardPurchase } from "./product-card";
+import { ProductCard, type ProductCardData } from "./product-card";
 
 /**
  * How many columns the grid may use, which depends on what shares its row. ONE on a phone,
@@ -11,28 +11,16 @@ import { ProductCard, type ProductCardData, type ProductCardPurchase } from "./p
  * to a 360px row left each of them 160px, with a photo too small to judge the product by. The
  * photo stays on top and takes the card's whole width. Two columns from 640px.
  *
- * - `home`: the full page width — four columns, five from 1440px, where each card still gets
- *   ~250px (the approved homepage is five by two). Quantity and "Do košíka" side by side. On a
- *   phone the homepage's products are ONE row that swipes, as the approved mobile preview draws it
- *   (2026-11-28): each card 82% of the width, so it keeps the photo the rule above is about, and the
- *   next one shows at the edge. Stacked, ten cards were 6 500px of a phone's homepage (2026-11-29).
  * - `listing`: beside the category filter panel — three from 1024px, four from 1440px. The
  *   homepage's five are NOT carried over; beside a panel they would be 190px wide. One
  *   full-width "Do košíka", as the approved category page draws it.
  * - `full`: search and collections, no panel — up to four, with the listing's button.
  */
-export type ProductGridColumns = "home" | "listing" | "full";
+export type ProductGridColumns = "listing" | "full";
 
 const COLUMNS: Record<ProductGridColumns, string> = {
-	home: "max-sm:-mx-4 max-sm:w-auto max-sm:snap-x max-sm:snap-mandatory max-sm:auto-cols-[82%] max-sm:grid-flow-col max-sm:grid-cols-none max-sm:overflow-x-auto max-sm:scroll-px-4 max-sm:px-4 max-sm:pb-2 max-sm:[scrollbar-width:none] max-sm:*:snap-start lg:grid-cols-4 min-[90rem]:grid-cols-5",
 	listing: "lg:grid-cols-3 min-[90rem]:grid-cols-4",
 	full: "md:grid-cols-3 xl:grid-cols-4",
-};
-
-const PURCHASE: Record<ProductGridColumns, ProductCardPurchase> = {
-	home: "stepper",
-	listing: "button",
-	full: "button",
 };
 
 interface ProductGridProps {
@@ -64,8 +52,8 @@ export function ProductGrid({ products, groupHeading, columns = "full", list = n
 			className={cn(
 				"grid w-full grid-cols-1 gap-4 sm:grid-cols-2 xl:gap-5",
 				COLUMNS[columns],
-				// A list is one column, whatever the width. The homepage's rows have no list.
-				columns !== "home" && "group-data-[view=list]/lv:grid-cols-1!",
+				// A list is one column, whatever the width.
+				"group-data-[view=list]/lv:grid-cols-1!",
 			)}
 		>
 			{/* Exactly ONE preload. On a phone only the first row is above the fold, yet
@@ -87,13 +75,12 @@ export function ProductGrid({ products, groupHeading, columns = "full", list = n
 							{groupHeading.label}
 						</h2>
 					)}
-					<ProductCard product={product} priority={index === 0} purchase={PURCHASE[columns]} />
+					<ProductCard product={product} priority={index === 0} purchase="button" />
 				</Fragment>
 			))}
 		</div>
 	);
-	// The homepage's rows of five are not a listing the reader can switch; every other grid is.
-	const shown = columns === "home" ? grid : <ListingViewRoot>{grid}</ListingViewRoot>;
+	const shown = <ListingViewRoot>{grid}</ListingViewRoot>;
 	return list ? (
 		<ItemListMeasurement cards={products} list={list}>
 			{shown}

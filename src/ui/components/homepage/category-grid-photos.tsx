@@ -1,5 +1,5 @@
 import { getHomeCategoryImages, type CategoryImages } from "@/lib/homepage/showcase";
-import { getSceneryOrNone } from "@/lib/homepage/scenery";
+import type { Scenery } from "@/lib/homepage/scenery";
 import { CategoryGrid, type CategoryTilePhotos } from "./category-grid";
 
 /**
@@ -11,31 +11,36 @@ import { CategoryGrid, type CategoryTilePhotos } from "./category-grid";
  * otherwise the category's own image in Saleor, shown whole as a cut-out.
  */
 export async function CategoryGridPhotos({
-	params,
+	channel,
 	offered,
+	tiles,
 }: {
-	params: Promise<{ channel: string }>;
+	channel: string;
 	/** The slugs this market sells — the page reads them once for this and for the fallback. */
 	offered: readonly string[];
+	/** Already resolved by the page for the hero, including any owner's overrides. */
+	tiles?: Scenery["tiles"];
 }) {
-	const { channel } = await params;
+	if (offered.length < 2) return null;
+
 	let images: CategoryImages | null = null;
-	try {
-		images = await getHomeCategoryImages(channel);
-	} catch (error) {
-		console.warn(
-			`[Homepage] category photos left out for ${channel}:`,
-			error instanceof Error ? error.message : error,
-		);
+	if (offered.some((slug) => !tiles?.[slug])) {
+		try {
+			images = await getHomeCategoryImages(channel);
+		} catch (error) {
+			console.warn(
+				`[Homepage] category photos left out for ${channel}:`,
+				error instanceof Error ? error.message : error,
+			);
+		}
 	}
-	const scenery = await getSceneryOrNone(channel);
 
 	const photos: Record<string, CategoryTilePhotos[string]> = {};
-	for (const [slug, url] of Object.entries(images ?? {})) {
-		photos[slug] = { url, position: "50% 50%", kind: "studio" };
-	}
-	for (const [slug, photo] of Object.entries(scenery?.tiles ?? {})) {
-		photos[slug] = { url: photo.url, position: photo.position, kind: "scene" };
+	for (const slug of offered) {
+		const photo = tiles?.[slug];
+		const fallback = images?.[slug];
+		if (photo) photos[slug] = { url: photo.url, position: photo.position, kind: "scene" };
+		else if (fallback) photos[slug] = { url: fallback, position: "50% 50%", kind: "studio" };
 	}
 	return <CategoryGrid photos={photos} offered={offered} />;
 }

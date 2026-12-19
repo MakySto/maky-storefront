@@ -19,6 +19,11 @@ const { prewarmBrandMakers } = vi.hoisted(() => ({
 }));
 vi.mock("./lib/brands/catalog", () => ({ prewarmBrandMakers }));
 
+// Full warm-up coverage with a fake Saleor lives in lib/boot-warmups.test.ts.
+// Register itself must never ask a real catalogue from this test process.
+vi.mock("./lib/listing/category-prewarm", () => ({ prewarmBigCategories: vi.fn() }));
+vi.mock("./lib/search/shelf-source", () => ({ prewarmShelfIndexes: vi.fn() }));
+
 import { register } from "./instrumentation";
 import { __forgetRootContext, hasRootContext } from "./lib/async/detached";
 import { datasetHashFromText } from "./lib/fitment/dataset-hash";
