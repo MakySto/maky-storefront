@@ -134,6 +134,23 @@ BRIDGE_SITEMAP_PREWARM="${BRIDGE_SITEMAP_PREWARM-0}"
 BRIDGE_SITEMAP_GATE="${BRIDGE_SITEMAP_GATE:-index}"
 LIVE_FULL_SITEMAP="${LIVE_FULL_SITEMAP:-after-handback}"
 
+# The optimised images the displaced server made (.next/cache/images) go into the new build, so the new process does
+# not fetch and encode every image of every market again (carry_image_cache). An entry is named after the image's
+# address, width, quality and format, not after the build, so it serves the new build as it served the old one.
+#
+#   CARRY_IMAGE_CACHE    1 by default. 0: the new process starts without them for one run, as every deploy did before,
+#                        and they go with the snapshot. That is also how a deploy still clears an image that was
+#                        replaced under the same address, which the cache otherwise keeps until its entry runs out.
+#   IMAGE_INDEX_WAIT_S   how long the deploy waits for the new process to answer one image. Next reads every file of
+#                        the image cache it finds at the first /_next/image request of a process and answers no image
+#                        before it has (image-optimizer.js, initCacheEntries). Measured with Next 16.5.3 on a made-up
+#                        cache, a cloud machine, not the box: 863 MB in 24 529 files 5 s (files in memory) to 8 s (read
+#                        from disk), 3 GB in 85 000 files 16 to 27 s. In bridge mode the wait is behind the bridge.
+#   IMAGE_INDEX_PROBE    the image asked for: a small file of public/, so that nothing depends on another host.
+CARRY_IMAGE_CACHE="${CARRY_IMAGE_CACHE:-1}"
+IMAGE_INDEX_WAIT_S="${IMAGE_INDEX_WAIT_S:-120}"
+IMAGE_INDEX_PROBE="${IMAGE_INDEX_PROBE:-/_next/image?url=%2Ffavicon-32x32.png&w=64&q=75}"
+
 DRY_RUN=0
 REHEARSE=0
 MODE="${DEPLOY_MODE:-auto}"
@@ -181,6 +198,8 @@ HANDED_BACK=0           # 1 while customers are back on $PM2_APP before the comm
 BRIDGE_FROM=0           # when customers were sent to the bridge
 BRIDGE_WINDOW_S=""      # how long they were on it, once they are back
 NEW_NEXT=""             # the finished build waiting to be installed into $APP_DIR/.next
+IMAGES_CARRIED=0        # 1 while the displaced build's optimised images are in the new build and its snapshot is without them
+IMAGES_NOTE=""          # what became of them, for the deployment log
 PROBE_PID=""
 PROBE_FILE=""
 PROBE_SUMMARY=""
@@ -308,6 +327,9 @@ restore_canonical() {
 	# move back, and PM2 goes on serving a half-deleted build (exit 71, 2026-09-24).
 	# Stop it first; stopping a stopped app is a no-op.
 	pm2 stop "$PM2_APP" >/dev/null 2>&1 || true
+
+	# The optimised images the new build took over from this snapshot go back into it first (carry_image_cache).
+	return_image_cache
 
 	if [[ -e "$APP_DIR/.next" ]]; then
 		info "discarding the partial build (its log is at $BUILD_LOG)"
@@ -606,6 +628,7 @@ preflight() {
 	cd "$APP_DIR"
 
 	[[ -z "${NEXT_OUTPUT:-}" ]] || die "NEXT_OUTPUT='$NEXT_OUTPUT' is set — production runs in normal mode (CLAUDE.md §13.6); unset it"
+	check_image_settings
 
 	# Every tool any check below depends on. A check whose tool is missing must
 	# stop the deploy here, not evaporate silently later and let the summary line
@@ -1158,8 +1181,9 @@ gate_page_assets() {
 	(( js_count > 0 )) || die "$label at $path references no JavaScript chunk"
 	info "$label assets: ${css_count} CSS + ${js_count} JS references verified ($path)"
 
-	# Both the bridge and the new server start with cold image caches. Use the
-	# already verified HTML, before traffic moves. A slow CDN must never fail a gate.
+	# The bridge starts with a cold image cache, and so does the new server when it could not
+	# take over the images of the displaced build (carry_image_cache). Use the already verified
+	# HTML, before traffic moves. A slow CDN must never fail a gate.
 	if [[ "$label" == homepage && "${MAKY_HERO_PREWARM:-1}" != 0 ]]; then
 		timeout 6s python3 "$(dirname "${BASH_SOURCE[0]}")/warm-home-hero.py" "$GATE_URL" "$html" \
 			|| warn "optional hero image warm-up skipped"
@@ -1518,6 +1542,7 @@ write_deploy_log() {
 		echo "previous: ${PREV_BUILD_ID} from ${PREV_SHA}"
 		echo "snapshot: ${snap_name}${snap_mb:+ (${snap_mb} MB)}"
 		echo "disk:     $(df -Pm "$APP_DIR" | awk 'NR==2 {print $4}') MB free"
+		echo "images:   ${IMAGES_NOTE:-none}"
 		echo "flow:     ${FLOW}"
 		echo "took:     ${SECONDS}s from the start of the run to this record"
 		if [[ "$FLOW" == "bridge" ]]; then
@@ -1539,9 +1564,11 @@ write_deploy_log() {
 }
 
 # The snapshot is the artifact this run displaced plus whatever the server put into it while it ran: pages it
-# rendered itself, the optimised images. None of that is needed to put it back, and before the page cache was
-# kept in memory (cache-handler.mjs) it was most of the bytes: 16 GB beside a 130 MB build after three days.
-# Runs after the commit point only, so a deploy that rolls back restores the snapshot exactly as it was moved.
+# rendered itself, and the optimised images when the new build did not take them over (carry_image_cache). None of
+# that is needed to put it back, and before the page cache was kept in memory (cache-handler.mjs) it was most of the
+# bytes: 16 GB beside a 130 MB build after three days.
+# Runs after the commit point only, so a deploy that rolls back restores the snapshot as it was moved, with the
+# optimised images it lent to the new build back in it (return_image_cache).
 # scripts/ops/slim-next-dir.mjs says what it removes and why; it refuses anything that does not look like a snapshot.
 slim_snapshot() {
 	step "slim the snapshot"
@@ -1882,6 +1909,116 @@ drop_compile_cache() {
 
 # The bridge writes into the .next it serves (ISR shells, the image cache). What goes into $APP_DIR is a
 # copy taken before the bridge existed, so the live process starts from the build exactly as it was made.
+# Which Next made the build in $1, from the file every build leaves (diagnostics/framework.json). Nothing when it
+# cannot be read.
+next_version_of() {
+	python3 - "$1/diagnostics/framework.json" 2>/dev/null <<'PY' || true
+import json, sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        version = json.load(handle).get("version")
+    if isinstance(version, str) and version.strip():
+        print(version.strip())
+except Exception:
+    pass
+PY
+}
+
+# Refuses settings for the image cache that would not do what they say, before anything is started.
+check_image_settings() {
+	case "$CARRY_IMAGE_CACHE" in
+		0|1) ;;
+		*) die "CARRY_IMAGE_CACHE must be 1 (the new process takes over the optimised images) or 0 (it starts without them); got '$CARRY_IMAGE_CACHE'" ;;
+	esac
+	[[ "$IMAGE_INDEX_WAIT_S" =~ ^[1-9][0-9]*$ ]] \
+		|| die "IMAGE_INDEX_WAIT_S must be a whole number of seconds, 1 or more; got '$IMAGE_INDEX_WAIT_S'"
+	[[ "$IMAGE_INDEX_PROBE" == /_next/image\?* ]] \
+		|| die "IMAGE_INDEX_PROBE must be a /_next/image request of this server; got '$IMAGE_INDEX_PROBE'"
+}
+
+# The optimised images are the one thing the displaced server made that the new one can use as it is. Without them
+# every image of every market is fetched and encoded again after each deploy (AVIF, the slow one, first), for hours.
+# They are moved, never copied (one filesystem, so a rename), between the stop of the old process and the start of
+# the new one, when nobody writes there. Only cache/images: the rest of the build's cache stays as the build made it
+# (a warm fetch cache once baked an outdated CMS document into a build, CLAUDE.md §13.2). Only between builds of the
+# same Next: what another version would make of these files is not known, and a file it cannot read would never be
+# evicted. Nothing here can fail a deploy: whatever goes wrong, the new process starts without images, as before.
+carry_image_cache() {
+	local from="$SNAPSHOT/cache/images" to="$APP_DIR/.next/cache/images" old new
+	IMAGES_CARRIED=0
+	IMAGES_NOTE="none: the displaced build had no image cache"
+	[[ -n "$SNAPSHOT" && -d "$from" ]] || return 0
+	if [[ "$CARRY_IMAGE_CACHE" != 1 ]]; then
+		IMAGES_NOTE="not carried over (CARRY_IMAGE_CACHE=$CARRY_IMAGE_CACHE)"
+		info "the optimised images stay with the snapshot (CARRY_IMAGE_CACHE=$CARRY_IMAGE_CACHE): $PM2_APP starts without them"
+		return 0
+	fi
+	old=$(next_version_of "$SNAPSHOT")
+	new=$(next_version_of "$APP_DIR/.next")
+	if [[ -z "$old" || -z "$new" || "$old" != "$new" ]]; then
+		IMAGES_NOTE="not carried over (made by Next ${old:-unknown}, this build is Next ${new:-unknown})"
+		info "the optimised images stay with the snapshot: Next ${old:-unknown} made them and this build is Next ${new:-unknown}"
+		return 0
+	fi
+	if [[ -e "$to" ]]; then
+		IMAGES_NOTE="not carried over (the new build already has an image cache)"
+		warn "the new build already has $to — the optimised images of the displaced build stay with the snapshot"
+		return 0
+	fi
+	if mkdir -p -- "$APP_DIR/.next/cache" && mv -T -- "$from" "$to"; then
+		IMAGES_CARRIED=1
+		IMAGES_NOTE="carried over"
+		info "the optimised images of the displaced build are in the new one (cache/images)"
+	else
+		IMAGES_NOTE="not carried over (the move failed)"
+		warn "could not move the optimised images into the new build — $PM2_APP starts without them"
+	fi
+	return 0
+}
+
+# The other direction, before the old build goes back: its images go back into it, with what the new process added
+# to them in the meantime (the same kind of file, written by the same Next). A failure here costs the restored
+# process its optimised images and nothing else.
+return_image_cache() {
+	(( IMAGES_CARRIED == 1 )) || return 0
+	IMAGES_CARRIED=0
+	local from="$APP_DIR/.next/cache/images" to="$SNAPSHOT/cache/images"
+	if [[ -d "$from" && -d "$SNAPSHOT" && ! -e "$to" ]] \
+		&& mkdir -p -- "$SNAPSHOT/cache" 2>/dev/null && mv -T -- "$from" "$to" 2>/dev/null; then
+		info "the optimised images went back into the snapshot"
+	else
+		warn "could not move the optimised images back — the restored build makes them again on demand"
+	fi
+	return 0
+}
+
+# Next indexes the image cache it finds once per process, at the first /_next/image request: it reads every file
+# there, one after another, and answers no image before it is done. With the images of the displaced build in place
+# that is seconds to half a minute (IMAGE_INDEX_WAIT_S above), so the deploy asks for one small image itself and
+# waits for the answer: in bridge mode customers are still on the bridge, which has no such index to build. Pages
+# are answered all the while; only images wait. Reports, never fails: the index is built whether or not this waits.
+index_image_cache() {
+	(( IMAGES_CARRIED == 1 )) || return 0
+	step "image cache"
+	local dir="$APP_DIR/.next/cache/images" entries mb code from took
+	entries=$(find "$dir" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l) || entries="?"
+	mb=$(du -sm -- "$dir" 2>/dev/null | cut -f1) || mb=""
+	info "taken over from the displaced build: ${entries} images, ${mb:-?} MB"
+	from=$(date +%s)
+	code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time "$IMAGE_INDEX_WAIT_S" \
+		-H 'Accept: image/avif,image/webp,*/*' "$LOCAL_URL$IMAGE_INDEX_PROBE" 2>/dev/null) || code=000
+	took=$(( $(date +%s) - from ))
+	if [[ "$code" == 200 ]]; then
+		IMAGES_NOTE="carried over: ${entries} images, ${mb:-?} MB; $PM2_APP answered an image after ${took}s"
+		info "$PM2_APP answered an image after ${took}s: its index of them is built"
+	else
+		IMAGES_NOTE="carried over: ${entries} images, ${mb:-?} MB; $PM2_APP did not answer an image within ${took}s (HTTP $code)"
+		warn "$PM2_APP did not answer $IMAGE_INDEX_PROBE within ${took}s (HTTP $code) — images may wait until its index of the image cache is built; going on"
+	fi
+	return 0
+}
+
 make_pristine() {
 	local pristine="$BUILD_DIR/.next.pristine"
 	step "clean copy for $APP_DIR"
@@ -1942,7 +2079,9 @@ swap_in_new_build() {
 	mv -T -- "$NEW_NEXT" "$APP_DIR/.next"
 	NEW_NEXT=""
 	rewrite_build_paths "$APP_DIR/.next" "$BUILD_DIR" "$APP_DIR"
+	carry_image_cache
 	start
+	index_image_cache
 }
 
 # A bridge that is up and still not ready, asked about itself before the exit handler removes it: what PM2
@@ -2417,7 +2556,9 @@ run_classic() {
 	build
 	drop_compile_cache "$APP_DIR/.next"
 	write_meta
+	carry_image_cache
 	start
+	index_image_cache
 	gate_local
 	probe_report
 	post_commit_steps
@@ -2527,6 +2668,7 @@ print_plan() {
 			  pnpm build
 			  leave the compile cache (cache/turbopack) out of the build that goes live
 			  write $APP_DIR/.next/MAKY_DEPLOY_META
+			  $(image_plan)
 			  register $PM2_APP afresh from a clean environment (pm2 delete, then pm2 start npm ...), say which variable names it has
 			  gate (rollback if it fails):  homepage/PLP/category/PDP + every referenced CSS/JS, on disk and over local HTTP
 			  verify (warn only):           nginx via --resolve, then $PUBLIC_URL
@@ -2547,6 +2689,7 @@ print_plan() {
 			  pm2 stop $PM2_APP                                  <- the gap starts
 			  sudo mv -T $APP_DIR/.next $(snapshot_name)
 			  mv the finished build into $APP_DIR/.next
+			  $(image_plan)
 			  register $PM2_APP afresh from a clean environment   <- the gap ends when it answers
 			  gate (rollback if it fails):  homepage/PLP/category/PDP + every referenced CSS/JS, on disk and over local HTTP
 			  hand the GraphQL types the build generated to $APP_DIR/src (the next preflight imports them)
@@ -2568,7 +2711,9 @@ print_plan() {
 			  $NGINX_TOOL set bridge-primary                     <- customers move to the bridge
 			  wait for the requests $PM2_APP holds to finish, then pm2 stop $PM2_APP
 			  sudo mv -T $APP_DIR/.next $(snapshot_name)
-			  mv the clean copy into $APP_DIR/.next, register $PM2_APP afresh from a clean environment
+			  mv the clean copy into $APP_DIR/.next
+			  $(image_plan)
+			  register $PM2_APP afresh from a clean environment
 			  (pm2 delete, then pm2 start npm ...; the record it had is not reused)
 			EOF
 			if [[ "$LIVE_FULL_SITEMAP" == "after-handback" ]]; then
@@ -2610,6 +2755,15 @@ print_plan() {
 			EOF
 			;;
 	esac
+}
+
+# What becomes of the displaced build's optimised images, for the plan.
+image_plan() {
+	if [[ "$CARRY_IMAGE_CACHE" == 1 ]]; then
+		printf 'move the optimised images of the displaced build into the new one (cache/images, when the same Next made both); once %s is up, wait for it to answer one image (up to %ss, warn only)' "$PM2_APP" "$IMAGE_INDEX_WAIT_S"
+	else
+		printf 'leave the optimised images with the snapshot (CARRY_IMAGE_CACHE=%s): %s starts without them' "$CARRY_IMAGE_CACHE" "$PM2_APP"
+	fi
 }
 
 # What the bridge is started with on top of the clean environment, and how much of the sitemap its gate reads, for the plan.

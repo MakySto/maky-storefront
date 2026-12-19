@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -45,6 +45,60 @@ describe("brand font token", () => {
 		expect(readFileSync(join(__dirname, "fonts/OFL.txt"), "utf8")).toEqual(
 			readFileSync(join(dir, "LICENSE.TXT"), "utf8"),
 		);
+	});
+
+	/**
+	 * Without a declared range the browser has to download a face to learn what it holds. Measured in
+	 * Chromium on 2026-12-19: a star, a check mark or a Greek letter on the page fetched the full file
+	 * as well, 99 kB of fonts where the single file had been 58.5 kB, and the star is not even in it.
+	 */
+	describe("declared character ranges", () => {
+		const declared = JSON.parse(readFileSync(join(__dirname, "fonts/unicode-ranges.json"), "utf8")) as {
+			latin: string;
+			full: string;
+		};
+		const face = (name: string) =>
+			shell.match(new RegExp(`const ${name} = localFont\\(\\{[\\s\\S]*?\\n\\}\\);`))?.[0] ?? "";
+		const rangeOf = (name: string) =>
+			face(name).match(/prop: "unicode-range",\s*value:\s*"([^"]+)"/)?.[1] ?? "";
+		const codes = (range: string) =>
+			range.split(",").map((part) => {
+				const [from, to = from] = part.replace("U+", "").split("-");
+				return [parseInt(from, 16), parseInt(to, 16)] as const;
+			});
+		const holds = (range: string, code: number) =>
+			codes(range).some(([from, to]) => code >= from && code <= to);
+
+		it("declares for each face what the generator read from the files", () => {
+			// python3 scripts/brand/generate-geist-latin.py --check compares the JSON with the fonts.
+			expect(rangeOf("GeistSans")).toBe(declared.latin);
+			expect(rangeOf("GeistFull")).toBe(declared.full);
+		});
+
+		it("gives the second file only what the first lacks", () => {
+			for (const [from, to] of codes(declared.full)) {
+				for (let code = from; code <= to; code++) expect(holds(declared.latin, code)).toBe(false);
+			}
+		});
+
+		it("never needs the second file for the shop's own words, in any of the twelve languages", () => {
+			const dir = join(__dirname, "../i18n/messages");
+			const files = readdirSync(dir).filter((name) => name.endsWith(".json"));
+			expect(files).toHaveLength(12);
+			for (const name of files) {
+				const beyond = [...new Set(readFileSync(join(dir, name), "utf8"))].filter((character) =>
+					holds(declared.full, character.codePointAt(0) ?? 0),
+				);
+				expect(beyond, name).toEqual([]);
+			}
+		});
+
+		it("covers the letters and signs of every market's prices", () => {
+			const sample =
+				"áäčďéěíĺľňóôŕřšťúůýž ąćęłńśźż ăâîșț őű ßöü àçèêëïœù ñ¿¡ ìò €$£ zł Kč Ft \u00a0–„“”’…×°²™®";
+			for (const character of sample)
+				expect(holds(declared.latin, character.codePointAt(0) ?? 0), character).toBe(true);
+		});
 	});
 
 	it("still ends in a generic family, so a page without the class stays sans-serif", () => {
