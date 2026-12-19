@@ -391,7 +391,7 @@ describe("the Kargo category abroad, while Saleor still holds its first slug", (
 			searchParams: Promise.resolve({}),
 		});
 		expect(meta.alternates?.canonical).toBe(`https://maky.store/de/${SEGMENT}`);
-		const asked = reads.find((read) => read.operation === "ProductListByCategory");
+		const asked = reads.find((read) => read.operation === "CategoryOverview");
 		expect((asked?.options.variables as { slug: string }).slug).toBe("stresne-nosice-a-kose-na-dodavky");
 	});
 });
@@ -471,7 +471,7 @@ const metadataFor = async () => {
 describe("how long a category answer is remembered", () => {
 	it("the read behind the entry is not cached a second time", async () => {
 		await metadataFor();
-		const outcomeReads = reads.filter((read) => read.operation === "ProductListByCategory");
+		const outcomeReads = reads.filter((read) => read.operation === "CategoryOverview");
 		expect(outcomeReads.length).toBeGreaterThan(0);
 		for (const read of outcomeReads) {
 			expect(read.options.cache).toBe("no-store");
@@ -523,7 +523,8 @@ describe("the other markets of a category", () => {
 		const operations = reads.map((read) => read.operation);
 		expect(operations.filter((operation) => operation === "CategoryMarketTranslations")).toHaveLength(1);
 		expect(operations.filter((operation) => operation === "CategoryMarketStock")).toHaveLength(1);
-		expect(operations.filter((operation) => operation === "ProductListByCategory")).toHaveLength(1);
+		expect(operations.filter((operation) => operation === "CategoryOverview")).toHaveLength(1);
+		expect(operations).not.toContain("ProductListByCategory");
 		expect(operations).toHaveLength(3);
 		expect(inFlight.peak).toBe(1);
 	});

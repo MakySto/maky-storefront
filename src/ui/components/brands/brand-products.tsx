@@ -1,5 +1,7 @@
 "use client";
 
+import mobileCards from "@/ui/components/plp/mobile-cards.module.css";
+
 import { Suspense } from "react";
 import {
 	ListingEmptyState,
@@ -54,7 +56,7 @@ export function BrandProducts({
 	});
 
 	return (
-		<div className="max-w-page mx-auto w-full px-4 pt-6 pb-16 sm:px-6 lg:px-8">
+		<div className={`${mobileCards.switchable} max-w-page mx-auto w-full px-4 pt-6 pb-16 sm:px-6 lg:px-8`}>
 			<ListingToolbar
 				resultCount={resultCount}
 				sortValue={sortValue}

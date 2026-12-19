@@ -6,6 +6,7 @@ import { answered, settle, valueOrThrow, type CachedRead } from "@/lib/cache-fau
 import { CACHE_PROFILES, CATEGORY_PAGE_LIFE, buildTag } from "@/lib/cache-manifest";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { VOLUME_BANDS, bandOfVolume } from "./facet-params";
+import { correctedProductGroups, type ProductIdGroups } from "./product-roles";
 import { READ_ALL_LIMIT } from "./category-prices";
 
 /**
@@ -36,6 +37,8 @@ export interface CategoryFacets {
 	readonly brands: readonly BrandFacet[];
 	/** The bands that hold something, in order; empty when volume is not this shelf's fact. */
 	readonly volumes: readonly VolumeFacet[];
+	/** Server only. Present if a complete shelf needs a finer split than product types. */
+	readonly productGroups?: ProductIdGroups;
 }
 
 const PAGE = 100;
@@ -92,21 +95,22 @@ export function facetsFromNodes(nodes: readonly Node[]): CategoryFacets {
  * Throws on a fault to the caller: an outage must not become "no filters" for minutes. Inside the cache it
  * is a value that is remembered for seconds only (`@/lib/cache-fault`).
  *
- * `large` is what the caller already knows, that the category holds more than `READ_ALL_LIMIT` products
- * here. Such a category has no facets, and the first page of a hundred products used to be read, with
- * their attributes, only to find that out.
+ * The category count is a planning hint. Skip large shelves and read the two
+ * ends of a two-page shelf concurrently within the existing wait budget.
  */
 export async function getCategoryFacets(
 	baseSlug: string,
 	channel: string,
-	large = false,
+	categorySize = 0,
 ): Promise<CategoryFacets | null> {
-	return valueOrThrow(await readCategoryFacets(baseSlug, channel, large));
+	return valueOrThrow(await readCategoryFacets(baseSlug, channel, categorySize));
 }
 
 interface FacetsRequest {
 	readonly baseSlug: string;
 	readonly channel: string;
+	/** Optional for a cold read before the category total is known. */
+	readonly categorySize?: number;
 }
 
 const keptFacets = createKeptRead<FacetsRequest, CategoryFacets | null>({
@@ -114,7 +118,7 @@ const keptFacets = createKeptRead<FacetsRequest, CategoryFacets | null>({
 	freshMs: FRESH_MS,
 	pauseMs: PAUSE_MS,
 	loadDeadlineMs: LOAD_DEADLINE_MS,
-	load: ({ baseSlug, channel }, signal) => computeCategoryFacets(baseSlug, channel, signal),
+	load: computeCategoryFacets,
 });
 
 /** Shares the existing kept answer and in-flight read with the first listing request. */
@@ -130,26 +134,27 @@ export function __forgetCategoryFacets(): void {
 async function readCategoryFacets(
 	baseSlug: string,
 	channel: string,
-	large: boolean,
+	categorySize: number,
 ): Promise<CachedRead<CategoryFacets | null>> {
 	"use cache";
 	const locale = getLocaleFromChannel(channel);
 	cacheLife(CATEGORY_PAGE_LIFE);
 	cacheTag(buildTag(CACHE_PROFILES.categories, { channel, locale, slug: baseSlug }));
 
-	if (large) return answered(null);
-	return settle(() => keptFacets.read(`${channel}\u0000${baseSlug}`, { baseSlug, channel }, WAIT_MS));
+	if (categorySize > READ_ALL_LIMIT) return answered(null);
+	return settle(() =>
+		keptFacets.read(`${channel}\u0000${baseSlug}`, { baseSlug, channel, categorySize }, WAIT_MS),
+	);
 }
 
 async function computeCategoryFacets(
-	baseSlug: string,
-	channel: string,
+	{ baseSlug, channel, categorySize = 0 }: FacetsRequest,
 	signal: AbortSignal,
 ): Promise<CategoryFacets | null> {
 	// Only the first page selects the count: Saleor counts the whole category for each page that does.
-	const read = async (after: string | null, withTotal: boolean) => {
+	const read = async (after: string | null, withTotal: boolean, last?: number) => {
 		const result = await executePublicGraphQL(CategoryFacetsDocument, {
-			variables: { slug: baseSlug, channel, first: PAGE, after, withTotal },
+			variables: { slug: baseSlug, channel, first: last ? undefined : PAGE, last, after, withTotal },
 			revalidate: 0,
 			retry: false,
 			signal,
@@ -158,14 +163,32 @@ async function computeCategoryFacets(
 		return result.data.category?.products ?? null;
 	};
 
-	let page = await read(null, true);
+	// These are the same two requests as with forward paging. Starting from the
+	// end saves a round trip on the critical path. A stale size must never make
+	// a gap or duplicate look like a complete shelf.
+	const tailSize = categorySize > PAGE && categorySize <= 2 * PAGE ? categorySize - PAGE : 0;
+	const [first, tail] = await Promise.all([read(null, true), tailSize ? read(null, false, tailSize) : null]);
+	let page = first;
 	if (!page || (page.totalCount ?? 0) > READ_ALL_LIMIT) return null;
+	const expected = page.totalCount;
 	const nodes: Node[] = page.edges.map(({ node }) => node);
-	while (page.pageInfo.hasNextPage) {
-		const next = await read(page.pageInfo.endCursor ?? null, false);
-		if (!next) break;
+	if (tailSize) {
+		if (!tail || expected !== categorySize || nodes.length !== PAGE || tail.edges.length !== tailSize)
+			return null;
+		nodes.push(...tail.edges.map(({ node }) => node));
+		if (new Set(nodes.map(({ id }) => id)).size !== expected) return null;
+	}
+	const cursors = new Set<string>();
+	while (!tailSize && page.pageInfo.hasNextPage) {
+		const cursor = page.pageInfo.endCursor;
+		if (!cursor || cursors.has(cursor) || nodes.length >= READ_ALL_LIMIT) return null;
+		cursors.add(cursor);
+		const next = await read(cursor, false);
+		if (!next || !next.edges.length) return null;
 		nodes.push(...next.edges.map(({ node }) => node));
 		page = next;
 	}
-	return facetsFromNodes(nodes);
+	const facets = facetsFromNodes(nodes);
+	const productGroups = correctedProductGroups(nodes, expected);
+	return productGroups ? { ...facets, productGroups } : facets;
 }

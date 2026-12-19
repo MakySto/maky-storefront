@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type ReactNode } from "react";
-import { CircleHelp, ChevronDown, Search, X } from "lucide-react";
+import { CircleHelp, ChevronDown, Search, X, Ruler } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/ui/components/ui/input";
 import { TYRE_HEADING, TyreSizeLinks, type TyreWidthGroup } from "./tyre-size-links";
@@ -67,17 +67,18 @@ export function TyreRimPicker({ groups, labels, children }: RimPickerProps) {
 
 	return (
 		<div
-			className="grid items-start gap-6 py-6 lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:gap-8 lg:py-8 xl:grid-cols-[20rem_minmax(0,1fr)]"
+			className="grid items-start gap-5 py-4 sm:py-6 lg:grid-cols-[18.5rem_minmax(0,1fr)] lg:gap-8 lg:py-6 xl:grid-cols-[20rem_minmax(0,1fr)]"
 			data-testid="tyre-rim-picker"
 		>
 			<div className="border-border-default bg-surface-card rounded-md border p-4 shadow-xs lg:sticky lg:top-[calc(var(--header-offset)+1.25rem)] lg:max-h-[calc(100dvh-var(--header-offset)-2.5rem)] lg:overflow-y-auto lg:p-5">
 				<label
 					htmlFor={id}
-					className="text-text-primary block text-lg leading-tight font-extrabold tracking-[-0.02em]"
+					className="text-text-primary flex items-center gap-2 text-lg leading-tight font-extrabold tracking-[-0.02em]"
 				>
+					<Ruler aria-hidden className="text-brand size-5 shrink-0" />
 					{labels.search}
 				</label>
-				<div className="mt-3 flex gap-2 max-[390px]:flex-col">
+				<div className="mt-3 flex gap-2 max-[374px]:flex-col">
 					<div className="relative min-w-0 flex-1">
 						<Search
 							className="text-text-secondary pointer-events-none absolute top-1/2 left-3 size-[1.125rem] -translate-y-1/2"
@@ -93,7 +94,12 @@ export function TyreRimPicker({ groups, labels, children }: RimPickerProps) {
 							spellCheck={false}
 							onChange={(event) => narrow(event.target.value)}
 							onKeyDown={(event) => {
+								if (event.nativeEvent.isComposing) return;
 								if (event.key === "Escape" && query) clear();
+								if (event.key === "Enter" && query.trim() && count === 1 && visible[0].sizes[0].href) {
+									event.preventDefault();
+									results.current?.querySelector<HTMLAnchorElement>("dd a")?.click();
+								}
 							}}
 							className={cn(
 								"bg-surface-primary border-border-default focus-visible:ring-cta focus-visible:border-cta h-12 rounded-sm pl-10 tabular-nums md:text-base [&::-webkit-search-cancel-button]:hidden",
@@ -112,7 +118,7 @@ export function TyreRimPicker({ groups, labels, children }: RimPickerProps) {
 						)}
 					</div>
 					<select
-						className="border-border-default bg-surface-card focus:border-cta focus:ring-cta h-12 w-28 rounded-sm pl-3 font-semibold tabular-nums max-[390px]:w-full lg:hidden"
+						className="border-border-default bg-surface-card focus:border-cta focus:ring-cta h-12 w-28 rounded-sm pl-3 font-semibold tabular-nums max-[374px]:w-full lg:hidden"
 						aria-label={labels.width}
 						value={selected ?? ""}
 						onChange={(event) => narrow(event.target.value)}
@@ -156,14 +162,14 @@ export function TyreRimPicker({ groups, labels, children }: RimPickerProps) {
 					<div className="pb-3">{labels.guide}</div>
 				</details>
 			</div>
-			<div ref={results} className="min-w-0">
+			<div ref={results} className="min-w-0 scroll-mt-[calc(var(--header-offset)+1rem)]">
 				{!query.trim() && children}
 				<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
 					<h2 className={TYRE_HEADING}>
 						<span role="status" aria-atomic="true">
 							{labels.sizes}{" "}
-							<span className="text-text-secondary align-middle text-sm font-semibold tabular-nums">
-								({count})
+							<span className="bg-copper-50 text-brand ml-1 inline-block rounded-xs px-2 py-1 align-middle text-sm font-bold tabular-nums">
+								{count}
 							</span>
 						</span>
 					</h2>

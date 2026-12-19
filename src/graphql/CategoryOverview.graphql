@@ -1,0 +1,61 @@
+# Shared by the category header and metadata. No full product card is needed here.
+# Only shelves with curated carriers or known parts read the compact index.
+query CategoryOverview(
+	$slug: String!
+	$channel: String!
+	$lang: LanguageCodeEnum!
+	$slugLang: LanguageCodeEnum
+	$first: Int!
+	$withIndex: Boolean!
+	$withTail: Boolean!
+	$withPriority: Boolean!
+) {
+	category(slug: $slug, slugLanguageCode: $slugLang) {
+		id
+		name
+		slug
+		description
+		seoDescription
+		seoTitle
+		translation(languageCode: $lang) {
+			name
+			slug
+			description
+			seoDescription
+			seoTitle
+		}
+		backgroundImage {
+			url
+			alt
+		}
+		products(first: $first, channel: $channel) {
+			totalCount
+			edges @include(if: $withIndex) {
+				...CategoryOrderItem
+			}
+		}
+		tail: products(last: 100, channel: $channel) @include(if: $withTail) {
+			edges {
+				...CategoryOrderItem
+			}
+		}
+	}
+}
+
+fragment CategoryOrderItem on ProductCountableEdge {
+	cursor
+	node {
+		id
+		slug
+		isAvailable @include(if: $withPriority)
+		defaultVariant @include(if: $withPriority) {
+			sku
+		}
+		productType {
+			slug
+		}
+		category {
+			slug
+		}
+	}
+}

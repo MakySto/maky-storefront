@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchXIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 import { listingEmptyReason } from "./listing-empty-reason";
@@ -48,28 +49,33 @@ export function ListingEmptyState({
 	const t = useTranslations("plp");
 	const reason = listingEmptyReason({ totalCount, localeDropped, hasActiveFilters });
 
-	if (reason === "filtered-out") {
-		return (
-			<div className="py-12 text-center">
-				<p className="text-text-secondary text-lg">{t("noProductsMatch")}</p>
+	const message =
+		reason === "filtered-out"
+			? t("noProductsMatch")
+			: reason === "untranslated"
+				? t("listingUntranslated")
+				: t("listingEmpty");
+
+	return (
+		<div className="border-border-default bg-surface-card flex flex-col items-center gap-4 rounded-md border px-5 py-12 text-center">
+			<span
+				className="bg-surface-accent text-brand flex size-12 items-center justify-center rounded-full"
+				aria-hidden
+			>
+				<SearchXIcon className="size-6" />
+			</span>
+			<p role="status" className="text-text-primary max-w-md text-base font-semibold text-balance sm:text-lg">
+				{message}
+			</p>
+			{reason === "filtered-out" && (
 				<button
+					type="button"
 					onClick={onClearFilters}
-					className="text-text-primary mt-4 text-sm font-medium underline underline-offset-4"
+					className="text-brand border-brand/40 hover:border-brand hover:bg-surface-accent focus-visible:ring-ring min-h-11 rounded-sm border px-4 text-sm font-semibold transition-colors focus-visible:ring-2"
 				>
 					{t("clearAllFilters")}
 				</button>
-			</div>
-		);
-	}
-
-	// Stock exists in this market, but none of it carries content for this
-	// language. Saying "empty" would be wrong in the one market where it is
-	// most likely to be read as "you do not sell this".
-	const message = reason === "untranslated" ? t("listingUntranslated") : t("listingEmpty");
-
-	return (
-		<div className="py-12 text-center">
-			<p className="text-text-secondary text-lg">{message}</p>
+			)}
 		</div>
 	);
 }

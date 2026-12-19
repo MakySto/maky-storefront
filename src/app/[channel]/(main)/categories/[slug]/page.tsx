@@ -101,15 +101,15 @@ import { getCategoryMarketPresence } from "@/lib/saleor/category-presence";
 import { categoryCounterparts } from "@/lib/seo/category-counterparts";
 import { CategoryParent } from "@/ui/components/header/current-navigation";
 import { getCategoryNavigation } from "@/lib/listing/category-navigation";
-import { readCategoryOutcome } from "@/lib/listing/category-outcome";
+import { readCategoryOutcome, type CategoryRead as Category } from "@/lib/listing/category-outcome";
 import { READ_ALL_LIMIT, getCategoryPriceBands } from "@/lib/listing/category-prices";
 import { getCategoryFacets } from "@/lib/listing/category-facets";
 import { parseBrandParam, volumeBand, volumeRange } from "@/lib/listing/facet-params";
+import { carrierWindow, hasCarrierPriority, type CarrierOrder } from "@/lib/listing/carrier-order";
+import { listingGroupFilter, firstBrandChoices } from "@/lib/listing/product-roles";
 import { getProductTypeGroups } from "@/lib/listing/product-groups";
 import { isGroupCursor, loadGroupedPage, parseGroupPosition } from "@/lib/listing/grouped-listing";
 import { baseNamesById } from "@/lib/analytics/base-names";
-
-type Category = NonNullable<ProductListByCategoryQuery["category"]>;
 
 /** A main category's line over its banner title — the homepage tile's, from the `home` messages. */
 const CATEGORY_TAGLINES: Readonly<Record<string, string>> = {
@@ -171,8 +171,13 @@ async function getCategoryOutcomeCached(
 	// An empty category and a category without its translation are states that end on their own,
 	// when the products or the texts arrive, and `noindex` is the one answer a crawler does not
 	// come back to soon. So they are not kept for the entry's life: stale after 5 s, gone after 300 s,
-	// the same short life a fault gets (`@/lib/cache-fault`).
-	if (outcome.status === "not-found" || (outcome.status === "found" && categoryIsEmpty(outcome.resource))) {
+	// the same short life a fault gets (`@/lib/cache-fault`). A temporarily incomplete
+	// carrier index is retried on the same short schedule without losing the category.
+	if (
+		outcome.status === "not-found" ||
+		(outcome.status === "found" &&
+			(categoryIsEmpty(outcome.resource) || outcome.resource.carrierOrder === null))
+	) {
 		rememberBriefly();
 	}
 	return outcome;
@@ -462,7 +467,8 @@ async function CategoryContent({
 					searchParams={searchParams}
 					// What the category lookup above already counted: the side reads of a shelf this big skip the
 					// hundred-product page they would otherwise read only to find that out.
-					large={(category.products?.totalCount ?? 0) > READ_ALL_LIMIT}
+					categorySize={category.products?.totalCount ?? 0}
+					order={category.carrierOrder ?? undefined}
 					categoryId={category.id}
 					// The family's own listing holds every sub-shelf's sets; a sub-shelf only its own.
 					familyRoot={Boolean(navigation?.chips?.some((chip) => chip.current && chip.label === null))}
@@ -687,7 +693,8 @@ interface CategoryListing {
 async function CategoryProducts({
 	params: paramsPromise,
 	searchParams: searchParamsPromise,
-	large,
+	categorySize,
+	order,
 	categoryId,
 	familyRoot,
 	familyShelf,
@@ -695,8 +702,9 @@ async function CategoryProducts({
 }: {
 	params: PageProps["params"];
 	searchParams: PageProps["searchParams"];
-	/** The category holds more products in this channel than the price bands and the facets read whole. */
-	large: boolean;
+	/** The category count already read for this channel, before filtering. */
+	categorySize: number;
+	order?: CarrierOrder;
 	/** Saleor's id of this category. */
 	categoryId: string;
 	/** This is a family's own listing ("Všetko" in the row), which holds every sub-shelf's products. */
@@ -755,16 +763,18 @@ async function CategoryProducts({
 	const [groups, priceBands, facets, t] = await Promise.all([
 		// The recommended order is Saleor's default order, grouped. A shopper's own order — by
 		// price, by date — applies to the whole listing at once and needs no groups.
-		sortBy ? null : getProductTypeGroups().catch(() => null),
-		getCategoryPriceBands(saleorSlug, params.channel, large).catch((error: unknown) => {
-			console.warn(
-				`[Listing] price filter left out for ${saleorSlug}:`,
-				error instanceof Error ? error.message : error,
-			);
-			return null;
-		}),
+		sortBy || order ? null : getProductTypeGroups().catch(() => null),
+		getCategoryPriceBands(saleorSlug, params.channel, categorySize > READ_ALL_LIMIT).catch(
+			(error: unknown) => {
+				console.warn(
+					`[Listing] price filter left out for ${saleorSlug}:`,
+					error instanceof Error ? error.message : error,
+				);
+				return null;
+			},
+		),
 		// The maker and volume filters, with their counts; a fault leaves them out.
-		getCategoryFacets(saleorSlug, params.channel, large).catch((error: unknown) => {
+		getCategoryFacets(saleorSlug, params.channel, categorySize).catch((error: unknown) => {
 			console.warn(
 				`[Listing] maker and volume filters left out for ${saleorSlug}:`,
 				error instanceof Error ? error.message : error,
@@ -784,12 +794,23 @@ async function CategoryProducts({
 	};
 
 	let listing: CategoryListing | null = null;
+	let openingMainPage = false;
 
-	if (groups) {
+	if (!sortBy && (order || groups)) {
+		// Split the whole filtered result before cursor pagination. An incomplete or
+		// large shelf keeps the original type-based groups and their count guard.
+		const ids = order?.groups ?? facets?.productGroups;
+		// Brand and price filters must still be evaluated over the entire category by Saleor.
+		const useFamilyOrder = !filter && hasCarrierPriority(baseSlug);
+		const slots = useFamilyOrder ? order?.slots : undefined;
+		const mainFilter = listingGroupFilter(filter, groups?.main ?? [], ids?.main);
+		const accessoriesFilter = listingGroupFilter(filter, groups?.accessories ?? [], ids?.accessories);
 		const outcome = await loadGroupedPage(
 			parseGroupPosition(searchParams),
 			ProductsPerPage,
 			async (request) => {
+				const ranked = carrierWindow(slots, request.main);
+				const main = ranked ? { first: ranked.ids.length } : request.main;
 				const result = await lookupBySlug(
 					locale,
 					(data: ProductListByCategoryGroupedQuery) => data.category,
@@ -800,16 +821,16 @@ async function CategoryProducts({
 								channel: params.channel,
 								lang,
 								slugLang,
-								mainFirst: request.main.first,
-								mainAfter: request.main.after ?? null,
-								mainLast: request.main.last,
-								mainBefore: request.main.before ?? null,
-								mainFilter: { ...filter, productTypes: [...groups.main] },
+								mainFirst: main.first,
+								mainAfter: main.after ?? null,
+								mainLast: main.last,
+								mainBefore: main.before ?? null,
+								mainFilter: ranked ? { ids: ranked.ids } : mainFilter,
 								accessoriesFirst: request.accessories.first,
 								accessoriesAfter: request.accessories.after ?? null,
 								accessoriesLast: request.accessories.last,
 								accessoriesBefore: request.accessories.before ?? null,
-								accessoriesFilter: { ...filter, productTypes: [...groups.accessories] },
+								accessoriesFilter,
 								allFilter: filter ?? null,
 							},
 							revalidate: 300,
@@ -820,7 +841,7 @@ async function CategoryProducts({
 				if (!category?.main || !category.accessories) return null;
 				return {
 					category,
-					main: category.main,
+					main: ranked?.restore(category.main) ?? category.main,
 					accessories: category.accessories,
 					all: category.all?.totalCount ?? 0,
 				};
@@ -829,14 +850,17 @@ async function CategoryProducts({
 
 		if (outcome.status === "not-found") notFound();
 		if (outcome.status === "incomplete") {
-			// A product whose type is in neither group — a type created after the list was read.
-			// Saleor's own order hides nothing, so that is what this page falls back to.
+			// A catalogue change between pages can invalidate the saved groups. A grouped cursor
+			// cannot resume in Saleor's native order, so moving forward can return to page one below.
 			console.warn(
 				`[Listing] grouped order skipped for ${baseSlug}: main ${outcome.main} + accessories ${outcome.accessories} ≠ ${outcome.all}`,
 			);
 		} else {
 			const { page, category } = outcome;
 			const headed = page.totals.main > 0 && page.totals.accessories > 0;
+			// If no recommended model is available, a second brand-based shuffle
+			// must not bring an unavailable carrier back to the front.
+			openingMainPage = !useFamilyOrder && !page.pageInfo.hasPreviousPage && page.items[0]?.group === "main";
 			listing = {
 				category,
 				products: page.items.map((item) => item.node),
@@ -894,11 +918,16 @@ async function CategoryProducts({
 	// covers, and only for a product the dataset names; every other card is untouched. Statements
 	// about the set, never "fits": they read the same with a car chosen and without one.
 	const baseNames = baseNamesById(listing.products);
-	const baseCards = localized.products.map((product) =>
+	const cards = localized.products.map((product) =>
 		transformToProductCard(product, params.channel, locale, baseNames.get(product.id)),
 	);
-	const factCards =
-		categoryFitmentKind(baseSlug) !== null ? await attachSetFacts(baseCards, locale) : baseCards;
+	// Keep vehicle/tyre selections and manual sort orders exactly as returned.
+	const fitmentKind = categoryFitmentKind(baseSlug);
+	const baseCards =
+		openingMainPage && fitmentKind !== "roof-rack-set" && !filter?.ids
+			? firstBrandChoices(cards, listing.accessoryIds)
+			: cards;
+	const factCards = fitmentKind ? await attachSetFacts(baseCards, locale) : baseCards;
 	// On the snow-chain shelf each card also says whether it fits the size the shopper gave, in the product page's own
 	// words; with no size, or on any other shelf, the cards are untouched.
 	const productCards = attachTyreFit(factCards, tyreFilterSize(tyreFilter), tyreFilterAnswers(tyreFilter));
@@ -967,7 +996,7 @@ async function CategoryProducts({
 
 	return (
 		<>
-			<div className="max-w-page mx-auto w-full px-4 pt-6 empty:hidden sm:px-6 lg:px-8">
+			<div className="max-w-page mx-auto w-full px-4 pt-4 empty:hidden sm:px-6 lg:px-8">
 				<VehicleListingFilter
 					channel={params.channel}
 					filter={shownFilter}
@@ -998,7 +1027,7 @@ async function CategoryProducts({
 			{/* The snow-chain shelf by model, before a shopper has said anything: no tyre size, and the listing as it
 			    opens (no page, order or filter of their own). Its own boundary, so the products never wait for it. */}
 			{tyreFilter.state === "no-size" && isUntouchedListing(searchParams) ? (
-				<Suspense fallback={null}>
+				<Suspense fallback={<TyreFamilyDirectory channel={params.channel} loading />}>
 					<TyreFamilyDirectory channel={params.channel} />
 				</Suspense>
 			) : null}

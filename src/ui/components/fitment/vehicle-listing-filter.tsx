@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { Car, Check, CircleHelp } from "lucide-react";
+import { Car, CircleHelp } from "lucide-react";
 
 import { getLocaleFromChannel } from "@/config/locale";
 import {
@@ -8,7 +8,7 @@ import {
 } from "@/lib/fitment/plp-vehicle-filter";
 import { cn } from "@/lib/utils";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
-import { ListingModeSwitch } from "@/ui/components/fitment/listing-mode-switch";
+import { ListingModeSwitch, ListingSelection } from "@/ui/components/fitment/listing-mode-switch";
 import { VehicleSelectorLauncher } from "@/ui/components/vehicle/vehicle-selector-launcher";
 import { VehicleQuickSelect } from "@/ui/components/vehicle/vehicle-quick-select";
 import { loadSelectorStep } from "@/lib/fitment/selector-actions";
@@ -104,7 +104,7 @@ export async function VehicleListingFilter({
 		<VehicleSelectorLauncher
 			variant="link"
 			label={t("listingChangeVehicle")}
-			className="text-text-link hover:text-text-link-hover text-sm"
+			className="text-text-link hover:text-text-link-hover min-h-11 justify-center rounded-xs text-sm font-semibold underline-offset-4"
 		/>
 	);
 
@@ -119,7 +119,7 @@ export async function VehicleListingFilter({
 		return (
 			<div
 				className={cn(
-					"border-border-subtle bg-surface-card relative isolate overflow-hidden rounded-sm border shadow-xs",
+					"border-border-default bg-surface-card relative isolate overflow-hidden rounded-md border shadow-xs",
 					className,
 				)}
 			>
@@ -127,16 +127,16 @@ export async function VehicleListingFilter({
 					aria-hidden="true"
 					className="art-mountains bg-sand-400/60 absolute right-0 bottom-0 -z-10 hidden h-[90%] w-[22%] 2xl:block"
 				/>
-				<div className="flex flex-col gap-4 p-4 sm:p-5 xl:flex-row xl:items-end xl:gap-8 xl:p-6">
+				<div className="flex flex-col gap-4 p-4 sm:p-5 xl:flex-row xl:items-end xl:gap-8">
 					<div className="flex min-w-0 items-center gap-3.5 xl:w-[19rem] xl:shrink-0 xl:self-center">
-						<span className="bg-status-success-bg text-status-success flex h-12 w-12 shrink-0 items-center justify-center rounded-full">
-							<Car className="h-6 w-6" strokeWidth={2.25} aria-hidden="true" />
+						<span className="bg-surface-accent text-brand grid size-11 shrink-0 place-items-center rounded-sm sm:size-12">
+							<Car className="h-6 w-6" strokeWidth={1.75} aria-hidden="true" />
 						</span>
 						<div className="min-w-0">
-							<p className="text-text-primary text-lg font-extrabold tracking-[-0.015em]">
+							<p className="text-text-primary text-lg leading-tight font-extrabold tracking-tight text-balance">
 								{t("listingPickTitle")}
 							</p>
-							<p className="text-text-secondary mt-0.5 text-[0.8125rem] leading-snug">
+							<p className="text-text-secondary mt-1 text-sm leading-snug text-pretty">
 								{filter.requested ? t("listingNoVehicle") : t("listingPickBody")}
 							</p>
 						</div>
@@ -162,25 +162,18 @@ export async function VehicleListingFilter({
 	// looking at everything" and "we have nothing for your car" are different things to be told.
 	if (filter.state === "offered") {
 		return (
-			<div
-				className={cn(
-					"border-border-subtle bg-surface-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-sm border p-3 shadow-xs sm:p-4",
-					className,
-				)}
+			<ListingSelection
+				icon={Car}
+				className={className}
+				edit={changeVehicle}
+				controls={<ModeSwitch current="all" vehicleHref={vehicleHref} allHref={allHref} t={t} />}
 			>
-				<span className="bg-surface-secondary text-text-secondary flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-					<Car className="h-4 w-4" aria-hidden="true" />
-				</span>
-				<p className="text-text-primary min-w-[12rem] flex-1 text-sm font-medium">
+				<p>
 					{filter.reason === "none-fit"
 						? t("listingDefaultNone", { vehicle: filter.vehicleLabel ?? "" })
 						: t("listingAllNotice", { vehicle: filter.vehicleLabel ?? "" })}
 				</p>
-				<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-					<ModeSwitch current="all" vehicleHref={vehicleHref} allHref={allHref} t={t} />
-					{changeVehicle}
-				</div>
-			</div>
+			</ListingSelection>
 		);
 	}
 
@@ -188,17 +181,20 @@ export async function VehicleListingFilter({
 		return (
 			<div
 				className={cn(
-					"bg-fitment-unconfirmed-bg text-fitment-unconfirmed flex flex-wrap items-center gap-x-4 gap-y-3 rounded-sm border border-current/15 p-3 sm:p-4",
+					"bg-fitment-unconfirmed-bg text-fitment-unconfirmed flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-md border border-current/15 p-3 sm:p-4",
 					className,
 				)}
 			>
-				<CircleHelp className="h-5 w-5 shrink-0" aria-hidden="true" />
-				<p className="min-w-[12rem] flex-1 text-sm">
-					{t("listingUnanswerable", { vehicle: filter.vehicleLabel ?? "" })}
-				</p>
+				<div className="flex w-full items-center gap-3 sm:flex-1">
+					<CircleHelp className="size-5 shrink-0" aria-hidden="true" />
+					<p role="status" className="text-sm">
+						{t("listingUnanswerable", { vehicle: filter.vehicleLabel ?? "" })}
+					</p>
+				</div>
+				{changeVehicle}
 				<LinkWithChannel
 					href={clearHref}
-					className="text-text-secondary hover:text-text-primary text-sm underline underline-offset-4"
+					className="text-text-secondary hover:text-text-primary inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
 				>
 					{t("listingClear")}
 				</LinkWithChannel>
@@ -215,30 +211,30 @@ export async function VehicleListingFilter({
 			<div
 				data-testid="vehicle-not-on-sale"
 				className={cn(
-					"border-border-subtle bg-surface-card rounded-sm border px-5 py-10 text-center shadow-xs sm:px-8 sm:py-12",
+					"border-border-default bg-surface-card rounded-md border px-5 py-7 text-center shadow-xs sm:px-8 sm:py-10",
 					className,
 				)}
 			>
-				<span className="bg-status-info-bg text-status-info mx-auto flex h-12 w-12 items-center justify-center rounded-full">
+				<span className="bg-surface-accent text-brand mx-auto grid size-12 place-items-center rounded-sm">
 					<Car className="h-6 w-6" aria-hidden="true" />
 				</span>
-				<h2 className="text-text-primary mt-4 text-lg font-semibold sm:text-xl">
+				<h2 className="text-text-primary mt-4 text-lg font-bold tracking-tight text-balance sm:text-xl">
 					{t("listingNotOnSaleTitle", { vehicle: filter.vehicleLabel ?? "" })}
 				</h2>
 				<p className="text-text-secondary mx-auto mt-2 max-w-xl text-sm sm:text-base">
 					{t("listingNotOnSaleBody")}
 				</p>
-				<div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-5">
+				<div className="mt-5 flex flex-col flex-wrap items-center justify-center gap-1 sm:flex-row sm:gap-x-5">
 					<LinkWithChannel
 						href={allHref}
-						className="bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-ring inline-flex h-12 items-center justify-center rounded-xs px-6 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
+						className="bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-ring inline-flex min-h-12 items-center justify-center rounded-xs px-6 py-2 text-sm font-semibold text-balance transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
 					>
 						{t("listingModeAll")}
 					</LinkWithChannel>
 					{changeVehicle}
 					<LinkWithChannel
 						href="/kontakt"
-						className="text-text-link hover:text-text-link-hover text-sm font-medium underline decoration-1 underline-offset-2"
+						className="text-text-link hover:text-text-link-hover inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
 					>
 						{t("listingContact")}
 					</LinkWithChannel>
@@ -256,55 +252,48 @@ export async function VehicleListingFilter({
 			: t("listingOtherShelfTitle", { vehicle: filter.vehicleLabel ?? "" });
 		if (filter.listed && filter.listed > 0) {
 			return (
-				<div
-					data-testid="vehicle-other-shelf"
-					className={cn(
-						"border-border-subtle bg-surface-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-sm border p-3 shadow-xs sm:p-4",
-						className,
-					)}
+				<ListingSelection
+					icon={Car}
+					testId="vehicle-other-shelf"
+					className={className}
+					edit={changeVehicle}
+					controls={<ModeSwitch current="vehicle" vehicleHref={vehicleHref} allHref={allHref} t={t} />}
 				>
-					<span className="bg-status-info-bg text-status-info flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-						<Car className="h-4 w-4" aria-hidden="true" />
-					</span>
-					<div className="min-w-[12rem] flex-1">
-						<p className="text-text-primary text-sm font-medium">{title}</p>
-						<p className="text-text-secondary mt-0.5 text-[0.8125rem]">
-							{t("listingOtherShelfListed", { family: filter.family.name })}
-						</p>
-						{filter.isDemo && <p className="text-text-tertiary mt-1 text-xs">{t("demoNotice")}</p>}
-					</div>
-					<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-						<ModeSwitch current="vehicle" vehicleHref={vehicleHref} allHref={allHref} t={t} />
-						{changeVehicle}
-					</div>
-				</div>
+					<p className="font-semibold">{title}</p>
+					<p className="text-text-secondary mt-1 font-normal">
+						{t("listingOtherShelfListed", { family: filter.family.name })}
+					</p>
+					{filter.isDemo && <p className="text-text-tertiary mt-1 text-xs">{t("demoNotice")}</p>}
+				</ListingSelection>
 			);
 		}
 		return (
 			<div
 				data-testid="vehicle-other-shelf"
 				className={cn(
-					"border-border-subtle bg-surface-card rounded-sm border px-5 py-10 text-center shadow-xs sm:px-8 sm:py-12",
+					"border-border-default bg-surface-card rounded-md border px-5 py-7 text-center shadow-xs sm:px-8 sm:py-10",
 					className,
 				)}
 			>
-				<span className="bg-status-info-bg text-status-info mx-auto flex h-12 w-12 items-center justify-center rounded-full">
+				<span className="bg-surface-accent text-brand mx-auto grid size-12 place-items-center rounded-sm">
 					<Car className="h-6 w-6" aria-hidden="true" />
 				</span>
-				<h2 className="text-text-primary mt-4 text-lg font-semibold sm:text-xl">{title}</h2>
+				<h2 className="text-text-primary mt-4 text-lg font-bold tracking-tight text-balance sm:text-xl">
+					{title}
+				</h2>
 				<p className="text-text-secondary mx-auto mt-2 max-w-xl text-sm sm:text-base">
 					{t("listingOtherShelfBody", { family: filter.family.name })}
 				</p>
-				<div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-5">
+				<div className="mt-5 flex flex-col flex-wrap items-center justify-center gap-1 sm:flex-row sm:gap-x-5">
 					<LinkWithChannel
 						href={filter.family.path}
-						className="bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-ring inline-flex h-12 items-center justify-center rounded-xs px-6 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
+						className="bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-ring inline-flex min-h-12 items-center justify-center rounded-xs px-6 py-2 text-sm font-semibold text-balance transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
 					>
 						{t("listingOtherShelfAction", { category: filter.family.name })}
 					</LinkWithChannel>
 					<LinkWithChannel
 						href={allHref}
-						className="text-text-link hover:text-text-link-hover text-sm font-medium underline decoration-1 underline-offset-2"
+						className="text-text-link hover:text-text-link-hover inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
 					>
 						{t("listingModeAll")}
 					</LinkWithChannel>
@@ -320,31 +309,31 @@ export async function VehicleListingFilter({
 		return (
 			<div
 				className={cn(
-					"border-border-subtle bg-surface-card rounded-sm border px-5 py-10 text-center shadow-xs sm:px-8 sm:py-12",
+					"border-border-default bg-surface-card rounded-md border px-5 py-7 text-center shadow-xs sm:px-8 sm:py-10",
 					className,
 				)}
 			>
-				<span className="bg-surface-secondary text-text-secondary mx-auto flex h-12 w-12 items-center justify-center rounded-full">
+				<span className="bg-surface-accent text-brand mx-auto grid size-12 place-items-center rounded-sm">
 					<Car className="h-6 w-6" aria-hidden="true" />
 				</span>
-				<h2 className="text-text-primary mt-4 text-lg font-semibold sm:text-xl">
+				<h2 className="text-text-primary mt-4 text-lg font-bold tracking-tight text-balance sm:text-xl">
 					{t("listingEmptyTitle", { vehicle: filter.vehicleLabel ?? "" })}
 				</h2>
 				<p className="text-text-secondary mx-auto mt-2 max-w-xl text-sm sm:text-base">
 					{t("listingEmptyBody")}
 				</p>
 				{filter.isDemo && <p className="text-text-tertiary mt-2 text-xs">{t("demoNotice")}</p>}
-				<div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-5">
+				<div className="mt-5 flex flex-col flex-wrap items-center justify-center gap-1 sm:flex-row sm:gap-x-5">
 					<LinkWithChannel
 						href={clearHref}
-						className="bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-ring inline-flex h-12 items-center justify-center rounded-xs px-6 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
+						className="bg-cta text-cta-text hover:bg-cta-hover focus-visible:ring-ring inline-flex min-h-12 items-center justify-center rounded-xs px-6 py-2 text-sm font-semibold text-balance transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
 					>
 						{t("listingClear")}
 					</LinkWithChannel>
 					{changeVehicle}
 					<LinkWithChannel
 						href="/kontakt"
-						className="text-text-link hover:text-text-link-hover text-sm font-medium underline decoration-1 underline-offset-2"
+						className="text-text-link hover:text-text-link-hover inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
 					>
 						{t("listingContact")}
 					</LinkWithChannel>
@@ -353,32 +342,35 @@ export async function VehicleListingFilter({
 		);
 	}
 
-	// active — narrowed to this car's sets: one line that says so, the switch, and the way to change the car.
+	// The saved model gets the prominent line. Read the original localized sentence
+	// as one unit, without splitting the translation around a model or a year.
 	return (
-		<div
-			className={cn(
-				"border-border-subtle bg-surface-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-sm border p-3 shadow-xs sm:p-4",
-				className,
-			)}
+		<ListingSelection
+			icon={Car}
+			narrowed
+			className={className}
+			edit={changeVehicle}
+			controls={<ModeSwitch current="vehicle" vehicleHref={vehicleHref} allHref={allHref} t={t} />}
 		>
-			<span className="bg-status-success-bg text-status-success flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-				<Check className="h-4 w-4" aria-hidden="true" />
-			</span>
-			<div className="min-w-[12rem] flex-1">
-				<p className="text-text-primary text-sm font-medium">
-					{t("listingActive", { vehicle: filter.vehicleLabel ?? "" })}
+			{filter.vehicleLabel ? (
+				<>
+					<p className="sr-only">{t("listingActive", { vehicle: filter.vehicleLabel })}</p>
+					<div aria-hidden="true">
+						<p className="text-status-success text-xs font-semibold">{t("listingApply")}</p>
+						<p className="mt-0.5 text-[0.9375rem] leading-tight font-bold tracking-tight text-balance sm:text-lg">
+							{filter.vehicleLabel}
+						</p>
+					</div>
+				</>
+			) : (
+				<p className="text-base font-bold">{t("listingApply")}</p>
+			)}
+			{filter.monthDependent && (
+				<p className="text-fitment-unconfirmed mt-1 text-sm" data-testid="listing-month-note">
+					{t("monthNoteListing")}
 				</p>
-				{filter.monthDependent && (
-					<p className="text-fitment-unconfirmed mt-1 text-[0.8125rem]" data-testid="listing-month-note">
-						{t("monthNoteListing")}
-					</p>
-				)}
-				{filter.isDemo && <p className="text-text-tertiary mt-1 text-xs">{t("demoNotice")}</p>}
-			</div>
-			<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-				<ModeSwitch current="vehicle" vehicleHref={vehicleHref} allHref={allHref} t={t} />
-				{changeVehicle}
-			</div>
-		</div>
+			)}
+			{filter.isDemo && <p className="text-text-tertiary mt-1 text-xs">{t("demoNotice")}</p>}
+		</ListingSelection>
 	);
 }

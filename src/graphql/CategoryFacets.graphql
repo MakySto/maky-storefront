@@ -1,4 +1,4 @@
-# The maker and the volume of every product a category listing holds in a channel, for the
+# The role, maker and volume of every product a category listing holds in a channel, for the
 # listing's "Značka" and "Objem" filters and their counts. Read only when the listing is small
 # enough to read whole; see `src/lib/listing/category-facets.ts`. Read-only.
 #
@@ -7,12 +7,13 @@
 query CategoryFacets(
 	$slug: String!
 	$channel: String!
-	$first: Int!
+	$first: Int
+	$last: Int
 	$after: String
 	$withTotal: Boolean = true
 ) {
 	category(slug: $slug) {
-		products(channel: $channel, first: $first, after: $after) {
+		products(channel: $channel, first: $first, last: $last, after: $after) {
 			totalCount @include(if: $withTotal)
 			pageInfo {
 				hasNextPage
@@ -20,6 +21,15 @@ query CategoryFacets(
 			}
 			edges {
 				node {
+					# Reuse this complete, bounded read for the recommended order.
+					id
+					slug
+					productType {
+						slug
+					}
+					category {
+						slug
+					}
 					brand: attribute(slug: "manufacturer") {
 						values {
 							slug

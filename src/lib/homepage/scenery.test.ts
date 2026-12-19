@@ -22,7 +22,7 @@ describe("scenery", () => {
 			[key(WINTER_BAND_SCENERY), "https://cdn.example/chain.jpg"],
 			[key(ADVICE_SCENERY), "https://cdn.example/advice.jpg"],
 			[key(TILE_SCENERY["stresne-boxy"]!), "https://cdn.example/boxes.jpg"],
-			[key(BANNER_SCENERY["nosice-bicyklov"]!), "https://cdn.example/bikes.jpg"],
+			[key(BANNER_SCENERY["nosice-bicyklov-na-tazne-zariadenie"]!), "https://cdn.example/bikes.jpg"],
 		]);
 		const scenery = resolveScenery(urls);
 
@@ -40,7 +40,12 @@ describe("scenery", () => {
 		expect(scenery.tiles["stresne-boxy"]?.url).toBe("https://cdn.example/boxes.jpg");
 		// A photo without a phone crop uses its desktop one.
 		expect(scenery.tiles["stresne-boxy"]?.mobilePosition).toBe(TILE_SCENERY["stresne-boxy"]!.position);
-		expect(scenery.banners["nosice-bicyklov"]?.url).toBe("https://cdn.example/bikes.jpg");
+		expect(scenery.banners["nosice-bicyklov-na-tazne-zariadenie"]?.url).toBe("https://cdn.example/bikes.jpg");
+		// Two placements of the same photograph, each with its own focal point.
+		expect(scenery.banners["nosice-bicyklov"]?.url).toBe(scenery.advice?.url);
+		expect(scenery.banners["nosice-bicyklov"]?.mobilePosition).toBe(
+			BANNER_SCENERY["nosice-bicyklov"]!.mobilePosition,
+		);
 	});
 
 	it("leaves a placement out when its photo is gone from the gallery — never another photo", () => {

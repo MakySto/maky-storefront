@@ -88,6 +88,8 @@ async function walk(mainCount: number, accessoryCount: number, size = 12) {
 
 describe("grouped listing — the whole result, main group first", () => {
 	for (const [mainCount, accessoryCount] of [
+		[61, 128], // bike carriers and standalone parts: one carrier on the mixed page
+		[21, 5], // ski carriers and the extra row
 		[60, 41], // stresne-boxy on 2026-09-24
 		[24, 12], // the boundary falls exactly between two pages
 		[25, 30], // one main product on the boundary page

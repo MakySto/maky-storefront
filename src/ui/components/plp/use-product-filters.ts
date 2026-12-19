@@ -14,6 +14,7 @@ import {
 	sortProductsClientSide,
 	type CategoryOption,
 } from "./filter-utils";
+import { applyListingFilters, editListingFilters } from "./listing-filter-params";
 import { priceBandFormatter, priceRangeLabel, type PriceFilter } from "./price-ranges";
 
 /** The orders the listing offers; anything else in the URL reads as the default one. */
@@ -234,8 +235,9 @@ export function useProductFilters({
 	);
 
 	const handleClearFilters = useCallback(() => {
-		router.push(pathname, { scroll: false });
-	}, [router, pathname]);
+		const query = applyListingFilters(editListingFilters(searchParams.toString(), { type: "clear" }));
+		router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
+	}, [router, pathname, searchParams]);
 
 	// Extract filter options with selected values included for deselection
 	const colorOptions = useMemo(

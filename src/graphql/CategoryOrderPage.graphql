@@ -1,0 +1,14 @@
+# Only the part of a carrier index not already returned with CategoryOverview.
+# Use the resolved ID and avoid repeating translation, image and COUNT work.
+query CategoryOrderPage($id: ID!, $channel: String!, $first: Int!, $after: String!, $withPriority: Boolean!) {
+	category(id: $id) {
+		products(channel: $channel, first: $first, after: $after) {
+			pageInfo {
+				hasNextPage
+			}
+			edges {
+				...CategoryOrderItem
+			}
+		}
+	}
+}
