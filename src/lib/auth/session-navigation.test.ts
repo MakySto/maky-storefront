@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { logout } from "@/app/actions";
+import { logout } from "./bff-client";
 import { logoutToHome, watchForSessionChange } from "./session-navigation";
 
-vi.mock("@/app/actions", () => ({ logout: vi.fn() }));
+vi.mock("./bff-client", () => ({ logout: vi.fn() }));
 
 function browser() {
 	const location = { replace: vi.fn(), reload: vi.fn() };

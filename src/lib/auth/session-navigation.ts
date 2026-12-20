@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { logout } from "@/app/actions";
+import { logout } from "./bff-client";
 import { marketHref } from "@/lib/channel-map";
 
 const SESSION_CHANGE_KEY = "maky:session-change";
