@@ -26,16 +26,18 @@ export function SetPasswordMode({ email, token }: Props) {
 	const tr = useTranslations();
 	const params = useParams<{ channel: string }>();
 
-	const [password, setPassword] = useState("");
-	const [confirmPassword, setConfirmPassword] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
 	const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState("");
 	const [success, setSuccess] = useState(false);
 
-	const handleSubmit = async (e: React.FormEvent) => {
+	const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
+		// A password manager can fill both fields without dispatching input events.
+		const form = new FormData(e.currentTarget);
+		const password = String(form.get("password") ?? "");
+		const confirmPassword = String(form.get("confirmPassword") ?? "");
 		setError("");
 
 		if (!password) {
@@ -120,7 +122,8 @@ export function SetPasswordMode({ email, token }: Props) {
 					</p>
 				</div>
 
-				<form onSubmit={handleSubmit} className="space-y-4">
+				<form method="post" onSubmit={handleSubmit} className="space-y-4">
+					<input type="hidden" name="username" value={email} autoComplete="username" />
 					{error && (
 						<div role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
 							{error}
@@ -136,11 +139,10 @@ export function SetPasswordMode({ email, token }: Props) {
 							<Input
 								disabled={hydrating}
 								id="password"
+								name="password"
 								type={showPassword ? "text" : "password"}
 								placeholder={t("minEightChars")}
 								autoComplete="new-password"
-								value={password}
-								onChange={(e) => setPassword(e.target.value)}
 								className="h-12 pr-10 pl-10"
 								required
 							/>
@@ -164,11 +166,10 @@ export function SetPasswordMode({ email, token }: Props) {
 							<Input
 								disabled={hydrating}
 								id="confirmPassword"
+								name="confirmPassword"
 								type={showConfirmPassword ? "text" : "password"}
 								placeholder={t("confirmPassword")}
 								autoComplete="new-password"
-								value={confirmPassword}
-								onChange={(e) => setConfirmPassword(e.target.value)}
 								className="h-12 pr-10 pl-10"
 								required
 							/>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { browserUserHint } from "./browser-session";
 import { logout } from "./bff-client";
 import { marketHref } from "@/lib/channel-map";
 
@@ -14,7 +15,7 @@ function lastChange() {
 	}
 }
 
-function fallbackChannel() {
+function sessionChannel() {
 	try {
 		return new window.BroadcastChannel(SESSION_CHANGE_KEY);
 	} catch {
@@ -37,7 +38,7 @@ export function announceSessionChange() {
 		// Reuse this document’s listener. A separate sender would also deliver to
 		// the initiating tab and could interrupt its own navigation.
 		const own = watches.get(window)?.bus;
-		const bus = own ?? fallbackChannel();
+		const bus = own ?? sessionChannel();
 		try {
 			bus?.postMessage("changed");
 		} catch {
@@ -54,6 +55,9 @@ const watches = new WeakMap<Window, ReturnType<typeof subscribe>>();
 
 function subscribe(channel: string) {
 	const initial = lastChange();
+	// Keep no credentials. Compare browser hints with each other, not with
+	// server data, when a frozen document may have missed both notifications.
+	const viewer = browserUserHint();
 	let leaving = false;
 	const leave = () => {
 		if (leaving) return;
@@ -73,20 +77,30 @@ function subscribe(channel: string) {
 	const onHide = (event: PageTransitionEvent) => {
 		if (event.persisted) document.body.hidden = true;
 	};
-	const onShow = (event: PageTransitionEvent) => {
-		if (!event.persisted || leaving) return;
+	const changedWhileAway = () => {
+		const current = browserUserHint();
+		return current !== viewer || current === null;
+	};
+	const resume = () => {
+		if (leaving) return;
 		const current = lastChange();
-		if (initial === undefined || current === undefined) reload();
-		else if (current !== initial) leave();
+		if (initial === undefined || current === undefined || viewer === undefined) reload();
+		else if (current !== initial || changedWhileAway()) leave();
 		else document.body.hidden = false;
 	};
-	const bus = initial === undefined ? fallbackChannel() : undefined;
+	const onShow = (event: PageTransitionEvent) => {
+		if (event.persisted) resume();
+	};
+	// Storage can be readable while a write in another tab fails with a quota error.
+	const bus = sessionChannel();
 	if (bus) bus.onmessage = leave;
 	window.addEventListener("storage", onStorage);
 	window.addEventListener("pagehide", onHide);
 	window.addEventListener("pageshow", onShow);
 	return {
 		users: 0,
+		resume,
+		changedWhileAway,
 		bus,
 		initial,
 		leave,
@@ -144,10 +158,16 @@ export function useSessionWatch(channel: string, account = false) {
 	// Blocked storage cannot tell us whether we missed a sign-out while suspended.
 	// Recheck only sensitive account documents, leaving public product tabs alone.
 	useEffect(() => {
-		if (!account || lastChange() !== undefined) return;
+		if (!account) return;
 		const onVisibility = () => {
-			if (document.hidden) document.body.hidden = true;
-			else if (document.body.hidden) watches.get(window)?.reload();
+			const watch = watches.get(window);
+			if (document.hidden) {
+				if (!watch?.bus || lastChange() === undefined) document.body.hidden = true;
+			} else if (document.body.hidden) {
+				watch?.resume();
+			} else if (watch?.changedWhileAway()) {
+				watch.leave();
+			}
 		};
 		document.addEventListener("visibilitychange", onVisibility);
 		return () => document.removeEventListener("visibilitychange", onVisibility);

@@ -34,7 +34,7 @@ export function AccountNav() {
 	// The header menu is absent when its own read of the customer failed, and this shell can still
 	// hold the customer's data, so it watches for a change of session itself.
 	useSessionWatch(channel, true);
-	const logout = useLogout(channel);
+	const { triggerRef, signOut, pending, errorDialog } = useLogout(channel);
 
 	const channelPrefix = marketHref(channel);
 
@@ -106,15 +106,16 @@ export function AccountNav() {
 
 			<div className="col-start-2 row-start-1 mb-4 md:mt-auto md:mb-0 md:pt-10">
 				<button
+					ref={triggerRef}
 					type="button"
-					onClick={logout.signOut}
-					disabled={logout.pending}
+					onClick={signOut}
+					disabled={pending}
 					className="text-muted-foreground hover:text-foreground flex min-h-11 items-center gap-1.5 py-2 text-[13px] font-medium transition-colors md:gap-3 md:px-3.5 md:text-sm"
 				>
 					<LogOut aria-hidden className="size-4 md:size-[18px]" strokeWidth={1.75} />
 					{tAuth("signOut")}
 				</button>
-				{logout.errorDialog}
+				{errorDialog}
 			</div>
 		</div>
 	);

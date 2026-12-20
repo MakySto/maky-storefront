@@ -1,14 +1,9 @@
 "use client";
 
 import { RefreshStorefrontSessionDocument, type RefreshStorefrontSessionMutation } from "@/gql/graphql";
-import { ACCESS_TOKEN_MAX_AGE, decodeCookieValue } from "./constants";
+import { ACCESS_TOKEN_MAX_AGE } from "./constants";
+import { readSessionCookie as read } from "./browser-session";
 import { canRequestUser, sessionCookieNames } from "./storefront-tokens";
-
-function read(name: string) {
-	const prefix = name + "=";
-	const item = document.cookie.split(/;\s*/).find((pair) => pair.startsWith(prefix));
-	return item ? decodeCookieValue(item.slice(prefix.length)) : undefined;
-}
 
 function write(name: string, value: string, seconds: number) {
 	const secure = location.protocol === "https:" ? "; Secure" : "";
