@@ -1346,7 +1346,7 @@
 		"received": "We have received your message.",
 		"reference": "Reference: {number}",
 		"alreadyReceived": "We already had this message — we did not send it twice.",
-		"emailNote": "We send a confirmation by email. If it does not arrive, we still have your message — just quote the reference.",
+		"emailNote": "Keep your reference number. Even if you don’t receive a confirmation email, you don’t need to send your message again.",
 		"errorTitle": "The message could not be sent",
 		"unavailable": "Please try again shortly. If you already sent it, the message may be saved — do not start a new one, just try again.",
 		"conflict": "This reference already exists with different content. Please start a new message.",
@@ -1365,20 +1365,30 @@
 			"topic:invalid": "Choose a subject.",
 			"order:tooLong": "The order number is too long.",
 			"message:required": "Write a message.",
-			"message:tooLong": "The message is too long."
+			"message:tooLong": "The message is too long.",
+			"product:invalid": "Enter a product link from this market’s MAKY.STORE site.",
+			"product:tooLong": "The product link is too long.",
+			"message:invalid": "Please remove unsupported characters from your message.",
+			"singleLine": "Use a single line without control characters."
 		},
 		"topics": {
 			"productAdvice": "Product advice",
 			"orderStatus": "Order status",
 			"shipping": "Shipping",
-			"returns": "Returns and complaints",
+			"returns": "Returns",
 			"complaint": "Complaint",
 			"payment": "Payment",
 			"account": "Account",
 			"businessCooperation": "Business cooperation",
 			"other": "Other"
 		},
-		"topic": "What is this about"
+		"topic": "What is this about",
+		"askProduct": "Ask about this product",
+		"askOrder": "Ask about this order",
+		"product": "MAKY.STORE product link (optional)",
+		"vehicleHint": "For questions about fit, include the make, model, year and roof type of your car.",
+		"newMessage": "New message",
+		"withdraw": "Withdraw from the contract"
 	},
 	"wishlist": {
 		"title": "Favorites",

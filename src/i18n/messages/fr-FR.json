@@ -1346,7 +1346,7 @@
 		"received": "Nous avons bien reçu votre message.",
 		"reference": "Numéro de dossier : {number}",
 		"alreadyReceived": "Nous avions déjà ce message — il n’a pas été envoyé une seconde fois.",
-		"emailNote": "La confirmation arrive par e-mail. Si elle n’arrive pas, votre message est tout de même enregistré — indiquez simplement le numéro de dossier.",
+		"emailNote": "Conservez votre numéro de dossier. Même si vous ne recevez pas de confirmation par e-mail, vous n’avez pas besoin de renvoyer votre message.",
 		"errorTitle": "L’envoi du message a échoué",
 		"unavailable": "Veuillez réessayer dans un instant. Si vous avez déjà envoyé, le message est peut-être enregistré — n’en créez pas un nouveau, réessayez.",
 		"conflict": "Ce dossier existe déjà avec un contenu différent. Veuillez commencer un nouveau message.",
@@ -1365,20 +1365,30 @@
 			"topic:invalid": "Choisissez un objet.",
 			"order:tooLong": "Le numéro de commande est trop long.",
 			"message:required": "Écrivez un message.",
-			"message:tooLong": "Le message est trop long."
+			"message:tooLong": "Le message est trop long.",
+			"product:invalid": "Indiquez un lien vers un produit de cette version de MAKY.STORE.",
+			"product:tooLong": "Le lien du produit est trop long.",
+			"message:invalid": "Retirez les caractères non autorisés de votre message.",
+			"singleLine": "Utilisez une seule ligne sans caractères de contrôle."
 		},
 		"topics": {
 			"productAdvice": "Conseil produit",
 			"orderStatus": "Suivi de commande",
 			"shipping": "Livraison",
-			"returns": "Retours et réclamations",
+			"returns": "Retour",
 			"complaint": "Réclamation",
 			"payment": "Paiement",
 			"account": "Compte",
 			"businessCooperation": "Partenariat commercial",
 			"other": "Autre"
 		},
-		"topic": "Objet du message"
+		"topic": "Objet du message",
+		"askProduct": "Poser une question sur ce produit",
+		"askOrder": "Poser une question sur cette commande",
+		"product": "Lien vers un produit MAKY.STORE (facultatif)",
+		"vehicleHint": "Pour vérifier la compatibilité, précisez la marque, le modèle, l’année de fabrication et le type de toit du véhicule.",
+		"newMessage": "Nouveau message",
+		"withdraw": "Rétractation"
 	},
 	"wishlist": {
 		"title": "Produits favoris",

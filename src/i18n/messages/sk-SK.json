@@ -1346,7 +1346,7 @@
 		"received": "Vašu správu sme prijali.",
 		"reference": "Číslo podania: {number}",
 		"alreadyReceived": "Túto správu sme už mali — neodoslali sme ju druhýkrát.",
-		"emailNote": "Potvrdenie posielame e-mailom. Ak nepríde, správu máme aj tak — stačí uviesť číslo podania.",
+		"emailNote": "Odložte si číslo podania. Ak vám potvrdenie nepríde e-mailom, správu nemusíte posielať znova.",
 		"errorTitle": "Správu sa nepodarilo odoslať",
 		"unavailable": "Skúste to prosím o chvíľu. Ak ste už odosielali, môže byť správa uložená — nezakladajte novú, skúste znova.",
 		"conflict": "Toto podanie už existuje s iným obsahom. Začnite prosím novú správu.",
@@ -1365,20 +1365,30 @@
 			"topic:invalid": "Vyberte tému.",
 			"order:tooLong": "Číslo objednávky je príliš dlhé.",
 			"message:required": "Napíšte správu.",
-			"message:tooLong": "Správa je príliš dlhá."
+			"message:tooLong": "Správa je príliš dlhá.",
+			"product:invalid": "Zadajte odkaz na produkt z tejto verzie obchodu MAKY.STORE.",
+			"product:tooLong": "Odkaz na produkt je príliš dlhý.",
+			"message:invalid": "Odstráňte zo správy nepovolené znaky.",
+			"singleLine": "Použite jeden riadok bez riadiacich znakov."
 		},
 		"topics": {
 			"productAdvice": "Poradenstvo k produktu",
 			"orderStatus": "Stav objednávky",
 			"shipping": "Doprava",
-			"returns": "Vrátenie a reklamácia",
-			"complaint": "Sťažnosť",
+			"returns": "Vrátenie tovaru",
+			"complaint": "Reklamácia",
 			"payment": "Platba",
 			"account": "Účet",
 			"businessCooperation": "Obchodná spolupráca",
 			"other": "Iné"
 		},
-		"topic": "Čoho sa správa týka"
+		"topic": "Čoho sa správa týka",
+		"askProduct": "Opýtať sa na produkt",
+		"askOrder": "Opýtať sa na objednávku",
+		"product": "Odkaz na produkt z MAKY.STORE (nepovinné)",
+		"vehicleHint": "Pri otázkach o kompatibilite uveďte značku, model, rok výroby a typ strechy auta.",
+		"newMessage": "Nová správa",
+		"withdraw": "Odstúpenie od zmluvy"
 	},
 	"wishlist": {
 		"title": "Obľúbené produkty",

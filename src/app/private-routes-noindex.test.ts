@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
  * flushes the shell before the component runs.
  */
 const ROUTES = [
+	"(support)/[channel]/layout.tsx",
 	"[channel]/(main)/cart/page.tsx",
 	// Covers the whole /account subtree: no child overrides `robots`.
 	"[channel]/(main)/account/layout.tsx",

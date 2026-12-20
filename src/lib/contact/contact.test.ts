@@ -100,3 +100,23 @@ describe("the form gate", () => {
 		expect(contactFormBlockReason("sk")).toBeNull();
 	});
 });
+
+describe("safe contact fields", () => {
+	it("allows normal multiline text but rejects characters that stop mail delivery", () => {
+		expect(validateContact({ ...good, message: "A\nB\tC" }).ok).toBe(true);
+		expect(validateContact({ ...good, message: "A\u0000B" })).toMatchObject({
+			ok: false,
+			errors: { message: "message:invalid" },
+		});
+	});
+	it.each(["name", "order", "phone"] as const)("rejects line breaks in %s", (key) => {
+		expect(validateContact({ ...good, [key]: "Example\r\nText" })).toMatchObject({ ok: false, focus: key });
+	});
+
+	it.each([".name@example.org", "x@y..com", "first..last@example.org", "x@-abc.com", "x@y.c"])(
+		"catches invalid provider addresses early",
+		(email) => {
+			expect(validateContact({ ...good, email })).toMatchObject({ ok: false, focus: "email" });
+		},
+	);
+});

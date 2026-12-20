@@ -238,6 +238,8 @@ const config = {
 
 	// Logging configuration
 	logging: {
+		// Action arguments include customer messages and single-use reply tokens.
+		serverFunctions: false,
 		fetches: {
 			fullUrl: process.env.NODE_ENV === "development",
 		},

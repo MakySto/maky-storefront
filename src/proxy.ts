@@ -233,6 +233,19 @@ function marketRewrite(
 			sameSite: "lax",
 		});
 	}
+	// The reply capability is carried only in a fragment, invisible here.
+	// Keep the isolated document private even when the market is indexable.
+	if (normalizePathname("/" + rest) === "/kontakt/odpoved") {
+		res.headers.set("x-robots-tag", "noindex, follow");
+		res.headers.set("cache-control", "private, no-store");
+		res.headers.set("referrer-policy", "no-referrer");
+		if (process.env.NODE_ENV === "production") {
+			res.headers.set(
+				"content-security-policy",
+				"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+			);
+		}
+	}
 	return res;
 }
 
@@ -325,6 +338,12 @@ async function route(request: NextRequest) {
 			url.pathname = marketHref(first, rest ? "/" + rest : "");
 			return NextResponse.redirect(url, 301);
 		}
+	}
+
+	// Support emails use the same private path in every market. Keep the fragment
+	// on that document and avoid a permanent redirect to a translated contact URL.
+	if (first && FRIENDLY_SLUGS.has(first) && normalizePathname(pathname) === `/${first}/kontakt/odpoved`) {
+		return marketRewrite(request, first, null);
 	}
 
 	// THE SET OF CATEGORY SLUGS IS LOADED FROM SALEOR -> keep it fresh, never wait for it.
