@@ -17,7 +17,7 @@ vi.mock("./lib/seo/product-walk", () => ({ prewarmProductWalks }));
 const { prewarmBrandMakers } = vi.hoisted(() => ({
 	prewarmBrandMakers: vi.fn(async (): Promise<void> => {}),
 }));
-vi.mock("./lib/brands/catalog", () => ({ prewarmBrandMakers }));
+vi.mock("./lib/brands/catalog", () => ({ createBrandWarmup: () => prewarmBrandMakers }));
 
 // Full warm-up coverage with a fake Saleor lives in lib/boot-warmups.test.ts.
 // Register itself must never ask a real catalogue from this test process.

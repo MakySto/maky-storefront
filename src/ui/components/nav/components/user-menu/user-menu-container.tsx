@@ -1,27 +1,19 @@
-import { cookies } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
 import { UserIcon } from "lucide-react";
 import { UserMenu } from "./user-menu";
 import { CurrentUserDocument } from "@/gql/graphql";
+import { hasAuthSession } from "@/lib/auth/has-auth-session";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
 import { marketHref } from "@/lib/channel-map";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { headerActionClass, headerActionLabelClass } from "@/ui/components/header/header-action";
 
 export async function UserMenuContainer({ channel }: { channel: string }) {
-	// During static generation, cookies() throws - skip user fetch entirely
-	let hasCookies = false;
-	try {
-		const cookieStore = await cookies();
-		hasCookies = cookieStore.getAll().length > 0;
-	} catch {
-		// Static generation - no cookies available
-	}
-
-	// Only fetch user if we have cookies (runtime request with potential session)
+	// Guests often have a market, vehicle or cart cookie. Only Saleor tokens
+	// can identify a user, including sessions with just a refresh token.
 	let user = null;
-	if (hasCookies) {
+	if (await hasAuthSession()) {
 		const result = await executeAuthenticatedGraphQL(CurrentUserDocument, {
 			cache: "no-cache",
 		});

@@ -28,8 +28,9 @@ import {
 } from "@/gql/graphql";
 import { CHANNEL_MAP } from "@/lib/channel-map";
 import { resetLiveCategoriesForTests } from "@/lib/live-categories";
+import { PAGE_SIZE, REVALIDATE_SECONDS, sitemapTag } from "./catalogue-walk";
 import { renderSitemapIndex, sitemapShardEntries, sitemapShards } from "./sitemap";
-import { resetSitemapSnapshotsForTests } from "./sitemap-snapshot";
+import { markSitemapStale, resetSitemapSnapshotsForTests } from "./sitemap-snapshot";
 
 /**
  * What a COLD `/sitemap.xml` asks Saleor and Payload for, across every market.
@@ -47,51 +48,57 @@ import { resetSitemapSnapshotsForTests } from "./sitemap-snapshot";
 const MARKETS = Object.keys(CHANNEL_MAP);
 const CATALOGUE_SIZE = 11_000;
 
+// Simulated GraphQL responses for a translated catalogue. Keep the fixture constant so
+// measurements compare the requested limits, not changes in product mix or compression.
+function translatedPage(first: number) {
+	const colour = {
+		attribute: { translation: { name: "Farbe" } },
+		values: [{ translation: { name: "Schwarz" } }],
+	};
+	return {
+		products: {
+			edges: Array.from({ length: first }, (_, index) => ({
+				node: {
+					name: "Nosič bicyklov",
+					slug: `nosic-${index}`,
+					updatedAt: "2026-09-18T00:00:00Z",
+					translation: {
+						name: "Fahrradträger",
+						slug: `fahrradtraeger-${index}`,
+						description: '{"blocks":[{"type":"paragraph","data":{"text":"Für zwei Fahrräder"}}]}',
+						seoTitle: "Fahrradträger",
+						seoDescription: "Fahrradträger kaufen",
+					},
+					category: { slug: "nosice-bicyklov", translation: { name: "Träger" } },
+					attributes: [colour],
+					variants: [{ selectionAttributes: [colour], nonSelectionAttributes: [] }],
+				},
+			})),
+			pageInfo: { hasNextPage: true, endCursor: `offset:${first}` },
+		},
+	};
+}
+
 function install() {
-	executePublicGraphQL.mockImplementation((document: unknown) => {
-		if (document === SitemapProductCountDocument)
-			return Promise.resolve({ ok: true, data: { products: { totalCount: CATALOGUE_SIZE } } });
-		if (document === SitemapProductsDocument)
-			return Promise.resolve({
-				ok: true,
-				data: {
-					products: {
-						// A product every market can render, so the first-page look finds one and the plan stands on the count.
-						edges: [
-							{
-								node: {
-									name: "Nosič",
-									slug: "produkt-1",
-									updatedAt: null,
-									translation: {
-										name: "Träger",
-										slug: "produkt-1",
-										description: '{"blocks":[]}',
-										seoTitle: "Träger",
-										seoDescription: "Träger kaufen",
-									},
-									category: { slug: "nosice-bicyklov", translation: { name: "Träger" } },
-									attributes: [],
-									variants: [{ selectionAttributes: [], nonSelectionAttributes: [] }],
-								},
-							},
-						],
-						pageInfo: { hasNextPage: false, endCursor: null },
+	executePublicGraphQL.mockImplementation(
+		(document: unknown, { variables }: { variables: { first: number } }) => {
+			if (document === SitemapProductCountDocument)
+				return Promise.resolve({ ok: true, data: { products: { totalCount: CATALOGUE_SIZE } } });
+			if (document === SitemapProductsDocument)
+				return Promise.resolve({ ok: true, data: translatedPage(variables.first) });
+			if (document === SitemapCategoriesDocument)
+				return Promise.resolve({
+					ok: true,
+					data: {
+						categories: {
+							edges: [{ node: { slug: "nosice-bicyklov", products: { edges: [{ node: { id: "p1" } }] } } }],
+							pageInfo: { hasNextPage: false, endCursor: null },
+						},
 					},
-				},
-			});
-		if (document === SitemapCategoriesDocument)
-			return Promise.resolve({
-				ok: true,
-				data: {
-					categories: {
-						edges: [{ node: { slug: "nosice-bicyklov", products: { edges: [{ node: { id: "p1" } }] } } }],
-						pageInfo: { hasNextPage: false, endCursor: null },
-					},
-				},
-			});
-		throw new Error("the index asked for a document this test does not serve");
-	});
+				});
+			throw new Error("the index asked for a document this test does not serve");
+		},
+	);
 }
 
 function callsOf(document: unknown): number {
@@ -157,6 +164,27 @@ describe("the cold sitemap index", () => {
 		}
 	});
 
+	it("bounds the translated products requested on a cold index while retaining channel revalidation", async () => {
+		install();
+		await sitemapShards();
+		const probes = executePublicGraphQL.mock.calls.filter(([doc]) => doc === SitemapProductsDocument);
+		expect(probes).toHaveLength(MARKETS.length - 1);
+		const bytes = (first: number) => Buffer.byteLength(JSON.stringify({ data: translatedPage(first) }));
+		const before = probes.length * bytes(PAGE_SIZE);
+		let after = 0;
+		for (const [, options] of probes) {
+			expect(options).toMatchObject({
+				variables: { first: 5, after: null, localized: true },
+				tags: [sitemapTag(options.variables.channel)],
+				revalidate: REVALIDATE_SECONDS,
+				retry: false,
+			});
+			after += bytes(options.variables.first);
+		}
+		console.info(`[index-cost] simulated translated response bytes: ${before} -> ${after}`);
+		expect(after).toBeLessThan(before / 10);
+	});
+
 	it("names a pages shard that the shard itself then answers", async () => {
 		install();
 		const shards = await sitemapShards();
@@ -167,14 +195,32 @@ describe("the cold sitemap index", () => {
 		expect(callsOf(SitemapCategoriesDocument)).toBe(1);
 	});
 
-	it("does not ask Saleor again for a second index while the first one's reads are kept", async () => {
+	it("shares only overlapping cold reads and keeps no plan after completion", async () => {
 		install();
+		const [first, second] = await Promise.all([sitemapShards(), sitemapShards()]);
+		expect(second).toEqual(first);
+		expect(callsOf(SitemapProductCountDocument)).toBe(MARKETS.length);
+		expect(callsOf(SitemapProductsDocument)).toBe(MARKETS.length - 1);
+
+		// No Next data cache in the mock. The next index reads through the tagged path again.
 		await sitemapShards();
-		const first = executePublicGraphQL.mock.calls.length;
-		await sitemapShards();
-		// The count and the first page are data-cache reads in the app; here the mock has no cache, so
-		// the claim is only that the second index adds no kind of read the first did not make.
-		expect(executePublicGraphQL.mock.calls.length).toBeLessThanOrEqual(first * 2);
-		expect(callsOf(SitemapCategoriesDocument)).toBe(0);
+		expect(callsOf(SitemapProductCountDocument)).toBe(MARKETS.length * 2);
+		expect(callsOf(SitemapProductsDocument)).toBe((MARKETS.length - 1) * 2);
+	});
+
+	it("a catalogue event separates plans in that channel even while the old read is running", async () => {
+		install();
+		const first = sitemapShards();
+		markSitemapStale("at-eur");
+		await Promise.all([first, sitemapShards()]);
+		expect(callsOf(SitemapProductCountDocument)).toBe(MARKETS.length + 1);
+		expect(callsOf(SitemapProductsDocument)).toBe(MARKETS.length);
+	});
+
+	it("releases the plan after an exception", async () => {
+		install();
+		executePublicGraphQL.mockRejectedValueOnce(new Error("lost connection"));
+		await expect(sitemapShards()).rejects.toThrow("lost connection");
+		expect((await sitemapShards()).filter((s) => s.kind === "products")).toHaveLength(MARKETS.length);
 	});
 });

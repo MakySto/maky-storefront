@@ -123,6 +123,61 @@ describe("hero showcase", () => {
 });
 
 describe("category tile photos", () => {
+	it("asks just for the missing shelves once across concurrent markets and tags each market", async () => {
+		const url = "https://cdn.example/box.webp";
+		answers.HomeCategoryImages = {
+			ok: true,
+			data: { categories: { edges: [{ node: { slug: "stresne-boxy", backgroundImage: { url } } }] } },
+		};
+		const images = await Promise.all([
+			getHomeCategoryImages(SK, ["stresne-boxy", "stresne-nosice", "stresne-boxy"]),
+			getHomeCategoryImages(DE, ["stresne-nosice", "stresne-boxy"]),
+		]);
+		expect(images).toEqual([{ "stresne-boxy": url }, { "stresne-boxy": url }]);
+		expect(sent).toHaveLength(1);
+		expect(sent[0]?.variables).toEqual({ channel: SK, slugs: ["stresne-nosice", "stresne-boxy"] });
+		expect(tags.sort()).toEqual(
+			[
+				`category:${SK}:sk-SK:stresne-boxy`,
+				`category:${DE}:de-DE:stresne-boxy`,
+				`category:${SK}:sk-SK:stresne-nosice`,
+				`category:${DE}:de-DE:stresne-nosice`,
+			].sort(),
+		);
+
+		// With the Next cache stubbed out, an invalidated read must see the latest photo.
+		answers.HomeCategoryImages = { ok: true, data: { categories: { edges: [] } } };
+		await expect(getHomeCategoryImages(SK, ["stresne-nosice", "stresne-boxy"])).resolves.toEqual({});
+		expect(sent).toHaveLength(2);
+	});
+
+	it("keeps different missing shelves separate and never sends an empty or arbitrary filter", async () => {
+		answers.HomeCategoryImages = { ok: true, data: { categories: { edges: [] } } };
+		await Promise.all([
+			getHomeCategoryImages(SK, ["stresne-boxy"]),
+			getHomeCategoryImages(DE, ["stresne-nosice"]),
+			getHomeCategoryImages(SK, []),
+			getHomeCategoryImages(SK, ["unknown"]),
+		]);
+		expect(sent.map((call) => call.variables.slugs)).toEqual([["stresne-boxy"], ["stresne-nosice"]]);
+	});
+
+	it("releases a failed shared read and treats a null connection as a fault, not a successful empty shelf", async () => {
+		answers.HomeCategoryImages = { ok: false, error: { type: "network", message: "timeout" } };
+		const failed = await Promise.allSettled(Array.from({ length: 12 }, () => getHomeCategoryImages(SK)));
+		expect(
+			failed.every(
+				(r) => r.status === "rejected" && r.reason instanceof Error && r.reason.message.includes("timeout"),
+			),
+		).toBe(true);
+		expect(sent).toHaveLength(1);
+		answers.HomeCategoryImages = { ok: true, data: { categories: null } };
+		await expect(getHomeCategoryImages(SK)).rejects.toThrow(/missing categories/);
+		answers.HomeCategoryImages = { ok: true, data: { categories: { edges: [] } } };
+		await expect(getHomeCategoryImages(SK)).resolves.toEqual({});
+		expect(sent).toHaveLength(3);
+	});
+
 	it("maps each category to its photo, skips one without, and tags every tile's category", async () => {
 		answers.HomeCategoryImages = {
 			ok: true,

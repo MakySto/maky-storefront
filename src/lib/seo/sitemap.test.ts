@@ -1254,6 +1254,58 @@ describe("a foreign market's sitemap is written in that market's own URLs", () =
 		expect(await sitemapShardEntries("at-products-1")).toHaveLength(1);
 	});
 
+	// 101 rows. No valid translation in the small sample, and the first publishable
+	// product can be either side of the original page boundary.
+	function serveLateTranslation(at: number, failFullPage = false) {
+		const rows = Array.from({ length: 101 }, (_, i) =>
+			node(`artikel-${i}`, i + 1 === at ? complete(`traeger-${at}`) : null),
+		);
+		executePublicGraphQL.mockImplementation((document: unknown, { variables }: { variables: Variables }) => {
+			if (document === SitemapProductCountDocument)
+				return Promise.resolve({ ok: true, data: { products: { totalCount: rows.length } } });
+			if (document !== SitemapProductsDocument) throw new Error("unexpected query");
+			if (failFullPage && variables.first === PAGE_SIZE)
+				return Promise.resolve({ ok: false, error: { kind: "network" } });
+			const start = offsetOf(variables.after);
+			const end = start + variables.first;
+			const edges = rows.slice(start, end);
+			const pageInfo = { hasNextPage: end < rows.length, endCursor: `offset:${end}` };
+			return Promise.resolve({ ok: true, data: { products: { edges, pageInfo } } });
+		});
+	}
+
+	it("checks the original first page on an inconclusive sample, with one shared deadline", async () => {
+		serveLateTranslation(100);
+		const shards = await sitemapShards();
+		expect(shards.find((shard) => shard.id === "at-products-1")?.urls).toBe(101);
+		const reads = executePublicGraphQL.mock.calls.filter(([doc]) => doc === SitemapProductsDocument);
+		expect(reads.map(([, options]) => options.variables.first)).toEqual([5, PAGE_SIZE]);
+		expect(reads[0]![1].signal).toBeInstanceOf(AbortSignal);
+		expect(reads[1]![1].signal).toBe(reads[0]![1].signal);
+		expect(reads[1]![1]).toMatchObject({
+			variables: { channel: "at-eur", lang: "DE_AT", localized: true, after: null },
+			retry: false,
+			tags: ["sitemap:at-eur"],
+		});
+	});
+
+	it("still walks the entire catalogue when only row 101 is publishable", async () => {
+		serveLateTranslation(101);
+		const shards = await sitemapShards();
+		expect(shards.find((shard) => shard.id === "at-products-1")?.urls).toBe(1);
+		expect((await sitemapShardEntries("at-products-1"))?.map(({ url }) => url)).toEqual([
+			`${BASE}/at/traeger-101`,
+		]);
+		expect(productPageCalls()).toBe(4); // two probes, two full walk pages, then the kept list
+	});
+
+	it("keeps the count on a failed second probe without a retry or a walk", async () => {
+		serveLateTranslation(100, true);
+		const shards = await sitemapShards();
+		expect(shards.find((shard) => shard.id === "at-products-1")?.urls).toBe(101);
+		expect(productPageCalls()).toBe(2);
+	});
+
 	it("a first page that does not load leaves the count standing, and is not asked for twice", async () => {
 		executePublicGraphQL.mockImplementation((document: unknown) => {
 			if (document === SitemapProductCountDocument)

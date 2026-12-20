@@ -24,9 +24,10 @@ export async function CategoryGridPhotos({
 	if (offered.length < 2) return null;
 
 	let images: CategoryImages | null = null;
-	if (offered.some((slug) => !tiles?.[slug])) {
+	const missing = offered.filter((slug) => !tiles?.[slug]);
+	if (missing.length) {
 		try {
-			images = await getHomeCategoryImages(channel);
+			images = await getHomeCategoryImages(channel, missing);
 		} catch (error) {
 			console.warn(
 				`[Homepage] category photos left out for ${channel}:`,
