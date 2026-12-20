@@ -1,3 +1,5 @@
+import { ReloadAccount } from "@/ui/components/account/reload-account";
+import { storefrontSession } from "@/lib/auth/storefront-session";
 import { getLocaleFromChannel } from "@/config/locale";
 import { getTranslations } from "next-intl/server";
 import { AccountAddressCard } from "@/ui/components/account/address-card";
@@ -12,6 +14,7 @@ export default async function AddressesPage({
 	// without a locale is answered in Slovak whenever the request locale is out of scope.
 	params: Promise<{ channel: string }>;
 }) {
+	if ((await storefrontSession()) !== "active") return <ReloadAccount />;
 	const locale = getLocaleFromChannel((await params).channel);
 	const t = await getTranslations({ locale, namespace: "account" });
 	const tCheckout = await getTranslations({ locale, namespace: "checkout.addressForm" });

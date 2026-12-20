@@ -1,3 +1,5 @@
+import { ReloadAccount } from "@/ui/components/account/reload-account";
+import { storefrontSession } from "@/lib/auth/storefront-session";
 import { formatDate, getLocaleFromChannel } from "@/config/locale";
 import { getTranslations } from "next-intl/server";
 import { Mail, Calendar } from "lucide-react";
@@ -13,6 +15,7 @@ export default async function AccountSettingsPage({
 	// without a locale is answered in Slovak whenever the request locale is out of scope.
 	params: Promise<{ channel: string }>;
 }) {
+	if ((await storefrontSession()) !== "active") return <ReloadAccount />;
 	const locale = getLocaleFromChannel((await params).channel);
 	const t = await getTranslations({ locale, namespace: "account" });
 	const user = await getCurrentUser();

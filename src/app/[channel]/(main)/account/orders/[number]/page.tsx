@@ -1,9 +1,11 @@
+import { ReloadAccount } from "@/ui/components/account/reload-account";
 import { TyreChoiceLine } from "@/ui/components/cart/tyre-choice-line";
 import { formatDate, getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { MapPin, CreditCard } from "lucide-react";
 import { OrderByNumberDocument } from "@/gql/graphql";
+import { storefrontSession } from "@/lib/auth/storefront-session";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { formatMoney } from "@/lib/utils";
@@ -21,6 +23,7 @@ type Props = {
 };
 
 export default async function OrderDetailPage({ params }: Props) {
+	if ((await storefrontSession()) !== "active") return <ReloadAccount />;
 	const { channel, number } = await params;
 	const locale = getLocaleFromChannel(channel);
 	const t = await getTranslations({ locale, namespace: "account" });

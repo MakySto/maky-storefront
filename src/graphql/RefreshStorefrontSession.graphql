@@ -1,0 +1,8 @@
+mutation RefreshStorefrontSession($refreshToken: String!) {
+	tokenRefresh(refreshToken: $refreshToken) {
+		token
+		errors {
+			code
+		}
+	}
+}

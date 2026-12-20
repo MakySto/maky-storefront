@@ -3,7 +3,8 @@ import { type Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
 import { formatPageTitle } from "@/config/brand";
-import { hasAuthSession } from "@/lib/auth/has-auth-session";
+import { sessionCheckTime, storefrontSession } from "@/lib/auth/storefront-session";
+import { SessionRenewal } from "@/ui/components/auth/session-renewal";
 import { AuthProvider } from "@/lib/auth";
 import { LoginForm } from "@/ui/components/login-form";
 import { AccountNav } from "@/ui/components/account/account-nav";
@@ -47,10 +48,12 @@ function SignIn() {
 }
 
 async function AccountShell({ children }: { children: ReactNode }) {
-	// Proper auth gate: are Saleor session tokens actually present? (Not a loose
-	// "any cookie exists" scan, which was effectively always true.)
-	if (!(await hasAuthSession())) {
-		return <SignIn />;
+	if ((await storefrontSession()) === "renew") {
+		return (
+			<SessionRenewal serverTime={sessionCheckTime()} pending={<AccountSkeleton />}>
+				<SignIn />
+			</SessionRenewal>
+		);
 	}
 
 	const user = await getCurrentUser();

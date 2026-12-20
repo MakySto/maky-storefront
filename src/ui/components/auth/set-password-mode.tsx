@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { Lock, Eye, EyeOff, CheckCircle } from "lucide-react";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
+import { announceSessionChange } from "@/lib/auth/session-navigation";
 import { marketHref } from "@/lib/channel-map";
 import { accountErrorKey } from "@/ui/components/account/account-error";
 
@@ -21,7 +22,6 @@ export function SetPasswordMode({ email, token }: Props) {
 	// The checkout's reset form already has these texts in every language.
 	const tReset = useTranslations("checkout.contactSection.resetPassword");
 	const tr = useTranslations();
-	const router = useRouter();
 	const params = useParams<{ channel: string }>();
 
 	const [password, setPassword] = useState("");
@@ -74,11 +74,11 @@ export function SetPasswordMode({ email, token }: Props) {
 			}
 
 			if (data.success) {
+				announceSessionChange();
 				setSuccess(true);
 				setTimeout(() => {
 					// The market URL (/sk), not the internal channel (/sk-eur), which would only redirect.
-					router.push(marketHref(params.channel, "/login"));
-					router.refresh();
+					window.location.replace(marketHref(params.channel, "/login"));
 				}, 2000);
 			}
 		} catch {

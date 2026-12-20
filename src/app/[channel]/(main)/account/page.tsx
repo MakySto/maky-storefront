@@ -1,7 +1,9 @@
+import { ReloadAccount } from "@/ui/components/account/reload-account";
 import { getLocaleFromChannel } from "@/config/locale";
 import { getTranslations } from "next-intl/server";
 import { ChevronRight } from "lucide-react";
 import { CurrentUserOrdersPaginatedDocument } from "@/gql/graphql";
+import { storefrontSession } from "@/lib/auth/storefront-session";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { OrderRow } from "@/ui/components/account/order-row";
@@ -15,6 +17,7 @@ export default async function AccountOverviewPage({
 	// Money is formatted in the market's locale, not the store default.
 	params: Promise<{ channel: string }>;
 }) {
+	if ((await storefrontSession()) !== "active") return <ReloadAccount />;
 	const { channel } = await params;
 	const locale = getLocaleFromChannel(channel);
 	const [t, tCheckout] = await Promise.all([

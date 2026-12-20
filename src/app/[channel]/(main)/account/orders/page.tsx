@@ -1,6 +1,8 @@
+import { ReloadAccount } from "@/ui/components/account/reload-account";
 import { getLocaleFromChannel } from "@/config/locale";
 import { getTranslations } from "next-intl/server";
 import { CurrentUserOrdersPaginatedDocument } from "@/gql/graphql";
+import { storefrontSession } from "@/lib/auth/storefront-session";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
 import { OrderRow } from "@/ui/components/account/order-row";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
@@ -17,6 +19,7 @@ type Props = {
 };
 
 export default async function AccountOrdersPage({ params, searchParams }: Props) {
+	if ((await storefrontSession()) !== "active") return <ReloadAccount />;
 	const { channel } = await params;
 	const { after } = await searchParams;
 	const locale = getLocaleFromChannel(channel);

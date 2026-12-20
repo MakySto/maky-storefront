@@ -3,19 +3,19 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { useSaleorAuthContext } from "@saleor/auth-sdk/react";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
+import { announceSessionChange } from "@/lib/auth/session-navigation";
 import { marketHref } from "@/lib/channel-map";
 import { accountErrorKey } from "@/ui/components/account/account-error";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginMode() {
-	const router = useRouter();
 	const params = useParams<{ channel: string }>();
 	const { signIn } = useSaleorAuthContext();
 	const t = useTranslations("account");
@@ -58,10 +58,10 @@ export function LoginMode() {
 			}
 
 			if (result.data?.tokenCreate?.token) {
+				announceSessionChange();
 				// Friendly market URL (e.g. /sk), not the internal Saleor slug (/sk-eur, which
 				// would only 301 back to /sk). marketHref maps every channel via REVERSE_MAP.
-				router.push(marketHref(params.channel));
-				router.refresh();
+				window.location.replace(marketHref(params.channel));
 			}
 		} catch {
 			setError(tr("checkout.errors.generic"));

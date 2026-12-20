@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { CurrentUserProfileDocument, type CurrentUserProfileQuery } from "@/gql/graphql";
+import { storefrontSession } from "@/lib/auth/storefront-session";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
 
 export type AccountUser = NonNullable<CurrentUserProfileQuery["me"]>;
@@ -10,6 +11,7 @@ export type AccountUser = NonNullable<CurrentUserProfileQuery["me"]>;
  * extra cost -- React deduplicates within the same server render.
  */
 export const getCurrentUser = cache(async (): Promise<AccountUser | null> => {
+	if ((await storefrontSession()) !== "active") return null;
 	const result = await executeAuthenticatedGraphQL(CurrentUserProfileDocument, {
 		cache: "no-cache",
 	});
