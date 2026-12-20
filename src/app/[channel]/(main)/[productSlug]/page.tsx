@@ -19,6 +19,7 @@ import { productCounterparts } from "@/lib/seo/product-counterparts";
 import { getProductMarketPresence } from "@/lib/saleor/product-presence";
 import { getProductOutcome, type LocalizedProduct } from "@/lib/saleor/product-outcome";
 import { baseSlugAliasTarget } from "@/lib/saleor/base-slug-alias";
+import { productSubtitle } from "@/lib/product-subtitle";
 import { productHref } from "@/lib/product-url";
 import { loadProductTrail } from "@/lib/product-trail.server";
 import { Breadcrumbs } from "@/ui/components/breadcrumbs";
@@ -247,10 +248,7 @@ async function ProductContent({
 	// The warranty under the buy button: the product's own, where its template reads one (the car
 	// fridges) and the attribute states more than the statutory two years; otherwise the statutory line.
 	const warrantyYears = extendedWarrantyYears(productAttributes, template.warrantyRef);
-	const subtitle =
-		product.seoDescription?.trim() && product.seoDescription.trim() !== product.name.trim()
-			? product.seoDescription.trim()
-			: null;
+	const subtitle = productSubtitle(product, locale, content?.blocks);
 	const careInstructions = extractCareInstructions(product);
 
 	// What the structured data says about the product: one function, because the feed for Google Merchant
