@@ -760,29 +760,26 @@ async function CategoryProducts({
 	const locale = getLocaleFromChannel(params.channel);
 	const lang = getLocaleConfigByLocale(locale).graphqlLanguageCode;
 
-	const [groups, priceBands, facets, t] = await Promise.all([
-		// The recommended order is Saleor's default order, grouped. A shopper's own order — by
-		// price, by date — applies to the whole listing at once and needs no groups.
-		sortBy || order ? null : getProductTypeGroups().catch(() => null),
-		getCategoryPriceBands(saleorSlug, params.channel, categorySize > READ_ALL_LIMIT).catch(
-			(error: unknown) => {
-				console.warn(
-					`[Listing] price filter left out for ${saleorSlug}:`,
-					error instanceof Error ? error.message : error,
-				);
-				return null;
-			},
-		),
-		// The maker and volume filters, with their counts; a fault leaves them out.
-		getCategoryFacets(saleorSlug, params.channel, categorySize).catch((error: unknown) => {
+	// The panel needs both reads. The products never depend on price bands, and
+	// only the fallback grouping below needs the split from the facets. Start the
+	// list as soon as its own order is known, even on a cold category.
+	const pricesRead = getCategoryPriceBands(saleorSlug, params.channel, categorySize > READ_ALL_LIMIT).catch(
+		(error: unknown) => {
 			console.warn(
-				`[Listing] maker and volume filters left out for ${saleorSlug}:`,
+				`[Listing] price filter left out for ${saleorSlug}:`,
 				error instanceof Error ? error.message : error,
 			);
 			return null;
-		}),
-		getTranslations({ locale, namespace: "plp" }),
-	]);
+		},
+	);
+	const facetsRead = getCategoryFacets(saleorSlug, params.channel, categorySize).catch((error: unknown) => {
+		console.warn(
+			`[Listing] maker and volume filters left out for ${saleorSlug}:`,
+			error instanceof Error ? error.message : error,
+		);
+		return null;
+	});
+	const groups = sortBy || order ? null : await getProductTypeGroups().catch(() => null);
 
 	const failed = (result: Parameters<typeof upstreamError>[0], scope: string): never => {
 		// This runs in a NESTED Suspense, after CategoryHero has already streamed —
@@ -799,7 +796,7 @@ async function CategoryProducts({
 	if (!sortBy && (order || groups)) {
 		// Split the whole filtered result before cursor pagination. An incomplete or
 		// large shelf keeps the original type-based groups and their count guard.
-		const ids = order?.groups ?? facets?.productGroups;
+		const ids = order?.groups ?? (await facetsRead)?.productGroups;
 		// Brand and price filters must still be evaluated over the entire category by Saleor.
 		const useFamilyOrder = !filter && hasCarrierPriority(baseSlug);
 		const slots = useFamilyOrder ? order?.slots : undefined;
@@ -982,6 +979,11 @@ async function CategoryProducts({
 				}))
 			: [];
 
+	const [priceBands, facets, t] = await Promise.all([
+		pricesRead,
+		facetsRead,
+		getTranslations({ locale, namespace: "plp" }),
+	]);
 	const priceFilter: PriceFilter | null =
 		priceBands && priceBands.boundaries.length > 0
 			? {

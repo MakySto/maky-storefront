@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CurrentUserDocument } from "@/gql/graphql";
+import { CurrentUserDocument, RefreshStorefrontSessionDocument } from "@/gql/graphql";
 import { encodeCookieName } from "@/lib/auth/constants";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { SessionRenewal } from "@/ui/components/auth/session-renewal";
@@ -77,6 +77,7 @@ describe("header account lookup", () => {
 		for (const value of ["", token(-1), token(1), "malformed"]) {
 			const menu = await visit({ [access]: value, [refresh]: "private-marker" });
 			expect(menu.type).toBe(SessionRenewal);
+			expect(SessionRenewal(menu.props).props.query).toBe(RefreshStorefrontSessionDocument.toString());
 			expect(JSON.stringify(menu.props)).not.toContain("private-marker");
 		}
 		expect(mocks.request).not.toHaveBeenCalled();

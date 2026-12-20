@@ -40,7 +40,7 @@ import {
 	windowWithinProduction,
 } from "./contract";
 import { pickConditionText } from "./conditions";
-import { ABSENT_UNDER_PARTIAL_COVERAGE, isDatasetStale } from "./resolve";
+import { ABSENT_UNDER_PARTIAL_COVERAGE, collectApplicationsForProduct, isDatasetStale } from "./resolve";
 
 export { ABSENT_UNDER_PARTIAL_COVERAGE };
 
@@ -140,8 +140,7 @@ export function intendedVehiclesFor(
 	if (!dataset || isDatasetStale(dataset, now)) return [];
 	const names = namesOf(dataset, language);
 	const out: IntendedVehicle[] = [];
-	for (const application of dataset.applications) {
-		if (application.negative) continue;
+	for (const application of collectApplicationsForProduct(dataset, saleorProductId)) {
 		const ref = application.products.find(
 			(p) =>
 				p.saleorProductId === saleorProductId &&

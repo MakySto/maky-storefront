@@ -141,7 +141,10 @@ export function LoginMode() {
 					)}
 
 					{resetMessage && (
-						<div aria-live="polite" className="rounded-md bg-green-100 p-3 text-sm text-green-800">
+						<div
+							aria-live="polite"
+							className="bg-status-success-bg text-status-success rounded-md p-3 text-sm"
+						>
 							{resetMessage}
 						</div>
 					)}

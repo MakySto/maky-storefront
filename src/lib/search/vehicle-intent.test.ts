@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type VehicleNames, correctVehicleTypos, productWordsOf, readVehicleIntent } from "./vehicle-intent";
 
 /** A few cars of the live dataset (3.0.0-full-20261022.2), by the names it gives them. */
@@ -116,7 +116,44 @@ describe("a car named in a search", () => {
 	});
 });
 
+describe("vehicle disambiguation on the search page and in suggestions", () => {
+	it("does not read the shelf for plain product searches or nondistinctive models", () => {
+		const loadWords = vi.fn(() => productWords);
+		for (const query of ["Thule Epos 2", "strešný box", "TH978100", "A3"]) {
+			expect(readVehicleIntent(query, names, "sk", { productWords: loadWords })).toEqual(read(query));
+		}
+		expect(loadWords).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		"spark",
+		"mini kompresor",
+		"chevrolet spark",
+		"vw golf 7",
+		"škoda octavia combi 2019",
+		"mazda cx5",
+		"cx 5",
+		"nosič na octaviu",
+		"bmw 3",
+	])("resolves %s just like an eager lookup and reads the shelf at most once", (query) => {
+		const loadWords = vi.fn(() => productWords);
+		expect(readVehicleIntent(query, names, "sk", { productWords: loadWords, currentYear: 2026 })).toEqual(
+			read(query),
+		);
+		expect(loadWords).toHaveBeenCalledOnce();
+	});
+});
+
 describe("the shop's own product words", () => {
+	it("keeps an unaccompanied model but recognises a make alias in a kit", () => {
+		const words = productWordsOf(
+			[{ name: "Golf" }, { name: "Kit VW Golf 7" }, { name: "Kit BMW 3" }],
+			names,
+			"sk",
+		);
+		expect(words).toEqual(new Set(["golf"]));
+	});
+
 	it("are the words of its products, except the products that name a car", () => {
 		const words = productWordsOf(
 			[

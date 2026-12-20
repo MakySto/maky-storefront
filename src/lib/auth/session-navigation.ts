@@ -114,10 +114,35 @@ function subscribe(channel: string) {
 	};
 }
 
+// Two visible windows can change focus without changing visibility. When neither
+// storage nor cross-tab messages work, check the account on return. A focus event
+// must never unmask a frozen document before pageshow has revalidated it.
+function watchAccount(watch: ReturnType<typeof subscribe>) {
+	const onFocus = () => {
+		if (!document.hidden && !document.body.hidden && watch.changedWhileAway()) watch.leave();
+	};
+	const onVisibility = () => {
+		if (document.hidden) {
+			if (!watch.bus || lastChange() === undefined) document.body.hidden = true;
+		} else if (document.body.hidden) {
+			watch.resume();
+		} else {
+			onFocus();
+		}
+	};
+	document.addEventListener("visibilitychange", onVisibility);
+	window.addEventListener("focus", onFocus);
+	return () => {
+		document.removeEventListener("visibilitychange", onVisibility);
+		window.removeEventListener("focus", onFocus);
+	};
+}
+
 export function watchForSessionChange(channel: string, cameWithDocument = true, account = false) {
 	const watch = watches.get(window) ?? subscribe(channel);
 	watches.set(window, watch);
 	watch.users++;
+	const stopAccount = account ? watchAccount(watch) : undefined;
 	// Only the initial HTML can miss a change before hydration. A guest product
 	// can gain its first signed-in menu much later, e.g. after adding an item.
 	const stamp = Number(watch.initial);
@@ -128,6 +153,7 @@ export function watchForSessionChange(channel: string, cameWithDocument = true, 
 		else if (account) watch.reload();
 	}
 	return () => {
+		stopAccount?.();
 		if (--watch.users === 0) {
 			watch.dispose();
 			watches.delete(window);
@@ -154,22 +180,4 @@ export function useSessionWatch(channel: string, account = false) {
 		() => watchForSessionChange(channel, cameWithDocument, account),
 		[channel, cameWithDocument, account],
 	);
-
-	// Blocked storage cannot tell us whether we missed a sign-out while suspended.
-	// Recheck only sensitive account documents, leaving public product tabs alone.
-	useEffect(() => {
-		if (!account) return;
-		const onVisibility = () => {
-			const watch = watches.get(window);
-			if (document.hidden) {
-				if (!watch?.bus || lastChange() === undefined) document.body.hidden = true;
-			} else if (document.body.hidden) {
-				watch?.resume();
-			} else if (watch?.changedWhileAway()) {
-				watch.leave();
-			}
-		};
-		document.addEventListener("visibilitychange", onVisibility);
-		return () => document.removeEventListener("visibilitychange", onVisibility);
-	}, [account]);
 }

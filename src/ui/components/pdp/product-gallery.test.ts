@@ -39,3 +39,15 @@ it("keeps zoom but skips the rail and arrows for a single photo", () => {
 	expect(html).toContain('aria-haspopup="dialog"');
 	expect(html).not.toContain('aria-current="true"');
 });
+
+it("keeps the first photo and both swipe neighbours large and reuses thumbnails for distant slides", () => {
+	const images = Array.from({ length: 6 }, (_, i) => ({ url: "/photo-" + i + ".webp", alt: "Epos " + i }));
+	const html = renderToStaticMarkup(createElement(ProductGallery, { images, productName: "Epos" }));
+	const sizes = Array.from(html.matchAll(/<img [^>]*?sizes="([^"]+)"/g), (match) => match[1]);
+	expect(sizes).toHaveLength(12);
+	const [first] = sizes;
+	const thumbnail = sizes[6];
+	expect(first).toContain("700px");
+	expect(thumbnail).toContain("100px");
+	expect(sizes.slice(0, 6)).toEqual([first, first, thumbnail, thumbnail, thumbnail, first]);
+});

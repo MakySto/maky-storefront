@@ -218,15 +218,15 @@ function compile(names: VehicleNames, language: string): Compiled {
 function isDistinctive(
 	nameWords: readonly string[],
 	key: string,
-	productWords: ReadonlySet<string>,
+	isProductWord: (word: string) => boolean,
 ): boolean {
 	// "rav4", "cx5", "i30", "xc60": letters and digits together, three characters or more.
 	if (nameWords.length <= 2 && key.length >= 3 && /[a-z]/.test(key) && /\d/.test(key)) {
-		return !productWords.has(key);
+		return !isProductWord(key);
 	}
 	return nameWords.some(
 		(word) =>
-			word.length >= 4 && /^[a-z]+$/.test(word) && !GENERIC_MODEL_WORDS.has(word) && !productWords.has(word),
+			word.length >= 4 && /^[a-z]+$/.test(word) && !GENERIC_MODEL_WORDS.has(word) && !isProductWord(word),
 	);
 }
 
@@ -236,14 +236,22 @@ export function readVehicleIntent(
 	language: string,
 	options: {
 		/** Words that name the shop's own products; a model that is one of them needs its make. */
-		readonly productWords?: ReadonlySet<string>;
+		readonly productWords?: ReadonlySet<string> | (() => ReadonlySet<string>);
+		/** Product titles count as vehicle-specific only when they name both make and model. */
+		readonly requireMake?: boolean;
 		/** The year a generation "still in production" is counted up to. */
 		readonly currentYear?: number;
 	} = {},
 ): VehicleIntent {
 	const asked = ask(query, language);
 	if (asked.list.length === 0) return NO_VEHICLE;
-	const productWords = options.productWords ?? new Set<string>();
+	// Only a candidate make or distinctive model needs disambiguating. In particular,
+	// a plain product query should not first have to classify every title on the shelf.
+	let productWords = options.productWords;
+	const isProductWord = (word: string) => {
+		if (typeof productWords === "function") productWords = productWords();
+		return productWords?.has(word) ?? false;
+	};
 	const used = new Set<string>();
 	const compiled = compile(names, language);
 
@@ -256,21 +264,24 @@ export function readVehicleIntent(
 			const words = byName ?? (alias ? [alias] : null);
 			// A make whose name is a word of the shop's own products ("Smart Rack", "mini", "EVO")
 			// is not named by that word; its models still are, by theirs.
-			if (words && !words.every((word) => productWords.has(word))) {
+			if (words && !words.every(isProductWord)) {
 				namedMakes.set(make.id, words);
 				break;
 			}
 		}
 	}
 
+	if (options.requireMake && namedMakes.size === 0) return NO_VEHICLE;
+
 	// Models: every word of the name, or the name written as one piece ("cx5").
 	interface Candidate {
 		readonly model: VehicleNameModel;
+		readonly own: readonly string[];
 		readonly words: readonly string[];
 		readonly size: number;
 	}
 	const candidates: Candidate[] = [];
-	for (const { model, names: modelNames } of compiled.models) {
+	for (const { model, names: modelNames, own } of compiled.models) {
 		const makeNamed = namedMakes.has(model.makeId);
 		let best: Candidate | null = null;
 		for (const { words: nameWords, key } of modelNames) {
@@ -291,10 +302,10 @@ export function readVehicleIntent(
 				}
 			}
 			if (!words) continue;
-			if (!makeNamed && !isDistinctive(nameWords, key, productWords)) continue;
+			if (!makeNamed && !isDistinctive(nameWords, key, isProductWord)) continue;
 			// A model of a make that was named beats a namesake of another make.
 			const size = said + (makeNamed ? 0.5 : 0);
-			if (!best || size > best.size) best = { model, words, size };
+			if (!best || size > best.size) best = { model, own, words, size };
 		}
 		if (best) candidates.push(best);
 	}
@@ -369,8 +380,7 @@ export function readVehicleIntent(
 						if (chosenIds.has(model.id)) return false;
 						return chosen.some(
 							(candidate) =>
-								candidate.model.makeId === model.makeId &&
-								tokens(candidate.model.name, language).every((word, i) => own[i] === word),
+								candidate.model.makeId === model.makeId && candidate.own.every((word, i) => own[i] === word),
 						);
 					})
 					.map(({ model }) => model.id);
@@ -394,7 +404,7 @@ export function productWordsOf(
 ): Set<string> {
 	const words = new Set<string>();
 	for (const product of products) {
-		const car = readVehicleIntent(product.name, names, language);
+		const car = readVehicleIntent(product.name, names, language, { requireMake: true });
 		if (car.models.some((model) => model.makeNamed)) continue;
 		for (const word of tokens(`${product.name} ${product.brand ?? ""}`, language)) words.add(word);
 	}

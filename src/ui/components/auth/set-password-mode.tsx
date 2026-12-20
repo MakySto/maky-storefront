@@ -97,8 +97,8 @@ export function SetPasswordMode({ email, token }: Props) {
 			<div className="mx-auto my-16 w-full max-w-md">
 				<div className="border-border bg-card rounded-lg border p-8 shadow-sm">
 					<div className="flex flex-col items-center gap-4 text-center">
-						<div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-							<CheckCircle className="h-8 w-8 text-green-600" />
+						<div className="bg-status-success-bg flex h-16 w-16 items-center justify-center rounded-full">
+							<CheckCircle className="text-status-success h-8 w-8" />
 						</div>
 						<h1 className="text-2xl font-semibold">{t("passwordUpdated")}</h1>
 						<p className="text-muted-foreground">{t("reset.success")}</p>

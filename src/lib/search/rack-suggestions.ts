@@ -48,14 +48,10 @@ export async function rackSuggestions(channel: string, query: string, index: She
 
 	const catalog = await readVehicleCatalog(channel);
 	if (!catalog) return [];
-	// Building the disambiguation set walks the entire shelf. Defer that work until a
-	// search actually mentions a car. Product words can only discard a candidate.
-	const currentYear = new Date().getFullYear();
-	const candidate = readVehicleIntent(query, catalog.names, language, { currentYear });
-	if (!candidate.models.length && !candidate.makeIds.length) return [];
 	const intent = readVehicleIntent(query, catalog.names, language, {
-		productWords: productWordsFor(index, catalog.names),
-		currentYear,
+		productWords: () => productWordsFor(index, catalog.names),
+		currentYear: new Date().getFullYear(),
 	});
+	if (!intent.models.length && !intent.makeIds.length) return [];
 	return vehicleSuggestions(channel, intent, catalog.tree);
 }
