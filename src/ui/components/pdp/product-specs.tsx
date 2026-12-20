@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { withUnits } from "@/lib/text/with-units";
 import { cn } from "@/lib/utils";
 import type { SectionKind } from "@/lib/editorjs-sanitize";
@@ -31,6 +31,8 @@ import {
 interface ProductSpecsProps {
 	/** The blocks of the description that stay in its card. */
 	descriptionHtml?: string[] | null;
+	/** Same description order, with this market's verified part links. Server-side only. */
+	linkedDescription?: Promise<string[] | null>;
 	/** The model comparison, when the page's template sets it in a card of its own. */
 	comparisonHtml?: PageSections["comparison"];
 	/** The documents, when the page's template sets them in a card of their own. */
@@ -148,6 +150,7 @@ const CARD_TITLE = "maky-title";
  */
 export async function ProductSpecs({
 	descriptionHtml,
+	linkedDescription,
 	comparisonHtml = null,
 	documents = null,
 	specs = null,
@@ -195,7 +198,25 @@ export async function ProductSpecs({
 	// The description's own title (its first block, a heading of the second level) is the card's heading;
 	// without one the card has none, and its name for assistive technology is the label.
 	const { title: descriptionTitle, body } = splitDescriptionTitle(descriptionHtml);
-	const descriptionBody = body.map(withUnits);
+	// Grouping chapters moves blocks (including the FAQ) and works on strings. Keep
+	// the source index even when two boxes have identical text but different part IDs.
+	// The key is used only while planning the layout, never as the rendered HTML.
+	const boxes = new Map<string, ReactNode>();
+	const descriptionBody = body.map((block, index) => {
+		const html = withUnits(block);
+		if (!linkedDescription || !html.includes('<ul class="maky-inbox')) return html;
+		const offset = index + (descriptionTitle ? 1 : 0);
+		const key = `${html}<!--box-${offset}-->`;
+		boxes.set(
+			key,
+			<Suspense key={offset} fallback={<div dangerouslySetInnerHTML={{ __html: html }} />}>
+				<LinkedBox description={linkedDescription} offset={offset} fallback={html} />
+			</Suspense>,
+		);
+		return key;
+	});
+	const renderBlock = (html: string) =>
+		boxes.get(html) ?? <div key={html} dangerouslySetInnerHTML={{ __html: html }} />;
 	const hasDescription = Boolean(descriptionBody.length || descriptionTitle || careInstructions);
 	const descriptionHeading = descriptionTitle ? (
 		<h2
@@ -290,6 +311,7 @@ export async function ProductSpecs({
 									<SectionChunk
 										key={`${chunkIndex}-${chunk.text[0] ?? chunk.pictures[0]}`}
 										chunk={chunk}
+										renderBlock={renderBlock}
 										flipped={flipped}
 										kicker={showKicker(kind)}
 										heading={titleBesidePhoto && index === 0 && chunkIndex === 0 && descriptionHeading}
@@ -328,9 +350,7 @@ export async function ProductSpecs({
 						{descriptionHeading}
 						{descriptionBody.length ? (
 							<div className={cn(DESCRIPTION_PROSE, "maky-intro maky-chapters")}>
-								{descriptionBody.map((html) => (
-									<div key={html} dangerouslySetInnerHTML={{ __html: html }} />
-								))}
+								{descriptionBody.map(renderBlock)}
 							</div>
 						) : null}
 						{careInstructions && (
@@ -439,17 +459,27 @@ export async function ProductSpecs({
 							className={cn(CARD, kind === "closing" && "border-copper-100 bg-copper-50")}
 						>
 							{kind && <SectionKicker>{t(`content.sections.${kind}`)}</SectionKicker>}
-							<div className={cn(DESCRIPTION_PROSE, !kind && "maky-chapters")}>
-								{blocks.map((html) => (
-									<div key={html} dangerouslySetInnerHTML={{ __html: html }} />
-								))}
-							</div>
+							<div className={cn(DESCRIPTION_PROSE, !kind && "maky-chapters")}>{blocks.map(renderBlock)}</div>
 						</article>
 					);
 				})}
 			</div>
 		</section>
 	);
+}
+
+/** Resolve only the optional enrichment. A failed or empty catalogue lookup leaves the plain box intact. */
+async function LinkedBox({
+	description,
+	offset,
+	fallback,
+}: {
+	description: Promise<string[] | null>;
+	offset: number;
+	fallback: string;
+}) {
+	const block = (await description)?.[offset];
+	return <div dangerouslySetInnerHTML={{ __html: block ? withUnits(block) : fallback }} />;
 }
 
 /**
@@ -477,6 +507,7 @@ function SectionKicker({ children }: { children: React.ReactNode }) {
  * cropped, the caption under each and outside its frame (`.maky-figs`, brand.css).
  */
 function SectionChunk({
+	renderBlock,
 	chunk,
 	flipped,
 	kicker,
@@ -484,6 +515,7 @@ function SectionChunk({
 	heading,
 	className,
 }: {
+	renderBlock: (html: string) => ReactNode;
 	chunk: Chunk;
 	flipped: boolean;
 	/** The section names its kind: the small title stands over the heading, so the heading has no rule of its own. */
@@ -513,9 +545,7 @@ function SectionChunk({
 				<div className={cn("min-w-0", flipped && "lg:order-2")}>
 					{heading}
 					<div className={cn(DESCRIPTION_PROSE, !kicker && "maky-chapters", lead && "maky-intro")}>
-						{text.map((html) => (
-							<div key={html} dangerouslySetInnerHTML={{ __html: html }} />
-						))}
+						{text.map(renderBlock)}
 					</div>
 				</div>
 			)}

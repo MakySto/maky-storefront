@@ -1,84 +1,22 @@
-/**
- * Product page skeleton - fallback for cache misses.
- *
- * Uses delayed visibility (500ms) to prevent flash on fast loads.
- * With `use cache`, most loads complete in <300ms, so users won't see this.
- * Only shows when there's a genuine wait (cold cache, slow connection).
- */
-export default function ProductLoading() {
+/** Match the real media ratio and purchase column during both hard and soft navigation. */
+export default function ProductPageSkeleton() {
 	return (
-		<div className="animate-skeleton-delayed-long mx-auto w-full max-w-7xl flex-1 px-4 py-4 opacity-0 sm:px-6 sm:py-6 lg:px-8 lg:py-10">
-			{/* Breadcrumb skeleton - hidden on mobile */}
-			<div className="mb-6 hidden sm:block">
-				<div className="flex items-center gap-2">
-					<div className="bg-muted h-4 w-12 animate-pulse rounded" />
-					<div className="bg-muted h-4 w-4 animate-pulse rounded" />
-					<div className="bg-muted h-4 w-20 animate-pulse rounded" />
-					<div className="bg-muted h-4 w-4 animate-pulse rounded" />
-					<div className="bg-muted h-4 w-32 animate-pulse rounded" />
-				</div>
-			</div>
-
-			{/* Product Grid */}
-			<div className="grid gap-8 lg:grid-cols-2 lg:gap-16">
-				{/* Gallery skeleton */}
-				<div className="lg:sticky lg:top-24 lg:self-start">
+		<div
+			aria-hidden="true"
+			className="animate-skeleton-delayed bg-background flex min-h-screen flex-col opacity-0"
+		>
+			<div className="max-w-page mx-auto w-full flex-1 px-4 pt-4 pb-16 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
+				<div className="bg-secondary mb-6 hidden h-4 w-64 animate-pulse rounded sm:block" />
+				<div className="grid grid-cols-1 gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.16fr)_minmax(0,1fr)] lg:gap-8 xl:gap-12">
+					<div className="bg-secondary aspect-[3/2] animate-pulse rounded-lg sm:aspect-video lg:aspect-[4/3]" />
 					<div className="flex flex-col gap-4">
-						<div className="bg-muted aspect-[4/5] w-full animate-pulse rounded-lg" />
-						<div className="hidden gap-2 sm:flex">
-							{[...Array(4)].map((_, i) => (
-								<div key={i} className="bg-muted h-20 w-20 animate-pulse rounded-md" />
-							))}
+						<div className="bg-secondary h-8 w-3/4 animate-pulse rounded" />
+						<div className="bg-secondary h-6 w-24 animate-pulse rounded" />
+						<div className="mt-4 space-y-3">
+							<div className="bg-secondary h-10 w-full animate-pulse rounded" />
+							<div className="bg-secondary h-10 w-full animate-pulse rounded" />
 						</div>
-						<div className="flex justify-center gap-1.5 sm:hidden">
-							{[...Array(4)].map((_, i) => (
-								<div key={i} className="bg-muted h-2 w-2 animate-pulse rounded-full" />
-							))}
-						</div>
-					</div>
-				</div>
-
-				{/* Product Info skeleton */}
-				<div className="space-y-8">
-					<div className="space-y-3">
-						<div className="bg-muted h-4 w-24 animate-pulse rounded" />
-						<div className="bg-muted h-10 w-3/4 animate-pulse rounded" />
-					</div>
-
-					<div className="space-y-6 py-2">
-						<div className="space-y-3">
-							<div className="bg-muted h-4 w-16 animate-pulse rounded" />
-							<div className="flex gap-2">
-								{[...Array(3)].map((_, i) => (
-									<div key={i} className="bg-muted h-12 w-12 animate-pulse rounded-full" />
-								))}
-							</div>
-						</div>
-						<div className="space-y-3">
-							<div className="bg-muted h-4 w-12 animate-pulse rounded" />
-							<div className="flex gap-2">
-								{[...Array(5)].map((_, i) => (
-									<div key={i} className="bg-muted h-12 w-16 animate-pulse rounded-md" />
-								))}
-							</div>
-						</div>
-					</div>
-
-					<div className="space-y-4">
-						<div className="bg-muted h-8 w-24 animate-pulse rounded" />
-						<div className="bg-muted h-14 w-full animate-pulse rounded-md" />
-						<div className="flex justify-center gap-6 pt-2">
-							<div className="bg-muted h-4 w-28 animate-pulse rounded" />
-							<div className="bg-muted h-4 w-36 animate-pulse rounded" />
-						</div>
-					</div>
-
-					<div className="space-y-0">
-						{[...Array(3)].map((_, i) => (
-							<div key={i} className="border-border border-b py-4">
-								<div className="bg-muted h-5 w-32 animate-pulse rounded" />
-							</div>
-						))}
+						<div className="bg-secondary mt-4 h-12 w-full animate-pulse rounded" />
 					</div>
 				</div>
 			</div>
