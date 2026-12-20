@@ -1157,6 +1157,13 @@
 		"closestNote": "We found no exact match. Showing the closest products."
 	},
 	"account": {
+		"session": {
+			"unavailable": "We can’t load your account right now.",
+			"ordersUnavailable": "We can’t load your orders right now.",
+			"hint": "Please try again in a moment.",
+			"retry": "Try again",
+			"logoutFailed": "We couldn’t confirm that you signed out."
+		},
 		"welcomeBack": "Welcome back",
 		"enterPassword": "Enter your password",
 		"passwordUpdated": "Password updated",

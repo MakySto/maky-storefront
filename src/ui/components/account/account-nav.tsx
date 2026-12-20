@@ -3,10 +3,11 @@
 import { usePathname, useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
-import { LayoutGrid, Receipt, MapPin, Settings, ArrowLeft } from "lucide-react";
+import { LayoutGrid, Receipt, MapPin, Settings, LogOut } from "lucide-react";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { cn } from "@/lib/utils";
-import { logout } from "@/app/actions";
+import { useSessionWatch } from "@/lib/auth/session-navigation";
+import { useLogout } from "@/ui/components/account/use-logout";
 import { useAccountUser } from "@/ui/components/account/account-context";
 import { accountRoutes } from "@/ui/components/account/routes";
 import { marketHref } from "@/lib/channel-map";
@@ -30,6 +31,10 @@ export function AccountNav() {
 	const tAuth = useTranslations("checkout.contactSection");
 	const pathname = usePathname();
 	const { channel } = useParams<{ channel: string }>();
+	// The header menu is absent when its own read of the customer failed, and this shell can still
+	// hold the customer's data, so it watches for a change of session itself.
+	useSessionWatch(channel, true);
+	const logout = useLogout(channel);
 
 	const channelPrefix = marketHref(channel);
 
@@ -45,10 +50,10 @@ export function AccountNav() {
 			: user.email.slice(0, 2).toUpperCase();
 
 	return (
-		<div className="flex flex-col">
+		<div className="grid grid-cols-[1fr_auto] items-center gap-x-3 md:flex md:flex-col md:items-stretch">
 			<LinkWithChannel
 				href="/"
-				className="text-muted-foreground hover:text-foreground mb-8 inline-flex items-center gap-1.5 text-[13px] transition-colors"
+				className="text-muted-foreground hover:text-foreground mb-4 inline-flex min-h-11 items-center gap-1.5 text-[13px] transition-colors md:mb-8 md:min-h-0"
 			>
 				<span className="text-base leading-none">&lsaquo;</span>
 				{t("menu.backToStore")}
@@ -74,7 +79,10 @@ export function AccountNav() {
 				<p className="text-muted-foreground mt-0.5 text-sm">{user.email}</p>
 			</div>
 
-			<nav aria-label={t("meta.accountTitle")} className="flex gap-1 overflow-x-auto md:flex-col md:gap-0.5">
+			<nav
+				aria-label={t("meta.accountTitle")}
+				className="col-span-2 row-start-2 flex gap-1 overflow-x-auto md:flex-col md:gap-0.5"
+			>
 				{navItems.map(({ href, label, icon: Icon, exact }) => {
 					const active = isActive(href, exact);
 					return (
@@ -96,16 +104,17 @@ export function AccountNav() {
 				})}
 			</nav>
 
-			<div className="mt-auto hidden pt-10 md:block">
-				<form action={logout}>
-					<button
-						type="submit"
-						className="text-muted-foreground hover:text-foreground flex items-center gap-3 px-3.5 py-2 text-sm font-medium transition-colors"
-					>
-						<ArrowLeft className="h-[18px] w-[18px]" strokeWidth={1.75} />
-						{tAuth("signOut")}
-					</button>
-				</form>
+			<div className="col-start-2 row-start-1 mb-4 md:mt-auto md:mb-0 md:pt-10">
+				<button
+					type="button"
+					onClick={logout.signOut}
+					disabled={logout.pending}
+					className="text-muted-foreground hover:text-foreground flex min-h-11 items-center gap-1.5 py-2 text-[13px] font-medium transition-colors md:gap-3 md:px-3.5 md:text-sm"
+				>
+					<LogOut aria-hidden className="size-4 md:size-[18px]" strokeWidth={1.75} />
+					{tAuth("signOut")}
+				</button>
+				{logout.errorDialog}
 			</div>
 		</div>
 	);

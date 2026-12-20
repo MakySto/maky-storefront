@@ -3,13 +3,15 @@ import { type Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
 import { formatPageTitle } from "@/config/brand";
-import { hasAuthSession } from "@/lib/auth/has-auth-session";
+import { sessionCheckTime } from "@/lib/auth/storefront-session";
+import { SessionRenewal } from "@/ui/components/auth/session-renewal";
 import { AuthProvider } from "@/lib/auth";
 import { LoginForm } from "@/ui/components/login-form";
 import { AccountNav } from "@/ui/components/account/account-nav";
 import { AccountSkeleton } from "@/ui/components/account/account-skeleton";
+import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { AccountProvider } from "@/ui/components/account/account-context";
-import { getCurrentUser } from "./get-current-user";
+import { getAccountProfile } from "./get-current-user";
 
 export async function generateMetadata(props: { params: Promise<{ channel: string }> }): Promise<Metadata> {
 	const { channel } = await props.params;
@@ -47,17 +49,21 @@ function SignIn() {
 }
 
 async function AccountShell({ children }: { children: ReactNode }) {
-	// Proper auth gate: are Saleor session tokens actually present? (Not a loose
-	// "any cookie exists" scan, which was effectively always true.)
-	if (!(await hasAuthSession())) {
-		return <SignIn />;
+	const { state, user } = await getAccountProfile();
+	if (state === "renew") {
+		return (
+			<SessionRenewal
+				serverTime={sessionCheckTime()}
+				pending={<AccountSkeleton />}
+				unavailable={<AccountUnavailable />}
+			>
+				<SignIn />
+			</SessionRenewal>
+		);
 	}
 
-	const user = await getCurrentUser();
-
-	if (!user) {
-		return <SignIn />;
-	}
+	if (state === "guest") return <SignIn />;
+	if (!user) return <AccountUnavailable />;
 
 	return (
 		<AccountProvider user={user}>

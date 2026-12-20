@@ -1157,6 +1157,13 @@
 		"closestNote": "Nous n'avons pas trouvé de correspondance exacte. Voici les produits les plus proches."
 	},
 	"account": {
+		"session": {
+			"unavailable": "Nous ne pouvons pas charger votre compte pour le moment.",
+			"ordersUnavailable": "Nous ne pouvons pas charger vos commandes pour le moment.",
+			"hint": "Veuillez réessayer dans un instant.",
+			"retry": "Réessayer",
+			"logoutFailed": "Nous n’avons pas pu confirmer votre déconnexion."
+		},
 		"welcomeBack": "Bon retour",
 		"enterPassword": "Saisissez votre mot de passe",
 		"passwordUpdated": "Mot de passe modifié",

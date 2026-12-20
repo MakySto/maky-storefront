@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CurrentUserDocument } from "@/gql/graphql";
 import { encodeCookieName } from "@/lib/auth/constants";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
+import { SessionRenewal } from "@/ui/components/auth/session-renewal";
 import { UserMenu } from "./user-menu";
 import { UserMenuContainer } from "./user-menu-container";
 
@@ -15,6 +16,12 @@ vi.mock("@/ui/atoms/link-with-channel", () => ({ LinkWithChannel: vi.fn() }));
 const api = "https://shop.example/graphql/";
 const access = encodeCookieName(api + "+saleor_auth_access_token");
 const refresh = encodeCookieName(api + "+saleor_auth_module_refresh_token");
+function token(ttl: number, iss = api) {
+	const payload = Buffer.from(JSON.stringify({ iss, exp: Math.floor(Date.now() / 1000) + ttl })).toString(
+		"base64url",
+	);
+	return "test." + payload + ".test";
+}
 const render = () => UserMenuContainer({ channel: "sk-eur" });
 
 function visit(values: Record<string, string>) {
@@ -49,22 +56,47 @@ describe("header account lookup", () => {
 		expect(mocks.request).not.toHaveBeenCalled();
 	});
 
-	it.each([access, refresh, "legacy_saleor_auth_module_refresh_token"])(
-		"keeps the user private to the request with %s",
-		async (cookie) => {
-			const me = { id: "buyer" };
-			mocks.request.mockResolvedValueOnce({ ok: true, data: { me } });
-			const [user, guest] = await Promise.all([visit({ [cookie]: "token" }), visit({ "maky-market": "sk" })]);
-			expect(mocks.request).toHaveBeenCalledExactlyOnceWith(CurrentUserDocument, { cache: "no-cache" });
-			expect(user.type).toBe(UserMenu);
-			expect(user.props.user).toEqual(me);
-			expect(guest.type).toBe(LinkWithChannel);
-		},
-	);
+	it("asks once with a deadline for the current visitor, never for a concurrent guest", async () => {
+		const me = { id: "buyer" };
+		mocks.request.mockResolvedValueOnce({ ok: true, data: { me } });
+		const [user, guest] = await Promise.all([
+			visit({ [access]: token(900) }),
+			visit({ "maky-market": "sk" }),
+		]);
+		expect(mocks.request).toHaveBeenCalledExactlyOnceWith(CurrentUserDocument, {
+			cache: "no-cache",
+			retry: false,
+			signal: expect.any(AbortSignal),
+		});
+		expect(user.type).toBe(UserMenu);
+		expect(user.props.user).toEqual(me);
+		expect(guest.type).toBe(LinkWithChannel);
+	});
 
-	it("falls back to the login link on an expired session without retrying", async () => {
-		mocks.request.mockResolvedValueOnce({ ok: false, error: { message: "expired" } });
-		expect((await visit({ [access]: "expired" })).type).toBe(LinkWithChannel);
+	it("defers a renewal to the browser without exposing the refresh token in props", async () => {
+		for (const value of ["", token(-1), token(1), "malformed"]) {
+			const menu = await visit({ [access]: value, [refresh]: "private-marker" });
+			expect(menu.type).toBe(SessionRenewal);
+			expect(JSON.stringify(menu.props)).not.toContain("private-marker");
+		}
+		expect(mocks.request).not.toHaveBeenCalled();
+	});
+
+	it("ignores expired access without refresh, other API markers and invalid access", async () => {
+		for (const values of [
+			{ [access]: token(-1) },
+			{ [access]: "garbage" },
+			{ [access]: token(900, "https://other.invalid/") },
+			{ legacy_saleor_auth_module_refresh_token: "dummy" },
+		]) {
+			expect((await visit(values)).type).toBe(LinkWithChannel);
+		}
+		expect(mocks.request).not.toHaveBeenCalled();
+	});
+
+	it("falls back to the login link on an upstream error without retrying", async () => {
+		mocks.request.mockResolvedValueOnce({ ok: false, error: { message: "unavailable" } });
+		expect((await visit({ [access]: token(900), [refresh]: "renewable" })).type).toBe(LinkWithChannel);
 		expect(mocks.request).toHaveBeenCalledOnce();
 	});
 });

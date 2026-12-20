@@ -1157,6 +1157,13 @@
 		"closestNote": "Presnú zhodu sme nenašli. Zobrazujeme najbližšie produkty."
 	},
 	"account": {
+		"session": {
+			"unavailable": "Momentálne sa nám nedarí načítať váš účet.",
+			"ordersUnavailable": "Momentálne sa nám nedarí načítať vaše objednávky.",
+			"hint": "Skúste to, prosím, o chvíľu znova.",
+			"retry": "Skúsiť znova",
+			"logoutFailed": "Odhlásenie sa nám nepodarilo potvrdiť."
+		},
 		"welcomeBack": "Vitajte späť",
 		"enterPassword": "Zadajte heslo",
 		"passwordUpdated": "Heslo bolo zmenené",

@@ -3,19 +3,21 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { useSaleorAuthContext } from "@saleor/auth-sdk/react";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
+import { announceSessionChange, useHydrating } from "@/lib/auth/session-navigation";
 import { marketHref } from "@/lib/channel-map";
 import { accountErrorKey } from "@/ui/components/account/account-error";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginMode() {
-	const router = useRouter();
+	// A native submit before hydration would reload the form instead of signing in.
+	const hydrating = useHydrating();
 	const params = useParams<{ channel: string }>();
 	const { signIn } = useSaleorAuthContext();
 	const t = useTranslations("account");
@@ -58,10 +60,10 @@ export function LoginMode() {
 			}
 
 			if (result.data?.tokenCreate?.token) {
+				announceSessionChange();
 				// Friendly market URL (e.g. /sk), not the internal Saleor slug (/sk-eur, which
 				// would only 301 back to /sk). marketHref maps every channel via REVERSE_MAP.
-				router.push(marketHref(params.channel));
-				router.refresh();
+				window.location.replace(marketHref(params.channel));
 			}
 		} catch {
 			setError(tr("checkout.errors.generic"));
@@ -147,6 +149,7 @@ export function LoginMode() {
 						<div className="relative">
 							<Mail className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
 							<Input
+								disabled={hydrating}
 								id="email"
 								type="email"
 								placeholder={t("form.emailPlaceholder")}
@@ -170,6 +173,7 @@ export function LoginMode() {
 						<div className="relative">
 							<Lock className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
 							<Input
+								disabled={hydrating}
 								id="password"
 								type={showPassword ? "text" : "password"}
 								placeholder={t("enterPassword")}
@@ -194,14 +198,18 @@ export function LoginMode() {
 						<button
 							type="button"
 							onClick={handleForgotPassword}
-							disabled={isSubmitting}
+							disabled={hydrating || isSubmitting}
 							className="text-muted-foreground hover:text-foreground text-sm underline underline-offset-2 hover:no-underline disabled:opacity-50"
 						>
 							{resetEmailSent ? tAuth("resendResetLink") : tAuth("forgotPassword")}
 						</button>
 					</div>
 
-					<Button type="submit" disabled={isSubmitting} className="h-12 w-full text-base font-semibold">
+					<Button
+						type="submit"
+						disabled={hydrating || isSubmitting}
+						className="h-12 w-full text-base font-semibold"
+					>
 						{isSubmitting ? tAuth("processing") : tAuth("signIn")}
 					</Button>
 				</form>

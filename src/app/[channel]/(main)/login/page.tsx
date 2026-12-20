@@ -4,10 +4,10 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
 import { formatPageTitle } from "@/config/brand";
+import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { LoginForm } from "@/ui/components/login-form";
-import { executeAuthenticatedGraphQL } from "@/lib/graphql";
-import { resolveSessionUser } from "@/lib/auth/resolve-session-user";
-import { CurrentUserDocument } from "@/gql/graphql";
+import { sessionCheckTime, storefrontUser } from "@/lib/auth/storefront-session";
+import { SessionRenewal } from "@/ui/components/auth/session-renewal";
 import { AuthProvider } from "@/lib/auth";
 import { marketHref } from "@/lib/channel-map";
 
@@ -25,10 +25,15 @@ export async function generateMetadata(props: { params: Promise<{ channel: strin
 	};
 }
 
-export default function LoginPage(props: { params: Promise<{ channel: string }> }) {
+type LoginProps = {
+	params: Promise<{ channel: string }>;
+	searchParams: Promise<{ email?: string; token?: string }>;
+};
+
+export default function LoginPage(props: LoginProps) {
 	return (
 		<Suspense fallback={<LoginSkeleton />}>
-			<LoginContent params={props.params} />
+			<LoginContent {...props} />
 		</Suspense>
 	);
 }
@@ -62,24 +67,29 @@ function LoginSkeleton() {
 	);
 }
 
-async function LoginContent({ params: paramsPromise }: { params: Promise<{ channel: string }> }) {
-	const { channel } = await paramsPromise;
-
-	// Already signed in → send to the market home. Existing redirect behavior is kept
-	// verbatim (market-aware routing itself is B.3, out of B.2 scope).
-	const session = await resolveSessionUser(() =>
-		executeAuthenticatedGraphQL(CurrentUserDocument, { cache: "no-cache" }),
-	);
-
-	if (session.status === "authenticated") {
-		redirect(marketHref(channel));
-	}
-
-	return (
+async function LoginContent({ params, searchParams }: LoginProps) {
+	const [{ channel }, query] = await Promise.all([params, searchParams]);
+	const form = (
 		<section className="mx-auto max-w-7xl p-8 pb-24">
 			<AuthProvider>
 				<LoginForm />
 			</AuthProvider>
 		</section>
+	);
+	// A session renewal must not redirect a password-reset link away from its form.
+	if (query.email && query.token) return form;
+	const { state, user, unavailable } = await storefrontUser();
+	if (unavailable) return <AccountUnavailable />;
+	if (user) redirect(marketHref(channel));
+	return state === "renew" ? (
+		<SessionRenewal
+			serverTime={sessionCheckTime()}
+			pending={<LoginSkeleton />}
+			unavailable={<AccountUnavailable />}
+		>
+			{form}
+		</SessionRenewal>
+	) : (
+		form
 	);
 }

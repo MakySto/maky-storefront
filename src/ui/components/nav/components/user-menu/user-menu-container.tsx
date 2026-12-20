@@ -2,37 +2,22 @@ import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
 import { UserIcon } from "lucide-react";
 import { UserMenu } from "./user-menu";
-import { CurrentUserDocument } from "@/gql/graphql";
-import { hasAuthSession } from "@/lib/auth/has-auth-session";
-import { executeAuthenticatedGraphQL } from "@/lib/graphql";
+import { sessionCheckTime, storefrontUser } from "@/lib/auth/storefront-session";
+import { SessionRenewal } from "@/ui/components/auth/session-renewal";
 import { marketHref } from "@/lib/channel-map";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { headerActionClass, headerActionLabelClass } from "@/ui/components/header/header-action";
 
 export async function UserMenuContainer({ channel }: { channel: string }) {
-	// Guests often have a market, vehicle or cart cookie. Only Saleor tokens
-	// can identify a user, including sessions with just a refresh token.
-	let user = null;
-	if (await hasAuthSession()) {
-		const result = await executeAuthenticatedGraphQL(CurrentUserDocument, {
-			cache: "no-cache",
-		});
-		// Auth failed or expired = treat as not logged in
-		user = result.ok ? result.data.me : null;
-	}
+	const { state, user } = await storefrontUser();
+	if (user) return <UserMenu user={user} />;
 
-	if (user) {
-		return <UserMenu user={user} />;
-	} else {
-		// Was a hardcoded English "Log in" for screen readers on all twelve markets. The visible
-		// name is "Môj účet", like the approved header; the link still leads to the login page,
-		// which is where an account starts.
-		const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "nav" });
-		return (
-			<LinkWithChannel href={marketHref(channel, "/login")} className={headerActionClass}>
-				<UserIcon className="h-5 w-5 lg:h-[1.375rem] lg:w-[1.375rem]" aria-hidden="true" />
-				<span className={headerActionLabelClass}>{t("myAccount")}</span>
-			</LinkWithChannel>
-		);
-	}
+	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "nav" });
+	const link = (
+		<LinkWithChannel href={marketHref(channel, "/login")} className={headerActionClass}>
+			<UserIcon className="h-5 w-5 lg:h-[1.375rem] lg:w-[1.375rem]" aria-hidden="true" />
+			<span className={headerActionLabelClass}>{t("myAccount")}</span>
+		</LinkWithChannel>
+	);
+	return state === "renew" ? <SessionRenewal serverTime={sessionCheckTime()}>{link}</SessionRenewal> : link;
 }

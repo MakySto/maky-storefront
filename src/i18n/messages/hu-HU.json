@@ -1157,6 +1157,13 @@
 		"closestNote": "Pontos találatot nem találtunk. A leginkább hasonló termékeket mutatjuk."
 	},
 	"account": {
+		"session": {
+			"unavailable": "Jelenleg nem tudjuk betölteni a fiókját.",
+			"ordersUnavailable": "Jelenleg nem tudjuk betölteni a rendeléseit.",
+			"hint": "Kérjük, próbálja újra egy kis idő múlva.",
+			"retry": "Újrapróbálás",
+			"logoutFailed": "Nem sikerült megerősíteni a kijelentkezést."
+		},
 		"welcomeBack": "Üdvözöljük újra",
 		"enterPassword": "Adja meg a jelszót",
 		"passwordUpdated": "A jelszó megváltozott",

@@ -55,3 +55,16 @@ export async function setPasswordWithBff(
 
 	return data;
 }
+
+/** Wait for cookie deletion without starting a streamed re-render of the page we are leaving. */
+export async function logout(): Promise<void> {
+	const response = await fetch("/api/auth/logout", {
+		method: "POST",
+		mode: "same-origin",
+		credentials: "same-origin",
+		redirect: "error",
+		headers: { "X-Maky-Logout": "1" },
+		signal: AbortSignal.timeout(10_000),
+	});
+	if (response.status !== 204) throw new Error("Logout not confirmed");
+}

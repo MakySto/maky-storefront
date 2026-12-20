@@ -1,11 +1,15 @@
+import { ReloadAccount } from "@/ui/components/account/reload-account";
+import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { getLocaleFromChannel } from "@/config/locale";
 import { getTranslations } from "next-intl/server";
 import { CurrentUserOrdersPaginatedDocument } from "@/gql/graphql";
+import { storefrontSession } from "@/lib/auth/storefront-session";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
 import { OrderRow } from "@/ui/components/account/order-row";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { Button } from "@/ui/components/ui/button";
 import { accountRoutes } from "@/ui/components/account/routes";
+import { accountReadOptions } from "../account-read";
 
 const ORDERS_PER_PAGE = 10;
 
@@ -17,6 +21,7 @@ type Props = {
 };
 
 export default async function AccountOrdersPage({ params, searchParams }: Props) {
+	if ((await storefrontSession()) !== "active") return <ReloadAccount />;
 	const { channel } = await params;
 	const { after } = await searchParams;
 	const locale = getLocaleFromChannel(channel);
@@ -30,23 +35,23 @@ export default async function AccountOrdersPage({ params, searchParams }: Props)
 			first: ORDERS_PER_PAGE,
 			after: after || null,
 		},
-		cache: "no-cache",
+		...accountReadOptions(),
 	});
 
-	if (!result.ok || !result.data.me) {
-		return null;
+	const connection = result.ok ? result.data.me?.orders : null;
+	if (!connection || !Array.isArray(connection.edges)) {
+		return <AccountUnavailable reason="orders" />;
 	}
 
-	const ordersConnection = result.data.me.orders;
-	const orders = ordersConnection?.edges ?? [];
-	const pageInfo = ordersConnection?.pageInfo;
-	const totalCount = ordersConnection?.totalCount ?? 0;
+	const { edges: orders, pageInfo, totalCount } = connection;
 
 	return (
 		<div className="space-y-6">
 			<div>
 				<h1 className="text-2xl font-semibold tracking-tight">{t("menu.orders")}</h1>
-				<p className="text-muted-foreground mt-1 text-sm">{t("orders.count", { count: totalCount })}</p>
+				{totalCount != null && (
+					<p className="text-muted-foreground mt-1 text-sm">{t("orders.count", { count: totalCount })}</p>
+				)}
 			</div>
 
 			{orders.length === 0 ? (

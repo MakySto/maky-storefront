@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { Lock, Eye, EyeOff, CheckCircle } from "lucide-react";
 import { Button } from "@/ui/components/ui/button";
 import { Input } from "@/ui/components/ui/input";
 import { Label } from "@/ui/components/ui/label";
+import { announceSessionChange, useHydrating } from "@/lib/auth/session-navigation";
 import { marketHref } from "@/lib/channel-map";
 import { accountErrorKey } from "@/ui/components/account/account-error";
 
@@ -17,11 +18,12 @@ type Props = {
 };
 
 export function SetPasswordMode({ email, token }: Props) {
+	// A native submit before hydration would reload the form instead of signing in.
+	const hydrating = useHydrating();
 	const t = useTranslations("account");
 	// The checkout's reset form already has these texts in every language.
 	const tReset = useTranslations("checkout.contactSection.resetPassword");
 	const tr = useTranslations();
-	const router = useRouter();
 	const params = useParams<{ channel: string }>();
 
 	const [password, setPassword] = useState("");
@@ -74,11 +76,11 @@ export function SetPasswordMode({ email, token }: Props) {
 			}
 
 			if (data.success) {
+				announceSessionChange();
 				setSuccess(true);
 				setTimeout(() => {
 					// The market URL (/sk), not the internal channel (/sk-eur), which would only redirect.
-					router.push(marketHref(params.channel, "/login"));
-					router.refresh();
+					window.location.replace(marketHref(params.channel, "/login"));
 				}, 2000);
 			}
 		} catch {
@@ -132,6 +134,7 @@ export function SetPasswordMode({ email, token }: Props) {
 						<div className="relative">
 							<Lock className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
 							<Input
+								disabled={hydrating}
 								id="password"
 								type={showPassword ? "text" : "password"}
 								placeholder={t("minEightChars")}
@@ -159,6 +162,7 @@ export function SetPasswordMode({ email, token }: Props) {
 						<div className="relative">
 							<Lock className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
 							<Input
+								disabled={hydrating}
 								id="confirmPassword"
 								type={showConfirmPassword ? "text" : "password"}
 								placeholder={t("confirmPassword")}
@@ -179,7 +183,11 @@ export function SetPasswordMode({ email, token }: Props) {
 						</div>
 					</div>
 
-					<Button type="submit" disabled={isSubmitting} className="h-12 w-full text-base font-semibold">
+					<Button
+						type="submit"
+						disabled={hydrating || isSubmitting}
+						className="h-12 w-full text-base font-semibold"
+					>
 						{isSubmitting ? tr("checkout.contactSection.processing") : tReset("submit")}
 					</Button>
 
