@@ -1,4 +1,10 @@
 /**
+ * TEMPORARY (PR #201, 20. 12. 2026): the kit numbers N21036 / N21274 and the ten sentences below are
+ * hard-coded here only until CFM corrects the short text (seoDescription) at the source. Once the source
+ * no longer says "fixed points" for these 165 Nordrive T-slot sets, this file, its test and the call in
+ * the product page can be removed; a changed seoDescription from CFM needs no cache action or other
+ * change here, because the function then returns the text unchanged.
+ *
  * The short line under the H1 is also used as search copy. Some older Nordrive
  * summaries still say "fixed points" after the fitting instructions were updated.
  * Only adjust this display copy when the localized compatibility list AND specs
