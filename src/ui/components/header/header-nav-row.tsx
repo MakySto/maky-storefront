@@ -11,16 +11,20 @@ import {
 } from "@/ui/components/vehicle/active-vehicle-launcher";
 
 export async function HeaderNavRow({ channel }: { channel: string }) {
-	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "nav" });
+	const [t, categories, utility] = await Promise.all([
+		getTranslations({ locale: getLocaleFromChannel(channel), namespace: "nav" }),
+		visibleNavLinks(channel, ALL_CATEGORIES_NAV),
+		visibleNavLinks(channel, HEADER_UTILITY_NAV),
+	]);
 	// Only the shelves this market offers — the rule the row, the phone menu and the footer share.
-	const allCategories = (await visibleNavLinks(channel, ALL_CATEGORIES_NAV)).map((item) => ({
+	const allCategories = categories.map((item) => ({
 		key: item.key,
 		href: marketNavHref(channel, item.href),
 		label: t(item.key),
 	}));
 	// "Značky" and "Poradňa" in the menu too: in the row they are the first to give way, and the
 	// menu is where they stay at every width.
-	const secondary = (await visibleNavLinks(channel, HEADER_UTILITY_NAV)).map((item) => ({
+	const secondary = utility.map((item) => ({
 		key: item.key,
 		href: marketNavHref(channel, item.href),
 		label: t(item.key),

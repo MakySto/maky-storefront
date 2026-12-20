@@ -633,6 +633,33 @@ export function resolveVehicleOutcome(
 	};
 }
 
+// Keep the original application objects, including exclusions. A replacement dataset
+// gets a fresh index even when its version string is unchanged.
+const APPLICATIONS_BY_PRODUCT = new WeakMap<
+	FitmentDataset,
+	ReadonlyMap<string, readonly FitmentApplication[]>
+>();
+
+function productApplications(dataset: FitmentDataset): ReadonlyMap<string, readonly FitmentApplication[]> {
+	const existing = APPLICATIONS_BY_PRODUCT.get(dataset);
+	if (existing) return existing;
+
+	const index = new Map<string, FitmentApplication[]>();
+	for (const application of dataset.applications) {
+		// Multiple variants of the same product still represent one application.
+		const seen = new Set<string>();
+		for (const { saleorProductId } of application.products) {
+			if (seen.has(saleorProductId)) continue;
+			seen.add(saleorProductId);
+			const rows = index.get(saleorProductId);
+			if (rows) rows.push(application);
+			else index.set(saleorProductId, [application]);
+		}
+	}
+	APPLICATIONS_BY_PRODUCT.set(dataset, index);
+	return index;
+}
+
 /**
  * Does this dataset speak for this product AT ALL?
  *
@@ -654,7 +681,7 @@ export function resolveVehicleOutcome(
  */
 export function datasetSpeaksForProduct(dataset: FitmentDataset | null, saleorProductId: string): boolean {
 	if (!dataset) return false;
-	return dataset.applications.some((a) => a.products.some((p) => p.saleorProductId === saleorProductId));
+	return productApplications(dataset).has(saleorProductId);
 }
 
 /**
@@ -666,7 +693,9 @@ export function collectApplicationsForProduct(
 	saleorProductId: string,
 ): FitmentApplication[] {
 	if (!dataset) return [];
-	return dataset.applications.filter(
-		(a) => !a.negative && a.products.some((p) => p.saleorProductId === saleorProductId),
+	return (
+		productApplications(dataset)
+			.get(saleorProductId)
+			?.filter((a) => !a.negative) ?? []
 	);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshStorefrontSessionDocument, type RefreshStorefrontSessionMutation } from "@/gql/graphql";
+import type { RefreshStorefrontSessionMutation } from "@/gql/graphql";
 import { ACCESS_TOKEN_MAX_AGE } from "./constants";
 import { readSessionCookie as read } from "./browser-session";
 import { canRequestUser, sessionCookieNames } from "./storefront-tokens";
@@ -16,7 +16,7 @@ function write(name: string, value: string, seconds: number) {
  * fetchWithAuth would also make a second request and write the response even
  * after sign-out. Stage this one result until the original cookies still match.
  */
-async function renew(serverTime: number) {
+async function renew(query: string, serverTime: number) {
 	const api = process.env.NEXT_PUBLIC_SALEOR_API_URL;
 	if (!api) return false;
 	const names = sessionCookieNames(api);
@@ -27,7 +27,7 @@ async function renew(serverTime: number) {
 
 	// Check the shared cookies even if our own request failed or timed out.
 	// Another tab without Web Locks may have renewed this same session meanwhile.
-	const result = await requestToken(api, refreshToken).catch(() => null);
+	const result = await requestToken(query, api, refreshToken).catch(() => null);
 	// The old access cookie may expire naturally while Saleor is answering.
 	const currentAccess = read(names.access);
 	if (read(names.refresh) !== refreshToken) return false;
@@ -51,7 +51,7 @@ async function renew(serverTime: number) {
 	return read(names.access) === result.token;
 }
 
-async function requestToken(api: string, refreshToken: string) {
+async function requestToken(query: string, api: string, refreshToken: string) {
 	const res = await fetch(api, {
 		method: "POST",
 		cache: "no-store",
@@ -60,7 +60,7 @@ async function requestToken(api: string, refreshToken: string) {
 		referrerPolicy: "no-referrer",
 		signal: AbortSignal.timeout(5_000),
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ query: RefreshStorefrontSessionDocument.toString(), variables: { refreshToken } }),
+		body: JSON.stringify({ query, variables: { refreshToken } }),
 	});
 	if (!res.ok) return null;
 	const body = (await res.json()) as { data?: RefreshStorefrontSessionMutation; errors?: unknown[] };
@@ -80,14 +80,14 @@ export function hasRenewalCookie(): boolean {
 let pending: Promise<boolean> | undefined;
 
 /** One refresh and one router update for the header, login and account shell together. */
-export function renewSession(onSuccess: () => void, serverTime = Date.now()) {
+export function renewSession(query: string, onSuccess: () => void, serverTime = Date.now()) {
 	return (pending ??= (async () => {
 		try {
 			const renewed = navigator.locks
 				? await navigator.locks.request("maky:session-renewal", { signal: AbortSignal.timeout(6_000) }, () =>
-						renew(serverTime),
+						renew(query, serverTime),
 					)
-				: await renew(serverTime);
+				: await renew(query, serverTime);
 			if (renewed) onSuccess();
 			return renewed;
 		} catch {

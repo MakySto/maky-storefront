@@ -1,4 +1,5 @@
 import { type FitmentDataset } from "@/lib/fitment/contract";
+import { collectApplicationsForProduct } from "@/lib/fitment/resolve";
 import { datasetMakeNames, splitSetTitle } from "@/lib/fitment/set-title";
 import { setVehicleOf } from "@/lib/fitment/set-vehicle";
 import { type TrailStep } from "@/lib/catalog-content/vehicle-trail";
@@ -15,10 +16,8 @@ import { type TrailStep } from "@/lib/catalog-content/vehicle-trail";
  * is not a statement that it fits anybody's car.
  */
 export function vehiclesOfProduct(dataset: FitmentDataset | null, saleorProductId: string): string[] {
-	if (!dataset) return [];
 	const ids = new Set<string>();
-	for (const application of dataset.applications) {
-		if (application.negative) continue;
+	for (const application of collectApplicationsForProduct(dataset, saleorProductId)) {
 		const ref = application.products.find((p) => p.saleorProductId === saleorProductId);
 		if (ref && ref.qaStatus === "accepted" && ref.eligibility.sellable) ids.add(application.generationId);
 	}

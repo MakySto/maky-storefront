@@ -10,7 +10,7 @@ function browser() {
 	const body = { hidden: false };
 	const tab = Object.assign(new EventTarget(), { location, localStorage });
 	vi.stubGlobal("window", tab);
-	vi.stubGlobal("document", { body });
+	vi.stubGlobal("document", Object.assign(new EventTarget(), { body, hidden: false }));
 	return { location, body, tab };
 }
 
@@ -273,5 +273,63 @@ it.each(["", "B"])("keeps a frozen account hidden after a missed session change 
 	transition("pageshow");
 	expect(body.hidden).toBe(true);
 	expect(location.replace).toHaveBeenCalledWith("/sk");
+	stop();
+});
+
+it.each(["", "B"])("rechecks a visible account on focus after a missed change to %j", (next) => {
+	const { tab, location, body } = browser();
+	document.cookie = sessionCookie("A");
+	Object.defineProperty(tab, "localStorage", {
+		value: {
+			getItem: () => null,
+			setItem: () => {
+				throw new DOMException("full", "QuotaExceededError");
+			},
+		},
+	});
+	const stopMenu = watchForSessionChange("de-eur");
+	const stopAccount = watchForSessionChange("de-eur", true, true);
+	document.cookie = sessionCookie("A", 2);
+	tab.dispatchEvent(new Event("focus"));
+	expect(location.replace).not.toHaveBeenCalled();
+	expect(location.reload).not.toHaveBeenCalled();
+	expect(body.hidden).toBe(false);
+	document.cookie = sessionCookie(next);
+	tab.dispatchEvent(new Event("focus"));
+	expect(body.hidden).toBe(true);
+	tab.dispatchEvent(new Event("focus"));
+	document.dispatchEvent(new Event("visibilitychange"));
+	expect(location.replace).toHaveBeenCalledOnce();
+	expect(location.replace).toHaveBeenCalledWith("/de");
+	expect(location.reload).not.toHaveBeenCalled();
+	stopAccount();
+	stopMenu();
+});
+
+it("removes account return checks while the public header is still mounted", () => {
+	const { tab, location, body } = browser();
+	document.cookie = sessionCookie("A");
+	const stopMenu = watchForSessionChange("sk-eur");
+	const stopAccount = watchForSessionChange("sk-eur", true, true);
+	stopAccount();
+	document.cookie = "";
+	tab.dispatchEvent(new Event("focus"));
+	document.dispatchEvent(new Event("visibilitychange"));
+	expect(location.replace).not.toHaveBeenCalled();
+	expect(location.reload).not.toHaveBeenCalled();
+	expect(body.hidden).toBe(false);
+	stopMenu();
+});
+
+it("keeps a frozen account masked even if focus precedes pageshow", () => {
+	const { tab, location, body } = browser();
+	document.cookie = sessionCookie("A");
+	const stop = watchForSessionChange("sk-eur", true, true);
+	tab.dispatchEvent(Object.assign(new Event("pagehide"), { persisted: true }));
+	tab.dispatchEvent(new Event("focus"));
+	expect(body.hidden).toBe(true);
+	expect(location.reload).not.toHaveBeenCalled();
+	tab.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+	expect(body.hidden).toBe(false);
 	stop();
 });

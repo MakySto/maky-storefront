@@ -17,12 +17,13 @@ import { visibleNavLinks } from "@/lib/cms/availability";
  * market and at every width (priorities: `header.config.ts`).
  */
 export async function HeaderPrimaryNav({ channel }: { channel: string }) {
-	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "nav" });
-	const tAccount = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "account" });
+	const locale = getLocaleFromChannel(channel);
 	// `channel` used to be destructured away, which is how `/poradna` came to be linked
 	// in twelve markets and to exist in one. The category links are untouched — they are
 	// root catalogue URLs, not routes this policy knows about.
-	const [categories, utility] = await Promise.all([
+	const [t, tAccount, categories, utility] = await Promise.all([
+		getTranslations({ locale, namespace: "nav" }),
+		getTranslations({ locale, namespace: "account" }),
 		visibleNavLinks(channel, HEADER_CATEGORY_NAV),
 		visibleNavLinks(channel, HEADER_UTILITY_NAV),
 	]);

@@ -82,7 +82,13 @@ function LogoutError({
 				{t("hint")}
 			</p>
 			<div className="mt-5 flex flex-wrap gap-2">
-				<Button type="button" className="min-h-11" disabled={pending} onClick={retry}>
+				{/* Native disabled drops keyboard focus on a failed retry. Keep it where the user left it. */}
+				<Button
+					type="button"
+					className="min-h-11 aria-disabled:cursor-wait aria-disabled:opacity-50"
+					aria-disabled={pending}
+					onClick={pending ? undefined : retry}
+				>
 					{pending ? common("loading") : t("retry")}
 				</Button>
 				<Button type="button" className="min-h-11" variant="ghost" onClick={() => ref.current?.close()}>

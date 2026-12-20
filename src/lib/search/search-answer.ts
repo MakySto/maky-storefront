@@ -264,7 +264,7 @@ async function answerWords(request: SearchRequest): Promise<SearchAnswer> {
 	// A car, and whether it is the roof racks that are wanted for it.
 	const intent: VehicleIntent = catalog
 		? readVehicleIntent(productQuery, catalog.names, language, {
-				productWords: index ? productWordsFor(index, catalog.names) : undefined,
+				productWords: index ? () => productWordsFor(index, catalog.names) : undefined,
 				// Request time: this page is rendered per search and reads its parameters first.
 				currentYear: new Date().getFullYear(),
 			})

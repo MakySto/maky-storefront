@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountErrorCode, RefreshStorefrontSessionDocument } from "@/gql/graphql";
 import { ACCESS_TOKEN_MAX_AGE } from "./constants";
-import { renewSession } from "./renew-session";
+import { renewSession as renewWithQuery } from "./renew-session";
 import { sessionCookieNames } from "./storefront-tokens";
 
 const api = "https://shop.example/graphql/";
@@ -53,6 +53,8 @@ afterEach(() => {
 	cookies.clear();
 	writes.length = 0;
 });
+
+const renewSession = renewWithQuery.bind(null, RefreshStorefrontSessionDocument.toString());
 
 describe("storefront session renewal", () => {
 	it("shares the generated mutation and one router update across concurrent observers", async () => {

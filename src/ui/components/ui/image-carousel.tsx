@@ -27,6 +27,9 @@ import { ResilientProductImage } from "@/ui/components/ui/resilient-product-imag
 
 export type { LightboxImage as ImageCarouselImage };
 
+const PREVIEW_SIZES = "(min-width: 1440px) 700px, (min-width: 1024px) 55vw, 100vw";
+const THUMBNAIL_SIZES = "(min-width: 640px) 100px, 18vw";
+
 interface ImageCarouselProps {
 	images: LightboxImage[];
 	productName: string;
@@ -44,7 +47,13 @@ interface ImageCarouselProps {
 	aspectClassName?: string;
 }
 
-export function ImageCarousel({
+export function ImageCarousel(props: ImageCarouselProps) {
+	// A new photo set starts with a fresh Embla instance and thumbnail selection.
+	const signature = props.images.map((image) => image.url).join("|");
+	return <PhotoCarousel key={signature} {...props} />;
+}
+
+function PhotoCarousel({
 	images,
 	productName,
 	showArrows = true,
@@ -61,13 +70,6 @@ export function ImageCarousel({
 
 	const tCommon = useTranslations("common");
 	const tProduct = useTranslations("product");
-
-	const imagesSignature = React.useMemo(() => images.map((img) => img.url).join("|"), [images]);
-
-	React.useEffect(() => {
-		setSelectedIndex(0);
-		api?.scrollTo(0, true);
-	}, [imagesSignature, api]);
 
 	React.useEffect(() => {
 		if (!api) return;
@@ -98,6 +100,15 @@ export function ImageCarousel({
 		api?.scrollTo(index, true);
 		api?.slideNodes()[index]?.querySelector("button")?.focus({ preventScroll: true });
 	};
+
+	// Browsers eagerly fetch several offscreen slides even with native lazy loading.
+	// Reuse existing thumbnail candidates until the slide is within one swipe, including wraparound.
+	function photoSizes(index: number) {
+		const distance = Math.abs(index - selectedIndex);
+		return !showThumbnails || index === 0 || distance <= 1 || distance === images.length - 1
+			? PREVIEW_SIZES
+			: THUMBNAIL_SIZES;
+	}
 
 	// Empty state (after all hooks)
 	if (!images.length) {
@@ -135,7 +146,7 @@ export function ImageCarousel({
 											fill
 											className={cn("object-contain", index === 0 && "mix-blend-multiply")}
 											// Full width until the PDP splits at lg; ~696px at max-w-page.
-											sizes="(min-width: 1440px) 700px, (min-width: 1024px) 55vw, 100vw"
+											sizes={photoSizes(index)}
 											priority={index === 0}
 											// `priority` only emits the preload link and drops
 											// `loading="lazy"` — in Next 16 it does NOT imply a priority
@@ -248,7 +259,7 @@ export function ImageCarousel({
 									alt=""
 									fill
 									className="rounded-xs object-contain p-0.5 sm:rounded-sm"
-									sizes="(min-width: 640px) 100px, 18vw"
+									sizes={THUMBNAIL_SIZES}
 								/>
 							</button>
 						))}
