@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -25,16 +25,19 @@ export function LoginMode() {
 	const tAuth = useTranslations("checkout.contactSection");
 	const tr = useTranslations();
 
-	const [email, setEmail] = useState("");
-	const [password, setPassword] = useState("");
+	const emailInput = useRef<HTMLInputElement>(null);
 	const [showPassword, setShowPassword] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState("");
 	const [resetMessage, setResetMessage] = useState("");
 	const [resetEmailSent, setResetEmailSent] = useState(false);
 
-	const handleLogin = async (e: React.FormEvent) => {
+	const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
 		e.preventDefault();
+		// A password manager can fill both fields without dispatching input events.
+		const form = new FormData(e.currentTarget);
+		const password = String(form.get("password") ?? "");
+		const email = String(form.get("email") ?? "").trim();
 		setError("");
 
 		if (!email || !EMAIL_RE.test(email)) {
@@ -75,6 +78,7 @@ export function LoginMode() {
 	const handleForgotPassword = async () => {
 		setError("");
 		setResetMessage("");
+		const email = emailInput.current?.value.trim() ?? "";
 
 		if (!email || !EMAIL_RE.test(email)) {
 			setError(email ? tAuth("enterValidEmail") : tAuth("enterEmailFirst"));
@@ -129,7 +133,7 @@ export function LoginMode() {
 					</p>
 				</div>
 
-				<form onSubmit={handleLogin} className="space-y-4">
+				<form method="post" onSubmit={handleLogin} className="space-y-4">
 					{error && (
 						<div role="alert" className="bg-destructive/10 text-destructive rounded-md p-3 text-sm">
 							{error}
@@ -151,15 +155,13 @@ export function LoginMode() {
 							<Input
 								disabled={hydrating}
 								id="email"
+								name="email"
 								type="email"
 								placeholder={t("form.emailPlaceholder")}
-								autoComplete="email"
+								ref={emailInput}
+								autoComplete="username"
 								spellCheck={false}
-								value={email}
-								onChange={(e) => {
-									setEmail(e.target.value);
-									setResetEmailSent(false);
-								}}
+								onChange={() => setResetEmailSent(false)}
 								className="h-12 pl-10"
 								required
 							/>
@@ -175,11 +177,10 @@ export function LoginMode() {
 							<Input
 								disabled={hydrating}
 								id="password"
+								name="password"
 								type={showPassword ? "text" : "password"}
 								placeholder={t("enterPassword")}
 								autoComplete="current-password"
-								value={password}
-								onChange={(e) => setPassword(e.target.value)}
 								className="h-12 pr-10 pl-10"
 								required
 							/>

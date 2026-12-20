@@ -10,7 +10,7 @@ import { headerActionClass, headerActionLabelClass } from "@/ui/components/heade
 
 export async function UserMenuContainer({ channel }: { channel: string }) {
 	const { state, user } = await storefrontUser();
-	if (user) return <UserMenu user={user} />;
+	if (user) return <UserMenu key={user.id} user={user} checkedAt={sessionCheckTime()} />;
 
 	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "nav" });
 	const link = (

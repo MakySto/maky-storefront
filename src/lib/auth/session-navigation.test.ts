@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { logout } from "./bff-client";
-import { logoutToHome, watchForSessionChange } from "./session-navigation";
+import { sessionCookieNames } from "./storefront-tokens";
+import { announceSessionChange, logoutToHome, watchForSessionChange } from "./session-navigation";
 
 vi.mock("./bff-client", () => ({ logout: vi.fn() }));
 
@@ -15,6 +16,7 @@ function browser() {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	vi.unstubAllEnvs();
 	vi.mocked(logout).mockReset();
 });
 
@@ -53,6 +55,7 @@ it("reacts to another tab's logout in this tab's market and removes the listener
 
 it("masks a frozen page and restores it only if no logout was missed", () => {
 	const { tab, location, body } = browser();
+	document.cookie = sessionCookie("A");
 	const stop = watchForSessionChange("de-eur");
 	const transition = (type: string, persisted = true) =>
 		tab.dispatchEvent(Object.assign(new Event(type), { persisted }));
@@ -196,4 +199,79 @@ it("can signal another open account when storage is disabled without sending ide
 	await logoutToHome("sk-eur");
 	expect(sender.postMessage).toHaveBeenCalledWith("changed");
 	expect(sender.close).toHaveBeenCalledOnce();
+});
+
+it("listens for quota failures even with readable storage and uses one channel per document", () => {
+	const { tab, location, body } = browser();
+	const bus = { postMessage: vi.fn(), onmessage: null as (() => void) | null, close: vi.fn() };
+	const opened = vi.fn();
+	Object.defineProperty(tab, "BroadcastChannel", {
+		value: function (name: string) {
+			opened(name);
+			return bus;
+		},
+	});
+	Object.defineProperty(tab, "localStorage", {
+		value: {
+			getItem: () => null,
+			setItem: () => {
+				throw new DOMException("full", "QuotaExceededError");
+			},
+		},
+	});
+	const stop = watchForSessionChange("de-eur");
+	const stopAccount = watchForSessionChange("de-eur", true, true);
+	expect(opened).toHaveBeenCalledOnce();
+	expect(opened).toHaveBeenCalledWith("maky:session-change");
+	announceSessionChange();
+	expect(bus.postMessage).toHaveBeenCalledWith("changed");
+	expect(location.replace).not.toHaveBeenCalled();
+	stop();
+	expect(bus.close).not.toHaveBeenCalled();
+	bus.onmessage?.();
+	tab.dispatchEvent(Object.assign(new Event("storage"), { key: "maky:session-change", newValue: "1" }));
+	expect(location.replace).toHaveBeenCalledOnce();
+	expect(location.replace).toHaveBeenCalledWith("/de");
+	expect(body.hidden).toBe(true);
+	stopAccount();
+	expect(bus.close).toHaveBeenCalledOnce();
+});
+
+function sessionCookie(id: string, generation = 1) {
+	const api = "https://shop.example/graphql/";
+	vi.stubEnv("NEXT_PUBLIC_SALEOR_API_URL", api);
+	return id
+		? sessionCookieNames(api).access +
+				"=x." +
+				btoa(JSON.stringify({ iss: api, user_id: id, generation })) +
+				".test"
+		: "";
+}
+
+it("revalidates on return when an opaque cookie cannot reveal an account switch", () => {
+	const { tab, location, body } = browser();
+	document.cookie = sessionCookie("A").split("=")[0] + "=opaque";
+	const stop = watchForSessionChange("sk-eur");
+	tab.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+	expect(body.hidden).toBe(true);
+	expect(location.reload).toHaveBeenCalledOnce();
+	stop();
+});
+
+it.each(["", "B"])("keeps a frozen account hidden after a missed session change to %j", (next) => {
+	const { tab, location, body } = browser();
+	document.cookie = sessionCookie("A");
+	const stop = watchForSessionChange("sk-eur", true, true);
+	const transition = (type: string) => tab.dispatchEvent(Object.assign(new Event(type), { persisted: true }));
+	transition("pagehide");
+	document.cookie = sessionCookie("A", 2);
+	transition("pageshow");
+	expect(body.hidden).toBe(false);
+	expect(location.replace).not.toHaveBeenCalled();
+	transition("pagehide");
+	document.cookie = sessionCookie(next);
+	transition("pageshow");
+	expect(body.hidden).toBe(true);
+	expect(location.replace).toHaveBeenCalledWith("/sk");
+	stop();
 });

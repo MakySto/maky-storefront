@@ -10,6 +10,7 @@ import { Button } from "@/ui/components/ui/button";
 let signingOut = false;
 
 export function useLogout(channel: string) {
+	const triggerRef = useRef<HTMLButtonElement>(null);
 	const [pending, setPending] = useState(false);
 	const [failed, setFailed] = useState(false);
 
@@ -28,11 +29,19 @@ export function useLogout(channel: string) {
 		}
 	}
 
+	function dismiss() {
+		setFailed(false);
+		// The menu item disappears and the account button may have lost focus while disabled.
+		// Restore only on an explicit dialog close, never when a successful logout navigates away.
+		triggerRef.current?.focus();
+	}
+
 	// The menu closes immediately on activation. Keep recovery outside its disappearing items.
 	return {
+		triggerRef,
 		signOut,
 		pending,
-		errorDialog: failed && <LogoutError pending={pending} retry={signOut} dismiss={() => setFailed(false)} />,
+		errorDialog: failed && <LogoutError pending={pending} retry={signOut} dismiss={dismiss} />,
 	};
 }
 
