@@ -1157,6 +1157,13 @@
 		"closestNote": "Non abbiamo trovato una corrispondenza esatta. Mostriamo i prodotti più simili."
 	},
 	"account": {
+		"session": {
+			"unavailable": "Al momento non riusciamo a caricare il tuo account.",
+			"ordersUnavailable": "Al momento non riusciamo a caricare i tuoi ordini.",
+			"hint": "Riprova tra qualche istante.",
+			"retry": "Riprova",
+			"logoutFailed": "Non siamo riusciti a confermare la disconnessione."
+		},
 		"welcomeBack": "Bentornato",
 		"enterPassword": "Inserisci la password",
 		"passwordUpdated": "Password aggiornata",

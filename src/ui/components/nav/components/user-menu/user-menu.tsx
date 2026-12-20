@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect } from "react";
+import { Fragment } from "react";
 import clsx from "clsx";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -8,7 +8,8 @@ import { Menu, Transition } from "@headlessui/react";
 import { UserInfo } from "./components/user-info";
 import { UserAvatar } from "./components/user-avatar";
 import { type UserDetailsFragment } from "@/gql/graphql";
-import { logoutToHome, watchForSessionChange } from "@/lib/auth/session-navigation";
+import { useSessionWatch } from "@/lib/auth/session-navigation";
+import { useLogout } from "@/ui/components/account/use-logout";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { headerActionClass, headerActionLabelClass } from "@/ui/components/header/header-action";
 
@@ -30,7 +31,8 @@ const itemClass = (active: boolean) =>
 export function UserMenu({ user }: Props) {
 	const t = useTranslations("nav");
 	const { channel } = useParams<{ channel: string }>();
-	useEffect(() => watchForSessionChange(channel), [channel]);
+	useSessionWatch(channel);
+	const logout = useLogout(channel);
 
 	return (
 		<Menu as="div" className="relative">
@@ -65,17 +67,23 @@ export function UserMenu({ user }: Props) {
 							)}
 						</Menu.Item>
 					</div>
-					<form action={() => logoutToHome(channel)} className="flex flex-col p-1">
-						<Menu.Item>
+					<div className="flex flex-col p-1">
+						<Menu.Item disabled={logout.pending}>
 							{({ active }) => (
-								<button type="submit" className={clsx(itemClass(active), "w-full text-start")}>
+								<button
+									type="button"
+									onClick={logout.signOut}
+									disabled={logout.pending}
+									className={clsx(itemClass(active), "w-full text-start")}
+								>
 									{t("logout")}
 								</button>
 							)}
 						</Menu.Item>
-					</form>
+					</div>
 				</Menu.Items>
 			</Transition>
+			{logout.errorDialog}
 		</Menu>
 	);
 }

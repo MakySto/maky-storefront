@@ -1,4 +1,5 @@
 import { ReloadAccount } from "@/ui/components/account/reload-account";
+import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { getLocaleFromChannel } from "@/config/locale";
 import { getTranslations } from "next-intl/server";
 import { ChevronRight } from "lucide-react";
@@ -9,6 +10,7 @@ import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { OrderRow } from "@/ui/components/account/order-row";
 import { AccountAddressCard } from "@/ui/components/account/address-card";
 import { accountRoutes } from "@/ui/components/account/routes";
+import { accountReadOptions } from "./account-read";
 import { getCurrentUser } from "./get-current-user";
 
 export default async function AccountOverviewPage({
@@ -28,16 +30,16 @@ export default async function AccountOverviewPage({
 		getCurrentUser(),
 		executeAuthenticatedGraphQL(CurrentUserOrdersPaginatedDocument, {
 			variables: { first: 3, after: null },
-			cache: "no-cache",
+			...accountReadOptions(),
 		}),
 	]);
 
-	const orders = ordersResult.ok ? ordersResult.data.me?.orders?.edges ?? [] : [];
-	const defaultAddress = user
-		? user.addresses.find((a) => a.id === user.defaultShippingAddress?.id) ?? user.addresses[0]
-		: null;
-
-	const displayName = user?.firstName || user?.email.split("@")[0] || "";
+	if (!user) return <AccountUnavailable />;
+	const orders =
+		ordersResult.ok && ordersResult.data.me?.id === user.id ? ordersResult.data.me.orders?.edges : undefined;
+	const defaultAddress =
+		user.addresses.find((a) => a.id === user.defaultShippingAddress?.id) ?? user.addresses[0];
+	const displayName = user.firstName || user.email.split("@")[0];
 
 	return (
 		<div className="space-y-8">
@@ -51,7 +53,7 @@ export default async function AccountOverviewPage({
 			<section>
 				<div className="mb-4 flex items-center justify-between">
 					<h2 className="text-lg font-semibold">{t("recentOrders")}</h2>
-					{orders.length > 0 && (
+					{Array.isArray(orders) && orders.length > 0 && (
 						<LinkWithChannel
 							href={accountRoutes.orders}
 							className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm font-medium transition-colors"
@@ -62,7 +64,9 @@ export default async function AccountOverviewPage({
 					)}
 				</div>
 
-				{orders.length === 0 ? (
+				{!Array.isArray(orders) ? (
+					<AccountUnavailable reason="orders" />
+				) : orders.length === 0 ? (
 					<div className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
 						{t("orders.empty")}
 					</div>

@@ -1,4 +1,5 @@
 import { ReloadAccount } from "@/ui/components/account/reload-account";
+import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { TyreChoiceLine } from "@/ui/components/cart/tyre-choice-line";
 import { formatDate, getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { notFound } from "next/navigation";
@@ -16,6 +17,7 @@ import { OrderStatusBadge } from "@/ui/components/account/order-status-badge";
 import { type AddressDetailsFragment } from "@/gql/graphql";
 import { cityLine } from "@/lib/address-city-line";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
+import { accountReadOptions } from "../../account-read";
 
 type Props = {
 	// `channel` too: money is formatted in the market's locale, not the store default.
@@ -35,14 +37,11 @@ export default async function OrderDetailPage({ params }: Props) {
 	const result = await executeAuthenticatedGraphQL(OrderByNumberDocument, {
 		// The market's exact language code, so names read in the language of the page, not Slovak.
 		variables: { first: 100, languageCode: getLocaleConfigByLocale(locale).graphqlLanguageCode },
-		cache: "no-cache",
+		...accountReadOptions(),
 	});
 
-	if (!result.ok || !result.data.me) {
-		return null;
-	}
-
-	const orders = result.data.me.orders?.edges ?? [];
+	const orders = result.ok ? result.data.me?.orders?.edges : null;
+	if (!Array.isArray(orders)) return <AccountUnavailable reason="orders" />;
 	const order = orders.find(({ node }) => node.number === number)?.node;
 
 	if (!order) {

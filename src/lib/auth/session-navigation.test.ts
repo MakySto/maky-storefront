@@ -105,3 +105,95 @@ it("does not redirect a fresh document after successful sign-in", () => {
 	expect(location.replace).not.toHaveBeenCalled();
 	stop();
 });
+
+it("leaves a tab alone when its menu mounts after a sign-in elsewhere re-rendered the header", () => {
+	// A guest tab opened before the sign-in: the change is newer than the document, and the menu
+	// mounts in the browser after an add to cart re-rendered the header from the current cookies.
+	const { tab, location, body } = browser();
+	vi.stubGlobal("performance", { timeOrigin: Date.now() - 60_000 });
+	localStorage.setItem("maky:session-change", String(Date.now() - 5000));
+	const stop = watchForSessionChange("sk-eur", false);
+	expect(body.hidden).toBe(false);
+	expect(location.replace).not.toHaveBeenCalled();
+	// It still follows a change that happens from now on.
+	tab.dispatchEvent(Object.assign(new Event("storage"), { key: "maky:session-change", newValue: "2" }));
+	expect(location.replace).toHaveBeenCalledWith("/sk");
+	stop();
+});
+
+it("header and account react to a single change with a single navigation", () => {
+	const { tab, location, body } = browser();
+	const stopMenu = watchForSessionChange("sk-eur", false);
+	const stopAccount = watchForSessionChange("sk-eur", false);
+	try {
+		tab.dispatchEvent(Object.assign(new Event("storage"), { key: "maky:session-change", newValue: "2" }));
+		expect(body.hidden).toBe(true);
+		expect(location.replace).toHaveBeenCalledWith("/sk");
+		expect(location.replace).toHaveBeenCalledOnce();
+	} finally {
+		stopMenu();
+		stopAccount();
+	}
+});
+
+it("rechecks a late account response at the current URL after a session change", () => {
+	const { location, body } = browser();
+	vi.stubGlobal("performance", { timeOrigin: Date.now() - 10_000 });
+	localStorage.setItem("maky:session-change", String(Date.now() - 1000));
+	const stopMenu = watchForSessionChange("sk-eur", false);
+	expect(body.hidden).toBe(false);
+	const stopAccount = watchForSessionChange("sk-eur", false, true);
+	expect(body.hidden).toBe(true);
+	expect(location.reload).toHaveBeenCalledOnce();
+	expect(location.replace).not.toHaveBeenCalled();
+	stopMenu();
+	stopAccount();
+});
+
+it("keeps the account protected when the header disappears and removes the last listener", () => {
+	const { tab, location } = browser();
+	const stopMenu = watchForSessionChange("sk-eur");
+	const stopAccount = watchForSessionChange("sk-eur", true, true);
+	stopMenu();
+	tab.dispatchEvent(Object.assign(new Event("storage"), { key: "maky:session-change", newValue: "3" }));
+	expect(location.replace).toHaveBeenCalledOnce();
+	stopAccount();
+	const stopAgain = watchForSessionChange("de-eur");
+	tab.dispatchEvent(Object.assign(new Event("storage"), { key: "maky:session-change", newValue: "4" }));
+	expect(location.replace).toHaveBeenLastCalledWith("/de");
+	expect(location.replace).toHaveBeenCalledTimes(2);
+	stopAgain();
+});
+
+it("can signal another open account when storage is disabled without sending identity data", async () => {
+	const { tab, location } = browser();
+	const listener = { postMessage: vi.fn(), onmessage: null as (() => void) | null, close: vi.fn() };
+	const sender = { postMessage: vi.fn(), close: vi.fn() };
+	const create = vi.fn().mockReturnValueOnce(listener).mockReturnValueOnce(sender);
+	Object.defineProperty(tab, "BroadcastChannel", {
+		value: function () {
+			return create();
+		},
+	});
+	Object.defineProperty(tab, "localStorage", {
+		get() {
+			throw new Error("disabled");
+		},
+	});
+	const stop = watchForSessionChange("de-eur", true, true);
+	await logoutToHome("sk-eur");
+	expect(create).toHaveBeenCalledOnce();
+	expect(listener.postMessage).toHaveBeenCalledWith("changed");
+	expect(listener.close).not.toHaveBeenCalled();
+	expect(location.replace).toHaveBeenCalledOnce();
+	expect(location.replace).toHaveBeenCalledWith("/sk");
+	listener.onmessage?.();
+	expect(location.replace).toHaveBeenLastCalledWith("/de");
+	stop();
+	expect(listener.close).toHaveBeenCalledOnce();
+
+	// No watcher remains, so use and close a short-lived channel.
+	await logoutToHome("sk-eur");
+	expect(sender.postMessage).toHaveBeenCalledWith("changed");
+	expect(sender.close).toHaveBeenCalledOnce();
+});

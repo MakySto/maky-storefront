@@ -6,7 +6,8 @@ import Image from "next/image";
 import { LayoutGrid, Receipt, MapPin, Settings, LogOut } from "lucide-react";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { cn } from "@/lib/utils";
-import { logoutToHome } from "@/lib/auth/session-navigation";
+import { useSessionWatch } from "@/lib/auth/session-navigation";
+import { useLogout } from "@/ui/components/account/use-logout";
 import { useAccountUser } from "@/ui/components/account/account-context";
 import { accountRoutes } from "@/ui/components/account/routes";
 import { marketHref } from "@/lib/channel-map";
@@ -30,6 +31,10 @@ export function AccountNav() {
 	const tAuth = useTranslations("checkout.contactSection");
 	const pathname = usePathname();
 	const { channel } = useParams<{ channel: string }>();
+	// The header menu is absent when its own read of the customer failed, and this shell can still
+	// hold the customer's data, so it watches for a change of session itself.
+	useSessionWatch(channel, true);
+	const logout = useLogout(channel);
 
 	const channelPrefix = marketHref(channel);
 
@@ -100,15 +105,16 @@ export function AccountNav() {
 			</nav>
 
 			<div className="col-start-2 row-start-1 mb-4 md:mt-auto md:mb-0 md:pt-10">
-				<form action={() => logoutToHome(channel)}>
-					<button
-						type="submit"
-						className="text-muted-foreground hover:text-foreground flex min-h-11 items-center gap-1.5 py-2 text-[13px] font-medium transition-colors md:gap-3 md:px-3.5 md:text-sm"
-					>
-						<LogOut aria-hidden className="size-4 md:size-[18px]" strokeWidth={1.75} />
-						{tAuth("signOut")}
-					</button>
-				</form>
+				<button
+					type="button"
+					onClick={logout.signOut}
+					disabled={logout.pending}
+					className="text-muted-foreground hover:text-foreground flex min-h-11 items-center gap-1.5 py-2 text-[13px] font-medium transition-colors md:gap-3 md:px-3.5 md:text-sm"
+				>
+					<LogOut aria-hidden className="size-4 md:size-[18px]" strokeWidth={1.75} />
+					{tAuth("signOut")}
+				</button>
+				{logout.errorDialog}
 			</div>
 		</div>
 	);

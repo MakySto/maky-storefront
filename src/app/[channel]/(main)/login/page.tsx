@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
 import { formatPageTitle } from "@/config/brand";
+import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { LoginForm } from "@/ui/components/login-form";
 import { sessionCheckTime, storefrontUser } from "@/lib/auth/storefront-session";
 import { SessionRenewal } from "@/ui/components/auth/session-renewal";
@@ -77,10 +78,15 @@ async function LoginContent({ params, searchParams }: LoginProps) {
 	);
 	// A session renewal must not redirect a password-reset link away from its form.
 	if (query.email && query.token) return form;
-	const { state, user } = await storefrontUser();
+	const { state, user, unavailable } = await storefrontUser();
+	if (unavailable) return <AccountUnavailable />;
 	if (user) redirect(marketHref(channel));
 	return state === "renew" ? (
-		<SessionRenewal serverTime={sessionCheckTime()} pending={<LoginSkeleton />}>
+		<SessionRenewal
+			serverTime={sessionCheckTime()}
+			pending={<LoginSkeleton />}
+			unavailable={<AccountUnavailable />}
+		>
 			{form}
 		</SessionRenewal>
 	) : (

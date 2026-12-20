@@ -1157,6 +1157,13 @@
 		"closestNote": "Wir haben keinen genauen Treffer gefunden. Wir zeigen die ähnlichsten Produkte."
 	},
 	"account": {
+		"session": {
+			"unavailable": "Wir können Ihr Konto gerade nicht laden.",
+			"ordersUnavailable": "Wir können Ihre Bestellungen gerade nicht laden.",
+			"hint": "Bitte versuchen Sie es in Kürze erneut.",
+			"retry": "Erneut versuchen",
+			"logoutFailed": "Wir konnten Ihre Abmeldung nicht bestätigen."
+		},
 		"welcomeBack": "Willkommen zurück",
 		"enterPassword": "Passwort eingeben",
 		"passwordUpdated": "Passwort geändert",

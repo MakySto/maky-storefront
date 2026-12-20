@@ -1157,6 +1157,13 @@
 		"closestNote": "Nie znaleźliśmy dokładnego dopasowania. Pokazujemy najbliższe produkty."
 	},
 	"account": {
+		"session": {
+			"unavailable": "Nie możemy teraz wczytać Twojego konta.",
+			"ordersUnavailable": "Nie możemy teraz wczytać Twoich zamówień.",
+			"hint": "Spróbuj ponownie za chwilę.",
+			"retry": "Spróbuj ponownie",
+			"logoutFailed": "Nie udało się potwierdzić wylogowania."
+		},
 		"welcomeBack": "Witamy ponownie",
 		"enterPassword": "Wpisz hasło",
 		"passwordUpdated": "Hasło zostało zmienione",

@@ -1,4 +1,5 @@
 import { ReloadAccount } from "@/ui/components/account/reload-account";
+import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { storefrontSession } from "@/lib/auth/storefront-session";
 import { formatDate, getLocaleFromChannel } from "@/config/locale";
 import { getTranslations } from "next-intl/server";
@@ -19,7 +20,7 @@ export default async function AccountSettingsPage({
 	const locale = getLocaleFromChannel((await params).channel);
 	const t = await getTranslations({ locale, namespace: "account" });
 	const user = await getCurrentUser();
-	if (!user) return null;
+	if (!user) return <AccountUnavailable />;
 
 	// In the market's language: this was pinned to "en-US" until 2026-09-26.
 	const memberSince = formatDate(new Date(user.dateJoined), locale, {

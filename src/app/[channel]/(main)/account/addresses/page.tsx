@@ -1,4 +1,5 @@
 import { ReloadAccount } from "@/ui/components/account/reload-account";
+import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { storefrontSession } from "@/lib/auth/storefront-session";
 import { getLocaleFromChannel } from "@/config/locale";
 import { getTranslations } from "next-intl/server";
@@ -19,7 +20,7 @@ export default async function AddressesPage({
 	const t = await getTranslations({ locale, namespace: "account" });
 	const tCheckout = await getTranslations({ locale, namespace: "checkout.addressForm" });
 	const user = await getCurrentUser();
-	if (!user) return null;
+	if (!user) return <AccountUnavailable />;
 
 	const { addresses } = user;
 	const defaultShippingId = user.defaultShippingAddress?.id;

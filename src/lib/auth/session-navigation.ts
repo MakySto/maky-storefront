@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { logout } from "@/app/actions";
 import { marketHref } from "@/lib/channel-map";
 
@@ -8,6 +9,14 @@ const SESSION_CHANGE_KEY = "maky:session-change";
 function lastChange() {
 	try {
 		return window.localStorage.getItem(SESSION_CHANGE_KEY);
+	} catch {
+		return undefined;
+	}
+}
+
+function fallbackChannel() {
+	try {
+		return new window.BroadcastChannel(SESSION_CHANGE_KEY);
 	} catch {
 		return undefined;
 	}
@@ -25,22 +34,39 @@ export function announceSessionChange() {
 		// Just a timestamp. Other tabs and frozen documents share no identity data.
 		window.localStorage.setItem(SESSION_CHANGE_KEY, String(Date.now()));
 	} catch {
-		// Storage may be disabled. The current tab still navigates.
+		// Reuse this document’s listener. A separate sender would also deliver to
+		// the initiating tab and could interrupt its own navigation.
+		const own = watches.get(window)?.bus;
+		const bus = own ?? fallbackChannel();
+		try {
+			bus?.postMessage("changed");
+		} catch {
+			// A browser may disable both storage and cross-tab messages.
+		} finally {
+			if (!own) bus?.close();
+		}
 	}
 }
 
-/** Mount only in the signed-in header. Frozen tabs can miss storage events. */
-export function watchForSessionChange(channel: string) {
+// A signed-in menu and an account layout can coexist. Each needs protection
+// independently, but the document must only navigate once for a given change.
+const watches = new WeakMap<Window, ReturnType<typeof subscribe>>();
+
+function subscribe(channel: string) {
 	const initial = lastChange();
+	let leaving = false;
 	const leave = () => {
+		if (leaving) return;
+		leaving = true;
 		document.body.hidden = true;
 		window.location.replace(marketHref(channel));
 	};
-	// A logout or new login in a different tab can land after the server sent
-	// this document but before hydration registered its storage listener.
-	if (initial && Number(initial) > performance.timeOrigin && Number(initial) <= Date.now()) {
-		leave();
-	}
+	const reload = () => {
+		if (leaving) return;
+		leaving = true;
+		document.body.hidden = true;
+		window.location.reload();
+	};
 	const onStorage = (event: StorageEvent) => {
 		if (event.key === SESSION_CHANGE_KEY && event.newValue) leave();
 	};
@@ -48,18 +74,82 @@ export function watchForSessionChange(channel: string) {
 		if (event.persisted) document.body.hidden = true;
 	};
 	const onShow = (event: PageTransitionEvent) => {
-		if (!event.persisted) return;
+		if (!event.persisted || leaving) return;
 		const current = lastChange();
-		if (initial === undefined || current === undefined) window.location.reload();
+		if (initial === undefined || current === undefined) reload();
 		else if (current !== initial) leave();
 		else document.body.hidden = false;
 	};
+	const bus = initial === undefined ? fallbackChannel() : undefined;
+	if (bus) bus.onmessage = leave;
 	window.addEventListener("storage", onStorage);
 	window.addEventListener("pagehide", onHide);
 	window.addEventListener("pageshow", onShow);
-	return () => {
-		window.removeEventListener("storage", onStorage);
-		window.removeEventListener("pagehide", onHide);
-		window.removeEventListener("pageshow", onShow);
+	return {
+		users: 0,
+		bus,
+		initial,
+		leave,
+		reload,
+		dispose() {
+			bus?.close();
+			window.removeEventListener("storage", onStorage);
+			window.removeEventListener("pagehide", onHide);
+			window.removeEventListener("pageshow", onShow);
+		},
 	};
+}
+
+export function watchForSessionChange(channel: string, cameWithDocument = true, account = false) {
+	const watch = watches.get(window) ?? subscribe(channel);
+	watches.set(window, watch);
+	watch.users++;
+	// Only the initial HTML can miss a change before hydration. A guest product
+	// can gain its first signed-in menu much later, e.g. after adding an item.
+	const stamp = Number(watch.initial);
+	if (stamp > performance.timeOrigin && stamp <= Date.now()) {
+		if (cameWithDocument) watch.leave();
+		// A delayed account response may predate the change. Recheck at the
+		// current URL, without sending a shopper back home on public pages.
+		else if (account) watch.reload();
+	}
+	return () => {
+		if (--watch.users === 0) {
+			watch.dispose();
+			watches.delete(window);
+		}
+	};
+}
+
+const never = () => () => {};
+
+/** Only the initial server HTML uses the server snapshot. */
+export function useHydrating() {
+	return useSyncExternalStore(
+		never,
+		() => false,
+		() => true,
+	);
+}
+
+/** Protect the account itself even if the header could not read the user. */
+export function useSessionWatch(channel: string, account = false) {
+	const hydrating = useHydrating();
+	const [cameWithDocument] = useState(hydrating);
+	useEffect(
+		() => watchForSessionChange(channel, cameWithDocument, account),
+		[channel, cameWithDocument, account],
+	);
+
+	// Blocked storage cannot tell us whether we missed a sign-out while suspended.
+	// Recheck only sensitive account documents, leaving public product tabs alone.
+	useEffect(() => {
+		if (!account || lastChange() !== undefined) return;
+		const onVisibility = () => {
+			if (document.hidden) document.body.hidden = true;
+			else if (document.body.hidden) watches.get(window)?.reload();
+		};
+		document.addEventListener("visibilitychange", onVisibility);
+		return () => document.removeEventListener("visibilitychange", onVisibility);
+	}, [account]);
 }

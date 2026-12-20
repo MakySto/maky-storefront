@@ -1157,6 +1157,13 @@
 		"closestNote": "Nu am găsit o potrivire exactă. Afișăm produsele cele mai apropiate."
 	},
 	"account": {
+		"session": {
+			"unavailable": "Momentan nu vă putem încărca datele contului.",
+			"ordersUnavailable": "Momentan nu vă putem încărca comenzile.",
+			"hint": "Vă rugăm să încercați din nou în câteva momente.",
+			"retry": "Încercați din nou",
+			"logoutFailed": "Nu am putut confirma deconectarea."
+		},
 		"welcomeBack": "Bine ați revenit",
 		"enterPassword": "Introduceți parola",
 		"passwordUpdated": "Parola a fost modificată",

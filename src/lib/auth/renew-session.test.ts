@@ -202,7 +202,7 @@ describe("storefront session renewal", () => {
 		expect(rerender).not.toHaveBeenCalled();
 	});
 
-	it.each(["logout", "replacement", "new access", "replacement during rejection"])(
+	it.each(["logout", "replacement", "replacement during rejection"])(
 		"ignores a late response after %s",
 		async (event) => {
 			let finish!: (response: Response) => void;
@@ -214,7 +214,6 @@ describe("storefront session renewal", () => {
 			const pending = renewSession(rerender);
 			expect(request).toHaveBeenCalledOnce();
 			if (event === "logout") cookies.delete(names.refresh);
-			else if (event === "new access") cookies.set(names.access, token(api, 300));
 			else cookies.set(names.refresh, "fixtureB");
 			const previous = document.cookie;
 			finish(
@@ -228,4 +227,73 @@ describe("storefront session renewal", () => {
 			expect(rerender).not.toHaveBeenCalled();
 		},
 	);
+
+	it("uses the access another tab stored meanwhile, without writing its own late answer", async () => {
+		// Without Web Locks two tabs renew at once. The slower one finds a newer, usable access cookie.
+		let finish!: (response: Response) => void;
+		request.mockReturnValueOnce(
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+		);
+		const pending = renewSession(rerender);
+		cookies.set(names.access, token(api, 300));
+		const previous = document.cookie;
+		finish(answer(token()));
+		expect(await pending).toBe(true);
+		expect(writes).toEqual([]);
+		expect(document.cookie).toBe(previous);
+		expect(rerender).toHaveBeenCalledOnce();
+	});
+
+	it("stays signed out when the access that appeared meanwhile is not usable", async () => {
+		let finish!: (response: Response) => void;
+		request.mockReturnValueOnce(
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+		);
+		const pending = renewSession(rerender);
+		cookies.set(names.access, token(otherApi));
+		finish(answer(token()));
+		expect(await pending).toBe(false);
+		expect(writes).toEqual([]);
+		expect(rerender).not.toHaveBeenCalled();
+	});
+});
+
+describe("concurrent renewal when Web Locks are unavailable", () => {
+	it.each(["ok", "503", "timeout", "GraphQL"])("rechecks the same session after %s", async (result) => {
+		const next = token(api, 300);
+		request.mockImplementationOnce(async () => {
+			// A second tab has just renewed this same session while our request was in flight.
+			cookies.set(names.access, next);
+			if (result === "timeout") throw new DOMException("timeout", "TimeoutError");
+			if (result === "503") return new Response(null, { status: 503 });
+			if (result === "GraphQL") return Response.json({ errors: [{ message: "temporary" }] });
+			return answer(token());
+		});
+
+		const accepted = await renewSession(rerender);
+		expect(request).toHaveBeenCalledOnce();
+		expect(writes).toEqual([]);
+		expect(cookies.get(names.access)).toBe(next);
+		expect(cookies.get(names.refresh)).toBe(encodeURIComponent(refresh));
+		expect.soft(accepted).toBe(true);
+		expect.soft(rerender).toHaveBeenCalledOnce();
+	});
+
+	it.each(["logout", "switch"])("does not revive the initial session after %s and 503", async (event) => {
+		request.mockImplementationOnce(async () => {
+			if (event === "logout") cookies.delete(names.refresh);
+			else {
+				cookies.set(names.refresh, "fixtureB");
+				cookies.set(names.access, token(api, 300));
+			}
+			return new Response(null, { status: 503 });
+		});
+		expect(await renewSession(rerender)).toBe(false);
+		expect(writes).toEqual([]);
+		expect(rerender).not.toHaveBeenCalled();
+	});
 });

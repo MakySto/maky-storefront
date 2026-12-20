@@ -30,11 +30,11 @@ export const storefrontSession = cache(async (): Promise<"guest" | "renew" | "ac
 /** Shared by the header and /login, never between requests. */
 export const storefrontUser = cache(async () => {
 	const state = await storefrontSession();
-	if (state !== "active") return { state, user: null };
+	if (state !== "active") return { state, user: null, unavailable: false };
 	const result = await executeAuthenticatedGraphQL(CurrentUserDocument, {
 		cache: "no-cache",
 		retry: false,
 		signal: AbortSignal.timeout(3_500),
 	});
-	return { state, user: result.ok ? result.data.me : null };
+	return { state, user: result.ok ? result.data.me : null, unavailable: !result.ok };
 });
