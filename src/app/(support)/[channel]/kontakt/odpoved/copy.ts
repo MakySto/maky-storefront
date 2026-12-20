@@ -11,6 +11,8 @@ const sk = {
 	invalid: "Napíšte odpoveď s dĺžkou najviac 10 000 znakov.",
 	badLink:
 		"Odkaz už nie je platný alebo ste ho už použili. Otvorte najnovší odkaz z e-mailu alebo nás kontaktujte.",
+	noLink:
+		"Táto stránka sa otvára iba z odkazu v e-maile. Ak ste odpoveď ešte neodoslali, otvorte odkaz z e-mailu znova.",
 	blocked: "Príliš veľa pokusov. Skúste to znova o 15 minút.",
 	unavailable: "Prijatie odpovede sa nepodarilo potvrdiť. Skúste rovnakú odpoveď odoslať znova.",
 	off: "Odpovede sú momentálne nedostupné. Použite naše kontaktné údaje.",
@@ -33,6 +35,8 @@ const copy: Record<string, ReplyCopy> = {
 		invalid: "Napište odpověď o délce nejvýše 10 000 znaků.",
 		badLink:
 			"Odkaz už není platný nebo jste ho již použili. Otevřete nejnovější odkaz z e-mailu nebo nás kontaktujte.",
+		noLink:
+			"Tato stránka se otevírá pouze z odkazu v e-mailu. Pokud jste odpověď ještě neodeslali, otevřete odkaz z e-mailu znovu.",
 		blocked: "Příliš mnoho pokusů. Zkuste to znovu za 15 minut.",
 		unavailable: "Přijetí odpovědi se nepodařilo potvrdit. Zkuste stejnou odpověď odeslat znovu.",
 		off: "Odpovědi jsou momentálně nedostupné. Použijte naše kontaktní údaje.",
@@ -50,6 +54,8 @@ const copy: Record<string, ReplyCopy> = {
 		invalid: "Enter a reply of up to 10,000 characters.",
 		badLink:
 			"This link is invalid or has already been used. Open the link in your most recent email or contact us.",
+		noLink:
+			"This page only opens from the link in your email. If you haven’t sent your reply yet, open the link in your email again.",
 		blocked: "Too many attempts. Try again in 15 minutes.",
 		unavailable: "We couldn’t confirm receipt. Try sending the same reply again.",
 		off: "Replies are currently unavailable. Please use our contact details.",
@@ -67,6 +73,8 @@ const copy: Record<string, ReplyCopy> = {
 		invalid: "Bitte geben Sie eine Antwort mit höchstens 10.000 Zeichen ein.",
 		badLink:
 			"Dieser Link ist ungültig oder wurde bereits verwendet. Öffnen Sie den Link in Ihrer letzten E-Mail oder kontaktieren Sie uns.",
+		noLink:
+			"Diese Seite öffnet sich nur über den Link in Ihrer E-Mail. Wenn Sie noch nicht geantwortet haben, öffnen Sie den Link in Ihrer E-Mail erneut.",
 		blocked: "Zu viele Versuche. Bitte versuchen Sie es in 15 Minuten erneut.",
 		unavailable: "Wir konnten den Eingang nicht bestätigen. Bitte senden Sie dieselbe Antwort erneut.",
 		off: "Antworten sind zurzeit nicht möglich. Bitte nutzen Sie unsere Kontaktdaten.",
@@ -84,6 +92,8 @@ const copy: Record<string, ReplyCopy> = {
 		invalid: "Wpisz odpowiedź o długości do 10 000 znaków.",
 		badLink:
 			"Link jest nieprawidłowy lub został już użyty. Otwórz link z ostatniego e-maila lub skontaktuj się z nami.",
+		noLink:
+			"Ta strona otwiera się tylko z linku w e-mailu. Jeśli odpowiedź nie została jeszcze wysłana, otwórz ponownie link z e-maila.",
 		blocked: "Zbyt wiele prób. Spróbuj ponownie za 15 minut.",
 		unavailable: "Nie udało się potwierdzić odbioru. Spróbuj ponownie wysłać tę samą odpowiedź.",
 		off: "Wysyłanie odpowiedzi jest chwilowo niedostępne. Skorzystaj z naszych danych kontaktowych.",
@@ -101,6 +111,8 @@ const copy: Record<string, ReplyCopy> = {
 		invalid: "Írjon legfeljebb 10 000 karakter hosszú választ.",
 		badLink:
 			"A hivatkozás érvénytelen vagy már felhasználták. Nyissa meg a legutóbbi e-mailben kapott hivatkozást, vagy lépjen kapcsolatba velünk.",
+		noLink:
+			"Ez az oldal csak az e-mailben kapott hivatkozásról nyitható meg. Ha még nem küldte el a válaszát, nyissa meg újra az e-mailben kapott hivatkozást.",
 		blocked: "Túl sok próbálkozás. Próbálja újra 15 perc múlva.",
 		unavailable:
 			"Nem sikerült megerősíteni a válasz beérkezését. Próbálja meg újra elküldeni ugyanazt a választ.",
@@ -118,6 +130,8 @@ const copy: Record<string, ReplyCopy> = {
 		received: "Grazie. Abbiamo aggiunto la tua risposta alla conversazione.",
 		invalid: "Scrivi una risposta di massimo 10.000 caratteri.",
 		badLink: "Il link non è valido o è già stato utilizzato. Apri il link nell’ultima e-mail o contattaci.",
+		noLink:
+			"Questa pagina si apre solo dal link nell’e-mail. Se non hai ancora inviato la risposta, riapri il link nell’e-mail.",
 		blocked: "Troppi tentativi. Riprova tra 15 minuti.",
 		unavailable:
 			"Non è stato possibile confermare la ricezione. Prova a inviare di nuovo la stessa risposta.",
@@ -136,6 +150,8 @@ const copy: Record<string, ReplyCopy> = {
 		invalid: "Saisissez une réponse de 10 000 caractères maximum.",
 		badLink:
 			"Ce lien est invalide ou a déjà été utilisé. Ouvrez le lien du dernier e-mail ou contactez-nous.",
+		noLink:
+			"Cette page s’ouvre uniquement depuis le lien de l’e-mail. Si vous n’avez pas encore envoyé votre réponse, rouvrez le lien de l’e-mail.",
 		blocked: "Trop de tentatives. Réessayez dans 15 minutes.",
 		unavailable: "Nous n’avons pas pu confirmer la réception. Réessayez d’envoyer la même réponse.",
 		off: "Les réponses sont momentanément indisponibles. Utilisez nos coordonnées.",
@@ -153,6 +169,8 @@ const copy: Record<string, ReplyCopy> = {
 		invalid: "Escribe una respuesta de hasta 10 000 caracteres.",
 		badLink:
 			"El enlace no es válido o ya se ha utilizado. Abre el enlace del último correo o ponte en contacto con nosotros.",
+		noLink:
+			"Esta página solo se abre desde el enlace del correo. Si aún no has enviado tu respuesta, vuelve a abrir el enlace del correo.",
 		blocked: "Demasiados intentos. Vuelve a intentarlo en 15 minutos.",
 		unavailable: "No pudimos confirmar la recepción. Intenta enviar de nuevo la misma respuesta.",
 		off: "No se puede responder en este momento. Utiliza nuestros datos de contacto.",
@@ -170,6 +188,8 @@ const copy: Record<string, ReplyCopy> = {
 		invalid: "Scrie un răspuns de cel mult 10.000 de caractere.",
 		badLink:
 			"Linkul nu este valid sau a fost deja folosit. Deschide linkul din ultimul e-mail sau contactează-ne.",
+		noLink:
+			"Această pagină se deschide doar din linkul din e-mail. Dacă nu ai trimis încă răspunsul, redeschide linkul din e-mail.",
 		blocked: "Prea multe încercări. Încearcă din nou peste 15 minute.",
 		unavailable: "Nu am putut confirma primirea. Încearcă să trimiți din nou același răspuns.",
 		off: "Răspunsurile sunt momentan indisponibile. Folosește datele noastre de contact.",

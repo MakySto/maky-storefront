@@ -27,6 +27,8 @@ function Editor({ channel, copy, enabled }: Props) {
 		const token = window.location.hash.slice(1);
 		return enabled && REPLY_TOKEN.test(token) ? { token, submissionId: crypto.randomUUID() } : null;
 	});
+	// After a reload the fragment is gone on purpose; say so instead of calling the link spent.
+	const [openedFromLink] = useState(() => window.location.hash.length > 1);
 	const [status, setStatus] = useState<"editing" | "sending" | ReplyResult>("editing");
 	const [message, setMessage] = useState("");
 	const feedback = useRef<HTMLParagraphElement>(null);
@@ -85,7 +87,7 @@ function Editor({ channel, copy, enabled }: Props) {
 			</p>
 		);
 	}
-	if (!ticket) return <p role="alert">{copy.badLink}</p>;
+	if (!ticket) return <p role="alert">{openedFromLink ? copy.badLink : copy.noLink}</p>;
 	const pending = status === "sending";
 	const alert = status !== "editing" && status !== "sending" ? copy[status] : null;
 	return (
