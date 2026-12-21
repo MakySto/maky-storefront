@@ -46,6 +46,30 @@ mutation transactionProcess($id: ID!, $data: JSON) {
 		transaction {
 			id
 			actions
+			authorizedAmount {
+				amount
+			}
+			authorizePendingAmount {
+				amount
+			}
+			chargedAmount {
+				amount
+			}
+			chargePendingAmount {
+				amount
+			}
+			refundedAmount {
+				amount
+			}
+			refundPendingAmount {
+				amount
+			}
+			canceledAmount {
+				amount
+			}
+			cancelPendingAmount {
+				amount
+			}
 		}
 		transactionEvent {
 			message

@@ -15,6 +15,7 @@ import {
 	isCheckoutPaymentFlowStale,
 	markPaymentCompleting,
 } from "@/checkout/lib/payment/checkout-payment-completion";
+import { getCheckoutPaymentCoverage } from "@/checkout/lib/payment/checkout-payment-status";
 import { needsOrderVerification, requireOrderVerification } from "@/checkout/lib/payment/order-verification";
 import { isUncertainConfirmation, reconcileStripeAttempt } from "./reconcile-stripe-attempt";
 import { samePaymentTerms, paymentTerms } from "@/checkout/lib/payment/payment-quote";
@@ -44,9 +45,9 @@ export type StripeCheckoutPayResult =
 			kind: "error";
 			message: string;
 			/**
-			 * Set when the payment went through and Saleor then refused the order: the checkout that holds the payment.
-			 * The caller ADOPTS it (`setCheckout`), so the step shows the paid state with its "finish the order" panel
-			 * and never a card form over a payment that was already made.
+			 * The checkout that holds a payment: Saleor refused the order after it, or the payment came from an earlier
+			 * attempt (another tab, browser or device). The caller ADOPTS it (`setCheckout`), so the step shows the paid
+			 * state with its "finish the order" panel and never a card form over a payment that was already made.
 			 */
 			checkout?: CheckoutFragment;
 	  }
@@ -72,6 +73,20 @@ export type StripeCheckoutPayResult =
  */
 export function shouldReportWalletFailure(checkoutId: string, result: StripeCheckoutPayResult): boolean {
 	return !result.ok && !(result.kind === "error" && result.checkout) && !needsOrderVerification(checkoutId);
+}
+
+/** A checkout that already holds a payment, or a part of it, takes no other one: the step shows what it holds. */
+function heldPayment(
+	checkout: CheckoutFragment | null | undefined,
+	messages: CheckoutPaymentMessages,
+): StripeCheckoutPayResult | null {
+	// A total that fell to zero reads as covered too, without any payment.
+	if (!checkout || !getCheckoutPayAmount(checkout)) return null;
+	const coverage = getCheckoutPaymentCoverage(checkout);
+	if (coverage === "none") return null;
+	// The payment may still be settling, so nothing here claims that it went through.
+	const message = coverage === "covered" ? messages.authorizedBody : messages.partialCoverage;
+	return { ok: false, kind: "error", message, checkout };
 }
 
 type ExecuteStripeCheckoutPaymentParams = {
@@ -204,6 +219,9 @@ async function runStripeCheckoutPayment({
 			};
 		}
 
+		const held = heldPayment(liveCheckout, messages);
+		if (held) return held;
+
 		if (
 			!samePaymentTerms(checkout, liveCheckout) ||
 			displayedAmount === null ||
@@ -274,6 +292,10 @@ async function runStripeCheckoutPayment({
 		);
 
 		if (!initResult.ok) {
+			// The checkout remembers an earlier card payment (another tab, browser or device) nobody can account for yet.
+			if (initResult.unconfirmed) return verify();
+			const heldByEarlier = heldPayment(initResult.checkout, messages);
+			if (heldByEarlier) return heldByEarlier;
 			// The server preflight speaks in codes (zadanie 02, §4): a new quote is shown and confirmed again; a lock or
 			// an unconfirmed state starts nothing. Nothing here compares a translated string.
 			if (initResult.code === "TOTAL_CHANGED" || initResult.code === "B2B_CONTEXT_CHANGED") {

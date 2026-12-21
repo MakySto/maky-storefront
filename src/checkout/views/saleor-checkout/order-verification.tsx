@@ -108,7 +108,8 @@ function VerifyOrder({ checkoutId }: { checkoutId: string }) {
 		}
 		if (lookup.status !== "open" || (checkout && checkout.id !== checkoutId)) return false;
 
-		const transactionId = getStoredStripeTransactionId(checkoutId);
+		// This tab may never have seen the attempt: the checkout remembers the last one, from any tab or device.
+		const transactionId = getStoredStripeTransactionId(checkoutId) ?? lookup.checkout.cardAttempt ?? null;
 		const action = verifiedCheckoutAction(checkoutId, lookup.checkout, Boolean(transactionId));
 		if (action === "authorized") {
 			release(lookup.checkout);
@@ -134,7 +135,12 @@ function VerifyOrder({ checkoutId }: { checkoutId: string }) {
 			return true;
 		}
 		if (outcome.kind === "notPaid") {
-			release(outcome.checkout, paymentMessages.interruptedBeforeCharge);
+			// On cash on delivery the customer asked for an order, not for a payment: the answer is about the order.
+			const ordered = verifiedCheckoutAction(checkoutId, outcome.checkout) === "review";
+			release(
+				outcome.checkout,
+				ordered ? t("verifyOrderNotPlaced") : paymentMessages.interruptedBeforeCharge,
+			);
 			return true;
 		}
 		return false;
