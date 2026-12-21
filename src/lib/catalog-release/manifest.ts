@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 
 import { isSupportedContentSchema } from "@/lib/catalog-content/contract";
+import {
+	VEHICLE_MEDIA_MAX_BYTES,
+	VEHICLE_MEDIA_SCHEMA,
+	type VehicleMediaEntry,
+} from "@/lib/vehicle-media/contract";
 
 /**
  * The release manifest CFM publishes, parsed at the boundary.
@@ -49,7 +54,8 @@ export type ReleaseErrorCode =
 	| "file_language_mismatch"
 	| "fitment_hash_mismatch"
 	| "fitment_invalid"
-	| "tyre_sizes_invalid";
+	| "tyre_sizes_invalid"
+	| "vehicle_media_invalid";
 
 export type ReleaseFault = { readonly code: ReleaseErrorCode; readonly message: string };
 
@@ -111,6 +117,10 @@ export type ReleaseManifest = {
 	readonly tyreSizes: TyreSizesEntry | null;
 	/** Why the `tyreSizes` section could not be read, when it is there and is not what this build reads. */
 	readonly tyreSizesFault: ReleaseFault | null;
+	/** The approved vehicle pictures (manifest 1.2.0). `null` when the manifest names no list. */
+	readonly vehicleMedia: VehicleMediaEntry | null;
+	/** Why the `vehicleMedia` section could not be read. As with `tyreSizes`, it never refuses the manifest. */
+	readonly vehicleMediaFault: ReleaseFault | null;
 	readonly selfSha256: string;
 };
 
@@ -288,24 +298,66 @@ function tyreSizesOf(raw: unknown): Pick<ReleaseManifest, "tyreSizes" | "tyreSiz
 	}
 }
 
-function parseBase(value: unknown, pointerUrl: string): string {
-	const base = text(value, "base");
+function parseBase(value: unknown, pointerUrl: string, what = "base"): string {
+	const base = text(value, what);
 	let parsed: URL;
 	try {
 		parsed = new URL(base);
 	} catch {
-		return refuse("manifest_origin", "base is not a URL");
+		return refuse("manifest_origin", `${what} is not a URL`);
 	}
-	if (parsed.protocol !== "https:") refuse("manifest_origin", "base is not https");
+	if (parsed.protocol !== "https:") refuse("manifest_origin", `${what} is not https`);
 	if (!base.endsWith("/") || parsed.search !== "" || parsed.hash !== "") {
-		refuse("manifest_origin", "base must end in a slash and carry no query or fragment");
+		refuse("manifest_origin", `${what} must end in a slash and carry no query or fragment`);
 	}
 	// The pointer was read from the one address this deploy was configured with. Files may only come
 	// from that origin: a manifest must not be able to send the process somewhere else for its bytes.
 	if (parsed.origin !== new URL(pointerUrl).origin) {
-		refuse("manifest_origin", `base is on ${parsed.origin}, the pointer on ${new URL(pointerUrl).origin}`);
+		refuse("manifest_origin", `${what} is on ${parsed.origin}, the pointer on ${new URL(pointerUrl).origin}`);
 	}
 	return base;
+}
+
+/**
+ * The `vehicleMedia` section, as the manifest writes it. Exported because the restart cache keeps it in the same shape.
+ */
+export function parseVehicleMediaEntry(raw: unknown, pointerUrl: string): VehicleMediaEntry {
+	const entry = record(raw, "vehicleMedia");
+	const contract = record(entry.contract, "vehicleMedia.contract");
+	if (contract.schema !== VEHICLE_MEDIA_SCHEMA) {
+		refuse(
+			"vehicle_media_invalid",
+			`vehicleMedia.contract.schema is ${JSON.stringify(contract.schema)}, expected ${VEHICLE_MEDIA_SCHEMA}`,
+		);
+	}
+	const bytes = whole(entry.bytes, "vehicleMedia.bytes", 1);
+	if (bytes > VEHICLE_MEDIA_MAX_BYTES)
+		refuse("vehicle_media_invalid", `vehicleMedia.bytes exceeds ${VEHICLE_MEDIA_MAX_BYTES} bytes`);
+	return {
+		release: whole(entry.release, "vehicleMedia.release", 1),
+		id: text(entry.id, "vehicleMedia.id"),
+		file: fileName(entry.file, "vehicleMedia.file"),
+		sha256: hash(entry.sha256, "vehicleMedia.sha256"),
+		bytes,
+		variantBase: parseBase(entry.variantBase, pointerUrl, "vehicleMedia.variantBase"),
+	};
+}
+
+/** The section, or the reason it cannot be used: pictures are optional, and a mistake in them costs only them. */
+function vehicleMediaOf(
+	raw: unknown,
+	pointerUrl: string,
+): Pick<ReleaseManifest, "vehicleMedia" | "vehicleMediaFault"> {
+	if (raw === undefined || raw === null) return { vehicleMedia: null, vehicleMediaFault: null };
+	try {
+		return { vehicleMedia: parseVehicleMediaEntry(raw, pointerUrl), vehicleMediaFault: null };
+	} catch (error) {
+		if (!(error instanceof ReleaseFailure)) throw error;
+		return {
+			vehicleMedia: null,
+			vehicleMediaFault: { code: "vehicle_media_invalid", message: error.fault.message },
+		};
+	}
 }
 
 function parseDocument(document: Record<string, unknown>, pointerUrl: string): ReleaseManifest {
@@ -364,6 +416,7 @@ function parseDocument(document: Record<string, unknown>, pointerUrl: string): R
 		content: targets,
 		fitment: document.fitment === null ? null : parseFitmentEntry(document.fitment),
 		...tyreSizesOf(document.tyreSizes),
+		...vehicleMediaOf(document.vehicleMedia, pointerUrl),
 		selfSha256,
 	};
 }

@@ -1,0 +1,62 @@
+"use client";
+
+import { useCallback, useState } from "react";
+
+import type { VehiclePicture } from "@/lib/vehicle-media/released";
+import { cn } from "@/lib/utils";
+
+const srcSet = (variants: VehiclePicture["variants"], format: "avif" | "webp") =>
+	variants
+		.filter((variant) => variant.format === format)
+		.map(({ url, width }) => `${url} ${width}w`)
+		.join(", ");
+
+/**
+ * An approved picture of a vehicle, always beside its name and years and never instead of them.
+ *
+ * Not `next/image`: the optimizer would keep its own copy of a picture whose rights can end. The place is held in
+ * its 3:2 shape from the start, so nothing on the page moves when the file arrives, and stays quietly empty when it
+ * does not: a page saved before a withdrawal still names a file that is no longer handed out.
+ */
+export function VehiclePhoto({
+	picture,
+	sizes,
+	loading = "lazy",
+	className,
+}: {
+	picture: VehiclePicture;
+	sizes: string;
+	loading?: "lazy" | "eager";
+	className?: string;
+}) {
+	const [failed, setFailed] = useState(false);
+	// An error from before hydration fires no event React could hear; the element still knows.
+	const check = useCallback((image: HTMLImageElement | null) => {
+		if (image?.complete && image.naturalWidth === 0) setFailed(true);
+	}, []);
+	const fallback = picture.variants.filter((variant) => variant.format === "webp").at(-1);
+	if (!fallback) return null;
+	const avif = srcSet(picture.variants, "avif");
+	return (
+		<span className={cn("block aspect-3/2 overflow-hidden rounded-md", className)}>
+			{failed ? null : (
+				<picture>
+					{avif ? <source type="image/avif" srcSet={avif} sizes={sizes} /> : null}
+					<img
+						ref={check}
+						src={fallback.url}
+						srcSet={srcSet(picture.variants, "webp")}
+						sizes={sizes}
+						width={fallback.width}
+						height={fallback.height}
+						alt={picture.alt}
+						loading={loading}
+						decoding="async"
+						onError={() => setFailed(true)}
+						className="h-full w-full object-cover"
+					/>
+				</picture>
+			)}
+		</span>
+	);
+}

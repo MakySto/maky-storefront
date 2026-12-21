@@ -46,10 +46,12 @@ import {
 	type ViewSearch,
 } from "@/lib/fitment/vehicle-view";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
+import { vehiclePicture } from "@/lib/vehicle-media/released";
 import { addressView, cardFits, pageSelection, settleView } from "@/lib/fitment/vehicle-page-fit";
 import { Breadcrumbs, type BreadcrumbItem } from "@/ui/components/breadcrumbs";
 import { ContentBlocks } from "@/ui/components/catalog/content-blocks";
 import { CatalogOfferList } from "@/ui/components/catalog/offer-list";
+import { VehiclePhoto } from "@/ui/components/catalog/vehicle-photo";
 import { MarketSwitchTargets } from "@/ui/components/header/market-switch-targets";
 import { RouteLoading } from "@/ui/components/route-loading";
 import { tyreRouteOf } from "@/lib/tyre-size/size-page-route";
@@ -204,16 +206,25 @@ function vehicleDisplayName(tree: CatalogTree, node: CatalogNode): string {
 		.join(" ");
 }
 
+/**
+ * The approved picture of a page's or a tile's own vehicle, by its id alone. Most have none, and stay text.
+ * Models and generations only: whether the shop shows makes' logos is not decided.
+ */
+function pictureOf(channel: string, node: CatalogNode) {
+	const language = catalogLanguageForChannel(channel);
+	if (!language || node.kind === "make") return null;
+	const market = REVERSE_MAP[channel] ?? channel;
+	return vehiclePicture({ vehicleId: node.vehicleId, kind: node.kind, market, language });
+}
+
 function ChildTiles({ channel, nodes }: { channel: string; nodes: readonly CatalogNode[] }) {
 	if (nodes.length === 0) return null;
 	return (
 		<ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-			{nodes.map((child) => (
-				<li key={child.vehicleId}>
-					<Link
-						href={tileHref(channel, child)}
-						className="border-border-default hover:border-action-primary bg-surface-primary flex h-full flex-col rounded-lg border p-4 transition-colors"
-					>
+			{nodes.map((child) => {
+				const picture = pictureOf(channel, child);
+				const text = (
+					<>
 						<span className="text-text-primary font-medium break-words">{nodeLabel(child)}</span>
 						{child.kind === "generation" && child.productionYearFrom ? (
 							<span className="text-text-tertiary mt-1 text-sm">
@@ -221,9 +232,30 @@ function ChildTiles({ channel, nodes }: { channel: string; nodes: readonly Catal
 								{child.productionYearTo ? `–${child.productionYearTo}` : "+"}
 							</span>
 						) : null}
-					</Link>
-				</li>
-			))}
+					</>
+				);
+				return (
+					<li key={child.vehicleId}>
+						<Link
+							href={tileHref(channel, child)}
+							className={cn(
+								"border-border-default hover:border-action-primary bg-surface-primary flex h-full rounded-lg border p-4 transition-colors",
+								picture ? "items-start justify-between gap-4" : "flex-col",
+							)}
+						>
+							{/* The picture is on the right, so the names keep one left edge in a list where only some have one. */}
+							{picture ? (
+								<>
+									<span className="flex min-w-0 flex-col">{text}</span>
+									<VehiclePhoto picture={picture} sizes="120px" className="w-30 shrink-0" />
+								</>
+							) : (
+								text
+							)}
+						</Link>
+					</li>
+				);
+			})}
 		</ul>
 	);
 }
@@ -421,6 +453,7 @@ async function VehiclePage({ params, searchParams }: Params) {
 	// A page with products takes the shop's own width from the crumbs down, so the heading, the
 	// cards and the advice share one left edge; the prose keeps its reading measure inside it.
 	const wide = Boolean(offersFor);
+	const picture = pictureOf(channel, node);
 
 	return (
 		<>
@@ -437,13 +470,24 @@ async function VehiclePage({ params, searchParams }: Params) {
 					</p>
 				) : null}
 
-				<h1 className="text-text-primary mt-4 text-2xl font-bold break-words sm:text-3xl">
-					{page.h1 ?? vehicleDisplayName(view.tree, node)}
-				</h1>
+				<div className={picture ? "flow-root" : undefined}>
+					{/* Beside the heading and small, so the sets below stay where they are on a phone. */}
+					{picture ? (
+						<VehiclePhoto
+							picture={picture}
+							sizes="(min-width: 640px) 192px, 112px"
+							loading="eager"
+							className="float-right mt-4 ml-4 w-28 sm:ml-8 sm:w-48"
+						/>
+					) : null}
+					<h1 className="text-text-primary mt-4 text-2xl font-bold break-words sm:text-3xl">
+						{page.h1 ?? vehicleDisplayName(view.tree, node)}
+					</h1>
 
-				{/* Above the listing: the short lead. */}
-				<div className={cn("mt-4", wide && "max-w-3xl")}>
-					<ContentBlocks blocks={top} market={market} id="top" linkable={isLinkable} />
+					{/* Above the listing: the short lead. */}
+					<div className={cn("mt-4", wide && "max-w-3xl")}>
+						<ContentBlocks blocks={top} market={market} id="top" linkable={isLinkable} />
+					</div>
 				</div>
 
 				<ChildTiles channel={channel} nodes={children} />

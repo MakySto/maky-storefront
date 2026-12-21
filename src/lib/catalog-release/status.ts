@@ -85,6 +85,22 @@ export type TyreSizesStatus = {
 	readonly error: StatusError;
 };
 
+/** The approved vehicle pictures: the list in use, and how much of it this process can show. */
+export type VehicleMediaStatus = {
+	readonly id: string | null;
+	readonly release: number | null;
+	readonly file: string | null;
+	readonly sha256: string | null;
+	readonly items: number;
+	readonly revoked: number;
+	/** Entries of the list that were left out as faulty. */
+	readonly skipped: number;
+	readonly state: State;
+	readonly source: "manifest" | "none";
+	readonly activatedAt: string | null;
+	readonly error: StatusError;
+};
+
 export type CatalogStatusDocument = {
 	readonly artifact: typeof STATUS_ARTIFACT;
 	readonly schemaVersion: typeof STATUS_SCHEMA_VERSION;
@@ -105,6 +121,8 @@ export type CatalogStatusDocument = {
 	 * the 1.0.0 one.
 	 */
 	readonly tyreSizes?: TyreSizesStatus;
+	/** Present while pictures are switched on and a manifest has named a list, under the same rule. */
+	readonly vehicleMedia?: VehicleMediaStatus;
 };
 
 /** What the older settings hold right now. Peeks only: they never trigger a load. */
@@ -238,6 +256,26 @@ function tyreSizesStatus(view: ReleaseView["tyreSizes"], legacy: LegacyPeek): Ty
 	};
 }
 
+function vehicleMediaStatus(view: ReleaseView["vehicleMedia"]): VehicleMediaStatus | undefined {
+	if (!view || (!view.active && !view.desired && !view.fault)) return undefined;
+	const { active, desired, fault } = view;
+	const list = active?.list ?? null;
+	const current = list !== null && !fault && (!desired || desired.release === list.entry.release);
+	return {
+		id: list?.entry.id ?? null,
+		release: list?.entry.release ?? null,
+		file: list?.entry.file ?? null,
+		sha256: list?.entry.sha256 ?? null,
+		items: list ? [...list.byVehicleId.values()].flat().length : 0,
+		revoked: list?.revoked.length ?? 0,
+		skipped: list?.faults.length ?? 0,
+		state: current ? "active" : list ? "stale" : "missing",
+		source: list ? "manifest" : "none",
+		activatedAt: iso(active?.activatedAt ?? null),
+		error: error(fault),
+	};
+}
+
 /**
  * `operator` adds what identifies the process (its pid and start time) for someone who holds the
  * revalidate secret. Everything else is the same for everyone and carries nothing secret: file names,
@@ -253,6 +291,7 @@ export function buildCatalogStatus(
 		targets[target.market] = targetStatus(target, legacy);
 	}
 	const tyreSizes = tyreSizesStatus(view.tyreSizes, legacy);
+	const vehicleMedia = vehicleMediaStatus(view.vehicleMedia);
 	return {
 		artifact: STATUS_ARTIFACT,
 		schemaVersion: STATUS_SCHEMA_VERSION,
@@ -272,5 +311,6 @@ export function buildCatalogStatus(
 		content: { targets },
 		fitment: fitmentStatus(view.fitment, legacy),
 		...(tyreSizes ? { tyreSizes } : {}),
+		...(vehicleMedia ? { vehicleMedia } : {}),
 	};
 }

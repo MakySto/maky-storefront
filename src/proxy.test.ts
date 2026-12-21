@@ -1314,6 +1314,14 @@ describe("the snow-chain category address", () => {
 	});
 });
 
+describe("approved vehicle pictures", () => {
+	it("are handed to their route, which answers the 404 for a file the market may not have", async () => {
+		const res = await proxy(req("/vehicle-media/sk/maky_vehicle_media-a5da701589eadce9.avif"));
+		expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+		expect(res.headers.get("x-middleware-next")).toBe("1");
+	});
+});
+
 describe("product feeds for Merchant Center", () => {
 	it("hands /feeds/<file> to its route, which answers the 404 for a name it does not serve", async () => {
 		for (const path of ["/feeds/google-sk.xml.gz", "/feeds/anything-else"]) {

@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import manifestExample from "@/lib/catalog-release/fixtures/manifest-1.1.0.example.json";
+import olderExample from "@/lib/catalog-release/fixtures/manifest-1.1.0.example.json";
+import manifestExample from "@/lib/catalog-release/fixtures/manifest-1.2.0.example.json";
 import { manifestSelfSha256, parseManifest } from "@/lib/catalog-release/manifest";
 
 import {
@@ -14,6 +15,7 @@ import {
 	parseVehicleMedia,
 	takeVehicleMedia,
 	vehicleMediaFor,
+	vehicleMediaVariantFor,
 } from "./contract";
 
 /**
@@ -47,6 +49,7 @@ function entryFor(bytes: Uint8Array, id: string, release = 2): VehicleMediaEntry
 		file: `maky_vehicle_media_1-${sha256.slice(0, 16)}.json`,
 		sha256,
 		bytes: bytes.byteLength,
+		variantBase: "https://cfm.example/vehicle-media/",
 	};
 }
 
@@ -242,32 +245,72 @@ describe("one bad entry", () => {
 	});
 });
 
-describe("the manifest that names the list, read by the shop as it is today", () => {
+describe("the file a request asks for", () => {
+	const FILE = "maky_vehicle_media-a5da701589eadce9.avif";
+	const ask = (media: VehicleMediaList | null, { file = FILE, market = "sk", now = NOW } = {}) =>
+		vehicleMediaVariantFor(media, { file, market, now })?.file ?? null;
+
+	it("is answered by the rule the page is rendered by", () => {
+		expect(ask(listOf())).toBe(FILE);
+		expect(ask(listOf((doc) => (doc.items[0].markets = ["de"])))).toBeNull();
+		expect(ask(listOf(), { file: "maky_vehicle_media-0000000000000000.avif" })).toBeNull();
+		expect(ask(listOf((doc) => (doc.items[0].validTo = "2026-12-21T21:30:00Z")))).toBeNull();
+		expect(ask(listOf((doc) => doc.revoked.push({ mediaId: C8_MEDIA, markets: ["de"] })))).toBe(FILE);
+		expect(
+			ask(
+				listOf((doc) => doc.revoked.push({ mediaId: C8_MEDIA, markets: ["de"] })),
+				{ market: "de" },
+			),
+		).toBeNull();
+		expect(ask(null)).toBeNull();
+	});
+});
+
+describe("the manifest that names the list", () => {
 	const POINTER = "https://cfm.example/media/fitment/releases/MANIFEST.json";
 
-	function read(change: (doc: Doc) => void) {
-		const doc = structuredClone(manifestExample) as Doc;
+	function read(change: (doc: Doc) => void = () => undefined, example: Doc = manifestExample) {
+		const doc = structuredClone(example);
 		change(doc);
 		doc.selfSha256 = manifestSelfSha256(doc);
 		const result = parseManifest(new TextEncoder().encode(JSON.stringify(doc, null, 1)), POINTER);
 		if (!result.ok) throw new Error(result.fault.message);
-		const { selfSha256: _own, ...rest } = result.manifest;
-		return rest;
+		const { selfSha256: _own, vehicleMedia, vehicleMediaFault, ...rest } = result.manifest;
+		return { vehicleMedia, vehicleMediaFault, rest };
 	}
 
-	it("is taken, with every other section unchanged", () => {
-		const today = read(() => undefined);
-		const next = read((doc) => {
-			doc.schemaVersion = "1.2.0";
-			doc.vehicleMedia = {
-				...entryFor(EXAMPLE, "vehicle-media-example.2"),
-				contract: { schema: "maky.vehicle-media/1" },
-			};
-		});
-		expect(next).toEqual(today);
+	it("is CFM's example, sealed as CFM seals it, and names the example list", () => {
+		expect(manifestSelfSha256(manifestExample as Doc)).toBe(manifestExample.selfSha256);
+		const { vehicleMedia, vehicleMediaFault } = read();
+		expect(vehicleMediaFault).toBeNull();
+		expect(vehicleMedia).toMatchObject({ release: 2, variantBase: "https://cfm.example/vehicle-media/" });
+		expect(vehicleMedia && parseVehicleMedia(EXAMPLE, vehicleMedia).ok).toBe(true);
 	});
 
-	it("is taken even when the new section is nonsense", () => {
-		expect(() => read((doc) => (doc.vehicleMedia = "?"))).not.toThrow();
+	it("says nothing about pictures in the older export, or before the first release of a list", () => {
+		for (const { vehicleMedia, vehicleMediaFault } of [
+			read(undefined, olderExample),
+			read((doc) => (doc.vehicleMedia = null)),
+		])
+			expect([vehicleMedia, vehicleMediaFault]).toEqual([null, null]);
+	});
+
+	it.each<[string, (doc: Doc) => void]>([
+		["nonsense", (doc) => (doc.vehicleMedia = "?")],
+		["another major version", (doc) => (doc.vehicleMedia.contract.schema = "maky.vehicle-media/2")],
+		["a path for a name", (doc) => (doc.vehicleMedia.file = "../list.json")],
+		["a list too large to be one", (doc) => (doc.vehicleMedia.bytes = 9 * 1_048_576)],
+		["files on another host", (doc) => (doc.vehicleMedia.variantBase = "https://elsewhere.example/m/")],
+		["files without TLS", (doc) => (doc.vehicleMedia.variantBase = "http://cfm.example/vehicle-media/")],
+		["no address for the files", (doc) => delete doc.vehicleMedia.variantBase],
+	])("costs only the pictures when its section is %s", (_what, change) => {
+		const broken = read(change);
+		expect(broken.vehicleMedia).toBeNull();
+		expect(broken.vehicleMediaFault?.code).toBe("vehicle_media_invalid");
+		expect(broken.rest).toEqual(read().rest);
+	});
+
+	it("is still refused as a whole when a mandatory part of it is wrong", () => {
+		expect(() => read((doc) => (doc.fitment.sha256 = "?"))).toThrow("fitment.sha256");
 	});
 });

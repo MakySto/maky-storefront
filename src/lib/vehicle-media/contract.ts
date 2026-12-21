@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
  *
  * Contract: `backend/docs/contracts/VEHICLE_MEDIA_V1.md` in CarFitManager-4, with its JSON Schema and the
  * example kept here as a fixture. This is the consumer half of it and is pure (bytes in, a verdict out).
- * Nothing in the shop calls it yet: it is the proposed interface, and wiring it in is its own change.
+ * `catalog-release/sync.ts` takes the list, `released.ts` answers a page and `files.ts` hands out the files.
  *
  * What the shop may rely on:
  *
@@ -40,13 +40,15 @@ const ID_PREFIX_OF: Readonly<Record<VehicleKind, string>> = {
 	generation: "veh:gn:",
 };
 
-/** The manifest's entry for the list (`vehicleMedia`, proposed for manifest 1.2.0). */
+/** The manifest's entry for the list (section `vehicleMedia`, manifest 1.2.0). */
 export type VehicleMediaEntry = {
 	readonly release: number;
 	readonly id: string;
 	readonly file: string;
 	readonly sha256: string;
 	readonly bytes: number;
+	/** Where this server reads a variant from (`variantBase + file`). Never an address a browser is given. */
+	readonly variantBase: string;
 };
 
 export type VehicleMediaVariant = {
@@ -221,7 +223,8 @@ function item(raw: Record<string, unknown>): VehicleMediaItem {
 	};
 }
 
-function revocation(value: unknown): VehicleMediaRevocation {
+/** One withdrawal, as the list writes it. Exported because the restart cache keeps the ones seen in the same shape. */
+export function parseVehicleMediaRevocation(value: unknown): VehicleMediaRevocation {
 	const raw = record(value, "a revocation");
 	return {
 		mediaId: matching(raw.mediaId, MEDIA_ID_RE, "revoked.mediaId"),
@@ -260,7 +263,7 @@ export function parseVehicleMedia(bytes: Uint8Array, entry: VehicleMediaEntry): 
 		const document = record(JSON.parse(new TextDecoder().decode(bytes)), "the list");
 		if (document.schema !== VEHICLE_MEDIA_SCHEMA) fail(`schema is not ${VEHICLE_MEDIA_SCHEMA}`);
 		if (document.id !== entry.id) fail("id differs from the manifest");
-		revoked = list(document.revoked, "revoked").map(revocation);
+		revoked = list(document.revoked, "revoked").map(parseVehicleMediaRevocation);
 		for (const value of list(document.items, "items")) {
 			const mediaId = (value as { mediaId?: unknown } | null)?.mediaId;
 			try {
@@ -288,6 +291,28 @@ export function parseVehicleMedia(bytes: Uint8Array, entry: VehicleMediaEntry): 
 	return { ok: true, list: { entry, byVehicleId, revoked, faults } };
 }
 
+/** Why the list `incoming` names may not replace the held one, or `null`. Needs no download to answer. */
+export function vehicleMediaRefusal(
+	held: VehicleMediaEntry | null,
+	incoming: VehicleMediaEntry,
+): string | null {
+	if (!held) return null;
+	if (incoming.release < held.release) return `release ${incoming.release} is older than ${held.release}`;
+	if (incoming.release === held.release && incoming.sha256 !== held.sha256)
+		return `two lists claim release ${held.release}`;
+	return null;
+}
+
+/** The list with every withdrawal this process has seen, whether or not the list names it. */
+export function withRevocations(
+	media: VehicleMediaList,
+	seen: readonly VehicleMediaRevocation[],
+): VehicleMediaList {
+	const named = new Set(media.revoked.map((entry) => JSON.stringify(entry)));
+	const carried = seen.filter((entry) => !named.has(JSON.stringify(entry)));
+	return carried.length === 0 ? media : { ...media, revoked: [...media.revoked, ...carried] };
+}
+
 /**
  * The list to serve once `incoming` has verified, or why the held one stays.
  *
@@ -300,13 +325,8 @@ export function takeVehicleMedia(
 	incoming: VehicleMediaList,
 ): { readonly list: VehicleMediaList; readonly refused: string | null } {
 	if (!held) return { list: incoming, refused: null };
-	if (incoming.entry.release < held.entry.release)
-		return { list: held, refused: `release ${incoming.entry.release} is older than ${held.entry.release}` };
-	if (incoming.entry.release === held.entry.release && incoming.entry.sha256 !== held.entry.sha256)
-		return { list: held, refused: `two lists claim release ${held.entry.release}` };
-	const known = new Set(incoming.revoked.map((entry) => JSON.stringify(entry)));
-	const carried = held.revoked.filter((entry) => !known.has(JSON.stringify(entry)));
-	return { list: { ...incoming, revoked: [...incoming.revoked, ...carried] }, refused: null };
+	const refused = vehicleMediaRefusal(held.entry, incoming.entry);
+	return refused ? { list: held, refused } : { list: withRevocations(incoming, held.revoked), refused: null };
 }
 
 export type VehicleMediaView = {
@@ -318,6 +338,16 @@ export type VehicleMediaView = {
 	/** Has to be shown on the page that shows the picture, unless `null`. */
 	readonly credit: VehicleMediaCredit | null;
 };
+
+/** Whether the rights to `picture` cover this market at this instant: named, inside its dates, not withdrawn. */
+function mayShow(media: VehicleMediaList, picture: VehicleMediaItem, market: string, now: number): boolean {
+	if (!picture.markets.includes(market)) return false;
+	if (now < picture.validFrom || (picture.validTo !== null && now >= picture.validTo)) return false;
+	return !media.revoked.some(
+		(entry) =>
+			entry.mediaId === picture.mediaId && (entry.markets === null || entry.markets.includes(market)),
+	);
+}
 
 /**
  * The picture a page of `market` may show for this vehicle at `now`, or `null` for the text the shop has today.
@@ -338,18 +368,35 @@ export function vehicleMediaFor(
 	if (!media) return null;
 	const found = media.byVehicleId
 		.get(where.vehicleId)
-		?.find((entry) => VEHICLE_KIND_OF[entry.kind] === where.kind && entry.markets.includes(where.market));
+		?.find(
+			(entry) => VEHICLE_KIND_OF[entry.kind] === where.kind && mayShow(media, entry, where.market, where.now),
+		);
 	if (!found) return null;
-	if (where.now < found.validFrom || (found.validTo !== null && where.now >= found.validTo)) return null;
-	const withdrawn = media.revoked.some(
-		(entry) =>
-			entry.mediaId === found.mediaId && (entry.markets === null || entry.markets.includes(where.market)),
-	);
-	if (withdrawn) return null;
 	return {
 		mediaId: found.mediaId,
 		variants: [...found.variants].sort((a, b) => a.width - b.width),
 		alt: found.alt[where.language] ?? "",
 		credit: found.credit,
 	};
+}
+
+/**
+ * The variant a request for `file` in `market` may have at `now`, or `null`.
+ *
+ * Asked for every request, by the same rule the page is rendered by: a page saved before a withdrawal still
+ * names the file, and this is where it stops being answered.
+ */
+export function vehicleMediaVariantFor(
+	media: VehicleMediaList | null,
+	where: { readonly file: string; readonly market: string; readonly now: number },
+): VehicleMediaVariant | null {
+	if (!media) return null;
+	for (const pictures of media.byVehicleId.values()) {
+		for (const picture of pictures) {
+			const variant = picture.variants.find((entry) => entry.file === where.file);
+			// One file can belong to two approvals (a market withdrawn from the first, say): any that holds is enough.
+			if (variant && mayShow(media, picture, where.market, where.now)) return variant;
+		}
+	}
+	return null;
 }
