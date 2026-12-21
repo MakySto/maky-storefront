@@ -3,6 +3,7 @@ import { type CheckoutFragment } from "@/checkout/graphql";
 import { getCheckoutTransport } from "@/checkout/lib/checkout-transport";
 import { isCheckoutReadyToComplete } from "@/checkout/lib/payment/checkout-payment-status";
 import { getCheckoutPayAmount } from "@/checkout/lib/payment/checkout-pay-amount";
+import { readGatewayAnswer, type GatewayReading } from "@/checkout/lib/payment/gateway-reading";
 import { rethrowNextInternalError } from "@/checkout/lib/rethrow-next-internal-error";
 
 /** A connection error can arrive after the issuer accepted the authorization. */
@@ -15,41 +16,6 @@ export function isUncertainConfirmation(error: StripeError): boolean {
 	return (
 		error.type === "api_connection_error" || error.type === "api_error" || error.type === "idempotency_error"
 	);
-}
-
-/**
- * What the payment app says about the one transaction, as the Saleor Stripe app documents its answers to
- * `transactionProcess` (docs.saleor.io, Stripe app, "Storefront integration"; the mapping itself is the app's
- * `mapPaymentIntentStatusToTransactionResult`):
- *
- * - `paid`: `*_SUCCESS`, the payment is authorized or charged;
- * - `processing`: `*_REQUEST`, Stripe is still working on it;
- * - `notFinished`: `*_ACTION_REQUIRED`. The payment was read and it was not made: it still needs a payment
- *   method, a confirmation or the customer's authentication, or it was cancelled. The customer abandoned it or
- *   it failed, and the documented way on is a new payment;
- * - `unread`: `*_FAILURE`, an answer about another transaction, no answer. The app could not read the payment
- *   from Stripe. That is NOT a refused card: the app answers this way when its request to Stripe fails, and the
- *   payment may well have gone through. The documented way on is to ask again.
- *
- * A card the bank refuses never comes back through here as a refusal: Stripe.js reports it from
- * `confirmPayment`, and here it reads as `notFinished` (the payment needs a payment method again).
- */
-export type GatewayReading = "paid" | "processing" | "notFinished" | "unread";
-
-export function readGatewayEvent(type: string | null | undefined): GatewayReading {
-	switch (type) {
-		case "AUTHORIZATION_SUCCESS":
-		case "CHARGE_SUCCESS":
-			return "paid";
-		case "AUTHORIZATION_REQUEST":
-		case "CHARGE_REQUEST":
-			return "processing";
-		case "AUTHORIZATION_ACTION_REQUIRED":
-		case "CHARGE_ACTION_REQUIRED":
-			return "notFinished";
-		default:
-			return "unread";
-	}
 }
 
 export type StripeOutcome =
@@ -78,7 +44,7 @@ async function askGateway(transactionId: string): Promise<GatewayReading> {
 	try {
 		const result = await getCheckoutTransport().processTransaction({ id: transactionId });
 		if (!result.ok || result.data.transaction?.id !== transactionId) return "unread";
-		return readGatewayEvent(result.data.transactionEvent?.type);
+		return readGatewayAnswer(result.data);
 	} catch (error) {
 		rethrowNextInternalError(error);
 		return "unread";

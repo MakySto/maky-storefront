@@ -14,7 +14,6 @@ import { datasetSpeaksForProduct, resolveFitment } from "@/lib/fitment/resolve";
 import { GARAGE_COOKIE_NAME } from "@/lib/garage/cookie";
 import {
 	joinVehicleDetail,
-	vehicleDisplayName,
 	vehicleDetailParts,
 	vehicleModelLabel,
 	vehicleShortLabel,
@@ -245,7 +244,6 @@ async function renderCompatibility({
 		<CompatibilityBox
 			result={result}
 			vehicleLabel={vehicleLabel}
-			vehicleName={vehicleDisplayName(active)}
 			vehicleDetail={vehicleDetail}
 			year={active?.selection.year ?? null}
 			includes={includes}

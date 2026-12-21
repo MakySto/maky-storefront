@@ -2,9 +2,11 @@ import {
 	type BodyType,
 	type FitmentVerdict,
 	type GlassRoof,
+	type MadeFor,
 	type RoofHeight,
 	type RoofType,
 	type VariantKey,
+	type VersionKey,
 } from "@/lib/fitment/contract";
 
 /**
@@ -135,25 +137,19 @@ export function variantLabelKey(detail: { key: VariantKey; value: GlassRoof | Ro
 			: "variantRoofHeightUnconfirmed";
 }
 
-/** The sentence for a set made for the OTHER version of this car: `{vehicle}` and the version it is for. */
-export function noFitVariantKey(madeFor: {
-	glassRoof?: readonly GlassRoof[];
-	roofHeight?: readonly RoofHeight[];
-}): string | null {
-	const glass = madeFor.glassRoof;
-	const height = madeFor.roofHeight;
-	if (glass?.length === 1 && !height?.length) {
-		return glass[0] === "with" ? "noFitGlassRoofWith" : "noFitGlassRoofWithout";
-	}
-	if (height?.length === 1 && !glass?.length) {
-		return height[0] === "high" ? "noFitRoofHeightHigh" : "noFitRoofHeightStandard";
-	}
-	// Both named, or a version-list we cannot say in one clause: the plain sentence, never a guess.
-	return null;
+/** The sentence for a set made for the OTHER version of this car: `{vehicle}`, and `{doors}` where they decide. */
+export function noFitVariantKey({ glassRoof, roofHeight, doors }: MadeFor): string | null {
+	const stated = [glassRoof, roofHeight, doors].filter((values) => values?.length);
+	// Several named, or a version-list we cannot say in one clause: the plain sentence, never a guess.
+	if (stated.length !== 1 || stated[0]!.length !== 1) return null;
+	if (glassRoof?.length) return glassRoof[0] === "with" ? "noFitGlassRoofWith" : "noFitGlassRoofWithout";
+	if (roofHeight?.length) return roofHeight[0] === "high" ? "noFitRoofHeightHigh" : "noFitRoofHeightStandard";
+	return "noFitDoors";
 }
 
-/** The sentence under AMBIGUOUS when the open question is a roof variant: it names the question. */
-export function askVariantKey(ask: readonly VariantKey[]): string | null {
+/** The sentence under AMBIGUOUS when the open question is a version of the car: it names it, the doors first. */
+export function askVariantKey(ask: readonly VersionKey[]): string | null {
+	if (ask.includes("doors")) return "askDoors";
 	if (ask.length === 1) return ask[0] === "glassRoof" ? "askGlassRoof" : "askRoofHeight";
 	if (ask.length > 1) return "askGlassRoofAndHeight";
 	return null;

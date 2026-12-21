@@ -51,6 +51,7 @@ export function useCheckoutPaymentMessages() {
 			verificationUnavailable: t("verificationUnavailable"),
 			authorizedTitle: t("authorizedTitle"),
 			authorizedBody: t("authorizedBody"),
+			partialCoverage: t("partialCoverage"),
 			dummyGateway: t("dummyGateway"),
 			failed: t("failed"),
 			freeOrderBody: (total: string) => t("freeOrderBody", { total }),

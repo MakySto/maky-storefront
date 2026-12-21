@@ -44,6 +44,8 @@ fragment CheckoutFragment on Checkout {
 	b2bInput: metafield(key: "maky.b2b.input.v1")
 	# The newsletter consent recorded on this checkout (`lib/newsletter-consent`): the box in the first step shows it.
 	newsletterConsent: metafield(key: "newsletter_consent")
+	# The last card payment this checkout started (`lib/payment/card-attempt`): asked about before another one starts.
+	cardAttempt: metafield(key: "maky.card.attempt.v1")
 	discount {
 		...Money
 	}

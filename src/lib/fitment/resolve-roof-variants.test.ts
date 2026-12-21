@@ -129,7 +129,7 @@ describe("glass roof: the shop asks, then offers only the set for the shopper's 
 		expect(fits.verdict).toBe("VERIFIED_FIT");
 		const other = resolveFitment(dataset(), selection, { saleorProductId: "set-with", now: NOW });
 		expect(other.verdict).toBe("NO_FIT");
-		expect(other.reason).toBe("other-roof-variant");
+		expect(other.reason).toBe("other-version");
 		// It says which version the set is for, so the page can say it in words.
 		expect(other.variant?.madeFor).toEqual({ glassRoof: ["with"] });
 	});
