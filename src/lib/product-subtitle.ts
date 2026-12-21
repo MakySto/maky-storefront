@@ -41,7 +41,7 @@ const thuleCopy: Readonly<Record<string, ThuleCopy>> = {
 	sk: {
 		raised: "Klasické lyžiny",
 		stale: "kompletná súprava s upevnením na integrované lyžiny",
-		l200: "Len pre štvordverové Mitsubishi L200 Double Cab. Pred kúpou si nechajte v Thule potvrdiť vhodnosť kitu 186003 pre váš ročník a profil lyžín.",
+		l200: "Len pre štvordverové Mitsubishi L200 Double Cab.",
 		flush: "Návod Thule vyžaduje integrované lyžiny.",
 		raisedFlush: "Návod Thule vyžaduje zvýšené integrované lyžiny.",
 		pilot: "Návod Thule uvádza pozdĺžne lyžiny na Honde Pilot štvrtej generácie.",
@@ -50,7 +50,7 @@ const thuleCopy: Readonly<Record<string, ThuleCopy>> = {
 	cs: {
 		raised: "Klasické podélníky",
 		stale: "kompletní sada s upevněním na integrované podélníky",
-		l200: "Pouze pro čtyřdveřové Mitsubishi L200 Double Cab. Před nákupem si u Thule ověřte vhodnost kitu 186003 pro váš ročník a profil podélníků.",
+		l200: "Pouze pro čtyřdveřové Mitsubishi L200 Double Cab.",
 		flush: "Návod Thule vyžaduje integrované podélníky.",
 		raisedFlush: "Návod Thule vyžaduje zvýšené integrované podélníky.",
 		pilot: "Návod Thule uvádí podélníky na voze Honda Pilot čtvrté generace.",
@@ -59,7 +59,7 @@ const thuleCopy: Readonly<Record<string, ThuleCopy>> = {
 	de: {
 		raised: "Offene Dachreling",
 		stale: "Komplettset mit Befestigung an integrierter Dachreling",
-		l200: "Nur für den viertürigen Mitsubishi L200 Double Cab. Lassen Sie vor dem Kauf von Thule bestätigen, dass das Kit 186003 zum Baujahr und zum Relingprofil Ihres Fahrzeugs passt.",
+		l200: "Nur für den viertürigen Mitsubishi L200 Double Cab.",
 		flush: "Die Thule-Anleitung setzt eine integrierte Dachreling voraus.",
 		raisedFlush: "Die Thule-Anleitung setzt eine erhöhte integrierte Dachreling voraus.",
 		pilot: "Die Thule-Anleitung nennt eine Dachreling am Honda Pilot der vierten Generation.",
@@ -74,7 +74,7 @@ const thuleCopy: Readonly<Record<string, ThuleCopy>> = {
 	es: {
 		raised: "Raíles elevados",
 		stale: "kit completo con fijación en los raíles integrados",
-		l200: "Solo para el Mitsubishi L200 Double Cab de cuatro puertas. Antes de comprar, confirma con Thule que el kit 186003 es compatible con el año de tu vehículo y el perfil de los raíles.",
+		l200: "Solo para el Mitsubishi L200 Double Cab de cuatro puertas.",
 		flush: "Las instrucciones de Thule exigen raíles integrados.",
 		raisedFlush: "Las instrucciones de Thule exigen raíles integrados elevados.",
 		pilot: "Las instrucciones de Thule indican raíles longitudinales en el Honda Pilot de cuarta generación.",
@@ -83,7 +83,7 @@ const thuleCopy: Readonly<Record<string, ThuleCopy>> = {
 	fr: {
 		raised: "Barres longitudinales surélevées",
 		stale: "kit complet avec fixation sur les barres longitudinales intégrées",
-		l200: "Uniquement pour le Mitsubishi L200 Double Cab à quatre portes. Avant tout achat, demandez à Thule de confirmer la compatibilité du kit 186003 avec le millésime de votre véhicule et le profil de ses barres longitudinales.",
+		l200: "Uniquement pour le Mitsubishi L200 Double Cab à quatre portes.",
 		flush: "La notice Thule exige des barres longitudinales intégrées.",
 		raisedFlush: "La notice Thule exige des barres longitudinales intégrées surélevées.",
 		pilot: "La notice Thule indique des barres longitudinales sur le Honda Pilot de quatrième génération.",
@@ -92,7 +92,7 @@ const thuleCopy: Readonly<Record<string, ThuleCopy>> = {
 	hu: {
 		raised: "Nyitott tetőkorlát",
 		stale: "komplett szett az integrált tetőkorlátra rögzítéssel",
-		l200: "Kizárólag a négyajtós Mitsubishi L200 Double Cab modellhez. Vásárlás előtt kérjen megerősítést a Thulétól, hogy a 186003 készlet megfelel-e az autó évjáratának és a tetősín profiljának.",
+		l200: "Kizárólag a négyajtós Mitsubishi L200 Double Cab modellhez.",
 		flush: "A Thule útmutatója integrált tetőkorlátot ír elő.",
 		raisedFlush: "A Thule útmutatója megemelt integrált tetőkorlátot ír elő.",
 		pilot: "A Thule útmutatója a negyedik generációs Honda Pilot hosszanti tetőkorlátját jelöli meg.",
@@ -101,7 +101,7 @@ const thuleCopy: Readonly<Record<string, ThuleCopy>> = {
 	it: {
 		raised: "Mancorrenti rialzati",
 		stale: "kit completo con fissaggio sui mancorrenti integrati",
-		l200: "Solo per Mitsubishi L200 Double Cab a quattro porte. Prima di acquistare, chiedi a Thule di confermare che il kit 186003 sia adatto all’anno del veicolo e al profilo dei mancorrenti.",
+		l200: "Solo per Mitsubishi L200 Double Cab a quattro porte.",
 		flush: "Le istruzioni Thule richiedono mancorrenti integrati.",
 		raisedFlush: "Le istruzioni Thule richiedono mancorrenti integrati rialzati.",
 		pilot: "Le istruzioni Thule indicano i mancorrenti sul modello Honda Pilot di quarta generazione.",
@@ -110,7 +110,7 @@ const thuleCopy: Readonly<Record<string, ThuleCopy>> = {
 	pl: {
 		raised: "Relingi dachowe otwarte",
 		stale: "kompletny zestaw z mocowaniem na relingi dachowe zintegrowane",
-		l200: "Tylko do czterodrzwiowego Mitsubishi L200 Double Cab. Przed zakupem potwierdź w Thule, czy zestaw 186003 pasuje do rocznika samochodu i profilu relingów.",
+		l200: "Tylko do czterodrzwiowego Mitsubishi L200 Double Cab.",
 		flush: "Instrukcja Thule wymaga relingów zintegrowanych.",
 		raisedFlush: "Instrukcja Thule wymaga podwyższonych relingów zintegrowanych.",
 		pilot: "Instrukcja Thule wskazuje relingi dachowe w Hondzie Pilot czwartej generacji.",
@@ -119,7 +119,7 @@ const thuleCopy: Readonly<Record<string, ThuleCopy>> = {
 	ro: {
 		raised: "Bare longitudinale înălțate",
 		stale: "set complet cu fixare pe bare longitudinale integrate",
-		l200: "Doar pentru Mitsubishi L200 Double Cab cu patru uși. Înainte de cumpărare, cereți companiei Thule să confirme compatibilitatea kitului 186003 cu anul vehiculului și profilul barelor longitudinale.",
+		l200: "Doar pentru Mitsubishi L200 Double Cab cu patru uși.",
 		flush: "Instrucțiunile Thule cer bare longitudinale integrate.",
 		raisedFlush: "Instrucțiunile Thule cer bare longitudinale integrate înălțate.",
 		pilot: "Instrucțiunile Thule indică bare longitudinale pe Honda Pilot din generația a patra.",
@@ -222,7 +222,8 @@ function thuleSubtitle(
 	const mount = `Thule ${foot === "710600" ? "Evo" : "Edge"} Flush Rail ${foot} + Thule Kit ${kit}`;
 	let lead: string | undefined;
 	if (kit === "186003") {
-		// The L200 instructions and selector disagree. Preserve the request to check with Thule.
+		// State the four-door Double Cab restriction only. Never ask the shopper to confirm the kit
+		// with Thule (Marek, 21. 12. 2026): an older description that still says so shows just this sentence.
 		if (!blocks.some(({ html }) => html.includes(`${mount}</`))) return text;
 		lead = copy.l200;
 	} else {
