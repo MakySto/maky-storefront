@@ -1,7 +1,9 @@
+# Only the source locale consumes base fields directly. Other markets require every translation.
 query ProductDetails(
 	$slug: String!
 	$channel: String!
 	$lang: LanguageCodeEnum!
+	$skipTranslations: Boolean = false
 	$slugLang: LanguageCodeEnum
 ) {
 	product(slug: $slug, channel: $channel, slugLanguageCode: $slugLang) {
@@ -18,7 +20,7 @@ query ProductDetails(
 			key
 			value
 		}
-		translation(languageCode: $lang) {
+		translation(languageCode: $lang) @skip(if: $skipTranslations) {
 			name
 			slug
 			description
@@ -41,7 +43,7 @@ query ProductDetails(
 			id
 			name
 			slug
-			translation(languageCode: $lang) {
+			translation(languageCode: $lang) @skip(if: $skipTranslations) {
 				name
 				slug
 			}
@@ -51,7 +53,7 @@ query ProductDetails(
 				id
 				name
 				slug
-				translation(languageCode: $lang) {
+				translation(languageCode: $lang) @skip(if: $skipTranslations) {
 					name
 					slug
 				}
@@ -59,7 +61,7 @@ query ProductDetails(
 					id
 					name
 					slug
-					translation(languageCode: $lang) {
+					translation(languageCode: $lang) @skip(if: $skipTranslations) {
 						name
 						slug
 					}
@@ -75,14 +77,14 @@ query ProductDetails(
 				# A BOOLEAN attribute's value is named "<attribute>: Yes" by Saleor; the flag is
 				# what the parameters table reads, as "Áno"/"Nie" in the market's language.
 				boolean
-				translation(languageCode: $lang) {
+				translation(languageCode: $lang) @skip(if: $skipTranslations) {
 					name
 				}
 			}
 			attribute {
 				name
 				slug
-				translation(languageCode: $lang) {
+				translation(languageCode: $lang) @skip(if: $skipTranslations) {
 					name
 				}
 				# Stable CFM key ("cfm:attribute:max_load") — units are mapped on

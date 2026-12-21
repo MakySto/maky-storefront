@@ -1,4 +1,9 @@
-query ProductList($first: Int = 9, $channel: String!, $lang: LanguageCodeEnum!) {
+query ProductList(
+	$first: Int = 9
+	$channel: String!
+	$lang: LanguageCodeEnum!
+	$skipTranslations: Boolean = false
+) {
 	products(first: $first, channel: $channel) {
 		edges {
 			node {

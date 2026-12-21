@@ -4,7 +4,13 @@
 # object the page builds its structured data from, after the same exact-locale boundary: abroad a product
 # exists only with its whole translation, attributes included, and its URL is the translated slug.
 # Added to them: the variant's weight, which Merchant Center asks for and no page shows yet.
-query MerchantFeedProducts($channel: String!, $first: Int!, $after: String, $lang: LanguageCodeEnum!) {
+query MerchantFeedProducts(
+	$channel: String!
+	$first: Int!
+	$after: String
+	$lang: LanguageCodeEnum!
+	$skipTranslations: Boolean = false
+) {
 	products(channel: $channel, first: $first, after: $after) {
 		edges {
 			node {

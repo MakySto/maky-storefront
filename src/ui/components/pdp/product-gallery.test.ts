@@ -40,14 +40,27 @@ it("keeps zoom but skips the rail and arrows for a single photo", () => {
 	expect(html).not.toContain('aria-current="true"');
 });
 
-it("keeps the first photo and both swipe neighbours large and reuses thumbnails for distant slides", () => {
-	const images = Array.from({ length: 6 }, (_, i) => ({ url: "/photo-" + i + ".webp", alt: "Epos " + i }));
-	const html = renderToStaticMarkup(createElement(ProductGallery, { images, productName: "Epos" }));
-	const sizes = Array.from(html.matchAll(/<img [^>]*?sizes="([^"]+)"/g), (match) => match[1]);
-	expect(sizes).toHaveLength(12);
-	const [first] = sizes;
-	const thumbnail = sizes[6];
-	expect(first).toContain("700px");
-	expect(thumbnail).toContain("100px");
-	expect(sizes.slice(0, 6)).toEqual([first, first, thumbnail, thumbnail, thumbnail, first]);
-});
+it.each([3, 6, 9, 18])(
+	"renders two full-size neighbours and at most one rail viewport plus a spare (%i photos)",
+	(count) => {
+		const images = Array.from({ length: count }, (_, i) => ({
+			url: "/photo-" + i + ".webp",
+			alt: "Epos " + i,
+		}));
+		const html = renderToStaticMarkup(createElement(ProductGallery, { images, productName: "Epos" }));
+		const tags = html.match(/<img [^>]+>/g) ?? [];
+		expect(tags).toHaveLength(3 + Math.min(count, 9));
+		expect(tags.slice(0, 3).map((tag) => tag.match(/photo-(\d+)\.webp/)?.[1])).toEqual([
+			"0",
+			"1",
+			String(count - 1),
+		]);
+		for (const tag of tags.slice(0, 3)) expect(tag).toContain("700px");
+		for (const [index, tag] of tags.slice(3).entries()) {
+			expect(tag).toContain("photo-" + index + ".webp");
+			expect(tag).toContain("calc(20vw - 16px)");
+		}
+		expect(tags.filter((tag) => /fetchpriority="high"/i.test(tag))).toEqual([tags[0]]);
+		expect(html.match(/aria-haspopup="dialog"/g)).toHaveLength(count);
+	},
+);

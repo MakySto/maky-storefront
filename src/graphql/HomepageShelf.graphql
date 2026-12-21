@@ -5,6 +5,7 @@ query HomepageShelf(
 	$first: Int!
 	$channel: String!
 	$lang: LanguageCodeEnum!
+	$skipTranslations: Boolean = false
 	$sortBy: ProductOrder
 	$filter: ProductFilterInput
 ) {

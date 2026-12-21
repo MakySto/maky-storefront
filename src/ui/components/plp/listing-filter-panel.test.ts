@@ -1,32 +1,67 @@
 import { createElement, type ComponentType } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
+import type { PriceFilter } from "./price-ranges";
 import messages from "@/i18n/messages/sk-SK.json";
 import { ListingFilterPanel, type ListingFilterPanelProps } from "./listing-filter-panel";
 
 type Provider = ComponentType<Omit<Parameters<typeof NextIntlClientProvider>[0], "children">>;
 
-const render = (props: Partial<ListingFilterPanelProps>) =>
-	renderToStaticMarkup(
-		createElement(
-			NextIntlClientProvider as Provider,
-			{
-				locale: "sk-SK",
-				timeZone: "UTC",
-				messages,
-			},
-			createElement(ListingFilterPanel, {
-				activeCount: 0,
-				priceRanges: [],
-				query: "",
-				onChange: vi.fn(),
-				...props,
-			}),
-		),
+const panel = (props: Partial<ListingFilterPanelProps>) =>
+	createElement(
+		NextIntlClientProvider as Provider,
+		{
+			locale: "sk-SK",
+			timeZone: "UTC",
+			messages,
+		},
+		createElement(ListingFilterPanel, {
+			activeCount: 0,
+			priceRanges: [],
+			query: "",
+			onChange: vi.fn(),
+			...props,
+		}),
 	);
+const render = (props: Partial<ListingFilterPanelProps>) => renderToStaticMarkup(panel(props));
 
 describe("category panel", () => {
+	it("keeps the maker control in the shell and shows price choices in the same panel once ready", async () => {
+		let resolve!: (value: PriceFilter) => void;
+		const promise = new Promise<PriceFilter>((finish) => {
+			resolve = finish;
+		});
+		const stream = await renderToReadableStream(
+			panel({
+				brands: [{ name: "Thule", slug: "thule", count: 16 }],
+				query: "brand=thule",
+				deferredPrices: promise,
+			}),
+		);
+		const reader = stream.pipeThrough(new TextDecoderStream()).getReader();
+		let shell = "";
+		while (!shell.includes(messages.common.loading)) {
+			const next = await reader.read();
+			if (next.done) break;
+			shell += next.value;
+		}
+		expect(shell).toContain("Thule");
+		expect(shell).toContain('aria-checked="true"');
+		expect(shell).toContain(messages.common.loading);
+		expect(shell).not.toContain('type="radio"');
+		resolve({ currency: "EUR", ranges: [{ label: "Do 300 €", value: "0-300" }] });
+		let rest = "";
+		for (;;) {
+			const next = await reader.read();
+			if (next.done) break;
+			rest += next.value;
+		}
+		expect(rest).toContain("Do 300 €");
+		expect(rest).toContain('type="radio"');
+		expect(rest).not.toContain("Thule");
+	});
+
 	it("keeps a selected maker outside the top five visible in the collapsed list", () => {
 		const brands = Array.from({ length: 8 }, (_, index) => ({
 			name: `Maker ${index}`,

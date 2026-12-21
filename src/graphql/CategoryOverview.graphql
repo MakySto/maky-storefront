@@ -4,6 +4,7 @@ query CategoryOverview(
 	$slug: String!
 	$channel: String!
 	$lang: LanguageCodeEnum!
+	$skipTranslations: Boolean = false
 	$slugLang: LanguageCodeEnum
 	$first: Int!
 	$withIndex: Boolean!
@@ -17,7 +18,7 @@ query CategoryOverview(
 		description
 		seoDescription
 		seoTitle
-		translation(languageCode: $lang) {
+		translation(languageCode: $lang) @skip(if: $skipTranslations) {
 			name
 			slug
 			description

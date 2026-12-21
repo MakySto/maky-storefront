@@ -5,6 +5,7 @@ query ProductListPaginated(
 	$before: String
 	$channel: String!
 	$lang: LanguageCodeEnum!
+	$skipTranslations: Boolean = false
 	$sortBy: ProductOrder
 	$filter: ProductFilterInput
 ) {

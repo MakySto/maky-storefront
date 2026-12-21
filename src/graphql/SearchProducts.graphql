@@ -8,6 +8,7 @@ query SearchProducts(
 	$before: String
 	$channel: String!
 	$lang: LanguageCodeEnum!
+	$skipTranslations: Boolean = false
 ) {
 	products(
 		first: $first

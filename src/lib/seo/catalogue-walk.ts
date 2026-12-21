@@ -40,7 +40,9 @@ export interface Page<T> {
 export class SitemapIncompleteError extends Error {}
 
 /**
- * Walk a Saleor cursor connection to its end, or fail loudly.
+ * Walk a Saleor cursor connection to its end, or fail loudly. Project each page before
+ * fetching the next. Keep results private until this resolves with the raw row count:
+ * neither an incomplete walk nor a page with no eligible products is the end of the list.
  *
  * There is deliberately NO page ceiling. There used to be one — MAX_PAGES = 20,
  * sized against a 458-product catalogue — and it was a truncation waiting for a
@@ -59,11 +61,12 @@ export class SitemapIncompleteError extends Error {}
  * was latent rather than live — which is precisely the shape of the product cap
  * it replaced.
  */
-export async function collectConnection<T>(
+export async function visitConnection<T>(
 	label: string,
 	fetchPage: (after: string | null) => Promise<Page<T> | null>,
-): Promise<T[]> {
-	const out: T[] = [];
+	visit: (node: T) => void,
+): Promise<number> {
+	let count = 0;
 	let after: string | null = null;
 	// Every cursor already followed. Saleor's are opaque, so the only thing that
 	// can be said about one is whether it has been seen before — which is exactly
@@ -81,9 +84,10 @@ export async function collectConnection<T>(
 			throw new SitemapIncompleteError(`${label} page ${page} did not resolve`);
 		}
 
-		for (const edge of connection.edges) out.push(edge.node);
+		for (const edge of connection.edges) visit(edge.node);
+		count += connection.edges.length;
 
-		if (!connection.pageInfo.hasNextPage) return out;
+		if (!connection.pageInfo.hasNextPage) return count;
 
 		const next: string | null = connection.pageInfo.endCursor ?? null;
 		if (!next) {
@@ -91,18 +95,26 @@ export async function collectConnection<T>(
 		}
 		if (next === after) {
 			throw new SitemapIncompleteError(
-				`${label}: cursor did not advance past ${next} on page ${page} (${out.length} so far)`,
+				`${label}: cursor did not advance past ${next} on page ${page} (${count} so far)`,
 			);
 		}
 		if (seen.has(next)) {
-			throw new SitemapIncompleteError(
-				`${label}: cursor ${next} repeated on page ${page} (${out.length} so far)`,
-			);
+			throw new SitemapIncompleteError(`${label}: cursor ${next} repeated on page ${page} (${count} so far)`);
 		}
 
 		seen.add(next);
 		after = next;
 	}
+}
+
+/** Small connections can keep the nodes themselves. Only return a complete result. */
+export async function collectConnection<T>(
+	label: string,
+	fetchPage: (after: string | null) => Promise<Page<T> | null>,
+): Promise<T[]> {
+	const out: T[] = [];
+	await visitConnection(label, fetchPage, (node) => out.push(node));
+	return out;
 }
 
 /**

@@ -4,7 +4,13 @@
 #
 # By `ids:`, the one bulk lookup Saleor offers (see `FitmentProductsByIds.graphql`). The order of
 # the answer is Saleor's, not the order asked for: the caller puts it back.
-query SearchProductsByIds($ids: [ID!]!, $channel: String!, $first: Int!, $lang: LanguageCodeEnum!) {
+query SearchProductsByIds(
+	$ids: [ID!]!
+	$channel: String!
+	$first: Int!
+	$lang: LanguageCodeEnum!
+	$skipTranslations: Boolean = false
+) {
 	products(first: $first, channel: $channel, filter: { ids: $ids }) {
 		edges {
 			node {

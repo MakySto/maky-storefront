@@ -6,7 +6,7 @@ import {
 import { getLocaleConfigByLocale } from "@/config/locale";
 import { createKeptRead } from "@/lib/cache/kept-read";
 import { executePublicGraphQL } from "@/lib/graphql";
-import { resolveExactLocaleCategory } from "@/lib/saleor/exact-locale";
+import { isSourceLocale, resolveExactLocaleCategory } from "@/lib/saleor/exact-locale";
 import { toOutcome, type ResourceOutcome, type UpstreamError } from "@/lib/saleor/resource-outcome";
 import { lookupBySlug } from "@/lib/saleor/slug-lookup";
 import { carrierOrder, hasCarrierPriority, type CarrierOrder } from "./carrier-order";
@@ -134,6 +134,7 @@ const keptCategory = createKeptRead<CategoryRequest, CategoryOutcome>({
 						channel,
 						lang,
 						slugLang,
+						skipTranslations: isSourceLocale(locale),
 						first: withIndex ? PAGE : 1,
 						withIndex,
 						withTail: slug === "nosice-bicyklov",

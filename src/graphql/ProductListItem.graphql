@@ -1,9 +1,10 @@
+# Only the source locale consumes base fields directly. Other markets require every translation.
 fragment ProductListItem on Product {
 	id
 	isAvailableForPurchase
 	name
 	slug
-	translation(languageCode: $lang) {
+	translation(languageCode: $lang) @skip(if: $skipTranslations) {
 		name
 		slug
 		description
@@ -20,13 +21,13 @@ fragment ProductListItem on Product {
 			slug
 			externalReference
 			unit
-			translation(languageCode: $lang) {
+			translation(languageCode: $lang) @skip(if: $skipTranslations) {
 				name
 			}
 		}
 		values {
 			name
-			translation(languageCode: $lang) {
+			translation(languageCode: $lang) @skip(if: $skipTranslations) {
 				name
 			}
 		}
@@ -65,7 +66,7 @@ fragment ProductListItem on Product {
 		id
 		name
 		slug
-		translation(languageCode: $lang) {
+		translation(languageCode: $lang) @skip(if: $skipTranslations) {
 			name
 			slug
 		}
@@ -108,14 +109,14 @@ fragment ProductListItem on Product {
 			attribute {
 				slug
 				name
-				translation(languageCode: $lang) {
+				translation(languageCode: $lang) @skip(if: $skipTranslations) {
 					name
 				}
 			}
 			values {
 				name
 				value
-				translation(languageCode: $lang) {
+				translation(languageCode: $lang) @skip(if: $skipTranslations) {
 					name
 				}
 			}

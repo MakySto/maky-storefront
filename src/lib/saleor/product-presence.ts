@@ -81,8 +81,12 @@ export type PresenceProduct = Translatable & {
 
 type PresenceData = Record<string, PresenceProduct | null>;
 
-const named = (lang: string) => `name slug translation(languageCode: ${lang}) { name }`;
-const attributes = (lang: string) => `attribute { ${named(lang)} } values { ${named(lang)} }`;
+// Outside the source locale only a translated name can satisfy localizeNamed.
+// The category's base slug is still needed for invalidation. An attribute's
+// base name and slug, repeated for every value and variant, decide neither.
+const translatedName = (lang: string) => `translation(languageCode: ${lang}) { name }`;
+const attributes = (lang: string) =>
+	`attribute { ${translatedName(lang)} } values { ${translatedName(lang)} }`;
 
 /**
  * The selection for one market. The source market reads the base row and is held only to a
@@ -95,7 +99,7 @@ function selectionFor(market: string): string {
 	return [
 		"id name slug",
 		`translation(languageCode: ${lang}) { name slug description seoTitle seoDescription }`,
-		`category { ${named(lang)} }`,
+		`category { slug ${translatedName(lang)} }`,
 		`attributes { ${attributes(lang)} }`,
 		`variants { selectionAttributes: attributes(variantSelection: VARIANT_SELECTION) { ${attributes(
 			lang,

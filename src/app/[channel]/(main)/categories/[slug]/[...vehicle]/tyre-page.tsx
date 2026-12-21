@@ -12,7 +12,7 @@ import { ProductListByCategoryDocument, type ProductListByCategoryQuery } from "
 import { REVERSE_MAP, marketHref } from "@/lib/channel-map";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { liveMarkets } from "@/lib/market-state";
-import { resolveExactLocaleProducts } from "@/lib/saleor/exact-locale";
+import { isSourceLocale, resolveExactLocaleProducts } from "@/lib/saleor/exact-locale";
 import { lookupBySlug } from "@/lib/saleor/slug-lookup";
 import { buildCanonicalUrl, counterpartAlternates } from "@/lib/seo/hreflang";
 import { buildItemListJsonLd } from "@/lib/seo/item-list";
@@ -153,6 +153,7 @@ async function loadCards(channel: string, locale: string, productIds: readonly s
 					channel,
 					lang,
 					slugLang,
+					skipTranslations: isSourceLocale(locale),
 					// A size fits at most a few dozen codes; the whole answer is one page.
 					first: 100,
 					filter: buildFilterVariables({ vehicleProductIds: [...productIds] }),

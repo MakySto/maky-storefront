@@ -95,7 +95,11 @@ import { STOREFRONT_CATEGORIES, categoryFitmentKind } from "@/config/categories"
 import { CategoryPageClient } from "./client";
 import { formatPageTitleOnce, meaningfulTitle } from "@/config/brand";
 import { getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
-import { resolveExactLocaleCategory, resolveExactLocaleProducts } from "@/lib/saleor/exact-locale";
+import {
+	isSourceLocale,
+	resolveExactLocaleCategory,
+	resolveExactLocaleProducts,
+} from "@/lib/saleor/exact-locale";
 import { MarketSwitchTargets } from "@/ui/components/header/market-switch-targets";
 import { lookupBySlug } from "@/lib/saleor/slug-lookup";
 import { getCategoryMarketPresence } from "@/lib/saleor/category-presence";
@@ -668,6 +672,7 @@ async function readVehicleSetsElsewhere(
 					channel,
 					lang,
 					slugLang,
+					skipTranslations: isSourceLocale(locale),
 					first: ProductsPerPage,
 					filter: buildFilterVariables({ vehicleProductIds: [...productIds] }),
 				},
@@ -762,6 +767,11 @@ async function CategoryProducts({
 			return null;
 		},
 	);
+	// Keep the warm path synchronous at the client boundary.
+	let pricesReady = false;
+	void pricesRead.then(() => {
+		pricesReady = true;
+	});
 	const facetsRead = getCategoryFacets(saleorSlug, params.channel, categorySize).catch((error: unknown) => {
 		console.warn(
 			`[Listing] maker and volume filters left out for ${saleorSlug}:`,
@@ -856,6 +866,7 @@ async function CategoryProducts({
 								channel: params.channel,
 								lang,
 								slugLang,
+								skipTranslations: isSourceLocale(locale),
 								mainFirst: main.first,
 								mainAfter: main.after ?? null,
 								mainLast: main.last,
@@ -929,6 +940,7 @@ async function CategoryProducts({
 						channel: params.channel,
 						lang,
 						slugLang,
+						skipTranslations: isSourceLocale(locale),
 						...paginationVariables,
 						sortBy,
 						filter,
@@ -1023,22 +1035,27 @@ async function CategoryProducts({
 				}))
 			: [];
 
-	const [priceBands, facets, t] = await Promise.all([
-		pricesRead,
-		facetsRead,
-		getTranslations({ locale, namespace: "plp" }),
-	]);
-	const priceFilter: PriceFilter | null =
-		priceBands && priceBands.boundaries.length > 0
+	const [facets, t] = await Promise.all([facetsRead, getTranslations({ locale, namespace: "plp" })]);
+	// A tyre-filtered shelf never displays shelf-wide counts next to a handful of matching sets.
+	const brands = tyreFilter.state === "active" ? [] : facets?.brands ?? [];
+	const volumes = tyreFilter.state === "active" ? [] : facets?.volumes ?? [];
+	const formatPrices = (bands: Awaited<typeof pricesRead>): PriceFilter | null =>
+		bands?.boundaries.length
 			? {
-					currency: priceBands.currency,
-					ranges: priceRangeOptions(priceBands.boundaries, priceBandFormatter(locale, priceBands.currency), {
+					currency: bands.currency,
+					ranges: priceRangeOptions(bands.boundaries, priceBandFormatter(locale, bands.currency), {
 						under: (max) => t("priceUnder", { max }),
 						between: (min, max) => t("priceBetween", { min, max }),
 						over: (min) => t("priceOver", { min }),
 					}),
 				}
 			: null;
+	// Only the last section of an existing panel may arrive later. If prices determine
+	// the grid width or the text of an active chip, resolve them before rendering.
+	const streamPrices =
+		!pricesReady &&
+		searchParams.price === undefined &&
+		(brands.length > 0 || volumes.length > 0 || specPanel.length > 0);
 
 	return (
 		<>
@@ -1095,7 +1112,8 @@ async function CategoryProducts({
 				totalCount={listing.totalCount}
 				localeDropped={localized.dropped}
 				pageInfo={listing.pageInfo}
-				priceFilter={priceFilter}
+				priceFilter={streamPrices ? null : formatPrices(await pricesRead)}
+				deferredPrices={streamPrices ? pricesRead.then(formatPrices) : undefined}
 				accessoryIds={listing.accessoryIds}
 				fitFilterEmpty={
 					shownFilter.state === "empty" ||
@@ -1107,11 +1125,8 @@ async function CategoryProducts({
 				// is the car's; the panel no longer repeats them.
 				categoryLinks={null}
 				specFilters={specPanel}
-				// The makers and volumes are counted over the whole shelf. A list narrowed to the products that fit a
-				// size is a handful of them, and a count that describes the shelf beside a list that is not would be two
-				// totals on one screen: the narrowed list has no maker filter, "all chains" has it.
-				brandFacets={tyreFilter.state === "active" ? [] : facets?.brands ?? []}
-				volumeFacets={tyreFilter.state === "active" ? [] : facets?.volumes ?? []}
+				brandFacets={brands}
+				volumeFacets={volumes}
 			/>
 		</>
 	);
