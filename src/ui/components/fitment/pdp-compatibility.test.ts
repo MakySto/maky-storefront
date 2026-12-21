@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
 	cloneElement,
@@ -248,6 +248,83 @@ describe("PDP compatibility on the N15060 offers", () => {
 		const { text } = await render("sk-eur", AUDI_OFFER);
 		expect(text).toContain("Doplňte údaje o vozidle");
 		expect(text).not.toContain("Určené pre");
+	});
+
+	describe("a set made for one number of doors of the saved car (2026-12-21)", () => {
+		/** The Audi offer as a set the source gives to the five-door version only. */
+		const fiveDoor = () => {
+			const dataset = n15060Dataset();
+			return n15060Dataset({
+				applications: dataset.applications.map((application) =>
+					application.generationId === A4_AVANT_B8
+						? { ...application, qualifiers: { ...application.qualifiers, doors: [5] } }
+						: application,
+				),
+			});
+		};
+		beforeEach(() => loadFitmentDataset.mockResolvedValue({ dataset: fiveDoor() }));
+
+		it("the other number saved: it does not fit, and why — never 'Určené pre' the very same car", async () => {
+			readGarage.mockResolvedValue(garageWith({ ...AUDI_2012, doors: 3 }));
+			const { text } = await render("sk-eur", AUDI_OFFER);
+			expect(text).toContain("Nepasuje na vaše vozidlo");
+			expect(text).toContain("Určené pre päťdverovú verziu.");
+			// Nothing else beside it: no list of cars the set is for, no roof rails, no lecture.
+			expect(text.match(/Určené pre/g)).toHaveLength(1);
+			expect(text).not.toContain("Podľa vášho výberu");
+			expect(text).not.toContain("lyžiny");
+			expect(text).toContain("Zobraziť kompatibilné");
+		});
+
+		it("doors never answered: it asks for the doors, not for the roof", async () => {
+			readGarage.mockResolvedValue(garageWith(AUDI_2012));
+			const { text } = await render("sk-eur", AUDI_OFFER);
+			expect(text).toContain("Doplňte údaje o vozidle");
+			expect(text).toContain("Koľko dverí má vaše auto?");
+			expect(text).toContain("Doplniť údaj o aute");
+			expect(text).not.toContain("typ strechy");
+		});
+
+		it("the right number saved: the green answer, as before", async () => {
+			readGarage.mockResolvedValue(garageWith({ ...AUDI_2012, doors: 5 }));
+			expect((await render("sk-eur", AUDI_OFFER)).text).toContain("Kompatibilné");
+		});
+
+		it("every market says it in one short line, with the number of doors in words", async () => {
+			const files = readdirSync(path.join(process.cwd(), "src/i18n/messages"));
+			expect(files).toHaveLength(12);
+			for (const file of files) {
+				const locale = file.replace(".json", "");
+				const t = createTranslator({
+					locale,
+					messages: load(locale) as never,
+					namespace: "fitment" as never,
+				});
+				const say = t as unknown as (key: string, values?: Record<string, unknown>) => string;
+				const byDoors = [2, 3, 4, 5].map((doors) => say("noFitDoors", { doors }));
+				expect(new Set(byDoors).size, locale).toBe(4);
+				for (const line of byDoors) expect(line, locale).not.toMatch(/[\d{}]/);
+				// A number no word is written for is still said, as a number.
+				expect(say("noFitDoors", { doors: 6 }), locale).toContain("6");
+				const lines = [
+					...byDoors,
+					...[
+						"noFitGlassRoofWith",
+						"noFitGlassRoofWithout",
+						"noFitRoofHeightHigh",
+						"noFitRoofHeightStandard",
+						"askGlassRoof",
+						"askRoofHeight",
+						"askGlassRoofAndHeight",
+						"askDoors",
+					].map((key) => say(key)),
+				];
+				for (const line of lines) {
+					expect(line.length, `${locale}: ${line}`).toBeLessThanOrEqual(90);
+					expect(line.match(/[.?!]/g), `${locale}: ${line}`).toHaveLength(line.includes("dvs") ? 2 : 1);
+				}
+			}
+		});
 	});
 
 	it("a boundary year without a month says the set MAY fit and from which month — never a plain fit", async () => {

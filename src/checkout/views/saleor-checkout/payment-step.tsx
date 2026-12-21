@@ -53,7 +53,6 @@ import { PaymentMethodChoice } from "@/checkout/components/payment/cod/payment-m
 import { CodOrderCheckout } from "@/checkout/components/payment/cod/cod-order-checkout";
 import { codOffer, hasCodDeliverySelected, isWithinCodMax } from "@/checkout/lib/cod";
 import { getCheckoutPayAmount } from "@/checkout/lib/payment/checkout-pay-amount";
-import { isCheckoutReadyToComplete } from "@/checkout/lib/payment/checkout-payment-status";
 
 interface PaymentStepProps {
 	checkout: CheckoutFragment;
@@ -202,6 +201,16 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 			setPaymentError(message, kind);
 		},
 		[clearReturnError, setPaymentError],
+	);
+
+	// A refusal is about the way of paying it was given for, so it goes once the customer chooses another one.
+	const paymentRefusal = errors.payment || errors.notice || returnError;
+	const changePaymentChoice = useCallback(
+		(choice: PaymentChoiceState) => {
+			if (choice === "saving" && paymentRefusal) handlePaymentError("");
+			setPaymentChoice(choice);
+		},
+		[handlePaymentError, paymentRefusal],
 	);
 
 	// A payment already in progress refused a new one (contract revision 2, §5): the panel that ends it takes the place
@@ -358,7 +367,7 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 								offer={cod}
 								removeOnly
 								disabled={paymentInProgress || isChoosingPayment}
-								onChoiceChange={setPaymentChoice}
+								onChoiceChange={changePaymentChoice}
 							/>
 						)}
 						<a
@@ -375,14 +384,14 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 				<AuthorizedPaymentRecovery checkout={checkout} onError={handlePaymentError} />
 			) : null}
 
-			{/* A checkout whose payment already went through has nothing left to fail but the order itself. */}
+			{/* A checkout that already holds a payment, or a part of it, has nothing left to fail but the order itself. */}
 			<PaymentError
 				kind={
 					errors.notice
 						? "notice"
 						: errors.billing
 							? "billing"
-							: codSelected || isFreeOrder || isCheckoutReadyToComplete(checkout)
+							: codSelected || isFreeOrder || !showPaymentMethods
 								? "order"
 								: "payment"
 				}
@@ -480,7 +489,7 @@ export const PaymentStep: FC<PaymentStepProps> = ({
 					checkout={checkout}
 					offer={cod}
 					disabled={paymentInProgress || isChoosingPayment}
-					onChoiceChange={setPaymentChoice}
+					onChoiceChange={changePaymentChoice}
 				/>
 			) : null}
 

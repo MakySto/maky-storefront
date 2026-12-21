@@ -187,6 +187,62 @@ describe.each([
 		expect(confirmPayment).not.toHaveBeenCalled();
 		expect(finalizeCheckoutOrder).not.toHaveBeenCalled();
 	});
+
+	it.each([
+		["the whole order", "FULL", "FULL", "held"],
+		["a part of the order", "PARTIAL", "PARTIAL", "held in part"],
+	] as const)(
+		"shows the payment a checkout already holds for %s, found by the page or by the server",
+		async (_, authorizeStatus, chargeStatus, message) => {
+			const paid = { ...quote("online"), authorizeStatus, chargeStatus } as CheckoutFragment;
+			const confirmPayment = vi.fn();
+			const pay = (live: CheckoutFragment) =>
+				executeStripeCheckoutPayment({
+					checkout: quote("online"),
+					refreshCheckout: async () => live,
+					billing,
+					elements: { submit: async () => ({}), getElement: () => ({}) } as unknown as StripeElements,
+					stripe: { confirmPayment } as unknown as Stripe,
+					paymentMethodContext,
+					searchParams: new URLSearchParams(),
+					messages: {
+						authorizedBody: "held",
+						partialCoverage: "held in part",
+					} as unknown as CheckoutPaymentMessages,
+				});
+			const expected = { ok: false, kind: "error", message, checkout: paid };
+
+			expect(await pay(paid)).toEqual(expected);
+			expect(transport.initializeTransaction).not.toHaveBeenCalled();
+
+			// The page saw nothing; the server asked about the attempt the checkout remembers.
+			vi.mocked(transport.initializeTransaction).mockResolvedValue({
+				ok: false,
+				code: "FINAL_STATE_UNCONFIRMED",
+				error: "server",
+				checkout: paid,
+			});
+			const result = await pay(quote("online"));
+			expect(result).toEqual(expected);
+			// Apple Pay and Google Pay must not be asked for another payment.
+			expect(shouldReportWalletFailure("checkout", result)).toBe(false);
+			expect(confirmPayment).not.toHaveBeenCalled();
+		},
+	);
+
+	it("sends the customer to verification when nobody can say what became of an earlier attempt", async () => {
+		const confirm = vi.fn(async () => ({}));
+		const pay = stripeAttempt(confirm);
+		vi.mocked(transport.initializeTransaction).mockResolvedValue({
+			ok: false,
+			unconfirmed: true,
+			error: "server",
+		});
+		expect(await pay()).toEqual({ ok: false, kind: "error", message: "recheck" });
+		expect(needsOrderVerification("checkout")).toBe(true);
+		expect(confirm).not.toHaveBeenCalled();
+	});
+
 	// These exercise the storefront's integration with a simulated SDK. No card, network
 	// request, bank challenge, or real transaction is involved.
 	function stripeAttempt(confirmPayment: () => Promise<object>, authorized = true) {
