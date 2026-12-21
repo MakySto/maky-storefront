@@ -232,7 +232,12 @@ function OfferSkeleton({ title }: { title: string }) {
 	return (
 		<section className="mt-8">
 			<h2 className="text-text-primary text-lg font-semibold">{title}</h2>
-			<div className="bg-surface-muted mt-4 h-24 animate-pulse rounded-lg" />
+			{/* As tall as the first cards: a low box let the advice and the footer show and then pushed them away. */}
+			<div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+				{Array.from({ length: 4 }, (_, i) => (
+					<div key={i} className="bg-surface-muted h-[30rem] animate-pulse rounded-lg" />
+				))}
+			</div>
 		</section>
 	);
 }
