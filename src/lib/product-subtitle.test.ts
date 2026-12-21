@@ -52,3 +52,127 @@ describe("the visible product subtitle", () => {
 		expect(productSubtitle({ ...product, seoDescription: mount }, "sk-SK", content)).toBe(mount);
 	});
 });
+
+describe("Thule L200 rail conflict", () => {
+	const sku = "186003|710600|711300|CFMP-B-THU-example";
+	const vehicle = "Mitsubishi L200 KK (2019–2023)";
+	const lead =
+		"Len pre štvordverové Mitsubishi L200 Double Cab. Pred kúpou si nechajte v Thule potvrdiť vhodnosť kitu 186003 pre váš ročník a profil lyžín.";
+	const fitting = "Thule Evo Flush Rail 710600 + Thule Kit 186003";
+	const item = {
+		name: `Thule WingBar EVO ${vehicle} — Klasické lyžiny`,
+		seoDescription: `Thule WingBar EVO pre ${vehicle}: kompletná súprava s upevnením na integrované lyžiny.`,
+		variants: [{ sku }],
+	};
+
+	function details(intro = lead, parts = fitting) {
+		const data = [
+			{ type: "header", data: { level: 2, text: vehicle } },
+			{ type: "paragraph", data: { text: `${intro} Extra copy.` } },
+			{ type: "table", data: { content: [["Montáž", parts]] } },
+		];
+		return parseProductContent(JSON.stringify({ blocks: data }))!.blocks;
+	}
+
+	it("uses only the two approved CFM sentences and leaves the product data intact", () => {
+		const before = structuredClone(item);
+		expect(productSubtitle(item, "sk-SK", details())).toBe(lead);
+		expect(item).toEqual(before);
+	});
+
+	it.each(["de-DE", "de-AT"])("recognizes the localized list for %s", (locale) => {
+		const de =
+			"Nur für den viertürigen Mitsubishi L200 Double Cab. Lassen Sie vor dem Kauf von Thule bestätigen, dass das Kit 186003 zum Baujahr und zum Relingprofil Ihres Fahrzeugs passt.";
+		const existing = "Mitsubishi L200 KK (2015–2019)";
+		const translated = {
+			name: `Thule SlideBar ${existing} — Offene Dachreling`,
+			seoDescription: `Thule für ${existing}: Komplettset mit Befestigung an integrierter Dachreling.`,
+			variants: [{ sku: sku.replace("711300", "892000") }],
+		};
+		const content = [
+			{ html: `<p>${de}</p>` },
+			{ html: `<ul><li><strong>Befestigungsart</strong> · ${fitting}</li></ul>` },
+		];
+		expect(productSubtitle(translated, locale, content)).toBe(de);
+	});
+
+	it("leaves other vehicles, different components and corrected summaries alone", () => {
+		for (const patch of [
+			{ name: item.name.replace("L200", "L300") },
+			{ name: item.name.replace("Thule", "Other") },
+			{ name: item.name.replace("Klasické", "Integrované") },
+			{ seoDescription: item.seoDescription.replace("2019–2023", "2015–2019") },
+			{ seoDescription: "Corrected summary" },
+			{ variants: [] },
+			{ variants: [{ sku }, { sku }] },
+			{ variants: [{ sku: sku.replace("710600", "710410") }] },
+			{ variants: [{ sku: sku.replace("186003", "1860030") }] },
+		]) {
+			const changed = { ...item, ...patch };
+			expect(productSubtitle(changed, "sk-SK", details())).toBe(changed.seoDescription);
+		}
+	});
+
+	it("requires the approved localized lead as the first paragraph and matching parts", () => {
+		for (const content of [
+			[],
+			details(lead, "Other kit"),
+			details(lead.replace("186003", "186004")),
+			details(`<b>${lead}</b>`),
+			[{ html: "<p>Other paragraph</p>" }, ...details()],
+		]) {
+			expect(productSubtitle(item, "sk-SK", content)).toBe(item.seoDescription);
+		}
+		expect(productSubtitle(item, "de-DE", details())).toBe(item.seoDescription);
+	});
+});
+
+describe("Thule vehicle-specific fitting and system load", () => {
+	const raised = "Klasické lyžiny";
+	const summary = "kompletná súprava s upevnením na integrované lyžiny";
+	const flush = "Návod Thule vyžaduje integrované lyžiny.";
+	const raisedFlush = "Návod Thule vyžaduje zvýšené integrované lyžiny.";
+	const intro = (text: string) => [{ html: `<p>${text} More details.</p>` }];
+
+	it.each([
+		["Dacia Duster HM (2022–2024)", "186143", "721200|721200", flush, "60"],
+		["Lynk & Co 01 (2024–)", "186150", "711200", raisedFlush, "75"],
+		["SEAT Arona KJ7 (2018–2021)", "186078", "721220|721220", flush, "75"],
+		["Cupra Formentor KM7 (2024–)", "186078", "721320|721220", flush, "75"],
+	])("keeps the approved introduction for %s", (model, kit, bars, rails, load) => {
+		const [series, foot] = bars.includes("|") ? ["Edge", "720600"] : ["Evo", "710600"];
+		const item = {
+			name: `Thule ${model} — ${raised}`,
+			seoDescription: `Thule pre ${model}: ${summary}, nosnosť priečnikov 100 kg.`,
+			variants: [{ sku: `${kit}|${foot}|${bars}|CFMP-B-THU-example` }],
+		};
+		const mount = `Thule ${series} Flush Rail ${foot} + Thule Kit ${kit}.`;
+		const limit = `Maximálna nosnosť celej zostavy je ${load} kg.`;
+		const lead = `${mount} ${rails} ${limit}`;
+		expect(productSubtitle(item, "sk-SK", intro(lead))).toBe(lead);
+		for (const other of [
+			lead.replace(foot, "710410"),
+			lead.replace(kit, "186999"),
+			lead.replace(rails, rails === flush ? raisedFlush : flush),
+			lead.replace(`${load} kg`, "100 kg"),
+			lead.replace(limit, ""),
+			`<em>${lead}</em>`,
+		]) {
+			expect(productSubtitle(item, "sk-SK", intro(other))).toBe(item.seoDescription);
+		}
+	});
+
+	it.each(["en-US", "en-CA"])("uses the Pilot exception for %s", (locale) => {
+		const model = "Honda Pilot YG1/2 (2026–)";
+		const item = {
+			name: `Thule ${model} — Raised rails`,
+			seoDescription: `Thule for ${model}: complete kit with mounting onto flush rails, crossbar load capacity 100 kg.`,
+			variants: [{ sku: "186204|710600|711400|CFMP-B-THU-example" }],
+		};
+		const lead =
+			"Thule Evo Flush Rail 710600 + Thule Kit 186204. The Thule instructions specify roof rails on the fourth-generation Honda Pilot. The maximum load for the complete system is 75 kg.";
+		expect(productSubtitle(item, locale, intro(lead))).toBe(lead);
+		const different = { ...item, variants: [{ sku: "186204|710600|712300|CFMP-B-THU-example" }] };
+		expect(productSubtitle(different, locale, intro(lead))).toBe(item.seoDescription);
+	});
+});
