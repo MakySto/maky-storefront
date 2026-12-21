@@ -76,3 +76,7 @@ src/lib/tyre-size/data/
 # hash and the self_sha256 seal are recorded in PROVENANCE.json and recomputed by src/lib/photo-alt/photo-alt.test.ts.
 # Reformatting changes the bytes.
 src/lib/photo-alt/data/
+
+# The vehicle-picture example (maky.vehicle-media/1) is CFM's own output, copied in verbatim; its SHA-256 is pinned by
+# src/lib/vehicle-media/contract.test.ts and by the producer's contract test. Reformatting changes the bytes.
+src/lib/vehicle-media/fixtures/

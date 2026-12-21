@@ -1,86 +1,99 @@
 {
-	"schema": "maky.vehicle-media/1",
-	"id": "vehicle-media-example.2",
-	"generatedAt": "2026-12-21T21:30:00Z",
-	"datasetVersion": "3.1.0-full-20261221.1",
-	"items": [
-		{
-			"mediaId": "vm:5f0c1d9e-6a3b-4c57-9d21-0b7e4a1f8c80",
-			"kind": "generation_photo",
-			"vehicleId": "veh:gn:f91e77b4-ad94-49dd-9a68-05b2b3c2345c",
-			"markets": ["at", "ca", "cz", "de", "es", "fr", "hu", "it", "pl", "ro", "sk", "us"],
-			"validFrom": "2026-12-01T00:00:00Z",
-			"validTo": "2027-12-01T00:00:00Z",
-			"alt": {
-				"sk": "Vzorový obrázok namiesto Audi A6 Avant C8",
-				"de": "Musterbild anstelle des Audi A6 Avant C8"
-			},
-			"variants": [
-				{
-					"file": "maky_vehicle_media-a5da701589eadce9.avif",
-					"sha256": "a5da701589eadce93d9aa52b98f26bab857ca8622c437f36e62d870242bc6801",
-					"bytes": 2322,
-					"width": 320,
-					"height": 213,
-					"format": "avif"
-				},
-				{
-					"file": "maky_vehicle_media-33c89024d8b3f295.webp",
-					"sha256": "33c89024d8b3f29562083a5a9813ac761a75530d725cd217bf908c801c85688c",
-					"bytes": 2796,
-					"width": 320,
-					"height": 213,
-					"format": "webp"
-				},
-				{
-					"file": "maky_vehicle_media-2242bc3bccfba7a5.avif",
-					"sha256": "2242bc3bccfba7a5c0be8a259f2c5e93e25b1409f7ddf6f6ad60979d8c1626c8",
-					"bytes": 5092,
-					"width": 640,
-					"height": 426,
-					"format": "avif"
-				},
-				{
-					"file": "maky_vehicle_media-c47ef6c289111190.webp",
-					"sha256": "c47ef6c2891111901851392cd722bb29569ddb63b13da2d08812dc4a629fbdd6",
-					"bytes": 5778,
-					"width": 640,
-					"height": 426,
-					"format": "webp"
-				},
-				{
-					"file": "maky_vehicle_media-76165133415750fd.avif",
-					"sha256": "76165133415750fd9aedeac1b319cc2a31be5fecf182c999a375769da4804a59",
-					"bytes": 4651,
-					"width": 960,
-					"height": 640,
-					"format": "avif"
-				},
-				{
-					"file": "maky_vehicle_media-f750cd93b24c4fe2.webp",
-					"sha256": "f750cd93b24c4fe2e6230d6e47621f53746660d0dd41b41a685a96e7e137bdb2",
-					"bytes": 8846,
-					"width": 960,
-					"height": 640,
-					"format": "webp"
-				}
-			],
-			"credit": {
-				"author": "Example Author",
-				"title": "Example picture",
-				"sourceUrl": "https://example.org/pictures/example-1",
-				"license": {
-					"name": "CC BY-SA 4.0",
-					"url": "https://creativecommons.org/licenses/by-sa/4.0/"
-				},
-				"modified": true
-			}
-		}
-	],
-	"revoked": [
-		{
-			"mediaId": "vm:c2a7f3b4-18de-4e60-8f95-7d3c6b2a9ef1",
-			"markets": null
-		}
-	]
+ "schema": "maky.vehicle-media/1",
+ "id": "vehicle-media-example.2",
+ "generatedAt": "2026-12-21T21:30:00Z",
+ "datasetVersion": "3.1.0-full-20261221.1",
+ "items": [
+  {
+   "mediaId": "vm:5f0c1d9e-6a3b-4c57-9d21-0b7e4a1f8c80",
+   "kind": "generation_photo",
+   "vehicleId": "veh:gn:f91e77b4-ad94-49dd-9a68-05b2b3c2345c",
+   "markets": [
+    "at",
+    "ca",
+    "cz",
+    "de",
+    "es",
+    "fr",
+    "hu",
+    "it",
+    "pl",
+    "ro",
+    "sk",
+    "us"
+   ],
+   "validFrom": "2026-12-01T00:00:00Z",
+   "validTo": "2027-12-01T00:00:00Z",
+   "alt": {
+    "sk": "Vzorový obrázok namiesto Audi A6 Avant C8",
+    "de": "Musterbild anstelle des Audi A6 Avant C8"
+   },
+   "variants": [
+    {
+     "file": "maky_vehicle_media-a5da701589eadce9.avif",
+     "sha256": "a5da701589eadce93d9aa52b98f26bab857ca8622c437f36e62d870242bc6801",
+     "bytes": 2322,
+     "width": 320,
+     "height": 213,
+     "format": "avif"
+    },
+    {
+     "file": "maky_vehicle_media-33c89024d8b3f295.webp",
+     "sha256": "33c89024d8b3f29562083a5a9813ac761a75530d725cd217bf908c801c85688c",
+     "bytes": 2796,
+     "width": 320,
+     "height": 213,
+     "format": "webp"
+    },
+    {
+     "file": "maky_vehicle_media-2242bc3bccfba7a5.avif",
+     "sha256": "2242bc3bccfba7a5c0be8a259f2c5e93e25b1409f7ddf6f6ad60979d8c1626c8",
+     "bytes": 5092,
+     "width": 640,
+     "height": 426,
+     "format": "avif"
+    },
+    {
+     "file": "maky_vehicle_media-c47ef6c289111190.webp",
+     "sha256": "c47ef6c2891111901851392cd722bb29569ddb63b13da2d08812dc4a629fbdd6",
+     "bytes": 5778,
+     "width": 640,
+     "height": 426,
+     "format": "webp"
+    },
+    {
+     "file": "maky_vehicle_media-76165133415750fd.avif",
+     "sha256": "76165133415750fd9aedeac1b319cc2a31be5fecf182c999a375769da4804a59",
+     "bytes": 4651,
+     "width": 960,
+     "height": 640,
+     "format": "avif"
+    },
+    {
+     "file": "maky_vehicle_media-f750cd93b24c4fe2.webp",
+     "sha256": "f750cd93b24c4fe2e6230d6e47621f53746660d0dd41b41a685a96e7e137bdb2",
+     "bytes": 8846,
+     "width": 960,
+     "height": 640,
+     "format": "webp"
+    }
+   ],
+   "credit": {
+    "author": "Example Author",
+    "title": "Example picture",
+    "sourceUrl": "https://example.org/pictures/example-1",
+    "license": {
+     "name": "CC BY-SA 4.0",
+     "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    "modified": true
+   }
+  }
+ ],
+ "revoked": [
+  {
+   "mediaId": "vm:c2a7f3b4-18de-4e60-8f95-7d3c6b2a9ef1",
+   "markets": null
+  }
+ ]
 }
