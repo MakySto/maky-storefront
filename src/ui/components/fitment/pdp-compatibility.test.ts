@@ -268,8 +268,11 @@ describe("PDP compatibility on the N15060 offers", () => {
 			readGarage.mockResolvedValue(garageWith({ ...AUDI_2012, doors: 3 }));
 			const { text } = await render("sk-eur", AUDI_OFFER);
 			expect(text).toContain("Nepasuje na vaše vozidlo");
-			expect(text).toMatch(/Táto sada je určená len pre 5-dverovú verziu AUDI A4 Avant B8/);
-			expect(text).not.toContain("Určené pre");
+			expect(text).toContain("Určené pre päťdverovú verziu.");
+			// Nothing else beside it: no list of cars the set is for, no roof rails, no lecture.
+			expect(text.match(/Určené pre/g)).toHaveLength(1);
+			expect(text).not.toContain("Podľa vášho výberu");
+			expect(text).not.toContain("lyžiny");
 			expect(text).toContain("Zobraziť kompatibilné");
 		});
 
@@ -277,7 +280,7 @@ describe("PDP compatibility on the N15060 offers", () => {
 			readGarage.mockResolvedValue(garageWith(AUDI_2012));
 			const { text } = await render("sk-eur", AUDI_OFFER);
 			expect(text).toContain("Doplňte údaje o vozidle");
-			expect(text).toContain("záleží na počte dverí");
+			expect(text).toContain("Koľko dverí má vaše auto?");
 			expect(text).toContain("Doplniť údaj o aute");
 			expect(text).not.toContain("typ strechy");
 		});
@@ -287,19 +290,39 @@ describe("PDP compatibility on the N15060 offers", () => {
 			expect((await render("sk-eur", AUDI_OFFER)).text).toContain("Kompatibilné");
 		});
 
-		it("every market has both sentences, with the car and the number of doors in place", async () => {
-			for (const file of readdirSync(path.join(process.cwd(), "src/i18n/messages"))) {
+		it("every market says it in one short line, with the number of doors in words", async () => {
+			const files = readdirSync(path.join(process.cwd(), "src/i18n/messages"));
+			expect(files).toHaveLength(12);
+			for (const file of files) {
 				const locale = file.replace(".json", "");
 				const t = createTranslator({
 					locale,
 					messages: load(locale) as never,
 					namespace: "fitment" as never,
 				});
-				const say = t as unknown as (key: string, values: Record<string, unknown>) => string;
-				const misfit = say("noFitDoors", { vehicle: "AUTO", doors: 4 });
-				expect(misfit, locale).toContain("AUTO");
-				expect(misfit, locale).toContain("4");
-				expect(say("askDoors", { vehicle: "AUTO" }), locale).toContain("AUTO");
+				const say = t as unknown as (key: string, values?: Record<string, unknown>) => string;
+				const byDoors = [2, 3, 4, 5].map((doors) => say("noFitDoors", { doors }));
+				expect(new Set(byDoors).size, locale).toBe(4);
+				for (const line of byDoors) expect(line, locale).not.toMatch(/[\d{}]/);
+				// A number no word is written for is still said, as a number.
+				expect(say("noFitDoors", { doors: 6 }), locale).toContain("6");
+				const lines = [
+					...byDoors,
+					...[
+						"noFitGlassRoofWith",
+						"noFitGlassRoofWithout",
+						"noFitRoofHeightHigh",
+						"noFitRoofHeightStandard",
+						"askGlassRoof",
+						"askRoofHeight",
+						"askGlassRoofAndHeight",
+						"askDoors",
+					].map((key) => say(key)),
+				];
+				for (const line of lines) {
+					expect(line.length, `${locale}: ${line}`).toBeLessThanOrEqual(90);
+					expect(line.match(/[.?!]/g), `${locale}: ${line}`).toHaveLength(line.includes("dvs") ? 2 : 1);
+				}
 			}
 		});
 	});

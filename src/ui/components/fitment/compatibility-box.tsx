@@ -36,11 +36,6 @@ type Props = {
 	/** Resolved label of the active vehicle, e.g. "Škoda Octavia IV (NX), 2022". */
 	vehicleLabel: string | null;
 	/**
-	 * The car's name without the year ("Toyota Yaris XP210"), for the sentences that put it in the
-	 * middle of a clause ("určená len pre {vehicle} s presklenou strechou"). Falls back to the label.
-	 */
-	vehicleName?: string | null;
-	/**
 	 * The configuration the verdict is about — roof type, and the month if the shopper
 	 * gave one. Rendered under the answer so the claim can be checked against the car it
 	 * was made for, which the verdict sentence alone does not allow.
@@ -79,7 +74,6 @@ const VERDICT_ICON: Record<FitmentVerdict, typeof Check> = {
 export async function CompatibilityBox({
 	result,
 	vehicleLabel,
-	vehicleName,
 	vehicleDetail,
 	includes = null,
 	year = null,
@@ -111,9 +105,10 @@ export async function CompatibilityBox({
 
 	// Every detail string that mentions a vehicle takes {vehicle}. With no vehicle
 	// resolved we must not print an empty gap, so the generic prompt is used instead.
-	// A version of the car (its glass roof, roof height or doors) decides this answer: the sentence says
-	// which, rather than the generic one ("typ strechy alebo karosérie") that would send the shopper looking
-	// for the wrong question.
+	// A version of the car (its glass roof, roof height or doors) decides this answer: one short line says
+	// which ("Určené pre štvordverovú verziu.") or asks for it ("Koľko dverí má vaše auto?"), rather than the
+	// generic sentence ("typ strechy alebo karosérie") that would send the shopper looking for the wrong
+	// question. It stays short: no explaining back what the shopper answered (Marek, 2026-12-21).
 	const variantDetailKey =
 		result.verdict === "NO_FIT" && result.variant?.madeFor
 			? noFitVariantKey(result.variant.madeFor)
@@ -122,6 +117,7 @@ export async function CompatibilityBox({
 				: null;
 	const detailKey = variantDetailKey ?? VERDICT_DETAIL_KEY[result.verdict];
 	const needsVehicle =
+		!variantDetailKey &&
 		detailKey !== "verdictSelectVehicleDetail" &&
 		detailKey !== "verdictUniversalDetail" &&
 		detailKey !== "verdictNeedsDetailDetail" &&
@@ -137,7 +133,7 @@ export async function CompatibilityBox({
 		needsVehicle && !vehicleLabel
 			? t("verdictSelectVehicleDetail")
 			: t(detailKey, {
-					vehicle: (variantDetailKey ? vehicleName : null) ?? vehicleLabel ?? "",
+					vehicle: vehicleLabel ?? "",
 					supplier,
 					// Only the sentence about the doors reads it: the one number of doors the set is made for.
 					doors: result.variant?.madeFor?.doors?.[0] ?? "",
@@ -196,7 +192,10 @@ export async function CompatibilityBox({
 									<p className="mt-0.5 text-sm opacity-90">
 										{qualified ? t("verdictQualifiedDetail") : detail}
 									</p>
-									{vehicleDetail && <p className="mt-0.5 text-xs opacity-75">{vehicleDetail}</p>}
+									{/* Under the line about the version, the roof rails would read as part of it. */}
+									{vehicleDetail && !variantDetailKey && (
+										<p className="mt-0.5 text-xs opacity-75">{vehicleDetail}</p>
+									)}
 								</>
 							)}
 						</div>
