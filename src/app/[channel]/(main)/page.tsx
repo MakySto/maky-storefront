@@ -25,6 +25,7 @@ import { HeroBenefits } from "@/ui/components/homepage/hero-benefits";
 import { ArrowRightIcon } from "lucide-react";
 import { marketHref } from "@/lib/channel-map";
 import { getSceneryOrNone, heroImage } from "@/lib/homepage/scenery";
+import { getHeroShowcaseOrNone } from "@/lib/homepage/showcase";
 import { heroSceneFor } from "@/lib/homepage/hero-choice";
 import { chainSeasonNow } from "@/lib/homepage/season";
 import { HERO_SCENERY } from "@/config/storefront-imagery";
@@ -87,6 +88,10 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 	const hero = heroKey ? HERO_SCENERY[heroKey] : null;
 	const heroPhoto = heroImage(scenery, heroKey);
 	const ownersHero = heroPhoto?.source === "cms";
+	// Start this short-deadline read ahead of the optional shelves and brand strip.
+	// Only a scene with a photo renders a card, including a market's own CMS scene.
+	const showcase =
+		heroPhoto && hero?.kind === "scene" ? getHeroShowcaseOrNone(channel, hero.photo.productId) : null;
 
 	return (
 		<>
@@ -116,13 +121,13 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 				// static shell, and a completed boundary this far down the page would be outlined
 				// behind the footer (the flush is past React's 12 800-byte chunk by now).
 				productCard={
-					hero?.kind === "scene" && (
+					showcase && (
 						<HeroProductCard
-							params={props.params}
-							productId={hero.photo.productId}
+							channel={channel}
+							showcase={showcase}
 							// "Na fotke" only when the photo is the product's own; over the owner's
 							// illustration from Payload the card recommends instead.
-							showsProduct={!ownersHero && heroPhoto !== null && hero.showsProduct}
+							showsProduct={!ownersHero && !!hero?.showsProduct}
 						/>
 					)
 				}

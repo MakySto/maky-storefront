@@ -1,6 +1,7 @@
 "use client";
+import { beginCatalogueNavigation } from "@/ui/components/shared/catalogue-fallback";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { ArrowRightIcon, CarFrontIcon } from "lucide-react";
 import type { EcommerceItem } from "@/lib/analytics/ecommerce";
 import { useTranslations } from "next-intl";
@@ -151,6 +152,17 @@ function makerPrefix(lead: string, product: ProductCardData) {
 const OVERLINE =
 	"text-brand mb-1.5 flex items-center gap-2 text-xs leading-snug font-bold tracking-[0.1em] wrap-anywhere uppercase before:bg-brand before:h-px before:w-5 before:shrink-0";
 
+/** Show feedback on the activated link while the category is still visible. */
+function ProductLinkProgress() {
+	const { pending } = useLinkStatus();
+	return pending ? (
+		<span
+			aria-hidden="true"
+			className="bg-brand pointer-events-none absolute inset-x-0 top-0 z-10 h-1 motion-safe:animate-pulse"
+		/>
+	) : null;
+}
+
 /**
  * Listing card — the one card for category pages, search, collections, favourites and the
  * homepage.
@@ -279,10 +291,12 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				    a list it is the card's full height. */}
 				<Link
 					href={product.href}
+					onNavigate={() => beginCatalogueNavigation("product")}
 					tabIndex={-1}
 					aria-hidden="true"
 					className={cn(MEDIA_BOX, listing && "bg-none")}
 				>
+					<ProductLinkProgress />
 					<ListingMedia
 						className={cn("p-3 motion-reduce:transition-none", listing ? "rounded-lg" : "mix-blend-multiply")}
 						src={hasImage ? product.image : null}
@@ -341,8 +355,10 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 				<h2 className={cn(TITLE, takenApart && "sm:mt-0", (listing || !overline) && "mt-0")}>
 					<Link
 						href={product.href}
+						onNavigate={() => beginCatalogueNavigation("product")}
 						className="text-text-primary group-hover/card:text-brand transition-colors focus-visible:outline-hidden"
 					>
+						<ProductLinkProgress />
 						{/* The whole card is the link's target area; the title carries its name. */}
 						<span className="absolute inset-0" aria-hidden="true" />
 						{prefix && <span className={OVERLINE}>{prefix} </span>}
@@ -555,11 +571,13 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 					// the link carries the styling itself.
 					<Link
 						href={product.href}
+						onNavigate={() => beginCatalogueNavigation("product")}
 						className={cn(
 							DETAIL_LINK,
 							listing && "text-cta border-cta/40 hover:border-cta hover:bg-cta/5 gap-2",
 						)}
 					>
+						<ProductLinkProgress />
 						{product.tyreFit?.kind === "ask"
 							? tTyre("buttonAsk")
 							: isSet

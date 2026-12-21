@@ -123,6 +123,22 @@ export async function getHeroShowcase(channel: string, productId: string): Promi
 	return valueOrThrow(await readHeroShowcase(channel, productId));
 }
 
+/** Start the optional card without waiting for its parent to translate the hero. */
+export async function getHeroShowcaseOrNone(
+	channel: string,
+	productId: string,
+): Promise<HeroShowcase | null> {
+	try {
+		return await getHeroShowcase(channel, productId);
+	} catch (error) {
+		console.warn(
+			`[Homepage] hero card left out for ${channel}:`,
+			error instanceof Error ? error.message : error,
+		);
+		return null;
+	}
+}
+
 async function readHeroShowcase(
 	channel: string,
 	productId: string,

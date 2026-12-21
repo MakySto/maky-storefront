@@ -81,7 +81,7 @@ export type GroupedOutcome<C, N> =
 
 const PREFIX: Record<ListingGroup, string> = { main: "m~", accessories: "a~" };
 
-/** Enough to learn a group's size; the one row it returns is not used. */
+/** Enough to learn a group's size; the first row can also fill a single remaining slot. */
 const COUNT_ONLY: ListingWindow = { first: 1 };
 
 export function encodeGroupCursor(group: ListingGroup, cursor: string | null): string {
@@ -232,9 +232,22 @@ export async function loadGroupedPage<C, N>(
 			);
 		}
 
-		const rest = await fetch({ main: COUNT_ONLY, accessories: { first: room } });
-		if (!rest) return { status: "not-found" };
-		const accessories = rest.accessories;
+		// Even a count probe returns a complete card. A ranked window can also
+		// request the exact tail in advance. Reuse only a complete first slice.
+		const slice = first.accessories;
+		const needed = Math.min(room, totals.accessories);
+		const more = slice.edges.length < totals.accessories;
+		const complete =
+			slice.edges.length >= needed &&
+			slice.edges.length <= totals.accessories &&
+			!slice.pageInfo.hasPreviousPage &&
+			slice.pageInfo.hasNextPage === more;
+		// If a stale hint overfilled the window, the real count and edge cursors
+		// still tell us exactly where to cut. A short slice needs the normal read.
+		const accessories = complete
+			? { edges: slice.edges.slice(0, needed), pageInfo: { hasNextPage: needed < totals.accessories } }
+			: (await fetch({ main: COUNT_ONLY, accessories: { first: room } }))?.accessories;
+		if (!accessories) return { status: "not-found" };
 		const accessoryEnds = ends("accessories", accessories.edges);
 		return page(
 			[...mainItems, ...tag(accessories.edges, "accessories")],

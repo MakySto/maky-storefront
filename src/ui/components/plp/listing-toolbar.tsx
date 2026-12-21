@@ -46,7 +46,7 @@ function MobileFilters({ panel, close }: { panel: ListingFilterPanelProps; close
 					onNavigate={close}
 					query={draft}
 					onChange={setDraft}
-					hideSpecCounts={draft !== panel.query}
+					hideSpecCounts={panel.hideSpecCounts || draft !== panel.query}
 				/>
 			</div>
 			<div className="border-border-default flex shrink-0 items-center gap-3 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
@@ -80,6 +80,7 @@ const chipClass =
 /** One native select across breakpoints. On phones the chosen order has its own removable chip. */
 export function ListingToolbar({
 	resultCount,
+	pending = false,
 	sortValue,
 	onSortChange,
 	activeFilters,
@@ -87,6 +88,7 @@ export function ListingToolbar({
 	panel,
 }: {
 	resultCount: number;
+	pending?: boolean;
 	sortValue: SortOption;
 	onSortChange: (value: SortOption) => void;
 	activeFilters: readonly ActiveFilter[];
@@ -106,7 +108,7 @@ export function ListingToolbar({
 					aria-live="polite"
 					aria-atomic="true"
 				>
-					{t("productCount", { count: resultCount })}
+					{pending ? tCommon("loading") : t("productCount", { count: resultCount })}
 				</p>
 
 				<div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-between">

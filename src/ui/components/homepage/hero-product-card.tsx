@@ -2,33 +2,22 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ArrowUpRightIcon } from "lucide-react";
 import { getLocaleFromChannel } from "@/config/locale";
-import { getHeroShowcase, type HeroShowcase } from "@/lib/homepage/showcase";
+import { type HeroShowcase } from "@/lib/homepage/showcase";
 
 /** A small product link on the photograph. Only the product's own gallery shot gets a
  * "shown here" caption. An owner's illustration gets a recommendation instead. */
 export async function HeroProductCard({
-	params,
-	productId,
+	channel,
+	showcase,
 	showsProduct,
 }: {
-	params: Promise<{ channel: string }>;
+	channel: string;
 	/** The product of the market's hero photo (`HERO_SCENERY`). */
-	productId: string;
+	showcase: Promise<HeroShowcase | null>;
 	/** The hero photo is this product's own; otherwise the card only recommends it. */
 	showsProduct: boolean;
 }) {
-	const { channel } = await params;
-
-	let showcase: HeroShowcase | null = null;
-	try {
-		showcase = await getHeroShowcase(channel, productId);
-	} catch (error) {
-		console.warn(
-			`[Homepage] hero card left out for ${channel}:`,
-			error instanceof Error ? error.message : error,
-		);
-	}
-	const product = showcase?.product;
+	const product = (await showcase)?.product;
 	if (!product) return null;
 
 	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "home" });

@@ -1,3 +1,4 @@
+import { CatalogueFallback } from "@/ui/components/shared/catalogue-fallback";
 import { Suspense } from "react";
 import {
 	baseSlugForCategoryId,
@@ -345,7 +346,13 @@ export const generateMetadata = async (props: PageProps): Promise<Metadata> => {
 
 export default function Page(props: PageProps) {
 	return (
-		<Suspense fallback={<PageSkeleton />}>
+		<Suspense
+			fallback={
+				<CatalogueFallback destination="category">
+					<PageSkeleton />
+				</CatalogueFallback>
+			}
+		>
 			<CategoryContent params={props.params} searchParams={props.searchParams} />
 		</Suspense>
 	);
@@ -461,7 +468,13 @@ async function CategoryContent({
 					</Suspense>
 				</div>
 			)}
-			<Suspense fallback={<ProductsGridSkeleton />}>
+			<Suspense
+				fallback={
+					<CatalogueFallback destination="category">
+						<ProductsGridSkeleton />
+					</CatalogueFallback>
+				}
+			>
 				<CategoryProducts
 					getVehicle={getVehicle}
 					params={paramsPromise}
@@ -775,6 +788,7 @@ async function CategoryProducts({
 			? await vehicleSpecFiltersFor(carSets, { categoryId, familyRoot }, searchParams)
 			: null;
 	const volume = volumeBand(searchParams.volume);
+	const brandSlugs = parseBrandParam(searchParams.brand);
 	const filter = buildFilterVariables({
 		priceRange: searchParams.price,
 		vehicleProductIds:
@@ -783,7 +797,7 @@ async function CategoryProducts({
 					? [...specs.matching]
 					: [NO_PRODUCTS_SENTINEL_ID]
 				: vehicleFilterIds(vehicleFilter) ?? tyreFilterIds(tyreFilter),
-		brandSlugs: parseBrandParam(searchParams.brand),
+		brandSlugs,
 		volumeRange: volume ? volumeRange(volume) : null,
 	});
 	const locale = getLocaleFromChannel(params.channel);
@@ -812,6 +826,20 @@ async function CategoryProducts({
 		const slots = useFamilyOrder ? order?.slots : undefined;
 		const mainFilter = listingGroupFilter(filter, groups?.main ?? [], ids?.main);
 		const accessoriesFilter = listingGroupFilter(filter, groups?.accessories ?? [], ids?.accessories);
+		// For a single maker, a complete panel read can predict the exact
+		// accessory window. Give the local cache one turn, never wait on a cold
+		// Saleor read. All filters, counts and ordering still come from Saleor.
+		const brandOnly =
+			brandSlugs.length === 1 && !searchParams.cursor && !filter?.ids && !filter?.price && !volume;
+		const hint = brandOnly
+			? (
+					await Promise.race([facetsRead, new Promise<null>((resolve) => setTimeout(resolve, 0, null))])
+				)?.brandGroups?.find(({ slug }) => slug === brandSlugs[0])
+			: undefined;
+		const accessoryHint =
+			hint && hint.main < ProductsPerPage && hint.accessories > 0
+				? Math.min(hint.accessories, ProductsPerPage - hint.main)
+				: undefined;
 		const outcome = await loadGroupedPage(
 			parseGroupPosition(searchParams),
 			ProductsPerPage,
@@ -833,7 +861,13 @@ async function CategoryProducts({
 								mainLast: main.last,
 								mainBefore: main.before ?? null,
 								mainFilter: ranked ? { ids: ranked.ids } : mainFilter,
-								accessoriesFirst: request.accessories.first,
+								// Known final carrier window: fill the remaining slots in this same request.
+								accessoriesFirst:
+									ranked && request.main.first && ranked.ids.length < request.main.first
+										? request.main.first - ranked.ids.length
+										: request.main.first === ProductsPerPage && accessoryHint
+											? accessoryHint
+											: request.accessories.first,
 								accessoriesAfter: request.accessories.after ?? null,
 								accessoriesLast: request.accessories.last,
 								accessoriesBefore: request.accessories.before ?? null,
