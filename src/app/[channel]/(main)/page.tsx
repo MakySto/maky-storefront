@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { type Metadata } from "next";
+import { connection } from "next/server";
 import { buildAlternatesMetadata } from "@/lib/seo/hreflang";
 import { marketOpenGraph } from "@/lib/seo/metadata";
 import { formatPageTitle } from "@/config/brand";
@@ -7,6 +8,7 @@ import { categoriesFor } from "@/config/categories";
 import { getMarketAssortment, offersCategory, offersFullRange } from "@/lib/market-assortment";
 import { transformToProductCard } from "@/ui/components/plp/utils";
 import { FeaturedShowcase } from "@/ui/components/homepage/featured-showcase";
+import { FEATURED_ROW } from "@/ui/components/homepage/featured-row";
 import {
 	HeroSection,
 	HeroProductCard,
@@ -32,9 +34,10 @@ import { HERO_SCENERY } from "@/config/storefront-imagery";
 import { TYRE_SHELF_SLUG } from "@/config/tyre-shelves";
 import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
-import { FEATURED_PRODUCTS_LIMIT, getFeaturedSelection } from "@/lib/homepage/featured";
+import { FEATURED_PRODUCTS_LIMIT, featuredShelfSlugs, getFeaturedSelection } from "@/lib/homepage/featured";
 import { groupByCategory, interleave, type FeaturedTab } from "@/lib/homepage/featured-groups";
 import { type ProductCardData } from "@/ui/components/plp/product-card";
+import { cn } from "@/lib/utils";
 
 export async function generateMetadata(props: { params: Promise<{ channel: string }> }): Promise<Metadata> {
 	const { channel } = await props.params;
@@ -150,10 +153,23 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 			<HeroBenefits channel={channel} variant="hero" />
 
 			{/* Featured Products — the owner's collection, or this market's own shelves where it holds
-			    nothing the market sells (`lib/homepage/featured.ts`). With neither, no section at all. */}
-			<Suspense fallback={<FeaturedProductsSkeleton />}>
-				<FeaturedProducts params={props.params} offered={offered} />
-			</Suspense>
+			    nothing the market sells (`lib/homepage/featured.ts`). With neither, no section at all.
+
+			    The shelves are read at request time, never into the page's shell. A market the build did not
+			    prerender, a page whose copy ran out (nobody opened it for an hour, five minutes after its brand
+			    list was refreshed) and a page a catalogue event has just expired are all rendered while the
+			    visitor waits, and Next sends nothing until the shell is complete: with the shelves in it (up to
+			    six queries, one after another) the visitor looked at a blank tab for as long as they took. Read
+			    here, they arrive behind the skeleton of a page that already works.
+			    A market without shelves has one cached read and usually no section, so it stays in the shell:
+			    a skeleton that turns into nothing would move the page. */}
+			{featuredShelfSlugs(offered).length > 0 ? (
+				<Suspense fallback={<FeaturedProductsSkeleton />}>
+					<StreamedFeaturedProducts channel={channel} offered={offered} />
+				</Suspense>
+			) : (
+				<FeaturedProducts channel={channel} offered={offered} />
+			)}
 
 			{/* Inline, like the product card above: cached reads only, and an empty-fallback
 			    boundary here would be outlined after the footer and push it down on arrival. */}
@@ -162,14 +178,15 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 	);
 }
 
-async function FeaturedProducts({
-	params: paramsPromise,
-	offered,
-}: {
-	params: Promise<{ channel: string }>;
-	offered: readonly string[];
-}) {
-	const { channel } = await paramsPromise;
+type FeaturedProductsProps = { channel: string; offered: readonly string[] };
+
+/** The same section, kept out of the shell (see where it is rendered). What it reads stays cached. */
+async function StreamedFeaturedProducts(props: FeaturedProductsProps) {
+	await connection();
+	return <FeaturedProducts {...props} />;
+}
+
+async function FeaturedProducts({ channel, offered }: FeaturedProductsProps) {
 	const selection = await getFeaturedSelection(channel, offered);
 
 	// Nothing to recommend here → hide the whole section (no heading, no English placeholder).
@@ -237,23 +254,30 @@ async function FeaturedProducts({
 }
 
 /**
- * The featured section while it streams: the same heading slot and the same grid of the same
- * cards (photo square, three title lines, purchase row), so the real section lands in place.
+ * The featured section while it streams: the same heading and tab slots and the same row of cards as tall
+ * as the shop's (a square photo and some 340 px of title, facts, price and purchase row, measured on the
+ * live homepage 2026-12-21 at 390, 768 and 1440 px), so what follows the section hardly moves when the
+ * products land. `surface-muted`, because `surface-secondary` is the page's own ground.
  */
 function FeaturedProductsSkeleton() {
 	return (
 		<section className="max-w-page mx-auto px-4 pt-10 pb-6 sm:px-6 sm:pt-14 lg:px-8" aria-hidden="true">
-			<div className="bg-surface-secondary h-8 w-64 animate-pulse rounded-xs sm:h-9" />
-			<div className="mt-6 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:gap-5 min-[90rem]:grid-cols-5">
+			<div className="bg-surface-muted h-8 w-64 max-w-full rounded-xs motion-safe:animate-pulse sm:h-11" />
+			{/* "All products" stands beside the heading on a wide screen and under it on a phone. */}
+			<div className="bg-surface-muted mt-2 h-5 w-32 rounded-xs motion-safe:animate-pulse sm:hidden" />
+			<div className="bg-surface-muted mt-5 mb-1 h-10 w-full max-w-xl rounded-xs motion-safe:animate-pulse" />
+			<div className={cn("mt-6", FEATURED_ROW)}>
 				{Array.from({ length: FEATURED_PRODUCTS_LIMIT }).map((_, i) => (
 					<div key={i} className="border-border-default bg-surface-card flex flex-col rounded-sm border">
-						<div className="bg-surface-secondary aspect-[3/2] animate-pulse rounded-t-sm sm:aspect-[5/4]" />
-						<div className="space-y-2 px-4 pt-3">
-							<div className="bg-surface-secondary h-3 w-24 rounded-xs" />
-							<div className="bg-surface-secondary h-[2lh] w-full rounded-xs" />
-							<div className="bg-surface-secondary h-6 w-20 rounded-xs" />
+						<div className="bg-surface-muted aspect-square rounded-t-sm motion-safe:animate-pulse" />
+						<div className="flex h-[21.25rem] flex-col gap-3 px-4 py-4">
+							<div className="bg-surface-muted h-3 w-24 rounded-xs" />
+							<div className="bg-surface-muted h-[3lh] w-full rounded-xs" />
+							<div className="bg-surface-muted h-3 w-4/5 rounded-xs" />
+							<div className="bg-surface-muted h-3 w-3/5 rounded-xs" />
+							<div className="bg-surface-muted mt-auto h-8 w-28 rounded-xs" />
+							<div className="bg-surface-muted h-11 w-full rounded-xs" />
 						</div>
-						<div className="bg-surface-secondary mx-4 mt-3 mb-4 h-11 rounded-xs" />
 					</div>
 				))}
 			</div>

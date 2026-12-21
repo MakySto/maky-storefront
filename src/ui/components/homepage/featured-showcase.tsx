@@ -4,6 +4,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { ProductCard, type ProductCardData } from "@/ui/components/plp/product-card";
 import type { FeaturedTab } from "@/lib/homepage/featured-groups";
+import { FEATURED_ROW } from "./featured-row";
 
 /**
  * The featured products with a tab per category among them (second pass, 2026-09-24).
@@ -62,7 +63,7 @@ export function FeaturedShowcase({
 			    to the homepage. Here the hero owns the image preload. On phones the next card
 			    peeks in at the edge of a single swipeable row; wide screens show five across. */}
 			<div className="mt-6">
-				<div className="grid w-full grid-cols-1 gap-4 max-sm:-mx-4 max-sm:w-auto max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-4 max-sm:auto-cols-[82%] max-sm:grid-flow-col max-sm:grid-cols-none max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-2 max-sm:[scrollbar-width:none] max-sm:*:snap-start sm:grid-cols-2 lg:grid-cols-4 xl:gap-5 min-[90rem]:grid-cols-5">
+				<div className={FEATURED_ROW}>
 					{shown.map((product) => (
 						<ProductCard key={product.id} product={product} purchase="stepper" />
 					))}
