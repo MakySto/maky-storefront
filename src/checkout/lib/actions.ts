@@ -62,13 +62,23 @@ import type {
 	TransactionProcessActionResult,
 } from "@/checkout/lib/checkout-action-types";
 import type { CheckoutFetchResult } from "@/checkout/lib/checkout-types";
+import { CARD_ATTEMPT_KEY } from "@/checkout/lib/payment/card-attempt";
 import { getCheckoutPayAmount } from "@/checkout/lib/payment/checkout-pay-amount";
+import {
+	getCheckoutPaymentCoverage,
+	isCheckoutReadyToComplete,
+} from "@/checkout/lib/payment/checkout-payment-status";
+import { readGatewayAnswer } from "@/checkout/lib/payment/gateway-reading";
 import { matchesPaymentTerms, type PaymentTerms } from "@/checkout/lib/payment/payment-quote";
 import { codOffer, hasCodDeliverySelected, isCodMethod, isWithinCodMax } from "@/checkout/lib/cod";
 import type { ServerCheckout } from "@/checkout/lib/checkout-types";
 import { getDummyPaymentGuardError } from "@/checkout/lib/payment/providers/dummy";
 import { isDummyPaymentAllowed } from "@/checkout/lib/payment/providers/dummy";
-import { getStripePaymentGuardError, isStripePaymentEnabled } from "@/checkout/lib/payment/providers/stripe";
+import {
+	getStripeClientSecret,
+	getStripePaymentGuardError,
+	isStripePaymentEnabled,
+} from "@/checkout/lib/payment/providers/stripe";
 import type { PromoCodeRemoval } from "@/checkout/lib/promo-code";
 import { NEWSLETTER_CONSENT_KEY } from "@/checkout/lib/newsletter-consent";
 import { fetchCheckoutOnServer } from "@/checkout/lib/server/fetch-checkout";
@@ -397,6 +407,55 @@ export async function initializePaymentGatewaysAction(
 	return { ok: true, data: payload };
 }
 
+/** What became of the card payment the checkout started last (`CARD_ATTEMPT_KEY`). */
+type EarlierCardAttempt =
+	/** There was none, or it was not made (or its money went back), and the checkout holds nothing. */
+	| { kind: "unpaid" }
+	/** The checkout holds its money, or a part of it. */
+	| { kind: "held"; checkout: ServerCheckout }
+	/** Nobody can say yet. Another payment, or an order paid on delivery, could be paid for twice. */
+	| { kind: "unknown" };
+
+/**
+ * A checkout without an authorization is not proof that nothing was paid: Saleor hears of a payment only from
+ * `transactionProcess` or from Stripe's webhook, and a closed tab leaves just the second. So before the customer
+ * pays again, or orders for cash on delivery, the payment app is asked about the attempt the checkout remembers,
+ * and the checkout is read once more after the answer.
+ */
+async function readEarlierCardAttempt(
+	checkout: ServerCheckout,
+	localeSlug?: string,
+): Promise<EarlierCardAttempt> {
+	const transactionId = checkout.cardAttempt;
+	if (!transactionId) return { kind: "unpaid" };
+
+	const answer = await processCheckoutTransactionAction({ id: transactionId }, localeSlug);
+	const reading =
+		answer.ok && answer.data.transaction?.id === transactionId ? readGatewayAnswer(answer.data) : "unread";
+	const live = await fetchCheckoutOnServer(checkout.id, localeSlug);
+	if (!live.ok || !live.checkout) return { kind: "unknown" };
+	if (getCheckoutPaymentCoverage(live.checkout) !== "none") return { kind: "held", checkout: live.checkout };
+	return { kind: reading === "notFinished" ? "unpaid" : "unknown" };
+}
+
+/**
+ * Written after Saleor made the transaction and before the browser gets the secret to confirm it with. A refused or
+ * lost write does not stop the sale (a company checkout may refuse changes while a payment is open): the customer
+ * then has the protection of the tab alone, and the log says so.
+ */
+async function rememberCardAttempt(checkoutId: string, transactionId: string): Promise<void> {
+	const result = await executePublicGraphQL(metadataUpdateDoc, {
+		variables: { checkoutId, input: [{ key: CARD_ATTEMPT_KEY, value: transactionId }] },
+		cache: "no-cache",
+	});
+	const errors = result.ok ? result.data.updateMetadata?.errors ?? [] : null;
+	if (errors?.length === 0) return;
+	console.warn(
+		"[checkout] card attempt not recorded:",
+		errors ? errors.map((error) => error.code).join() : "request failed",
+	);
+}
+
 export async function initializeCheckoutTransactionAction(
 	variables: TransactionInitializeMutationVariables,
 	localeSlug?: string,
@@ -454,6 +513,26 @@ export async function initializeCheckoutTransactionAction(
 		};
 	}
 
+	const earlier = await readEarlierCardAttempt(live, localeSlug);
+	if (earlier.kind === "unknown") {
+		const t = await getPaymentActionTranslator(localeSlug);
+		return { ok: false, unconfirmed: true, error: t("checkout.payment.orderUnconfirmed") };
+	}
+	if (earlier.kind === "held") {
+		const t = await getPaymentActionTranslator(localeSlug);
+		return {
+			ok: false,
+			code: "FINAL_STATE_UNCONFIRMED",
+			// The payment may still be settling, so nothing here claims that it went through.
+			error: t(
+				isCheckoutReadyToComplete(earlier.checkout)
+					? "checkout.payment.authorizedBody"
+					: "checkout.payment.partialCoverage",
+			),
+			checkout: earlier.checkout,
+		};
+	}
+
 	const result = await executePublicGraphQL(transactionInitializeDoc, { variables, cache: "no-cache" });
 
 	if (!result.ok) {
@@ -484,6 +563,11 @@ export async function initializeCheckoutTransactionAction(
 			ok: false,
 			error: payload.errors[0].message ?? t("checkout.payment.gateways.paymentInitFailed"),
 		};
+	}
+
+	// Only an attempt the browser can confirm may take money, so only that one is remembered.
+	if (payload.transaction?.id && getStripeClientSecret(payload.data)) {
+		await rememberCardAttempt(variables.checkoutId, payload.transaction.id);
 	}
 
 	return { ok: true, data: payload };
@@ -686,6 +770,22 @@ export async function runCodCheckoutCompleteAction(
 	) {
 		const t = await getPaymentActionTranslator(localeSlug);
 		return { ok: false, error: t("checkout.payment.codUnavailable"), checkout: preflight.checkout };
+	}
+
+	// The courier must not collect money a card payment has already taken.
+	const earlier = await readEarlierCardAttempt(preflight.checkout, localeSlug);
+	if (earlier.kind === "unknown") {
+		const t = await getPaymentActionTranslator(localeSlug);
+		return { ok: false, unconfirmed: true, error: t("checkout.payment.orderUnconfirmed") };
+	}
+	if (earlier.kind === "held") {
+		const t = await getPaymentActionTranslator(localeSlug);
+		return {
+			ok: false,
+			code: "FINAL_STATE_UNCONFIRMED",
+			error: t("checkout.payment.coveredCod"),
+			checkout: earlier.checkout,
+		};
 	}
 
 	return completeCheckoutOnSaleor(checkoutId, localeSlug);

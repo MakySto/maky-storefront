@@ -32,7 +32,14 @@ export type PaymentPreflightCode =
 
 export type TransactionInitializeActionResult =
 	| { ok: true; data: NonNullable<TransactionInitializePayload> }
-	| { ok: false; error: string; code?: PaymentPreflightCode; checkout?: ServerCheckout | null };
+	| {
+			ok: false;
+			error: string;
+			/** An earlier card payment of this checkout may have gone through: verify it, start nothing. */
+			unconfirmed?: true;
+			code?: PaymentPreflightCode;
+			checkout?: ServerCheckout | null;
+	  };
 
 export type CheckoutCompleteActionResult =
 	| { ok: true; orderId: string }
@@ -72,10 +79,20 @@ export type PaymentGatewaysInitializeActionResult =
 	| { ok: true; data: NonNullable<PaymentGatewayInitializePayload> }
 	| { ok: false; error: string };
 
+type TransactionAmount =
+	| "authorizedAmount"
+	| "authorizePendingAmount"
+	| "chargedAmount"
+	| "chargePendingAmount"
+	| "refundedAmount"
+	| "refundPendingAmount"
+	| "canceledAmount"
+	| "cancelPendingAmount";
+
 export type TransactionProcessPayload = {
 	errors?: ReadonlyArray<{ message?: string | null }> | null;
 	transactionEvent?: { type?: string | null; message?: string | null } | null;
-	transaction?: { id?: string | null } | null;
+	transaction?: ({ id?: string | null } & { [K in TransactionAmount]?: { amount: number } }) | null;
 	data?: unknown;
 };
 

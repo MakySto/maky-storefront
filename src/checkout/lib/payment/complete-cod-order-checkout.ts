@@ -91,8 +91,13 @@ export async function completeCodOrderCheckout({
 	});
 
 	if (!completeResult.ok) {
-		// The server answered with a new quote or a changed company tax state: show it before the next click.
-		if (completeResult.code === "TOTAL_CHANGED" || completeResult.code === "B2B_CONTEXT_CHANGED") {
+		// The server answered with a new quote, a changed company tax state or a card payment the checkout holds: show
+		// it before the next click.
+		if (
+			completeResult.code === "TOTAL_CHANGED" ||
+			completeResult.code === "B2B_CONTEXT_CHANGED" ||
+			completeResult.code === "FINAL_STATE_UNCONFIRMED"
+		) {
 			await refreshCheckout();
 		}
 		return { ok: false, kind: "complete", error: completeResult.error };
