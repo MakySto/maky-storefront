@@ -28,7 +28,10 @@ import { ResilientProductImage } from "@/ui/components/ui/resilient-product-imag
 export type { LightboxImage as ImageCarouselImage };
 
 const PREVIEW_SIZES = "(min-width: 1440px) 700px, (min-width: 1024px) 55vw, 100vw";
-const THUMBNAIL_SIZES = "(min-width: 640px) 100px, 18vw";
+// Match the rail below (5/8/6/8 columns), including gaps and the thumbnail inset.
+// The preview and lightbox keep their own full-size candidates.
+const THUMBNAIL_SIZES =
+	"(min-width: 1440px) 82px, (min-width: 1280px) 6.75vw, (min-width: 1024px) 9vw, (min-width: 640px) calc(12.5vw - 12px), calc(20vw - 16px)";
 
 interface ImageCarouselProps {
 	images: LightboxImage[];
@@ -66,6 +69,8 @@ function PhotoCarousel({
 	const [api, setApi] = React.useState<CarouselApi>();
 	const [selectedIndex, setSelectedIndex] = React.useState(0);
 	const railRef = useActiveThumbnail(selectedIndex);
+	const [browsing, setBrowsing] = React.useState(false);
+	const revealGallery = () => setBrowsing(true);
 	const [lightboxOpen, setLightboxOpen] = React.useState(false);
 
 	const tCommon = useTranslations("common");
@@ -117,7 +122,12 @@ function PhotoCarousel({
 
 	return (
 		<>
-			<div className={cn("flex min-w-0 flex-col gap-2 sm:gap-3", className)}>
+			<div
+				className={cn("flex min-w-0 flex-col gap-2 sm:gap-3", className)}
+				onPointerDownCapture={revealGallery}
+				onFocusCapture={revealGallery}
+				onKeyDownCapture={revealGallery}
+			>
 				{/* Main carousel */}
 				<Carousel
 					setApi={setApi}
@@ -140,22 +150,26 @@ function PhotoCarousel({
 										aria-haspopup="dialog"
 										aria-label={imageNavigationLabel(image, productName, index)}
 									>
-										<ResilientProductImage
-											src={image.url}
-											alt={imageAlt(image, productName, index)}
-											fill
-											className={cn("object-contain", index === 0 && "mix-blend-multiply")}
-											// Full width until the PDP splits at lg; ~696px at max-w-page.
-											sizes={photoSizes(index)}
-											priority={index === 0}
-											// `priority` only emits the preload link and drops
-											// `loading="lazy"` — in Next 16 it does NOT imply a priority
-											// hint, so the request still started at Chrome priority Low
-											// behind the fonts and the JS chunks. next/image threads
-											// `fetchPriority` into both ReactDOM.preload() and the <img>,
-											// so this one prop covers the preload and the element.
-											fetchPriority={index === 0 ? "high" : undefined}
-										/>
+										{/* Keep the complete slide geometry for Embla. Only the active slide and
+its immediate neighbours need a second copy of the rail image at first. */}
+										{(browsing || photoSizes(index) === PREVIEW_SIZES) && (
+											<ResilientProductImage
+												src={image.url}
+												alt={imageAlt(image, productName, index)}
+												fill
+												className={cn("object-contain", index === 0 && "mix-blend-multiply")}
+												// Full width until the PDP splits at lg; ~696px at max-w-page.
+												sizes={photoSizes(index)}
+												priority={index === 0}
+												// `priority` only emits the preload link and drops
+												// `loading="lazy"` — in Next 16 it does NOT imply a priority
+												// hint, so the request still started at Chrome priority Low
+												// behind the fonts and the JS chunks. next/image threads
+												// `fetchPriority` into both ReactDOM.preload() and the <img>,
+												// so this one prop covers the preload and the element.
+												fetchPriority={index === 0 ? "high" : undefined}
+											/>
+										)}
 									</button>
 								</CarouselItem>
 							))}
@@ -228,6 +242,7 @@ function PhotoCarousel({
 				{showThumbnails && images.length > 1 && (
 					<div
 						ref={railRef}
+						onScroll={revealGallery}
 						onKeyDown={(event) => {
 							if (event.altKey || event.ctrlKey || event.metaKey) return;
 							if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -254,13 +269,16 @@ function PhotoCarousel({
 										: "border-border-default hover:border-brand/60",
 								)}
 							>
-								<ResilientProductImage
-									src={image.url}
-									alt=""
-									fill
-									className="rounded-xs object-contain p-0.5 sm:rounded-sm"
-									sizes={THUMBNAIL_SIZES}
-								/>
+								{/* At most eight columns are visible; keep one more ready for scrolling. */}
+								{(browsing || index < 9 || selectedIndex === index) && (
+									<ResilientProductImage
+										src={image.url}
+										alt=""
+										fill
+										className="rounded-xs object-contain p-0.5 sm:rounded-sm"
+										sizes={THUMBNAIL_SIZES}
+									/>
+								)}
 							</button>
 						))}
 					</div>

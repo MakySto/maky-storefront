@@ -10,6 +10,7 @@ query ProductListByCategoryGrouped(
 	$slug: String!
 	$channel: String!
 	$lang: LanguageCodeEnum!
+	$skipTranslations: Boolean = false
 	$slugLang: LanguageCodeEnum
 	$mainFirst: Int
 	$mainAfter: String
@@ -30,7 +31,7 @@ query ProductListByCategoryGrouped(
 		description
 		seoDescription
 		seoTitle
-		translation(languageCode: $lang) {
+		translation(languageCode: $lang) @skip(if: $skipTranslations) {
 			name
 			slug
 			description

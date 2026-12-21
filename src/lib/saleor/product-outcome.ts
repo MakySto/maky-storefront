@@ -69,6 +69,7 @@ async function fetchProductOutcome(
 					channel,
 					lang,
 					slugLang,
+					skipTranslations: isSourceLocale(locale),
 				},
 				// Slovakia keeps its 300 s fetch cache: its URL slug is the base slug, so the
 				// event's path purge (`/sk-eur/<slug>`) already expires this fetch with the

@@ -158,9 +158,22 @@ vi.mock("next/cache", async (importOriginal) => ({
 
 const ID = "UHJvZHVjdDo5NjU3";
 const BASE = "stresny-nosic-nordrive-silenzio-cx-black-volvo-xc90";
-const MARKETS = ["sk", "cz", "de", "at", "hu", "ca"] as const;
-const CHANNELS = ["sk-eur", "cz-czk", "de-eur", "at-eur", "hu-huf", "ca-cad"];
-const LANGS = ["CS", "DE", "DE_AT", "HU", "EN_CA"];
+const MARKETS = ["sk", "cz", "de", "at", "pl", "hu", "it", "fr", "es", "ro", "us", "ca"] as const;
+const CHANNELS = [
+	"sk-eur",
+	"cz-czk",
+	"de-eur",
+	"at-eur",
+	"pl-pln",
+	"hu-huf",
+	"it-eur",
+	"fr-eur",
+	"es-eur",
+	"ro-ron",
+	"us-usd",
+	"ca-cad",
+];
+const LANGS = ["CS", "DE", "DE_AT", "PL", "HU", "IT", "FR", "ES", "RO", "EN", "EN_CA"];
 
 const translated = (base: string): Translations =>
 	Object.fromEntries(LANGS.map((lang) => [lang, { name: `${base} ${lang}` }]));
@@ -174,7 +187,7 @@ const attribute = (slug: string): Attribute => ({
 	values: [{ ...named(`Value ${slug}`, `${slug}-v`), value: "v" }],
 });
 
-/** Published in all six channels and complete in every language — the ordinary Nordrive case. */
+/** Published in all twelve channels and complete in every language. */
 function complete(): SaleorProduct {
 	return {
 		id: ID,
@@ -257,6 +270,11 @@ const CASES: [string, () => void, readonly string[]][] = [
 	["whitespace-only seoTitle", () => void (czech().seoTitle = "   "), ["cz"]],
 	["missing category translation", () => void delete catalogue[0]!.category!.translations.CS, ["cz"]],
 	[
+		"blank US category name even with Canadian English",
+		() => void (catalogue[0]!.category!.translations.EN!.name = " "),
+		["us"],
+	],
+	[
 		"missing attribute translation",
 		() => void (catalogue[0]!.attributes[0]!.attribute.translations.CS!.name = ""),
 		["cz"],
@@ -315,6 +333,7 @@ describe("presence parity with the page's own lookup", () => {
 				sk: { status: "found", slug: BASE },
 				cz: { status: "found", slug: "nosic-cs-cfmp-9657" },
 				at: { status: "found", slug: "nosic-de-at-cfmp-9657" },
+				us: { status: "found", slug: "nosic-en-cfmp-9657" },
 				ca: { status: "found", slug: "nosic-en-ca-cfmp-9657" },
 			},
 		});
@@ -322,6 +341,28 @@ describe("presence parity with the page's own lookup", () => {
 });
 
 describe("one request, by product id", () => {
+	it("asks only for translated attribute and value names while preserving the category tag key", async () => {
+		await presence();
+		const { query } = sent[0]!;
+		const data = execute(query, { id: ID }, catalogue);
+		const names = (slug: string) => [
+			{
+				attribute: { translation: { name: `Attr ${slug} EN_CA` } },
+				values: [{ translation: { name: `Value ${slug} EN_CA` } }],
+			},
+		];
+		expect(data.ca).toMatchObject({ name: catalogue[0]!.name, slug: BASE });
+		const { category, attributes, variants } = data.ca as Record<string, unknown>;
+		expect(category).toEqual({
+			slug: catalogue[0]!.category!.slug,
+			translation: { name: "Nordrive strešné nosiče EN_CA" },
+		});
+		expect(attributes).toEqual(names("max-load"));
+		expect(variants).toEqual([
+			{ selectionAttributes: names("color"), nonSelectionAttributes: names("material") },
+		]);
+	});
+
 	it("sends ONE query with one alias per live market, asked by id, once, under a deadline", async () => {
 		await presence();
 		expect(sent).toHaveLength(1);

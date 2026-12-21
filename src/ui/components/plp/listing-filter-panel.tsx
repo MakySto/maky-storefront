@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { Suspense, use, useId, useState } from "react";
 import Link from "next/link";
 import {
 	CheckIcon,
@@ -13,6 +13,7 @@ import { useTranslations } from "next-intl";
 import { parseBrandParam } from "@/lib/listing/facet-params";
 import { cn } from "@/lib/utils";
 import { editListingFilters, type FilterEdit } from "./listing-filter-params";
+import type { PriceFilter } from "./price-ranges";
 import type { SubcategoryChip } from "./subcategory-nav";
 
 /**
@@ -28,7 +29,8 @@ export interface SpecFilterGroup {
 export interface ListingFilterPanelProps {
 	categoryLinks?: readonly (SubcategoryChip & { count?: number })[] | null;
 	allLabel?: string;
-	priceRanges: readonly { label: string; value: string }[];
+	priceRanges: PriceFilter["ranges"];
+	deferredPrices?: Promise<PriceFilter | null>;
 	brands?: readonly { slug: string; name: string; count: number }[];
 	volumes?: readonly { value: string; label: string; count: number }[];
 	specFilters?: readonly SpecFilterGroup[];
@@ -48,6 +50,7 @@ export function ListingFilterPanel({
 	categoryLinks,
 	allLabel,
 	priceRanges,
+	deferredPrices,
 	brands = [],
 	volumes = [],
 	specFilters = [],
@@ -75,8 +78,6 @@ export function ListingFilterPanel({
 		: allBrands
 			? brands
 			: preview;
-	const selectedPriceRange = params.get("price") || null;
-	const priceGroup = useId();
 	const edit = (change: FilterEdit) => onChange(editListingFilters(query, change));
 
 	// Category links leave the current shelf. Keep them visually distinct from filters.
@@ -224,38 +225,67 @@ export function ListingFilterPanel({
 				</FilterSection>
 			)}
 
-			{priceRanges.length > 0 && (
-				<FilterSection title={t("price")}>
-					<fieldset>
-						<legend className="sr-only">{t("priceRange")}</legend>
-						{[{ label: t("anyPrice"), value: null }, ...priceRanges].map((range) => {
-							const checked = selectedPriceRange === range.value;
-							return (
-								<label
-									key={range.value ?? "any"}
-									className={cn(
-										"focus-within:ring-ring flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-sm tabular-nums transition-colors has-focus-visible:ring-2 lg:min-h-9",
-										checked
-											? "text-brand-strong bg-surface-accent font-semibold"
-											: "text-text-secondary hover:bg-surface-secondary",
-									)}
-								>
-									<input
-										type="radio"
-										name={priceGroup}
-										checked={checked}
-										onChange={() => edit({ type: "set", key: "price", value: range.value })}
-										className="border-text-tertiary text-brand accent-brand focus:ring-ring size-[1.125rem] shrink-0"
-									/>
-									{range.label}
-								</label>
-							);
-						})}
-					</fieldset>
-				</FilterSection>
-			)}
+			<Suspense
+				fallback={
+					<div role="status" className="text-text-secondary py-4 text-sm">
+						{tCommon("loading")}
+					</div>
+				}
+			>
+				<PriceSection
+					priceRanges={priceRanges}
+					deferredPrices={deferredPrices}
+					selectedPriceRange={params.get("price") || null}
+					edit={edit}
+				/>
+			</Suspense>
 			{onNavigate && categories}
 		</div>
+	);
+}
+
+function PriceSection({
+	priceRanges: ready,
+	deferredPrices,
+	selectedPriceRange,
+	edit,
+}: Pick<ListingFilterPanelProps, "priceRanges" | "deferredPrices"> & {
+	selectedPriceRange: string | null;
+	edit: (change: FilterEdit) => void;
+}) {
+	const t = useTranslations("plp");
+	const priceGroup = useId();
+	const priceRanges = deferredPrices ? use(deferredPrices)?.ranges : ready;
+	if (!priceRanges?.length) return null;
+	return (
+		<FilterSection title={t("price")}>
+			<fieldset>
+				<legend className="sr-only">{t("priceRange")}</legend>
+				{[{ label: t("anyPrice"), value: null }, ...priceRanges].map((range) => {
+					const checked = selectedPriceRange === range.value;
+					return (
+						<label
+							key={range.value ?? "any"}
+							className={cn(
+								"focus-within:ring-ring flex min-h-11 cursor-pointer items-center gap-2.5 rounded-sm px-2 py-1.5 text-sm tabular-nums transition-colors has-focus-visible:ring-2 lg:min-h-9",
+								checked
+									? "text-brand-strong bg-surface-accent font-semibold"
+									: "text-text-secondary hover:bg-surface-secondary",
+							)}
+						>
+							<input
+								type="radio"
+								name={priceGroup}
+								checked={checked}
+								onChange={() => edit({ type: "set", key: "price", value: range.value })}
+								className="border-text-tertiary text-brand accent-brand focus:ring-ring size-[1.125rem] shrink-0"
+							/>
+							{range.label}
+						</label>
+					);
+				})}
+			</fieldset>
+		</FilterSection>
 	);
 }
 

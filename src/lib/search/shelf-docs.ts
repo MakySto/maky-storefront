@@ -67,28 +67,8 @@ export function isAccessoryCategory(baseSlug: string | null | undefined): boolea
 	return /^(?:prislusenstvo|nahradne-diely|montazne-kity)-/.test(baseSlug ?? "");
 }
 
-export function toShelfDoc(
-	product: ShelfSourceProduct,
-	options: {
-		/** The catalogue language of the market (`sk`, `de`…): which synonyms apply. */
-		readonly language: string;
-		/** A foreign market: parents are named by their translation only. */
-		readonly localized: boolean;
-		readonly baseSlugOf: (category: ShelfSourceCategory) => string | null;
-	},
-): ShelfDoc {
-	const chain: ShelfSourceCategory[] = [];
-	for (let category = product.category; category && chain.length < 4; category = category.parent) {
-		chain.push(category);
-	}
-	const baseSlugs = chain.map((category) => options.baseSlugOf(category));
-	const categoryNames = chain
-		.map((category, depth) =>
-			// The product's own category was localized with the product; its parents were not.
-			depth === 0 || !options.localized ? category.name : category.translation?.name,
-		)
-		.filter((name): name is string => typeof name === "string" && name.trim().length > 0);
-
+/** Drop localized descriptions, variant details and attribute trees as each page arrives. */
+export function prepareShelfDoc(product: ShelfSourceProduct) {
 	let brand: string | null = null;
 	const attributes: string[] = [];
 	for (const { attribute, values } of product.attributes ?? []) {
@@ -117,15 +97,50 @@ export function toShelfDoc(
 		slug: product.slug,
 		name: product.name,
 		brand,
-		categorySlug: baseSlugs[0] ?? null,
-		rootCategorySlug: baseSlugs[baseSlugs.length - 1] ?? null,
-		categoryNames,
-		synonyms: baseSlugs.flatMap((slug) => (slug ? categorySynonyms(options.language, slug) : [])),
+		category: product.category,
 		codes: [...codes],
 		attributes,
-		accessory: isAccessoryCategory(baseSlugs[0]),
 		purchasable: product.isAvailableForPurchase !== false,
 		price: product.pricing?.priceRange?.start?.gross.amount ?? null,
 		created: product.created ?? null,
 	};
+}
+
+interface ShelfOptions {
+	/** The catalogue language of the market (`sk`, `de`…): which synonyms apply. */
+	readonly language: string;
+	/** A foreign market: parents are named by their translation only. */
+	readonly localized: boolean;
+	readonly baseSlugOf: (category: ShelfSourceCategory) => string | null;
+}
+
+/** Resolve every category against the same routing table once the last page has arrived. */
+export function finishShelfDoc(
+	{ category: own, ...fields }: ReturnType<typeof prepareShelfDoc>,
+	options: ShelfOptions,
+): ShelfDoc {
+	const chain: ShelfSourceCategory[] = [];
+	for (let category = own; category && chain.length < 4; category = category.parent) {
+		chain.push(category);
+	}
+	const baseSlugs = chain.map((category) => options.baseSlugOf(category));
+	const categoryNames = chain
+		.map((category, depth) =>
+			// The product's own category was localized with the product; its parents were not.
+			depth === 0 || !options.localized ? category.name : category.translation?.name,
+		)
+		.filter((name): name is string => typeof name === "string" && name.trim().length > 0);
+
+	return {
+		...fields,
+		categorySlug: baseSlugs[0] ?? null,
+		rootCategorySlug: baseSlugs[baseSlugs.length - 1] ?? null,
+		categoryNames,
+		synonyms: baseSlugs.flatMap((slug) => (slug ? categorySynonyms(options.language, slug) : [])),
+		accessory: isAccessoryCategory(baseSlugs[0]),
+	};
+}
+
+export function toShelfDoc(product: ShelfSourceProduct, options: ShelfOptions): ShelfDoc {
+	return finishShelfDoc(prepareShelfDoc(product), options);
 }

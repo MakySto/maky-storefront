@@ -21,14 +21,14 @@ fragment VariantDetails on ProductVariant {
 		values {
 			name
 			value
-			translation(languageCode: $lang) {
+			translation(languageCode: $lang) @skip(if: $skipTranslations) {
 				name
 			}
 		}
 		attribute {
 			name
 			slug
-			translation(languageCode: $lang) {
+			translation(languageCode: $lang) @skip(if: $skipTranslations) {
 				name
 			}
 		}
@@ -37,14 +37,14 @@ fragment VariantDetails on ProductVariant {
 		values {
 			name
 			value
-			translation(languageCode: $lang) {
+			translation(languageCode: $lang) @skip(if: $skipTranslations) {
 				name
 			}
 		}
 		attribute {
 			name
 			slug
-			translation(languageCode: $lang) {
+			translation(languageCode: $lang) @skip(if: $skipTranslations) {
 				name
 			}
 		}

@@ -5,7 +5,7 @@ import { executePublicGraphQL } from "@/lib/graphql";
 import { indexableMarkets } from "@/lib/market-state";
 import { isSourceLocale, resolveExactLocaleProduct } from "@/lib/saleor/exact-locale";
 import { logUpstreamError, upstreamError } from "@/lib/saleor/resource-outcome";
-import { collectConnection, PAGE_SIZE, REVALIDATE_SECONDS, sitemapTag } from "@/lib/seo/catalogue-walk";
+import { PAGE_SIZE, REVALIDATE_SECONDS, sitemapTag, visitConnection } from "@/lib/seo/catalogue-walk";
 import { peekSnapshot, readSnapshot, shareIndexCount, warmSnapshot } from "@/lib/seo/sitemap-snapshot";
 
 /**
@@ -76,21 +76,18 @@ export async function prewarmProductWalks(): Promise<void> {
 
 async function walkProductSlugs(channel: string, locale: string): Promise<ProductEntry[]> {
 	const localized = !isSourceLocale(locale);
-	const nodes = await collectConnection(`${channel}: product`, (after) =>
-		fetchProductPage(channel, locale, after),
+	// One translated page can weigh a megabyte. Retain only the URL and date
+	// across requests, and publish nothing unless the entire walk completes.
+	const entries: ProductEntry[] = [];
+	const total = await visitConnection(
+		`${channel}: product`,
+		(after) => fetchProductPage(channel, locale, after),
+		(node) => appendEntry(entries, node, localized ? locale : null),
 	);
-
-	if (!localized) {
-		return nodes
-			.filter((node) => Boolean(node.slug))
-			.map((node) => ({ slug: node.slug, updatedAt: node.updatedAt ?? null }));
-	}
-
-	const entries = localizedEntries(nodes, locale);
-	const dropped = nodes.length - entries.length;
-	if (dropped > 0) {
+	const dropped = total - entries.length;
+	if (localized && dropped > 0) {
 		console.log(
-			`[sitemap] ${channel}: ${dropped} of ${nodes.length} products are not translated for ${
+			`[sitemap] ${channel}: ${dropped} of ${total} products are not translated for ${
 				getLocaleConfigByLocale(locale).graphqlLanguageCode
 			}`,
 		);
@@ -132,13 +129,15 @@ export async function fetchProductPage(
 	return result.data.products ?? null;
 }
 
+/** The domestic walk needs no translated fields. Probes and full walks use the same test abroad. */
+function appendEntry(entries: ProductEntry[], node: ProductNode, locale: string | null) {
+	const slug = locale === null ? node.slug : resolveExactLocaleProduct(node, locale)?.slug;
+	if (slug) entries.push({ slug, updatedAt: node.updatedAt ?? null });
+}
+
 /** The products the exact-locale boundary accepts in this language, at their translated slug. */
 export function localizedEntries(nodes: readonly ProductNode[], locale: string): ProductEntry[] {
 	const entries: ProductEntry[] = [];
-	for (const node of nodes) {
-		const localizedNode = resolveExactLocaleProduct(node, locale);
-		if (!localizedNode?.slug) continue;
-		entries.push({ slug: localizedNode.slug, updatedAt: node.updatedAt ?? null });
-	}
+	for (const node of nodes) appendEntry(entries, node, locale);
 	return entries;
 }

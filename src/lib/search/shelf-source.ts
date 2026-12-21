@@ -9,10 +9,10 @@ import { executePublicGraphQL } from "@/lib/graphql";
 import { readListingTypes, type ListingTypesReader } from "@/lib/listing/listing-types";
 import { isSourceLocale, resolveExactLocaleProduct } from "@/lib/saleor/exact-locale";
 import { logUpstreamError, upstreamError } from "@/lib/saleor/resource-outcome";
-import { collectConnection, PAGE_SIZE } from "@/lib/seo/catalogue-walk";
+import { PAGE_SIZE, visitConnection } from "@/lib/seo/catalogue-walk";
 import { peekSnapshot, warmSnapshot } from "@/lib/seo/sitemap-snapshot";
-import { toShelfDoc } from "./shelf-docs";
-import { buildShelfIndex, type ShelfDoc, type ShelfIndex } from "./shelf-index";
+import { finishShelfDoc, prepareShelfDoc } from "./shelf-docs";
+import { buildShelfIndex, type ShelfIndex } from "./shelf-index";
 
 /**
  * Where the search index gets its products: one market's shelf, read from Saleor in the market's
@@ -118,37 +118,36 @@ async function buildMarketIndex(
 		.map((type) => type.id);
 	if (productTypes.length === 0) return buildShelfIndex([], language);
 
-	const nodes = await collectConnection(`${channel}: search shelf`, (after) =>
-		fetchShelfPage(channel, locale, productTypes, after),
-	);
-
-	const docs: ShelfDoc[] = [];
-	for (const node of nodes) {
-		const product = resolveExactLocaleProduct(node, locale);
-		if (!product) continue;
-		docs.push(
-			toShelfDoc(
-				{
+	const rows: ReturnType<typeof prepareShelfDoc>[] = [];
+	const total = await visitConnection(
+		`${channel}: search shelf`,
+		(after) => fetchShelfPage(channel, locale, productTypes, after),
+		(node) => {
+			const product = resolveExactLocaleProduct(node, locale);
+			if (!product) return;
+			rows.push(
+				prepareShelfDoc({
 					...product,
-					// The boundary swapped the translated slug into the product's category; the rules here
-					// are keyed by BASE slug, so the category keeps Saleor's own row and takes the name only.
+					// Keep the base category for the rules, but index its translated name.
 					category: node.category
 						? { ...node.category, name: product.category?.name ?? node.category.name }
 						: null,
-				},
-				{
-					language,
-					localized,
-					baseSlugOf: (category) => baseSlugOfCategory(channel, { id: category.id, slug: category.slug }),
-				},
-			),
-		);
-	}
-	if (docs.length < nodes.length) {
+				}),
+			);
+		},
+	);
+	const docs = rows.map((row) =>
+		finishShelfDoc(row, {
+			language,
+			localized,
+			baseSlugOf: (category) => baseSlugOfCategory(channel, category),
+		}),
+	);
+	if (docs.length < total) {
 		console.log(
-			`[search] ${channel}: ${nodes.length - docs.length} of ${
-				nodes.length
-			} shelf products are not translated for ${getLocaleConfigByLocale(locale).graphqlLanguageCode}`,
+			`[search] ${channel}: ${total - docs.length} of ${total} shelf products are not translated for ${
+				getLocaleConfigByLocale(locale).graphqlLanguageCode
+			}`,
 		);
 	}
 	return buildShelfIndex(docs, language);

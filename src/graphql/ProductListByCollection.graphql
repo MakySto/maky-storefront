@@ -2,6 +2,7 @@ query ProductListByCollection(
 	$slug: String!
 	$channel: String!
 	$lang: LanguageCodeEnum!
+	$skipTranslations: Boolean = false
 	$slugLang: LanguageCodeEnum
 	$first: Int
 	$after: String

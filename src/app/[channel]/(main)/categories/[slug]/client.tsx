@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, startTransition, Suspense, useCallback, useMemo, useOptimistic } from "react";
+import { memo, startTransition, Suspense, use, useCallback, useMemo, useOptimistic } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import mobileCards from "@/ui/components/plp/mobile-cards.module.css";
 import { useTranslations } from "next-intl";
@@ -37,6 +37,7 @@ interface CategoryPageClientProps {
 	};
 	/** The price filter's bands for this category, or none to offer. */
 	priceFilter?: PriceFilter | null;
+	deferredPrices?: Promise<PriceFilter | null>;
 	/**
 	 * The accessories and spare parts on this page, when the listing is in its recommended
 	 * order and the category also holds main products — the grid heads them.
@@ -80,6 +81,7 @@ export function CategoryPageClient({
 	localeDropped,
 	pageInfo,
 	priceFilter = null,
+	deferredPrices,
 	accessoryIds = [],
 	fitFilterEmpty = false,
 	categoryLinks = null,
@@ -122,7 +124,14 @@ export function CategoryPageClient({
 		handleSortChange,
 		handleRemoveFilter: removeBaseFilter,
 		handleClearFilters,
-	} = useProductFilters({ products, priceFilter, controls: displayed, onNavigate: applyFilters });
+	} = useProductFilters({
+		products,
+		// A draft can select a price only once its radio button is visible.
+		// Reuse that resolved value for the chip, including its currency.
+		priceFilter: deferredPrices && displayed.has("price") ? use(deferredPrices) : priceFilter,
+		controls: displayed,
+		onNavigate: applyFilters,
+	});
 
 	const volumeLabel = useCallback(
 		(value: string) => {
@@ -206,6 +215,7 @@ export function CategoryPageClient({
 				categoryLinks,
 				allLabel: t("allInCategory"),
 				priceRanges,
+				deferredPrices,
 				query,
 				onChange: applyFilters,
 				brands: brandFacets,

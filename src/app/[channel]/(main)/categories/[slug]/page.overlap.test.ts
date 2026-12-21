@@ -1,6 +1,7 @@
-import { isValidElement, type ReactNode } from "react";
+import { isValidElement, type ComponentProps, type ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import Page from "./page";
+import type { CategoryPageClient } from "./client";
 import { NO_PRODUCTS_SENTINEL_ID } from "@/lib/fitment/plp-vehicle-filter";
 
 const mocks = vi.hoisted(() => ({
@@ -88,9 +89,10 @@ async function render(
 	slug = category.slug,
 	vehicle?: string,
 	extras: Record<string, string> = {},
+	channel = "sk-eur",
 ) {
 	const props = {
-		params: Promise.resolve({ channel: "sk-eur", slug }),
+		params: Promise.resolve({ channel, slug }),
 		searchParams: Promise.resolve({ sort, vehicle, ...extras }),
 	};
 	async function run(node: ReactNode, name: string) {
@@ -104,7 +106,7 @@ async function render(
 		child(content, "VehicleSubcategoryNav") ? run(content, "VehicleSubcategoryNav") : null,
 	]);
 	const client = child(listing, "CategoryPageClient");
-	if (!isValidElement<object>(client)) throw Error("missing client");
+	if (!isValidElement<ComponentProps<typeof CategoryPageClient>>(client)) throw Error("missing client");
 	return { ...client.props, nav: isValidElement(nav) ? nav.props : null };
 }
 
@@ -121,6 +123,7 @@ it.each([undefined, "price_asc"])(
 		expect(mocks.facets).toHaveBeenCalledOnce();
 		expect(mocks.groups).not.toHaveBeenCalled();
 		const variables = mocks.list.mock.calls[0][1].variables;
+		expect(variables).toMatchObject({ lang: "SK", skipTranslations: true });
 		expect(variables).toMatchObject(
 			sort
 				? { sortBy: { field: "PRICE", direction: "ASC" } }
@@ -129,6 +132,72 @@ it.each([undefined, "price_asc"])(
 		counts.resolve(facets);
 		prices.resolve({ currency: "EUR", boundaries: [30, 100] });
 		expect(await rendered).toMatchObject({ brandFacets: facets.brands, priceFilter: { currency: "EUR" } });
+	},
+);
+
+it.each([undefined, "price_asc"])(
+	"keeps English Canadian card translations on both slug attempts (%s)",
+	async (sort) => {
+		const translation = {
+			name: "Bike racks",
+			slug: "bike-racks",
+			description: "Roof racks",
+			seoTitle: "Bike racks",
+			seoDescription: "Bicycle carriers",
+		};
+		mocks.list.mockResolvedValueOnce({ ok: true, data: { category: null } });
+		mocks.list.mockResolvedValue({ ok: true, data: { category: { ...category, translation } } });
+		await render(sort, category.slug, undefined, {}, "ca-cad");
+		expect(mocks.list.mock.calls.map(([, options]) => options.variables)).toEqual(
+			[null, "EN_CA"].map((slugLang) =>
+				expect.objectContaining({ lang: "EN_CA", slugLang, skipTranslations: false }),
+			),
+		);
+	},
+);
+
+it("streams a slow price section separately once makers establish the grid width", async () => {
+	const prices = deferred();
+	mocks.prices.mockReturnValue(prices.promise);
+	mocks.facets.mockResolvedValue(facets);
+	// The listing itself must finish before the first price answer.
+	const page = await render();
+	expect(page.brandFacets).toEqual(facets.brands);
+	expect(page.priceFilter).toBeNull();
+	expect(page.deferredPrices).toBeInstanceOf(Promise);
+	prices.resolve({ currency: "EUR", boundaries: [30, 100] });
+	const pricesShown = await page.deferredPrices;
+	expect(pricesShown?.currency).toBe("EUR");
+	expect(pricesShown?.ranges.map(({ value }) => value)).toEqual(["0-30", "30-100", "100-"]);
+	expect(mocks.prices).toHaveBeenCalledOnce();
+	expect(mocks.list).toHaveBeenCalledOnce();
+});
+
+it("leaves other choices intact when a streamed price read fails", async () => {
+	const prices = deferred();
+	mocks.prices.mockReturnValue(prices.promise);
+	mocks.facets.mockResolvedValue(facets);
+	const page = await render();
+	prices.reject(Error("timeout"));
+	await expect(page.deferredPrices).resolves.toBeNull();
+	expect(page.brandFacets).toEqual(facets.brands);
+});
+
+it.each([
+	{ withBrand: false, extras: undefined },
+	{ withBrand: true, extras: { price: "30-100" } },
+] as const)(
+	"waits if the prices determine the layout or the active chip ($withBrand)",
+	async ({ withBrand, extras }) => {
+		const prices = deferred();
+		mocks.prices.mockReturnValue(prices.promise);
+		mocks.facets.mockResolvedValue(withBrand ? facets : null);
+		const listing = render(undefined, category.slug, undefined, extras);
+		await vi.waitFor(() => expect(mocks.list).toHaveBeenCalledOnce());
+		prices.resolve({ currency: "EUR", boundaries: [30, 100] });
+		const page = await listing;
+		expect(page.deferredPrices).toBeUndefined();
+		expect(page.priceFilter?.currency).toBe("EUR");
 	},
 );
 
