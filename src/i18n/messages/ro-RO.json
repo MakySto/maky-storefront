@@ -388,7 +388,17 @@
 		"listingOtherShelfAction": "Vezi seturile din categoria {category}",
 		"listingOtherShelfAll": "Toate seturile pentru mașina dvs. ({count})",
 		"listingVanShelfBody": "Pentru {vehicle} avem și seturi în categoria {category}.",
-		"listingVanShelfAction": "Vezi seturile ({count})"
+		"listingVanShelfAction": "Vezi seturile ({count})",
+		"generationPicker": {
+			"yearNote": "Contează anul fabricației, nu prima înmatriculare.",
+			"allYears": "Toți anii",
+			"show": "Vezi barele de acoperiș",
+			"others": "Celelalte generații",
+			"unsure": "Nu știți ce generație aveți?",
+			"inYear": "{count, plural, one {În {year} s-a fabricat o generație.} =2 {În {year} s-au fabricat două generații.} few {În {year} s-au fabricat # generații.} other {În {year} s-au fabricat # de generații.}}",
+			"all": "{count, plural, one {# generație} few {# generații} other {# de generații}}",
+			"neighbour": "O mașină din {year} poate fi și {generation}."
+		}
 	},
 	"cart": {
 		"yourCart": "Coșul dvs.",

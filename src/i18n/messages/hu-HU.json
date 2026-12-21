@@ -388,7 +388,17 @@
 		"listingOtherShelfAction": "Szettek megtekintése: {category}",
 		"listingOtherShelfAll": "Az összes szett az Ön autójához ({count})",
 		"listingVanShelfBody": "{vehicle} járműhöz szettjeink vannak itt is: {category}.",
-		"listingVanShelfAction": "Szettek megtekintése ({count})"
+		"listingVanShelfAction": "Szettek megtekintése ({count})",
+		"generationPicker": {
+			"yearNote": "A gyártási év számít, nem az első forgalomba helyezés.",
+			"allYears": "Minden év",
+			"show": "Tetőcsomagtartók",
+			"others": "További generációk",
+			"unsure": "Nem tudja, melyik az Öné?",
+			"inYear": "{count, plural, one {{year}: egy generációt gyártottak.} =2 {{year}: két generációt gyártottak.} other {{year}: # generációt gyártottak.}}",
+			"all": "{count, plural, one {# generáció} other {# generáció}}",
+			"neighbour": "A {year}. évi autó {generation} is lehet."
+		}
 	},
 	"cart": {
 		"yourCart": "Az Ön kosara",

@@ -27,7 +27,9 @@ import {
 	resolveVehiclePath,
 } from "@/lib/catalog-content/resolve";
 import { retiredVehiclePageHref } from "@/lib/catalog-content/retired-page";
-import { splitContent } from "@/lib/catalog-content/text";
+import { generationChoices, neighboursOf } from "@/lib/catalog-content/generation-choice";
+import { generationPickerLayout } from "@/lib/catalog-content/generation-picker-layout";
+import { plainLead, splitContent } from "@/lib/catalog-content/text";
 import { type CatalogNode, type CatalogTree, ancestorsOf, nodeLabel } from "@/lib/catalog-content/tree";
 import {
 	vehiclePageAddress,
@@ -49,8 +51,10 @@ import { loadFitmentDataset } from "@/lib/fitment/provider";
 import { addressView, cardFits, pageSelection, settleView } from "@/lib/fitment/vehicle-page-fit";
 import { Breadcrumbs, type BreadcrumbItem } from "@/ui/components/breadcrumbs";
 import { ContentBlocks } from "@/ui/components/catalog/content-blocks";
+import { GenerationPicker, GenerationPickerView } from "@/ui/components/catalog/generation-picker";
 import { CatalogOfferList } from "@/ui/components/catalog/offer-list";
 import { MarketSwitchTargets } from "@/ui/components/header/market-switch-targets";
+import { CategoryHero } from "@/ui/components/plp/category-hero";
 import { RouteLoading } from "@/ui/components/route-loading";
 import { tyreRouteOf } from "@/lib/tyre-size/size-page-route";
 import { TyrePageView, tyrePageMetadata } from "./tyre-page";
@@ -228,6 +232,27 @@ function ChildTiles({ channel, nodes }: { channel: string; nodes: readonly Catal
 	);
 }
 
+/** The other generations a car from this one's first or last year can be: a way across for whoever landed on the wrong one. */
+function NeighbourNote({ neighbours }: { neighbours: readonly { href: string; text: string }[] }) {
+	if (neighbours.length === 0) return null;
+	return (
+		<ul className="mt-1 flex flex-col text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
+			{neighbours.map(({ href, text }) => (
+				<li key={href}>
+					<Link
+						href={href}
+						prefetch={false}
+						rel="nofollow"
+						className="text-brand focus-visible:ring-ring inline-flex min-h-11 items-center rounded-xs font-semibold underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden sm:min-h-8"
+					>
+						{text}
+					</Link>
+				</li>
+			))}
+		</ul>
+	);
+}
+
 function OfferSkeleton({ title }: { title: string }) {
 	return (
 		<section className="mt-8">
@@ -378,12 +403,14 @@ async function VehiclePage({ params, searchParams }: Params) {
 
 	// Tiles for children a visitor can actually open. A tile onto a not-found body is a
 	// worse experience than one fewer tile.
-	const children = (view.tree.childrenOf.get(node.vehicleId) ?? []).filter(
-		// Not a page that redirects either: its tile would be a hop to somewhere the next tile
-		// already points, and the page it names no longer renders.
-		(child) =>
-			(!child.page || isPubliclyVisible(child.page)) && !catalogRedirectTarget(market, child.urlPath),
-	);
+	const openChildren = (parent: CatalogNode) =>
+		(view.tree.childrenOf.get(parent.vehicleId) ?? []).filter(
+			// Not a page that redirects either: its tile would be a hop to somewhere the next tile
+			// already points, and the page it names no longer renders.
+			(child) =>
+				(!child.page || isPubliclyVisible(child.page)) && !catalogRedirectTarget(market, child.urlPath),
+		);
+	const children = openChildren(node);
 
 	// The generation whose sets this page lists: the page's own when it IS a generation, and the
 	// model's only one when a model has just one. A model with a single generation used to show
@@ -423,36 +450,101 @@ async function VehiclePage({ params, searchParams }: Params) {
 		}),
 	];
 
+	// The generation picker of the pilot (`generation-picker-layout.ts`): a model with two or more generations
+	// asks which one, and a generation says which other one its boundary year can also be.
+	const pickerLayout = generationPickerLayout();
+	const dataset = pickerLayout && node.kind !== "make" ? (await loadFitmentDataset()).dataset : null;
+	const model = node.kind === "generation" ? view.tree.byVehicleId.get(node.parentId ?? "") : node;
+	const choices =
+		dataset && model
+			? generationChoices(
+					view.tree,
+					model === node ? children : openChildren(model),
+					dataset.generations,
+					(child) => tileHref(channel, child),
+				)
+			: null;
+	const pickerProps =
+		pickerLayout && choices && choices.length > 1
+			? {
+					layout: pickerLayout,
+					choices,
+					model: nodeLabel(model!),
+					// The clock is not read in the shell: the export's own year, and the next one, as the selector asks.
+					lastYear: new Date(dataset!.generatedAt).getUTCFullYear() + 1,
+				}
+			: null;
+
 	// A page with products takes the shop's own width from the crumbs down, so the heading, the
 	// cards and the advice share one left edge; the prose keeps its reading measure inside it.
-	const wide = Boolean(offersFor);
+	const wide = Boolean(offersFor) || Boolean(pickerProps);
+	const title = page.h1 ?? vehicleDisplayName(view.tree, node);
+	const previewNotice = published ? null : (
+		<p className="bg-status-warning-bg text-status-warning border-status-warning-border mt-4 rounded-md border px-3 py-2 text-sm">
+			{t("catalog.previewNotice")}
+		</p>
+	);
+	const lead = <ContentBlocks blocks={top} market={market} id="top" linkable={isLinkable} />;
+	const plain = plainLead(top);
 
 	return (
 		<>
-			<div className={cn("mx-auto w-full px-4 pt-8 sm:px-6 lg:px-8", wide ? "max-w-page" : "max-w-5xl")}>
-				{/* Own boundary: other markets' artifacts must never hold up this page. */}
-				<Suspense fallback={null}>
-					<VehicleSwitchTargets vehicleId={node.vehicleId} />
-				</Suspense>
-				<Breadcrumbs items={crumbs} />
+			{pickerProps ? (
+				<>
+					<Suspense fallback={null}>
+						<VehicleSwitchTargets vehicleId={node.vehicleId} />
+					</Suspense>
+					<CategoryHero
+						compact
+						slim
+						title={title}
+						breadcrumbs={crumbs}
+						description={plain}
+						lead={plain ? null : lead}
+						disclosure={{ more: t("common.showMore"), less: t("common.showLess") }}
+						note={
+							node.kind === "generation" ? (
+								<NeighbourNote
+									neighbours={neighboursOf(pickerProps.choices, node.vehicleId).map(({ choice, year }) => ({
+										href: `${choice.href}?year=${year}`,
+										text: t("fitment.generationPicker.neighbour", {
+											year: String(year),
+											generation: `${pickerProps.model} ${choice.name}`,
+										}),
+									}))}
+								/>
+							) : null
+						}
+					/>
+					<div className="max-w-page mx-auto w-full px-4 sm:px-6 lg:px-8">
+						{previewNotice}
+						{node.kind === "model" ? (
+							// The picker reads the year from the address, which the prerendered shell does not know: it
+							// holds the same cards without one.
+							<Suspense fallback={<GenerationPickerView {...pickerProps} />}>
+								<GenerationPicker {...pickerProps} />
+							</Suspense>
+						) : null}
+					</div>
+				</>
+			) : (
+				<div className={cn("mx-auto w-full px-4 pt-8 sm:px-6 lg:px-8", wide ? "max-w-page" : "max-w-5xl")}>
+					{/* Own boundary: other markets' artifacts must never hold up this page. */}
+					<Suspense fallback={null}>
+						<VehicleSwitchTargets vehicleId={node.vehicleId} />
+					</Suspense>
+					<Breadcrumbs items={crumbs} />
 
-				{!published ? (
-					<p className="bg-status-warning-bg text-status-warning border-status-warning-border mt-4 rounded-md border px-3 py-2 text-sm">
-						{t("catalog.previewNotice")}
-					</p>
-				) : null}
+					{previewNotice}
 
-				<h1 className="text-text-primary mt-4 text-2xl font-bold break-words sm:text-3xl">
-					{page.h1 ?? vehicleDisplayName(view.tree, node)}
-				</h1>
+					<h1 className="text-text-primary mt-4 text-2xl font-bold break-words sm:text-3xl">{title}</h1>
 
-				{/* Above the listing: the short lead. */}
-				<div className={cn("mt-4", wide && "max-w-3xl")}>
-					<ContentBlocks blocks={top} market={market} id="top" linkable={isLinkable} />
+					{/* Above the listing: the short lead. */}
+					<div className={cn("mt-4", wide && "max-w-3xl")}>{lead}</div>
+
+					<ChildTiles channel={channel} nodes={children} />
 				</div>
-
-				<ChildTiles channel={channel} nodes={children} />
-			</div>
+			)}
 
 			{/* Products only where the page names ONE generation: the first level at which the fitment
 		    data makes a claim about a specific car. A make page, and a model with several

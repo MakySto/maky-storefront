@@ -388,7 +388,17 @@
 		"listingOtherShelfAction": "Zobraziť sady v kategórii {category}",
 		"listingOtherShelfAll": "Všetky sady pre vaše auto ({count})",
 		"listingVanShelfBody": "Pre {vehicle} máme aj sady v kategórii {category}.",
-		"listingVanShelfAction": "Zobraziť sady ({count})"
+		"listingVanShelfAction": "Zobraziť sady ({count})",
+		"generationPicker": {
+			"yearNote": "Rozhoduje rok výroby, nie prvá registrácia.",
+			"allYears": "Všetky roky",
+			"show": "Zobraziť nosiče",
+			"others": "Ostatné generácie",
+			"unsure": "Neviete, ktorú máte?",
+			"inYear": "{count, plural, one {V roku {year} sa vyrábala jedna generácia.} =2 {V roku {year} sa vyrábali dve generácie.} few {V roku {year} sa vyrábali # generácie.} other {V roku {year} sa vyrábalo # generácií.}}",
+			"all": "{count, plural, one {# generácia} few {# generácie} other {# generácií}}",
+			"neighbour": "Auto z roku {year} môže byť aj {generation}."
+		}
 	},
 	"cart": {
 		"yourCart": "Váš košík",

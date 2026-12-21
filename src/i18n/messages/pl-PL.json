@@ -388,7 +388,17 @@
 		"listingOtherShelfAction": "Zobacz zestawy w kategorii {category}",
 		"listingOtherShelfAll": "Wszystkie zestawy dla Twojego auta ({count})",
 		"listingVanShelfBody": "Dla {vehicle} mamy też zestawy w kategorii {category}.",
-		"listingVanShelfAction": "Zobacz zestawy ({count})"
+		"listingVanShelfAction": "Zobacz zestawy ({count})",
+		"generationPicker": {
+			"yearNote": "Liczy się rok produkcji, nie pierwsza rejestracja.",
+			"allYears": "Wszystkie lata",
+			"show": "Pokaż bagażniki",
+			"others": "Pozostałe generacje",
+			"unsure": "Nie wiesz, którą masz?",
+			"inYear": "{count, plural, one {W {year} roku produkowano jedną generację.} =2 {W {year} roku produkowano dwie generacje.} few {W {year} roku produkowano # generacje.} other {W {year} roku produkowano # generacji.}}",
+			"all": "{count, plural, one {# generacja} few {# generacje} other {# generacji}}",
+			"neighbour": "Auto z {year} roku może być też {generation}."
+		}
 	},
 	"cart": {
 		"yourCart": "Twój koszyk",

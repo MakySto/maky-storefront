@@ -388,7 +388,17 @@
 		"listingOtherShelfAction": "Sätze in „{category}“ ansehen",
 		"listingOtherShelfAll": "Alle Sätze für Ihr Auto ({count})",
 		"listingVanShelfBody": "Für {vehicle} haben wir auch Sätze in „{category}“.",
-		"listingVanShelfAction": "Sätze ansehen ({count})"
+		"listingVanShelfAction": "Sätze ansehen ({count})",
+		"generationPicker": {
+			"yearNote": "Entscheidend ist das Baujahr, nicht die Erstzulassung.",
+			"allYears": "Alle Baujahre",
+			"show": "Dachträger anzeigen",
+			"others": "Weitere Generationen",
+			"unsure": "Sie wissen nicht, welche Sie haben?",
+			"inYear": "{count, plural, one {{year} wurde eine Generation gebaut.} =2 {{year} wurden zwei Generationen gebaut.} other {{year} wurden # Generationen gebaut.}}",
+			"all": "{count, plural, one {# Generation} other {# Generationen}}",
+			"neighbour": "Ein Auto von {year} kann auch ein {generation} sein."
+		}
 	},
 	"cart": {
 		"yourCart": "Ihr Warenkorb",
