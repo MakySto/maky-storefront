@@ -660,20 +660,26 @@ export type FitmentResult = {
 	/** Machine-readable reason, for diagnostics and tests. Never rendered raw. */
 	reason: string;
 	/**
-	 * Set when the answer turns on a roof VARIANT of the car (`glassRoof`, `roofHeight`):
+	 * Set when the answer turns on a VERSION of the car (`glassRoof`, `roofHeight`, `doors`):
 	 *
-	 *   - `ask`: AMBIGUOUS because the shopper has not said, for these variants. The surface asks it.
-	 *   - `madeFor`: NO_FIT because the set is documented for the OTHER variant of this very car, in
-	 *     the variants the set is made for. The surface says which, never a bare "nepasuje".
+	 *   - `ask`: AMBIGUOUS because the shopper has not said, for these. The surface asks it.
+	 *   - `madeFor`: NO_FIT because the set is documented for the OTHER version of this very car: what the
+	 *     shopper's answer missed, and what the set is made for. The surface says which, never a bare "nepasuje".
 	 */
 	variant?: {
-		ask?: VariantKey[];
-		madeFor?: { glassRoof?: GlassRoof[]; roofHeight?: RoofHeight[] };
+		ask?: VersionKey[];
+		madeFor?: MadeFor;
 	};
 };
 
 /** The roof variants of a car this contract can ask about. */
 export type VariantKey = "glassRoof" | "roofHeight";
+
+/** What tells two versions of ONE car apart: its roof variants and, on a two-body generation, its doors. */
+export type VersionKey = VariantKey | "doors";
+
+/** The versions of the car a set is made for, for the keys the shopper's car misses on. */
+export type MadeFor = { glassRoof?: GlassRoof[]; roofHeight?: RoofHeight[]; doors?: number[] };
 
 /** The only verdict that may render as an independently confirmed state. */
 export function isPositiveVerdict(verdict: FitmentVerdict): boolean {
