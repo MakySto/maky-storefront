@@ -2,6 +2,7 @@ import localFont from "next/font/local";
 import Script from "next/script";
 import { type ReactNode } from "react";
 
+import { CatalogueVitals } from "./catalogue-vitals";
 import { isDraftModeEnabled } from "@/lib/cms/preview-session";
 import { CONSENT_MAX_AGE_MS, CONSENT_STORAGE_KEY } from "@/lib/consent/stored-consent";
 import { analyticsUrlRedactionScript } from "./analytics-url-redaction";
@@ -172,6 +173,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 `,
 						}}
 					/>
+					<CatalogueVitals />
 				</>
 			) : null}
 

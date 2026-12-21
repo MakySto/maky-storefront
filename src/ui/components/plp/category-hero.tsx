@@ -116,7 +116,10 @@ function CategoryCover({
 							{eyebrow}
 						</p>
 					) : null}
-					<h1 className="text-category-heading text-[clamp(1.75rem,8vw,2rem)] leading-[1.07] font-extrabold tracking-[-0.045em] text-balance wrap-anywhere sm:text-[clamp(2rem,3.8vw,3.25rem)]">
+					<h1
+						className="text-category-heading text-[clamp(1.75rem,8vw,2rem)] leading-[1.07] font-extrabold tracking-[-0.045em] text-balance wrap-anywhere sm:text-[clamp(2rem,3.8vw,3.25rem)]"
+						data-catalogue="category"
+					>
 						{title}
 					</h1>
 					{description && (

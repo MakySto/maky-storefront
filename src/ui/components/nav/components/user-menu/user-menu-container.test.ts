@@ -77,6 +77,9 @@ describe("header account lookup", () => {
 		for (const value of ["", token(-1), token(1), "malformed"]) {
 			const menu = await visit({ [access]: value, [refresh]: "private-marker" });
 			expect(menu.type).toBe(SessionRenewal);
+			expect(menu.props.pending.props).toMatchObject({ href: "/sk/account", "aria-busy": "true" });
+			expect(menu.props.unavailable.props).toMatchObject({ href: "/sk/account", title: "unavailable" });
+			expect(menu.props.children.props.href).toBe("/sk/login");
 			expect(SessionRenewal(menu.props).props.query).toBe(RefreshStorefrontSessionDocument.toString());
 			expect(JSON.stringify(menu.props)).not.toContain("private-marker");
 		}
@@ -95,9 +98,20 @@ describe("header account lookup", () => {
 		expect(mocks.request).not.toHaveBeenCalled();
 	});
 
-	it("falls back to the login link on an upstream error without retrying", async () => {
+	it("offers a neutral account recheck on an upstream error without retrying automatically", async () => {
 		mocks.request.mockResolvedValueOnce({ ok: false, error: { message: "unavailable" } });
-		expect((await visit({ [access]: token(900), [refresh]: "renewable" })).type).toBe(LinkWithChannel);
+		const menu = await visit({ [access]: token(900), [refresh]: "renewable" });
+		expect(menu.type).toBe("a");
+		expect(menu.props).toMatchObject({ href: "/sk/account", title: "unavailable" });
+		expect(JSON.stringify(menu.props)).not.toContain("renewable");
+		expect(mocks.request).toHaveBeenCalledOnce();
+	});
+
+	it("keeps the login link when Saleor confirms there is no user", async () => {
+		mocks.request.mockResolvedValueOnce({ ok: true, data: { me: null } });
+		const menu = await visit({ [access]: token(900) });
+		expect(menu.type).toBe(LinkWithChannel);
+		expect(menu.props.href).toBe("/sk/login");
 		expect(mocks.request).toHaveBeenCalledOnce();
 	});
 });

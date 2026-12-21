@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createElement, Fragment, type ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import { createTranslator } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import { getComparisonLabels } from "@/lib/comparison-labels";
@@ -819,4 +819,68 @@ describe("the title of a description", () => {
 		);
 		expect(html).not.toContain('class="sr-only"');
 	});
+});
+
+describe("box parts stream separately from the product", () => {
+	it.each([true, false])(
+		"keeps anchors and prose visible before Saleor answers (linked=%s)",
+		async (linked) => {
+			let resolve!: (value: string[] | null) => void;
+			const promise = new Promise<string[] | null>((settle) => {
+				resolve = settle;
+			});
+			const ids = ["UHJvZHVjdDoxMDIwNQ==", "UHJvZHVjdDoxMDIwNg=="];
+			const doc = JSON.stringify({
+				version: "maky-content/1:stresny-nosic",
+				blocks: [
+					{ type: "header", data: { level: 2, text: "Nosič" } },
+					{ type: "paragraph", data: { text: "Strecha" } },
+					...ids.map((productId) => ({
+						type: "list",
+						id: "maky:inbox",
+						data: { style: "unordered", items: [{ content: "Diel 20 cm", meta: { productId } }] },
+					})),
+				],
+			});
+			const labels = await getContentLabels(SK, "sk-eur");
+			const description = (products?: Map<string, { href: string; image: null }>) =>
+				parseProductContent(doc, { content: { ...labels, products } })!.blocks.map(({ html }) => html);
+			const descriptionHtml = description();
+			const element = await ProductSpecs({
+				attributes: [],
+				locale: SK,
+				descriptionHtml,
+				documents: { title: "Montáž", body: "<p>Návod</p>" },
+				linkedDescription: promise,
+			});
+			const stream = await renderToReadableStream(createElement("main", null, element));
+			const reader = stream.getReader();
+			const decoder = new TextDecoder();
+			let early = "";
+			while (!early.includes("Návod")) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				early += decoder.decode(value, { stream: true });
+			}
+			expect(early).toContain("Strecha");
+			expect(early).toContain('id="product-documents"');
+			expect(early.split("Diel 20\u00a0cm")).toHaveLength(3);
+			const enriched = description(new Map(ids.map((id, i) => [id, { href: `/sk/p${i}`, image: null }])));
+			resolve(linked ? enriched : null);
+			let late = "";
+			for (;;) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				late += decoder.decode(value, { stream: true });
+			}
+			expect(late.split("Diel 20\u00a0cm")).toHaveLength(3);
+			if (linked) {
+				expect(late).toContain('href="/sk/p0"');
+				expect(late).toContain('href="/sk/p1"');
+			} else {
+				expect(late).not.toContain('href="/sk/');
+			}
+			expect(late).not.toContain("Návod");
+		},
+	);
 });

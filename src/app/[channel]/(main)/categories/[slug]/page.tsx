@@ -396,6 +396,7 @@ async function CategoryContent({
 		getTranslations({ locale, namespace: "home" }),
 		getTranslations({ locale, namespace: "common" }),
 	]);
+	const getVehicle = categoryVehicleReader(params.channel, baseSlug, searchParams);
 	const tagline = CATEGORY_TAGLINES[STOREFRONT_CATEGORIES.find((c) => c.slug === baseSlug)?.key ?? ""];
 
 	// From the shelf down, as a product's trail goes (`lib/product-trail.server.ts`), and without "Domov": the
@@ -455,14 +456,14 @@ async function CategoryContent({
 							label={t("subcategories")}
 							allLabel={t("allInCategory")}
 							channel={params.channel}
-							baseSlug={baseSlug}
-							searchParams={searchParams}
+							getVehicle={getVehicle}
 						/>
 					</Suspense>
 				</div>
 			)}
 			<Suspense fallback={<ProductsGridSkeleton />}>
 				<CategoryProducts
+					getVehicle={getVehicle}
 					params={paramsPromise}
 					searchParams={searchParams}
 					// What the category lookup above already counted: the side reads of a shelf this big skip the
@@ -550,6 +551,26 @@ async function CategorySwitchTargets({
 }
 
 /**
+ * Chips and products share a single garage lookup and set resolution for this render only.
+ * Read search params inside their Suspense boundaries, never while rendering the hero.
+ */
+function categoryVehicleReader(channel: string, baseSlug: string, searchParams: PageProps["searchParams"]) {
+	async function read() {
+		const filter: VehicleFilterState =
+			categoryFitmentKind(baseSlug) === null
+				? { state: "out-of-scope" }
+				: await resolveVehicleListingFilter(vehicleFilterRequestOf((await searchParams).vehicle), {
+						categorySlug: baseSlug,
+						language: catalogLanguageForChannel(channel),
+					});
+		const shelves = filter.state === "active" ? await getVehicleSetShelves(channel, filter.productIds) : null;
+		return { filter, shelves };
+	}
+	let pending: ReturnType<typeof read> | undefined;
+	return () => (pending ??= read());
+}
+
+/**
  * The row of sub-categories, with how many of the shopper's car's sets each shelf holds while the listing is narrowed
  * to the car: "Všetko 16 · Nordrive 12 · Menabo 4 · Thule 0". A shelf the programme does not cover (accessories,
  * spare parts) gets no number, and without a car, or when the sets cannot be counted, the row is the plain one.
@@ -559,24 +580,16 @@ async function VehicleSubcategoryNav({
 	label,
 	allLabel,
 	channel,
-	baseSlug,
-	searchParams: searchParamsPromise,
+	getVehicle,
 }: {
 	chips: readonly CategoryChip[];
 	label: string;
 	allLabel: string;
 	channel: string;
-	baseSlug: string;
-	searchParams: PageProps["searchParams"];
+	getVehicle: ReturnType<typeof categoryVehicleReader>;
 }) {
 	const plain = <SubcategoryNav label={label} allLabel={allLabel} chips={chips} />;
-	const searchParams = await searchParamsPromise;
-	const filter = await resolveVehicleListingFilter(vehicleFilterRequestOf(searchParams.vehicle), {
-		categorySlug: baseSlug,
-		language: catalogLanguageForChannel(channel),
-	});
-	if (filter.state !== "active") return plain;
-	const shelves = await getVehicleSetShelves(channel, filter.productIds);
+	const { shelves } = await getVehicle();
 	if (!shelves) return plain;
 	const perShelf = setsPerShelf(shelves);
 	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "plp" });
@@ -691,6 +704,7 @@ interface CategoryListing {
 }
 
 async function CategoryProducts({
+	getVehicle,
 	params: paramsPromise,
 	searchParams: searchParamsPromise,
 	categorySize,
@@ -700,6 +714,7 @@ async function CategoryProducts({
 	familyShelf,
 	vanShelf,
 }: {
+	getVehicle: ReturnType<typeof categoryVehicleReader>;
 	params: PageProps["params"];
 	searchParams: PageProps["searchParams"];
 	/** The category count already read for this channel, before filtering. */
@@ -722,13 +737,31 @@ async function CategoryProducts({
 	const saleorSlug = saleorSlugOf(params);
 
 	const sortBy = buildSortVariables(searchParams.sort);
+	// Neither panel read depends on the selected car or tyres. Start both now.
+	// Only the fallback grouping below needs the split from the facets. Start the
+	// list as soon as its own order is known, even on a cold category.
+	const pricesRead = getCategoryPriceBands(saleorSlug, params.channel, categorySize > READ_ALL_LIMIT).catch(
+		(error: unknown) => {
+			console.warn(
+				`[Listing] price filter left out for ${saleorSlug}:`,
+				error instanceof Error ? error.message : error,
+			);
+			return null;
+		},
+	);
+	const facetsRead = getCategoryFacets(saleorSlug, params.channel, categorySize).catch((error: unknown) => {
+		console.warn(
+			`[Listing] maker and volume filters left out for ${saleorSlug}:`,
+			error instanceof Error ? error.message : error,
+		);
+		return null;
+	});
+	const groupsRead = sortBy || order ? null : getProductTypeGroups().catch(() => null);
+
 	// Two questions about what fits the shopper, each asked only of the shelf it belongs to: the car on a roof-rack
 	// shelf, the tyre size on the snow-chain shelf. A shelf is never both, so at most one of them narrows the list.
-	const [vehicleFilter, tyreFilter] = await Promise.all([
-		resolveVehicleListingFilter(vehicleFilterRequestOf(searchParams.vehicle), {
-			categorySlug: baseSlug,
-			language: catalogLanguageForChannel(params.channel),
-		}),
+	const [{ filter: vehicleFilter, shelves: carSets }, tyreFilter] = await Promise.all([
+		getVehicle(),
 		resolveTyreListingFilter(
 			tyreFilterRequestOf(searchParams.tyres),
 			{ categorySlug: baseSlug, channel: params.channel },
@@ -737,10 +770,6 @@ async function CategoryProducts({
 	]);
 	// Which of the car's sets this channel sells, and on which shelf: the parameter filters speak only for those
 	// on this shelf, and a van's sets on the van shelf get a line of their own.
-	const carSets =
-		vehicleFilter.state === "active"
-			? await getVehicleSetShelves(params.channel, vehicleFilter.productIds)
-			: null;
 	const specs =
 		vehicleFilter.state === "active" && carSets
 			? await vehicleSpecFiltersFor(carSets, { categoryId, familyRoot }, searchParams)
@@ -760,26 +789,7 @@ async function CategoryProducts({
 	const locale = getLocaleFromChannel(params.channel);
 	const lang = getLocaleConfigByLocale(locale).graphqlLanguageCode;
 
-	// The panel needs both reads. The products never depend on price bands, and
-	// only the fallback grouping below needs the split from the facets. Start the
-	// list as soon as its own order is known, even on a cold category.
-	const pricesRead = getCategoryPriceBands(saleorSlug, params.channel, categorySize > READ_ALL_LIMIT).catch(
-		(error: unknown) => {
-			console.warn(
-				`[Listing] price filter left out for ${saleorSlug}:`,
-				error instanceof Error ? error.message : error,
-			);
-			return null;
-		},
-	);
-	const facetsRead = getCategoryFacets(saleorSlug, params.channel, categorySize).catch((error: unknown) => {
-		console.warn(
-			`[Listing] maker and volume filters left out for ${saleorSlug}:`,
-			error instanceof Error ? error.message : error,
-		);
-		return null;
-	});
-	const groups = sortBy || order ? null : await getProductTypeGroups().catch(() => null);
+	const groups = await groupsRead;
 
 	const failed = (result: Parameters<typeof upstreamError>[0], scope: string): never => {
 		// This runs in a NESTED Suspense, after CategoryHero has already streamed —

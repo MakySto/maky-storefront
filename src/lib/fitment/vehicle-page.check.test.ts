@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { type FitmentApplication, type FitmentDataset } from "./contract";
 import { uniqueProductRefs } from "./offers";
+import { collectApplicationsForProduct, datasetSpeaksForProduct } from "./resolve";
 import { validateFitmentDataset } from "./validate";
 import { checkVehiclePages, vehiclePageOf } from "./vehicle-page-check";
 import { type VehicleView } from "./vehicle-view";
@@ -56,6 +57,62 @@ describe.skipIf(!available)("every vehicle page against the resolver", () => {
 	const dataset = available ? load() : (null as unknown as FitmentDataset);
 	const pageFor = (generationId: string, applications: FitmentApplication[], view: VehicleView) =>
 		vehiclePageOf(dataset, generationId, applications, view);
+
+	it("matches a single source-order pass over every product in the release", () => {
+		// Invert the source once. A Set per product preserves row identity and order, collapsing
+		// repeated variants within a row. Even a negative-only product has a (possibly empty) set.
+		const expected = new Map<string, Set<FitmentApplication>>();
+		for (const row of dataset.applications) {
+			for (const { saleorProductId: id } of row.products) {
+				let rows = expected.get(id);
+				if (!rows) {
+					rows = new Set();
+					expected.set(id, rows);
+				}
+				if (!row.negative) rows.add(row);
+			}
+		}
+
+		expect(expected.size).toBeGreaterThan(0);
+		let positives = 0;
+		for (const [id, rows] of expected) {
+			expect(datasetSpeaksForProduct(dataset, id), id).toBe(true);
+			const actual = collectApplicationsForProduct(dataset, id);
+			expect(actual.length, id).toBe(rows.size);
+			let index = 0;
+			for (const row of rows) {
+				expect(actual[index], `${id} at position ${index}`).toBe(row);
+				index++;
+			}
+			positives += rows.size;
+		}
+		for (const id of ["", "unknown-product-outside-cfm"]) {
+			expect(expected.has(id)).toBe(false);
+			expect(datasetSpeaksForProduct(dataset, id)).toBe(false);
+			expect(collectApplicationsForProduct(dataset, id)).toEqual([]);
+		}
+		console.log(
+			`[product index check] ${dataset.datasetVersion}: ${expected.size} products, ${positives} positive product/row pairs`,
+		);
+	}, 60_000);
+
+	it("also checks variants and explicit exclusions when the release has none", () => {
+		// Isolate these cases in a separate snapshot. The full release above stays untouched.
+		const row = dataset.applications.find((a) => !a.negative && a.products.length > 0)!;
+		const product = row.products[0];
+		const variant = { ...product, saleorVariantId: "another-variant" };
+		const excluded = { ...product, saleorProductId: "negative-only" };
+		const first = { ...row, applicationId: "z", products: [product, variant] };
+		const negative = { ...row, negative: true, products: [variant, excluded] };
+		const last = { ...row, applicationId: "a", products: [variant] };
+		const sample = { ...dataset, applications: [first, negative, last] };
+		const actual = collectApplicationsForProduct(sample, product.saleorProductId);
+		expect(actual).toHaveLength(2);
+		expect(actual[0]).toBe(first);
+		expect(actual[1]).toBe(last);
+		expect(datasetSpeaksForProduct(sample, excluded.saleorProductId)).toBe(true);
+		expect(collectApplicationsForProduct(sample, excluded.saleorProductId)).toEqual([]);
+	});
 
 	it("lists and offers exactly what the resolver offers, on every page and for every answer", () => {
 		const { totals, failures } = checkVehiclePages(dataset);

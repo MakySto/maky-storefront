@@ -93,6 +93,7 @@ function ListingMediaState({
 				fill
 				sizes={sizes}
 				priority={priority}
+				fetchPriority={priority ? "high" : undefined}
 				className={cn(
 					"object-contain p-1.5 transition-[opacity,transform] duration-500 ease-out",
 					ready

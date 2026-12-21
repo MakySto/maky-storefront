@@ -36,7 +36,7 @@ import {
 	VariantSectionError,
 } from "@/ui/components/pdp";
 import { getLocaleFromChannel } from "@/config/locale";
-import { parseProductContent, productIdsInContent } from "@/lib/editorjs";
+import { parseProductContent, productIdsInContent, type ContentProduct } from "@/lib/editorjs";
 import { resolveContentProducts } from "@/lib/content-products";
 import { withGalleryPhotos } from "@/lib/gallery-photos";
 import { getComparisonLabels } from "@/lib/comparison-labels";
@@ -155,23 +155,9 @@ export async function generateMetadata(props: {
 // Page Component
 // ============================================================================
 
-/**
- * Sync page shell with dedicated Suspense boundary.
- * All cached product data + dynamic variant section stream inside
- * this boundary, not through the layout's main Suspense.
- */
-export default function ProductPage(props: {
-	params: Promise<{ productSlug: string; channel: string }>;
-	searchParams: Promise<{ variant?: string }>;
-}) {
-	return (
-		<Suspense fallback={<ProductPageSkeleton />}>
-			<ProductContent params={props.params} searchParams={props.searchParams} />
-		</Suspense>
-	);
-}
-
-async function ProductContent({
+// loading.tsx already wraps the route in Suspense. A second page-sized
+// boundary would stream a second skeleton before revealing the same product.
+export default async function ProductPage({
 	params: paramsPromise,
 	searchParams: searchParamsPromise,
 }: {
@@ -215,17 +201,24 @@ async function ProductContent({
 	const selectedVariant = variants.find((v) => v.id === selectedVariantId);
 
 	const locale = getLocaleFromChannel(params.channel);
-	const [comparisonLabels, contentLabels, contentProducts] = await Promise.all([
+	// Only links and thumbnails inside the box depend on a second Saleor lookup. Start
+	// that single read here, but let the gallery, purchase controls and documents stream
+	// with the product itself. Do not fetch anything for a description without part IDs.
+	const ids = productIdsInContent(product.description);
+	const parts = ids.length ? resolveContentProducts(ids, params.channel, locale) : null;
+	const [comparisonLabels, contentLabels] = await Promise.all([
 		getComparisonLabels(locale),
 		getContentLabels(locale, params.channel),
-		// The parts a set's box names, asked of this market's catalogue; none when the description names none.
-		resolveContentProducts(productIdsInContent(product.description), params.channel, locale),
 	]);
-	const content = parseProductContent(withGalleryPhotos(product.description, product.media), {
-		displayedGtin: publicEan(selectedVariant ?? variants[0]),
-		comparison: comparisonLabels,
-		content: { ...contentLabels, products: contentProducts },
-	});
+	const description = withGalleryPhotos(product.description, product.media);
+	const displayedGtin = publicEan(selectedVariant ?? variants[0]);
+	const renderContent = (products?: ReadonlyMap<string, ContentProduct>) =>
+		parseProductContent(description, {
+			displayedGtin,
+			comparison: comparisonLabels,
+			content: { ...contentLabels, products },
+		});
+	const content = renderContent();
 	// The template the description names (or the generic one) decides which parts of it stand in
 	// cards of their own and how the key facts and parameters are put together; a description that
 	// carries pictures of its own is set as sections (`layoutFor`).
@@ -235,6 +228,13 @@ async function ProductContent({
 	);
 	const lifted = content ? liftSections(content.blocks, template) : null;
 	const sections = lifted && !content?.typed ? liftPlainDocuments(lifted, contentLabels) : lifted;
+	// Both passes use the same sanitizer and layout. Only inbox HTML can change:
+	// the catalogue supplies a link/image, never a new block or a different title.
+	const linkedDescription = parts?.then((products) => {
+		if (!products.size) return null;
+		const linked = renderContent(products);
+		return linked ? liftSections(linked.blocks, template).description : null;
+	});
 	// Whatever could not be drawn as intended is said once, in the log: no text was removed, but a
 	// producer that sends a block the reader cannot read should not go unnoticed — a warning that
 	// is not shown least of all.
@@ -315,6 +315,7 @@ async function ProductContent({
 						    type, and cutting it at a dash would be guessing. Keep long names a little
 						    smaller in the narrow buy column on tablets. */}
 						<h1
+							data-catalogue="product"
 							className={cn(
 								"text-text-primary order-2 mt-1 font-extrabold tracking-[-0.035em] text-pretty break-words min-[360px]:text-balance sm:mt-3",
 								"text-2xl min-[360px]:text-[1.625rem] sm:text-[2.125rem]",
@@ -364,6 +365,7 @@ async function ProductContent({
 
 				<ProductSpecs
 					descriptionHtml={sections?.description}
+					linkedDescription={linkedDescription}
 					comparisonHtml={sections?.comparison}
 					documents={sections?.documents}
 					specs={sections?.specs}
@@ -488,32 +490,6 @@ async function ProductTemporarilyUnavailable({
 				>
 					{tProduct("goHome")}
 				</a>
-			</div>
-		</div>
-	);
-}
-
-// ============================================================================
-// Skeleton
-// ============================================================================
-
-function ProductPageSkeleton() {
-	return (
-		<div className="animate-skeleton-delayed bg-background flex min-h-screen flex-col opacity-0">
-			<div className="max-w-page mx-auto w-full flex-1 px-4 pt-4 pb-16 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
-				<div className="bg-secondary mb-6 hidden h-4 w-64 animate-pulse rounded sm:block" />
-				<div className="grid grid-cols-1 gap-3 sm:gap-5 lg:grid-cols-[minmax(0,1.16fr)_minmax(0,1fr)] lg:gap-8 xl:gap-12">
-					<div className="bg-secondary aspect-[3/2] animate-pulse rounded-lg sm:aspect-video lg:aspect-[4/3]" />
-					<div className="flex flex-col gap-4">
-						<div className="bg-secondary h-8 w-3/4 animate-pulse rounded" />
-						<div className="bg-secondary h-6 w-24 animate-pulse rounded" />
-						<div className="mt-4 space-y-3">
-							<div className="bg-secondary h-10 w-full animate-pulse rounded" />
-							<div className="bg-secondary h-10 w-full animate-pulse rounded" />
-						</div>
-						<div className="bg-secondary mt-4 h-12 w-full animate-pulse rounded" />
-					</div>
-				</div>
 			</div>
 		</div>
 	);
