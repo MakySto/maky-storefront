@@ -111,8 +111,9 @@ export async function CompatibilityBox({
 
 	// Every detail string that mentions a vehicle takes {vehicle}. With no vehicle
 	// resolved we must not print an empty gap, so the generic prompt is used instead.
-	// A roof variant of the car decides this answer: the sentence says which, rather than the generic
-	// one ("typ strechy alebo karosérie") that would send the shopper looking for the wrong question.
+	// A version of the car (its glass roof, roof height or doors) decides this answer: the sentence says
+	// which, rather than the generic one ("typ strechy alebo karosérie") that would send the shopper looking
+	// for the wrong question.
 	const variantDetailKey =
 		result.verdict === "NO_FIT" && result.variant?.madeFor
 			? noFitVariantKey(result.variant.madeFor)
@@ -138,6 +139,8 @@ export async function CompatibilityBox({
 			: t(detailKey, {
 					vehicle: (variantDetailKey ? vehicleName : null) ?? vehicleLabel ?? "",
 					supplier,
+					// Only the sentence about the doors reads it: the one number of doors the set is made for.
+					doors: result.variant?.madeFor?.doors?.[0] ?? "",
 					// Only the month-dependent sentence reads it; every other message ignores the value.
 					caveat:
 						result.verdict === "MAY_FIT_BY_MONTH" && year !== null

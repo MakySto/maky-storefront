@@ -33,8 +33,9 @@ import {
 	type FitmentResult,
 	type FitmentVerdict,
 	type GlassRoof,
+	type MadeFor,
 	type RoofHeight,
-	type VariantKey,
+	type VersionKey,
 	isInconclusiveVerdict,
 	type ProductKind,
 	type VehicleSelection,
@@ -115,54 +116,61 @@ export function matchQualifiers(qualifiers: FitmentQualifiers, selection: Vehicl
 }
 
 /**
- * The same comparison, with the part the roof variants play kept apart.
+ * The same comparison, with the part the versions of the car play kept apart.
  *
- * `glassRoof` and `roofHeight` are not like the other qualifiers: they say which of two versions of
- * ONE car a set was made for, and the same set is sold for the other version as another set. A miss
- * on them is therefore not an absence of data but a statement ("this set is for the car without a
- * glass roof"), and an unanswered one is a question the shopper can be asked by name.
+ * `glassRoof`, `roofHeight` and `doors` are not like the other qualifiers: they say which version of ONE
+ * car a set was made for. CFM names doors only on a reviewed row whose source gives the set to one of the
+ * bodies a generation was built with (the four-door L200 Double Cab, not the two-door Club Cab; a Polo with
+ * three doors, not five). A miss on them is therefore not an absence of data but a statement ("this set is
+ * for the four-door car"), and an unanswered one is a question the shopper can be asked by name.
  *
- *   - `variantMiss`: the application misses on a variant the shopper answered, and on nothing else
- *     (an unanswered roof type does not matter: no roof turns the other version's set into this one's).
+ *   - `missed`: the versions the shopper answered and the application is not made for — empty when it misses
+ *     on anything else too (another roof type or body), because then it says nothing about this car. An
+ *     unanswered roof type does not matter: no roof turns the other version's set into this one's.
  *     This is what `resolveFitment` may call NO_FIT without a complete make.
- *   - `unanswered`: the variants the application constrains and the shopper has not answered.
+ *   - `unanswered`: the versions the application constrains and the shopper has not answered.
  */
 function matchQualifiersDetailed(
 	qualifiers: FitmentQualifiers,
 	selection: VehicleAnswers,
-): { outcome: QualifierMatch; variantMiss: boolean; unanswered: VariantKey[] } {
+): { outcome: QualifierMatch; missed: VersionKey[]; unanswered: VersionKey[] } {
 	const others: QualifierMatch[] = [
 		matchQualifier(qualifiers.roofTypes, selection.roofType),
 		matchQualifier(qualifiers.bodyTypes, selection.bodyType),
-		matchQualifier(qualifiers.doors, selection.doors),
 	];
-	const variants: [VariantKey, QualifierMatch][] = [
+	const versions: [VersionKey, QualifierMatch][] = [
 		["glassRoof", matchQualifier<GlassRoof>(qualifiers.glassRoof, selection.glassRoof)],
 		["roofHeight", matchQualifier<RoofHeight>(qualifiers.roofHeight, selection.roofHeight)],
+		["doors", matchQualifier(qualifiers.doors, selection.doors)],
 	];
-	const unanswered = variants.filter(([, m]) => m === "undecidable").map(([key]) => key);
-	const outcomes = [...others, ...variants.map(([, m]) => m)];
-	const variantMiss =
-		variants.some(([, m]) => m === "miss") && others.every((m) => m !== "miss") && unanswered.length === 0;
-	if (outcomes.includes("miss")) return { outcome: "miss", variantMiss, unanswered };
-	if (outcomes.includes("undecidable")) return { outcome: "undecidable", variantMiss: false, unanswered };
-	return { outcome: "match", variantMiss: false, unanswered: [] };
+	const keysWhere = (match: QualifierMatch) => versions.filter(([, m]) => m === match).map(([key]) => key);
+	const outcomes = [...others, ...versions.map(([, m]) => m)];
+	if (outcomes.includes("miss")) {
+		return { outcome: "miss", missed: others.includes("miss") ? [] : keysWhere("miss"), unanswered: [] };
+	}
+	if (outcomes.includes("undecidable")) {
+		return { outcome: "undecidable", missed: [], unanswered: keysWhere("undecidable") };
+	}
+	return { outcome: "match", missed: [], unanswered: [] };
 }
 
-/** The variants a set is made for, as its own applications state them — each value once, in the contract's order. */
-function variantsMadeFor(applications: FitmentApplication[]): {
-	glassRoof?: GlassRoof[];
-	roofHeight?: RoofHeight[];
-} {
+/** An application of the set that holds for this car in everything but the version: which versions it misses. */
+type VersionMiss = { qualifiers: FitmentQualifiers; missed: VersionKey[] };
+
+/** What the set is made for where the car misses it, as its own applications state it: each value once, in order. */
+function versionsMadeFor(misses: readonly VersionMiss[]): MadeFor {
 	const glass = new Set<GlassRoof>();
 	const height = new Set<RoofHeight>();
-	for (const application of applications) {
-		for (const value of application.qualifiers.glassRoof ?? []) glass.add(value);
-		for (const value of application.qualifiers.roofHeight ?? []) height.add(value);
+	const doors = new Set<number>();
+	for (const { qualifiers, missed } of misses) {
+		if (missed.includes("glassRoof")) for (const value of qualifiers.glassRoof ?? []) glass.add(value);
+		if (missed.includes("roofHeight")) for (const value of qualifiers.roofHeight ?? []) height.add(value);
+		if (missed.includes("doors")) for (const value of qualifiers.doors ?? []) doors.add(value);
 	}
 	return {
 		...(glass.size > 0 ? { glassRoof: (["with", "without"] as const).filter((v) => glass.has(v)) } : {}),
 		...(height.size > 0 ? { roofHeight: (["standard", "high"] as const).filter((v) => height.has(v)) } : {}),
+		...(doors.size > 0 ? { doors: [...doors].sort((a, b) => a - b) } : {}),
 	};
 }
 
@@ -294,13 +302,13 @@ export function resolveFitment(
 	const positives: FitmentApplication[] = [];
 	const negatives: FitmentApplication[] = [];
 	let undecidable = false;
-	/** The roof variants (`glassRoof`, `roofHeight`) the shopper has not answered and an application needs. */
-	const unansweredVariants = new Set<VariantKey>();
+	/** What an application needs to know about the version of the car and the shopper has not answered. */
+	const unansweredVersions = new Set<VersionKey>();
 	/**
 	 * Applications of this product that cover the shopper's year and every other answer, and miss on
-	 * the roof variant only: the set exists, for the other version of this car.
+	 * the version of the car only: the set exists, for the other version of this car.
 	 */
-	const variantMisses: FitmentApplication[] = [];
+	const versionMisses: VersionMiss[] = [];
 	/** A window that only the manufacture month can settle. */
 	let needsMonth = false;
 	/**
@@ -325,12 +333,14 @@ export function resolveFitment(
 		}
 		const detailed = matchQualifiersDetailed(application.qualifiers, selection);
 		if (detailed.outcome === "miss") {
-			if (detailed.variantMiss && !application.negative) variantMisses.push(application);
+			if (detailed.missed.length > 0 && !application.negative) {
+				versionMisses.push({ qualifiers: application.qualifiers, missed: detailed.missed });
+			}
 			continue;
 		}
 		if (detailed.outcome === "undecidable") {
 			undecidable = true;
-			for (const key of detailed.unanswered) unansweredVariants.add(key);
+			for (const key of detailed.unanswered) unansweredVersions.add(key);
 			continue;
 		}
 		(application.negative ? negatives : positives).push(application);
@@ -413,7 +423,7 @@ export function resolveFitment(
 		return {
 			...emptyResult("AMBIGUOUS", "qualifier-not-answered", dataset),
 			coverage,
-			...(unansweredVariants.size > 0 ? { variant: { ask: [...unansweredVariants] } } : {}),
+			...(unansweredVersions.size > 0 ? { variant: { ask: [...unansweredVersions] } } : {}),
 		};
 	}
 
@@ -439,14 +449,15 @@ export function resolveFitment(
 	}
 
 	// The set is documented for the OTHER version of this very car (the one with, or without, a glass
-	// roof; the high or the standard roof). That is not an absence: the source names this product, for
-	// this generation and these years, and says which version it is for. The shopper answered, and the
-	// answer is the other one. Only for a named product: a vehicle-level question has no set to speak for.
-	if (variantMisses.length > 0 && options.saleorProductId) {
+	// roof; the high or the standard roof; four doors or two). That is not an absence: the source names this
+	// product, for this generation and these years, and says which version it is for. The shopper answered,
+	// and the answer is the other one. Only for a named product: a vehicle-level question has no set to speak
+	// for.
+	if (versionMisses.length > 0 && options.saleorProductId) {
 		return {
-			...emptyResult("NO_FIT", "other-roof-variant", dataset),
+			...emptyResult("NO_FIT", "other-version", dataset),
 			coverage,
-			variant: { madeFor: variantsMadeFor(variantMisses) },
+			variant: { madeFor: versionsMadeFor(versionMisses) },
 		};
 	}
 

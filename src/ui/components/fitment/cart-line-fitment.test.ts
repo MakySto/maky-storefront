@@ -278,6 +278,24 @@ describe("cart line compatibility", () => {
 		expect(fitments[v(OTHER_CAR)]?.label).not.toMatch(/NoFit|verdictUnknown/);
 	});
 
+	it("a set made for the other number of doors of the saved car is a misfit, never 'made for' that car", async () => {
+		const base = dataset();
+		loadFitmentDataset.mockResolvedValue({
+			dataset: {
+				...base,
+				applications: base.applications.map((a) => ({ ...a, qualifiers: { ...a.qualifiers, doors: [4] } })),
+			},
+		});
+		const lineWith = async (doors: number | undefined) => {
+			readGarage.mockResolvedValue(garageWith({ ...SELECTION, doors }));
+			return (await cartLineFitments("sk-eur", [line(FITS)]))[v(FITS)];
+		};
+		expect(await lineWith(2)).toMatchObject({ label: "verdictNoFit", vehicle: "Make Model Gen · 2022" });
+		expect((await lineWith(2))?.tone).not.toBe("offer");
+		expect(await lineWith(undefined)).toMatchObject({ tone: "unconfirmed", label: "verdictAmbiguous" });
+		expect(await lineWith(4)).toMatchObject({ tone: "fits" });
+	});
+
 	it("never carries a variant's answer over to a sibling variant of the same product", async () => {
 		loadFitmentDataset.mockResolvedValue({ dataset: dataset() });
 		readGarage.mockResolvedValue(garageWith(SELECTION));
