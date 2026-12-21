@@ -41,7 +41,7 @@ it("keeps zoom but skips the rail and arrows for a single photo", () => {
 });
 
 it.each([3, 6, 9, 18])(
-	"renders two full-size neighbours and at most one rail viewport plus a spare (%i photos)",
+	"keeps every photograph's text in the HTML and the rail to one viewport plus a spare (%i photos)",
 	(count) => {
 		const images = Array.from({ length: count }, (_, i) => ({
 			url: "/photo-" + i + ".webp",
@@ -49,15 +49,20 @@ it.each([3, 6, 9, 18])(
 		}));
 		const html = renderToStaticMarkup(createElement(ProductGallery, { images, productName: "Epos" }));
 		const tags = html.match(/<img [^>]+>/g) ?? [];
-		expect(tags).toHaveLength(3 + Math.min(count, 9));
-		expect(tags.slice(0, 3).map((tag) => tag.match(/photo-(\d+)\.webp/)?.[1])).toEqual([
-			"0",
-			"1",
-			String(count - 1),
-		]);
-		for (const tag of tags.slice(0, 3)) expect(tag).toContain("700px");
-		for (const [index, tag] of tags.slice(3).entries()) {
+		const slides = tags.slice(0, count);
+		const rail = tags.slice(count);
+		expect(rail).toHaveLength(Math.min(count, 9));
+		for (const [index, tag] of slides.entries()) {
 			expect(tag).toContain("photo-" + index + ".webp");
+			expect(tag).toContain(`alt="Epos ${index}"`);
+			// The first photo and one swipe either way are large. The rest share the rail's candidate and stay lazy.
+			const near = index <= 1 || index === count - 1;
+			expect(tag).toContain(near ? "700px" : "calc(20vw - 16px)");
+			if (index > 0) expect(tag).toContain('loading="lazy"');
+		}
+		for (const [index, tag] of rail.entries()) {
+			expect(tag).toContain("photo-" + index + ".webp");
+			expect(tag).toContain('alt=""');
 			expect(tag).toContain("calc(20vw - 16px)");
 		}
 		expect(tags.filter((tag) => /fetchpriority="high"/i.test(tag))).toEqual([tags[0]]);

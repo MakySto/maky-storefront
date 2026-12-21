@@ -150,26 +150,25 @@ function PhotoCarousel({
 										aria-haspopup="dialog"
 										aria-label={imageNavigationLabel(image, productName, index)}
 									>
-										{/* Keep the complete slide geometry for Embla. Only the active slide and
-its immediate neighbours need a second copy of the rail image at first. */}
-										{(browsing || photoSizes(index) === PREVIEW_SIZES) && (
-											<ResilientProductImage
-												src={image.url}
-												alt={imageAlt(image, productName, index)}
-												fill
-												className={cn("object-contain", index === 0 && "mix-blend-multiply")}
-												// Full width until the PDP splits at lg; ~696px at max-w-page.
-												sizes={photoSizes(index)}
-												priority={index === 0}
-												// `priority` only emits the preload link and drops
-												// `loading="lazy"` — in Next 16 it does NOT imply a priority
-												// hint, so the request still started at Chrome priority Low
-												// behind the fonts and the JS chunks. next/image threads
-												// `fetchPriority` into both ReactDOM.preload() and the <img>,
-												// so this one prop covers the preload and the element.
-												fetchPriority={index === 0 ? "high" : undefined}
-											/>
-										)}
+										{/* Every slide keeps its photograph and its alt text in the HTML, for search engines.
+										    A distant slide asks for the rail's own candidate, and past the rail's first
+										    screen it stays lazy, so it adds no download on arrival. */}
+										<ResilientProductImage
+											src={image.url}
+											alt={imageAlt(image, productName, index)}
+											fill
+											className={cn("object-contain", index === 0 && "mix-blend-multiply")}
+											// Full width until the PDP splits at lg; ~696px at max-w-page.
+											sizes={photoSizes(index)}
+											priority={index === 0}
+											// `priority` only emits the preload link and drops
+											// `loading="lazy"` — in Next 16 it does NOT imply a priority
+											// hint, so the request still started at Chrome priority Low
+											// behind the fonts and the JS chunks. next/image threads
+											// `fetchPriority` into both ReactDOM.preload() and the <img>,
+											// so this one prop covers the preload and the element.
+											fetchPriority={index === 0 ? "high" : undefined}
+										/>
 									</button>
 								</CarouselItem>
 							))}
