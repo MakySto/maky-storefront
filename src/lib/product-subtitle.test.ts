@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { parseProductContent } from "./editorjs";
@@ -56,8 +58,7 @@ describe("the visible product subtitle", () => {
 describe("Thule L200 rail conflict", () => {
 	const sku = "186003|710600|711300|CFMP-B-THU-example";
 	const vehicle = "Mitsubishi L200 KK (2019–2023)";
-	const lead =
-		"Len pre štvordverové Mitsubishi L200 Double Cab. Pred kúpou si nechajte v Thule potvrdiť vhodnosť kitu 186003 pre váš ročník a profil lyžín.";
+	const lead = "Len pre štvordverové Mitsubishi L200 Double Cab.";
 	const fitting = "Thule Evo Flush Rail 710600 + Thule Kit 186003";
 	const item = {
 		name: `Thule WingBar EVO ${vehicle} — Klasické lyžiny`,
@@ -80,9 +81,25 @@ describe("Thule L200 rail conflict", () => {
 		expect(item).toEqual(before);
 	});
 
+	it("shows only the cab restriction while an older description still asks to confirm with Thule", () => {
+		const older = `${lead} Pred kúpou si nechajte v Thule potvrdiť vhodnosť kitu 186003 pre váš ročník a profil lyžín.`;
+		expect(productSubtitle(item, "sk-SK", details(older))).toBe(lead);
+	});
+
+	it("never asks the shopper to confirm anything before buying, in any language", () => {
+		const source = readFileSync(new URL("./product-subtitle.ts", import.meta.url), "utf8");
+		const sentences = [...source.matchAll(/\bl200: "([^"]+)"/g)].map((match) => match[1]);
+		expect(sentences).toHaveLength(9);
+		for (const sentence of sentences) {
+			expect(sentence).toContain("Double Cab");
+			expect(sentence).not.toMatch(
+				/186003|Thule|kúp|nákup|Kauf|buy|compr|achat|acquist|zakup|vásárl|cumpăr/i,
+			);
+		}
+	});
+
 	it.each(["de-DE", "de-AT"])("recognizes the localized list for %s", (locale) => {
-		const de =
-			"Nur für den viertürigen Mitsubishi L200 Double Cab. Lassen Sie vor dem Kauf von Thule bestätigen, dass das Kit 186003 zum Baujahr und zum Relingprofil Ihres Fahrzeugs passt.";
+		const de = "Nur für den viertürigen Mitsubishi L200 Double Cab.";
 		const existing = "Mitsubishi L200 KK (2015–2019)";
 		const translated = {
 			name: `Thule SlideBar ${existing} — Offene Dachreling`,
@@ -117,7 +134,7 @@ describe("Thule L200 rail conflict", () => {
 		for (const content of [
 			[],
 			details(lead, "Other kit"),
-			details(lead.replace("186003", "186004")),
+			details(lead.replace("štvordverové", "dvojdverové")),
 			details(`<b>${lead}</b>`),
 			[{ html: "<p>Other paragraph</p>" }, ...details()],
 		]) {
