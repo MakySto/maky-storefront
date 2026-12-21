@@ -47,3 +47,20 @@ describe("category facets", () => {
 		expect(volumeRange(volumeBand("500-")!)).toEqual({ gte: 501 });
 	});
 });
+
+it("predicts column sizes only from complete, unique rows, including corrected parts", () => {
+	const item = {
+		id: "1",
+		slug: "rack",
+		productType: { slug: "bike-carrier" },
+		brand: { values: [{ slug: "thule", name: "Thule" }] },
+	};
+	const part = {
+		...item,
+		id: "2",
+		slug: "adapter-pre-nosice-bicykla-pureinstinct-na-stvorhranne-tyce-pz-859",
+	};
+	expect(facetsFromNodes([item, part], 2).brandGroups).toEqual([{ slug: "thule", main: 1, accessories: 1 }]);
+	expect(facetsFromNodes([item, item], 2).brandGroups).toBeUndefined();
+	expect(facetsFromNodes([item], 2).brandGroups).toBeUndefined();
+});

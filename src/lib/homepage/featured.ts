@@ -12,7 +12,13 @@ import {
 import { categoriesFor } from "@/config/categories";
 import { getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { HOMEPAGE_BRAND_SLUGS } from "@/lib/brands/catalog";
-import { answered, faultedDecoration, valueOrThrow, type CachedRead } from "@/lib/cache-fault";
+import {
+	answered,
+	faultedDecoration,
+	rememberBriefly,
+	valueOrThrow,
+	type CachedRead,
+} from "@/lib/cache-fault";
 import { CACHE_PROFILES, applyCacheProfile } from "@/lib/cache-manifest";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { BRAND_ATTRIBUTE_SLUG } from "@/lib/listing/facet-params";
@@ -62,7 +68,7 @@ export const FEATURED_SKIPPED_CATEGORIES: ReadonlySet<string> = new Set(["stresn
 /**
  * The fallback decorates the homepage; a slow Saleor leaves a shelf out instead. Each shelf's read
  * has this deadline, and no further shelf is started once the reads together have taken
- * `SHELVES_BUDGET_MS`: the shelves not read yet are asked for on the next render.
+ * `SHELVES_BUDGET_MS`: a partial selection is retried after a short revalidation.
  */
 const SHELF_DEADLINE_MS = 5_000;
 const SHELVES_BUDGET_MS = 8_000;
@@ -98,7 +104,7 @@ export async function getFeaturedSelection(
 			.map((category) => category.slug)
 			.filter((slug) => offered.includes(slug) && !FEATURED_SKIPPED_CATEGORIES.has(slug));
 		if (slugs.length === 0) return null;
-		const shelves = await readShelves(channel, slugs);
+		const shelves = valueOrThrow(await readShelves(channel, slugs));
 		return shelves.length > 0 ? { source: "shelves", shelves } : null;
 	} catch (error) {
 		console.warn(
@@ -153,9 +159,17 @@ function brandOf(product: FeaturedProduct): string {
  * hours whatever happens to the others, a shelf that could not be read is left out of this render
  * and asked for again on its own, and a homepage never holds more than one slot. The shelves stream
  * in behind the section's skeleton, so reading them one after another costs no visitor a blank page.
+ *
+ * Cache the time-bounded selection too. Otherwise the cold warming pass can stop after e.g. four
+ * shelves, while the final prerender flies through those four cache hits and asks for a fifth
+ * key that was never warmed. Next discards the entire section on that unexpected miss. The
+ * outer read inherits tags and lifetimes from its children, including a failed shelf's backoff.
  */
-async function readShelves(channel: string, slugs: readonly string[]): Promise<FeaturedShelf[]> {
-	const ids = valueOrThrow(await readShelfCategoryIds(channel, slugs));
+async function readShelves(channel: string, slugs: readonly string[]): Promise<CachedRead<FeaturedShelf[]>> {
+	"use cache";
+	const categories = await readShelfCategoryIds(channel, slugs);
+	if (!categories.ok) return categories;
+	const ids = categories.value;
 	const started = performance.now();
 	const shelves: FeaturedShelf[] = [];
 	const missed: string[] = [];
@@ -163,6 +177,9 @@ async function readShelves(channel: string, slugs: readonly string[]): Promise<F
 		const id = ids[slug];
 		if (!id) continue;
 		if (performance.now() - started > SHELVES_BUDGET_MS) {
+			// Retry an incomplete selection soon. Each already attempted shelf keeps its own
+			// cache lifetime, so the next pass only needs Saleor for the unvisited shelves.
+			rememberBriefly();
 			missed.push(`${slug} (out of time)`);
 			continue;
 		}
@@ -173,7 +190,7 @@ async function readShelves(channel: string, slugs: readonly string[]): Promise<F
 	if (missed.length > 0) {
 		console.warn(`[Homepage] featured shelves left out for ${channel}: ${missed.join(", ")}`);
 	}
-	return shelves;
+	return answered(shelves);
 }
 
 /**

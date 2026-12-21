@@ -51,7 +51,7 @@ vi.mock("next/cache", async (importOriginal) => ({
 
 const { getFeaturedSelection, FEATURED_PRODUCTS_LIMIT } = await import("./featured");
 const { HOMEPAGE_BRAND_SLUGS } = await import("@/lib/brands/catalog");
-const { DECORATION_FAULT_CACHE_LIFE } = await import("@/lib/cache-fault");
+const { DECORATION_FAULT_CACHE_LIFE, FAULT_CACHE_LIFE } = await import("@/lib/cache-fault");
 
 const SK = CHANNEL_MAP.sk.saleorSlug;
 const DE = CHANNEL_MAP.de.saleorSlug;
@@ -262,6 +262,7 @@ describe("the market's shelves, where the collection holds nothing the market se
 		await getFeaturedSelection(SK, ALL_HOME);
 		expect(sent.filter((s) => s.operation === "HomepageShelf")).toHaveLength(6);
 		expect(mostInFlight).toBe(1);
+		expect(lives).not.toContainEqual(FAULT_CACHE_LIFE);
 	});
 
 	it("starts no further shelf once the reads have used their time; those are asked on the next render", async () => {
@@ -276,6 +277,8 @@ describe("the market's shelves, where the collection holds nothing the market se
 			"nosice-bicyklov",
 		]);
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining("nosice-lyzi (out of time)"));
+		expect(sent.filter((s) => s.operation === "HomepageShelf")).toHaveLength(2);
+		expect(lives).toContainEqual(FAULT_CACHE_LIFE);
 	});
 
 	it("leaves the section out when the collection cannot be read", async () => {

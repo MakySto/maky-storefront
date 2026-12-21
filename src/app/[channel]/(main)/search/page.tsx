@@ -1,3 +1,4 @@
+import { CatalogueFallback } from "@/ui/components/shared/catalogue-fallback";
 import { getLocaleFromChannel } from "@/config/locale";
 import { type ReactNode, Suspense } from "react";
 import { type Metadata } from "next";
@@ -20,7 +21,7 @@ import { searchView } from "./search-view";
 import { MAX_CATEGORY_SHORTCUTS, matchCategoryShortcuts } from "@/lib/search/category-shortcuts";
 import { namedShelves, wordsNaming, type ShelfNames } from "@/lib/search/named-shelves";
 import { CategoryShelfLinks } from "@/ui/components/search/category-shelf-links";
-import { categoriesFor } from "@/config/categories";
+import { categoriesFor, type StorefrontCategory } from "@/config/categories";
 import { categorySegment, categoryUrlFor } from "@/config/category-routes";
 import { getMarketAssortment, offersCategory } from "@/lib/market-assortment";
 
@@ -67,7 +68,13 @@ export default function Page(props: {
 }) {
 	return (
 		<section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-			<Suspense fallback={<SearchSkeleton />}>
+			<Suspense
+				fallback={
+					<CatalogueFallback destination="search">
+						<SearchSkeleton />
+					</CatalogueFallback>
+				}
+			>
 				<SearchContent searchParams={props.searchParams} params={props.params} />
 			</Suspense>
 		</section>
@@ -86,10 +93,6 @@ async function SearchContent({
 }) {
 	const [searchParams, params] = await Promise.all([searchParamsPromise, paramsPromise]);
 	const locale = getLocaleFromChannel(params.channel);
-	const t = await getTranslations({ locale, namespace: "search" });
-	const tPlp = await getTranslations({ locale, namespace: "plp" });
-	const tNav = await getTranslations({ locale, namespace: "nav" });
-	const tTyre = await getTranslations({ locale, namespace: "tyrePages" });
 
 	// Extract and validate query
 	const queryParam = searchParams.query;
@@ -132,7 +135,13 @@ async function SearchContent({
 
 	// What the words mean before what they find: the shelves they name decide which products come
 	// first, and whether a car that is named is wanted for its roof racks (`search-answer.ts`).
-	const { shelves, known } = await readCategoryShelves(params.channel, locale);
+	const [t, tPlp, tNav, tTyre] = await Promise.all([
+		getTranslations({ locale, namespace: "search" }),
+		getTranslations({ locale, namespace: "plp" }),
+		getTranslations({ locale, namespace: "nav" }),
+		getTranslations({ locale, namespace: "tyrePages" }),
+	]);
+	const { shelves: allShelves, known } = categoryShelves(params.channel, tNav);
 	// Two readings of the same words. The shelves a search NAMES decide what is listed
 	// (`named-shelves.ts`: a name held whole, and of every shelf of the shop, so that a shelf this
 	// market does not stock is still known to be what was asked for). The shelves it is OFFERED as
@@ -140,20 +149,26 @@ async function SearchContent({
 	const language = catalogLanguageForChannel(params.channel) ?? locale;
 	const namedSlugs = namedShelves(query, language, known);
 	const roofRackNames = known.find((shelf) => shelf.slug === ROOF_RACK_SHELF);
+	// Only the links need the market's assortment. The product lookup can
+	// run during that read because the ranking always uses all shelf names.
+	const [answer, assortment] = await Promise.all([
+		answerSearch({
+			query,
+			channel: params.channel,
+			cursor,
+			direction,
+			sortBy,
+			namedShelves: namedSlugs,
+			roofRackWords: roofRackNames ? wordsNaming(query, language, roofRackNames) : [],
+		}),
+		getMarketAssortment(params.channel),
+	]);
+	const shelves = allShelves.filter(({ slug }) => offersCategory(assortment, slug));
 	const named = [
 		...shelves.filter((shelf) => namedSlugs.includes(shelf.slug)),
 		...matchCategoryShortcuts(query, shelves, locale).filter((shelf) => !namedSlugs.includes(shelf.slug)),
 	].slice(0, MAX_CATEGORY_SHORTCUTS);
 
-	const answer = await answerSearch({
-		query,
-		channel: params.channel,
-		cursor,
-		direction,
-		sortBy,
-		namedShelves: namedSlugs,
-		roofRackWords: roofRackNames ? wordsNaming(query, language, roofRackNames) : [],
-	});
 	const { result, shownQuery } = answer;
 	const { products, pagination } = result;
 	const view = searchView(result);
@@ -351,8 +366,8 @@ interface CategoryShelf {
 }
 
 /**
- * The shelves this market links from its menu, with the names a search is compared with
- * (`lib/search/category-shortcuts.ts`). A shelf the market does not stock is left out, as it is
+ * The shelves and the names a search is compared with
+ * (`lib/search/category-shortcuts.ts`). The caller leaves unstocked shelves out of the links, as
  * in the menu, so nothing offered here leads to an empty page.
  *
  * `known` is every shelf of the shop with all its names, stocked here or not: what a search can
@@ -360,14 +375,10 @@ interface CategoryShelf {
  * those names and not among a link's aliases: "cyklonosič" would offer the bike carriers to
  * everybody who types "nosič".
  */
-async function readCategoryShelves(
+function categoryShelves(
 	channel: string,
-	locale: string,
-): Promise<{ shelves: CategoryShelf[]; known: ShelfNames[] }> {
-	const [tNav, assortment] = await Promise.all([
-		getTranslations({ locale, namespace: "nav" }),
-		getMarketAssortment(channel),
-	]);
+	tNav: (key: StorefrontCategory["key"]) => string,
+): { shelves: CategoryShelf[]; known: ShelfNames[] } {
 	const language = catalogLanguageForChannel(channel);
 	const all = categoriesFor("home").map((category) => ({
 		slug: category.slug,
@@ -375,15 +386,13 @@ async function readCategoryShelves(
 		segment: categorySegment(channel, category.slug),
 	}));
 	return {
-		shelves: all
-			.filter((shelf) => offersCategory(assortment, shelf.slug))
-			.map((shelf) => ({
-				slug: shelf.slug,
-				label: shelf.label,
-				// The address of the shelf: the other word the trade uses for it in this market.
-				aliases: [shelf.segment],
-				href: marketHref(channel, categoryUrlFor(channel, shelf.slug)),
-			})),
+		shelves: all.map((shelf) => ({
+			slug: shelf.slug,
+			label: shelf.label,
+			// The address of the shelf: the other word the trade uses for it in this market.
+			aliases: [shelf.segment],
+			href: marketHref(channel, categoryUrlFor(channel, shelf.slug)),
+		})),
 		known: all.map((shelf) => ({
 			slug: shelf.slug,
 			names: [shelf.label, shelf.segment, ...categorySynonyms(language, shelf.slug)],

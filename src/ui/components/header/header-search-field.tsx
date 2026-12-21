@@ -1,27 +1,15 @@
 "use client";
+import { beginCatalogueNavigation } from "@/ui/components/shared/catalogue-fallback";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { ArrowRight, ArrowUpRight, Car, Package, Search, X } from "lucide-react";
 import { catalogueTitle } from "@/lib/listing/catalogue-title";
 import { matchCategoryShortcuts, type ShortcutCandidate } from "@/lib/search/category-shortcuts";
 import { CategoryIcon } from "@/ui/components/shared/category-icons";
 
-interface Suggestion {
-	kind?: "vehicle";
-	label: string;
-	href: string;
-}
-function isSuggestion(item: unknown): item is Suggestion {
-	return (
-		typeof item === "object" &&
-		item !== null &&
-		"label" in item &&
-		typeof item.label === "string" &&
-		"href" in item &&
-		typeof item.href === "string" &&
-		/^\/[a-z]{2}\//.test(item.href)
-	);
-}
+import { requestSuggestions, type Suggestion } from "./search-suggestions";
 
 interface Shelf extends ShortcutCandidate {
 	key: string;
@@ -36,48 +24,32 @@ interface Props {
 }
 
 /** Never block the GET form on suggestions. An answer only belongs to the words that produced it. */
-function useSuggestions(channel: string, query: string, session: number) {
+function useSuggestions(channel: string, query: string, session: number, immediate: boolean) {
 	const [answer, setAnswer] = useState<{ key: string; session: number; products: Suggestion[] }>();
 	const key =
 		query.length >= 3 && query.length <= 64 ? new URLSearchParams({ channel, q: query }).toString() : "";
 	useEffect(() => {
 		if (!key) return;
-		const controller = new AbortController();
-		const timer = window.setTimeout(async () => {
-			try {
-				const response = await fetch("/api/search/suggestions?" + key, { signal: controller.signal });
-				if (!response.ok) return;
-				const products: unknown = await response.json();
-				if (!controller.signal.aborted && Array.isArray(products)) {
-					setAnswer({
-						key,
-						session,
-						products: products.filter(isSuggestion),
-					});
-				}
-			} catch {
-				// Closing the panel cancels the request. The search page remains available on errors.
-			}
-		}, 240);
-		return () => {
-			window.clearTimeout(timer);
-			controller.abort();
-		};
-	}, [key, session]);
+		return requestSuggestions(key, immediate, (products) => setAnswer({ key, session, products }));
+	}, [key, session, immediate]);
 	return answer?.key === key && answer.session === session ? answer.products : [];
 }
 
 export function HeaderSearchField({ channel, locale, action, shelves, labels }: Props) {
+	const router = useRouter();
+	const [searching, startSearch] = useTransition();
 	const listId = useId();
 	const input = useRef<HTMLInputElement>(null);
 	const [open, setOpen] = useState(false);
-	const [value, setValue] = useState("");
+	const [{ value, immediate }, setValue] = useState({ value: "", immediate: false });
+	const [composing, setComposing] = useState(false);
 	const [highlight, setActive] = useState(-1);
 	const query = value.trim();
-	const categories = !open ? [] : query ? matchCategoryShortcuts(query, shelves, locale) : shelves;
+	const categories =
+		!open || composing ? [] : query ? matchCategoryShortcuts(query, shelves, locale) : shelves;
 	// Do not replay a suggestion for the previous car after the shopper changes vehicles.
 	const [session, setSession] = useState(0);
-	const results = useSuggestions(channel, open ? query : "", session);
+	const results = useSuggestions(channel, open && !composing ? query : "", session, immediate);
 	const rack = shelves.find((shelf) => shelf.key === "roofRacks");
 	const vehicles = rack ? results.filter((item) => item.kind === "vehicle") : [];
 	const products = results.filter((item) => item.kind !== "vehicle");
@@ -92,12 +64,20 @@ export function HeaderSearchField({ channel, locale, action, shelves, labels }: 
 		setActive(-1);
 	};
 	const change = (next: string) => {
-		setValue(next);
+		// Pasting a complete name or SKU does not need the typing pause.
+		setValue({ value: next, immediate: next.length > value.length + 1 });
 		setActive(-1);
 		setOpen(true);
 	};
+	// The header survives client navigation. Dismiss the keyboard and old
+	// suggestions on the initiating action, without clearing a later search.
+	function leaveSearch() {
+		close();
+		input.current?.blur();
+		setValue({ value: "", immediate: false });
+	}
 	function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-		if (e.nativeEvent.isComposing) return;
+		if (composing || e.nativeEvent.isComposing) return;
 		if (e.key === "Escape" && open) {
 			e.preventDefault();
 			e.stopPropagation();
@@ -121,7 +101,7 @@ export function HeaderSearchField({ channel, locale, action, shelves, labels }: 
 	const option = (item: Suggestion | Shelf, index: number) => {
 		const { lead, detail } = catalogueTitle(item.label);
 		return (
-			<a
+			<Link
 				key={item.href}
 				id={itemId(index)}
 				href={item.href}
@@ -129,7 +109,12 @@ export function HeaderSearchField({ channel, locale, action, shelves, labels }: 
 				aria-selected={index === active}
 				tabIndex={-1}
 				onMouseDown={(e) => e.preventDefault()}
-				onClick={close}
+				prefetch={false}
+				onNavigate={() => {
+					if (index < categories.length) beginCatalogueNavigation("category");
+					else if (index >= categories.length + vehicles.length) beginCatalogueNavigation("product");
+					leaveSearch();
+				}}
 				className="text-text-primary hover:bg-surface-primary aria-selected:bg-surface-muted flex min-h-12 min-w-0 items-center gap-2.5 rounded-sm px-2 py-1.5 text-sm font-medium transition-colors sm:text-[0.9375rem]"
 			>
 				<span
@@ -154,7 +139,7 @@ export function HeaderSearchField({ channel, locale, action, shelves, labels }: 
 					)}
 				</span>
 				<ArrowUpRight aria-hidden className="text-text-tertiary size-4 shrink-0" />
-			</a>
+			</Link>
 		);
 	};
 
@@ -163,6 +148,16 @@ export function HeaderSearchField({ channel, locale, action, shelves, labels }: 
 			action={action}
 			method="get"
 			role="search"
+			aria-busy={searching}
+			onSubmit={(event) => {
+				if (event.defaultPrevented) return;
+				event.preventDefault();
+				const term = new FormData(event.currentTarget).get("query");
+				if (composing || typeof term !== "string" || !term.trim()) return;
+				beginCatalogueNavigation("search");
+				startSearch(() => router.push(action + "?" + new URLSearchParams({ query: term })));
+				leaveSearch();
+			}}
 			className="group @container relative w-full max-w-3xl min-w-0"
 			onBlur={(e) => {
 				if (!e.currentTarget.contains(e.relatedTarget)) close();
@@ -193,6 +188,8 @@ export function HeaderSearchField({ channel, locale, action, shelves, labels }: 
 						value={value}
 						onFocus={() => setOpen(true)}
 						onClick={() => setOpen(true)}
+						onCompositionStart={() => setComposing(true)}
+						onCompositionEnd={() => setComposing(false)}
 						onChange={(e) => change(e.currentTarget.value)}
 						onKeyDown={handleKeyDown}
 						className="text-text-primary peer h-11 w-full min-w-0 appearance-none border-0 bg-transparent p-0 text-base placeholder:text-transparent focus:border-0 focus:ring-0 focus:outline-hidden [&::-webkit-search-cancel-button]:hidden"
@@ -222,7 +219,7 @@ export function HeaderSearchField({ channel, locale, action, shelves, labels }: 
 				<button
 					type="submit"
 					aria-label={labels.search}
-					className="bg-brand hover:bg-brand-strong text-action-primary-text focus-visible:ring-ring mr-1 ml-1 flex h-10 min-w-11 shrink-0 items-center justify-center gap-2 rounded-sm px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden @min-[25rem]:px-5"
+					className="bg-brand hover:bg-brand-strong text-action-primary-text focus-visible:ring-ring mr-1 ml-1 flex h-10 min-w-11 shrink-0 items-center justify-center gap-2 rounded-sm px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden motion-safe:group-aria-busy:animate-pulse @min-[25rem]:px-5"
 				>
 					<span className="hidden @min-[25rem]:inline">{labels.search}</span>
 					<ArrowRight className="size-[1.125rem]" aria-hidden />

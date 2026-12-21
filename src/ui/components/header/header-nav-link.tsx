@@ -1,4 +1,5 @@
 "use client";
+import { beginCatalogueNavigation } from "@/ui/components/shared/catalogue-fallback";
 
 import { useCurrentNavigation } from "./current-navigation";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
@@ -21,6 +22,7 @@ export function HeaderNavLink({
 	return (
 		<LinkWithChannel
 			href={href}
+			onNavigate={() => beginCatalogueNavigation("category")}
 			aria-current={current}
 			className={cn(
 				"relative flex h-full items-center px-2 text-sm font-semibold tracking-[-0.012em] whitespace-nowrap transition-colors xl:px-3 xl:text-[0.9375rem]",

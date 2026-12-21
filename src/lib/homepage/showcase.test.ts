@@ -33,7 +33,7 @@ vi.mock("next/cache", async (importOriginal) => ({
 	cacheTag: (...added: string[]) => tags.push(...added),
 }));
 
-const { getHeroShowcase, getHomeCategoryImages } = await import("./showcase");
+const { getHeroShowcase, getHeroShowcaseOrNone, getHomeCategoryImages } = await import("./showcase");
 const { HERO_SCENERY } = await import("@/config/storefront-imagery");
 
 const SK = CHANNEL_MAP.sk.saleorSlug;
@@ -112,6 +112,18 @@ describe("hero showcase", () => {
 	it("names nothing when the product is not sold here", async () => {
 		answers.HomeHeroProduct = { ok: true, data: { product: null } };
 		expect(await getHeroShowcase(SK, HERO_SCENERY.roofBox.photo.productId)).toBeNull();
+	});
+
+	it("absorbs an early card fault without a retry or a rejected promise reaching the page", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		try {
+			answers.HomeHeroProduct = { ok: false, error: { type: "http", message: "HTTP 503" } };
+			await expect(getHeroShowcaseOrNone(SK, HERO_SCENERY.roofBox.photo.productId)).resolves.toBeNull();
+			expect(sent).toHaveLength(1);
+			expect(warn).toHaveBeenCalledWith(expect.stringContaining(SK), expect.stringContaining("503"));
+		} finally {
+			warn.mockRestore();
+		}
 	});
 
 	it("throws on a fault rather than answering it, so the fault is never cached", async () => {

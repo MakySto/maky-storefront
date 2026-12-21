@@ -1,4 +1,5 @@
 "use client";
+import { beginCatalogueNavigation } from "@/ui/components/shared/catalogue-fallback";
 
 import { type ComponentProps } from "react";
 import { BookOpenIcon, ChevronRightIcon, TagsIcon } from "lucide-react";
@@ -28,6 +29,7 @@ export function MenuDestination({
 
 	return (
 		<LinkWithChannel
+			onNavigate={SecondaryIcon ? undefined : () => beginCatalogueNavigation("category")}
 			{...props}
 			href={href}
 			aria-current={current}

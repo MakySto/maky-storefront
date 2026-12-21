@@ -6,7 +6,7 @@ import { answered, settle, valueOrThrow, type CachedRead } from "@/lib/cache-fau
 import { CACHE_PROFILES, CATEGORY_PAGE_LIFE, buildTag } from "@/lib/cache-manifest";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { VOLUME_BANDS, bandOfVolume } from "./facet-params";
-import { correctedProductGroups, type ProductIdGroups } from "./product-roles";
+import { partitionShelf, type ProductIdGroups } from "./product-roles";
 import { READ_ALL_LIMIT } from "./category-prices";
 
 /**
@@ -39,6 +39,8 @@ export interface CategoryFacets {
 	readonly volumes: readonly VolumeFacet[];
 	/** Server only. Present if a complete shelf needs a finer split than product types. */
 	readonly productGroups?: ProductIdGroups;
+	/** Server-only window hints, never used to determine which cards match. */
+	readonly brandGroups?: readonly { slug: string; main: number; accessories: number }[];
 }
 
 const PAGE = 100;
@@ -54,12 +56,23 @@ const VOLUME_SHARE = 0.4;
 type Node = NonNullable<NonNullable<CategoryFacetsQuery["category"]>["products"]>["edges"][number]["node"];
 
 /** Pure half of `getCategoryFacets`, exported for its test. */
-export function facetsFromNodes(nodes: readonly Node[]): CategoryFacets {
+export function facetsFromNodes(nodes: readonly Node[], expected?: number | null): CategoryFacets {
+	const split = partitionShelf(nodes, expected);
+	const main = new Set(split?.main);
+	const byBrand = new Map<string, { main: number; accessories: number }>();
 	const brands = new Map<string, { name: string; count: number }>();
 	const volumes = new Map<string, number>();
 	let withVolume = 0;
 
 	for (const node of nodes) {
+		if (split) {
+			for (const slug of new Set(node.brand?.values.map((value) => value.slug))) {
+				if (!slug) continue;
+				const counts = byBrand.get(slug) ?? { main: 0, accessories: 0 };
+				counts[main.has(node.id) ? "main" : "accessories"]++;
+				byBrand.set(slug, counts);
+			}
+		}
 		const brand = node.brand?.values?.[0];
 		if (brand?.slug && brand.name) {
 			const entry = brands.get(brand.slug) ?? { name: brand.name, count: 0 };
@@ -83,6 +96,8 @@ export function facetsFromNodes(nodes: readonly Node[]): CategoryFacets {
 	});
 
 	return {
+		...(split?.corrected && { productGroups: { main: split.main, accessories: split.accessories } }),
+		...(byBrand.size && { brandGroups: Array.from(byBrand, ([slug, counts]) => ({ slug, ...counts })) }),
 		brands: brandList.length >= 2 ? brandList : [],
 		volumes:
 			nodes.length > 0 && withVolume / nodes.length >= VOLUME_SHARE && volumeList.length >= 2
@@ -201,7 +216,5 @@ async function computeCategoryFacets(
 		nodes.push(...next.edges.map(({ node }) => node));
 		page = next;
 	}
-	const facets = facetsFromNodes(nodes);
-	const productGroups = correctedProductGroups(nodes, expected);
-	return productGroups ? { ...facets, productGroups } : facets;
+	return facetsFromNodes(nodes, expected);
 }

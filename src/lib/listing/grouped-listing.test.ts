@@ -109,6 +109,42 @@ describe("grouped listing — the whole result, main group first", () => {
 		});
 	}
 
+	it.each([
+		[11, 20, 1],
+		[8, 1, 1],
+		[0, 1, 1],
+		[8, 20, 4],
+	])("reuses a complete accessory slice for %d + %d with first=%d", async (main, accessories, first) => {
+		const saleor = fakeSaleor(main, accessories);
+		const result = await loadGroupedPage(parseGroupPosition({}), 12, (request) =>
+			saleor.fetch({ ...request, accessories: { first } }),
+		);
+		expect(saleor.requests).toHaveLength(1);
+		if (result.status !== "ok") throw new Error(result.status);
+		expect(result.page.items.map((item) => item.node)).toEqual(
+			[...saleor.main, ...saleor.accessories].slice(0, 12),
+		);
+		expect(result.page.pageInfo.endCursor).toBe("a~" + saleor.accessories[first - 1]);
+		expect(result.page.pageInfo.hasNextPage).toBe(main + accessories > 12);
+	});
+
+	it.each([
+		[8, 1],
+		[2, 2],
+	])("repairs a stale prediction of %d accessory rows in %d request(s)", async (hint, calls) => {
+		const saleor = fakeSaleor(8, 8);
+		const result = await loadGroupedPage(parseGroupPosition({}), 12, (request) =>
+			saleor.fetch(saleor.requests.length ? request : { ...request, accessories: { first: hint } }),
+		);
+		expect(saleor.requests).toHaveLength(calls);
+		if (result.status !== "ok") throw new Error(result.status);
+		expect(result.page.items.map((item) => item.node)).toEqual([
+			...saleor.main,
+			...saleor.accessories.slice(0, 4),
+		]);
+		expect(result.page.pageInfo.endCursor).toBe("a~bag-004");
+		expect(result.page.pageInfo.hasNextPage).toBe(true);
+	});
 	it("stays one request per page except where a page crosses from one group into the other", async () => {
 		const saleor = fakeSaleor(25, 30);
 		let position = parseGroupPosition({});

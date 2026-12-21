@@ -83,10 +83,15 @@ function child(node: unknown, name: string): ReactNode {
 	return child(node.props.children, name);
 }
 
-async function render(sort?: string, slug = category.slug, vehicle?: string) {
+async function render(
+	sort?: string,
+	slug = category.slug,
+	vehicle?: string,
+	extras: Record<string, string> = {},
+) {
 	const props = {
 		params: Promise.resolve({ channel: "sk-eur", slug }),
-		searchParams: Promise.resolve({ sort, vehicle }),
+		searchParams: Promise.resolve({ sort, vehicle, ...extras }),
 	};
 	async function run(node: ReactNode, name: string) {
 		const component = child(node, name);
@@ -213,4 +218,45 @@ it("never starts compatibility, listing or panel reads for an absent category", 
 	for (const read of [mocks.vehicle, mocks.shelves, mocks.list, mocks.prices, mocks.facets, mocks.groups]) {
 		expect(read).not.toHaveBeenCalled();
 	}
+});
+
+it("requests only the remaining accessory slots when the ranked carrier window is known", async () => {
+	const slots = [{ id: "A", cursor: "first" }];
+	mocks.overview.mockResolvedValue({
+		status: "found",
+		resource: { ...category, carrierOrder: { groups, slots } },
+	});
+	await render();
+	expect(mocks.list).toHaveBeenCalledOnce();
+	expect(mocks.list.mock.calls[0][1].variables).toMatchObject({
+		mainFirst: 1,
+		mainFilter: { ids: ["A"] },
+		accessoriesFirst: 11,
+		accessoriesFilter: { ids: ["Z"] },
+	});
+});
+
+it.each([
+	[{ brand: "thule" }, 4],
+	[{ brand: "thule", price: "100-200" }, 1],
+	[{ brand: "thule,spinder" }, 1],
+	[{ brand: "thule", cursor: "m~abc", direction: "next" }, 1],
+] as const)("uses the maker window only on its own first page %o", async (params, expected) => {
+	mocks.facets.mockResolvedValue({ ...facets, brandGroups: [{ slug: "thule", main: 8, accessories: 8 }] });
+	await render(undefined, category.slug, undefined, params);
+	expect(mocks.list).toHaveBeenCalledOnce();
+	const variables = mocks.list.mock.calls[0][1].variables;
+	expect(variables.accessoriesFirst).toBe(expected);
+	expect(variables.mainFilter.attributes).toEqual(variables.allFilter.attributes);
+	expect(variables.accessoriesFilter.attributes).toEqual(variables.allFilter.attributes);
+});
+
+it("does not block a brand filter on a cold maker read", async () => {
+	const counts = deferred();
+	mocks.facets.mockReturnValue(counts.promise);
+	const pending = render(undefined, category.slug, undefined, { brand: "thule" });
+	await vi.waitFor(() => expect(mocks.list).toHaveBeenCalledOnce());
+	expect(mocks.list.mock.calls[0][1].variables.accessoriesFirst).toBe(1);
+	counts.resolve(facets);
+	await pending;
 });

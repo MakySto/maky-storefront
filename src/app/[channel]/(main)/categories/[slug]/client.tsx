@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useMemo } from "react";
+import { memo, startTransition, Suspense, useCallback, useMemo, useOptimistic } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import mobileCards from "@/ui/components/plp/mobile-cards.module.css";
 import { useTranslations } from "next-intl";
@@ -21,6 +21,9 @@ import { applyListingFilters, editListingFilters } from "@/ui/components/plp/lis
 import type { SpecFilterGroup } from "@/ui/components/plp/listing-filter-panel";
 import { Pagination } from "@/ui/components/pagination";
 import type { ItemList } from "@/ui/components/plp/item-list-measurement";
+
+// An optimistic edit changes controls, never the committed list or its measurement.
+const CategoryGrid = memo(ProductGrid);
 
 interface CategoryPageClientProps {
 	products: ProductCardData[];
@@ -89,16 +92,24 @@ export function CategoryPageClient({
 	const router = useRouter();
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
-	const query = searchParams.toString();
-	const selectedBrands = useMemo(() => parseBrandParam(searchParams.get("brand")), [searchParams]);
-	const selectedVolume = volumeBand(searchParams.get("volume"))?.value ?? null;
+	// Let React discard an uncommitted selection on cancellation or Back. Further
+	// edits (including sorting) build on the last click while Saleor is answering.
+	const committed = searchParams.toString();
+	const [query, select] = useOptimistic(committed);
+	const pending = query !== committed;
+	const displayed = useMemo(() => new URLSearchParams(query), [query]);
+	const selectedBrands = useMemo(() => parseBrandParam(displayed.get("brand")), [displayed]);
+	const selectedVolume = volumeBand(displayed.get("volume"))?.value ?? null;
 	const applyFilters = useCallback(
 		(draft: string) => {
 			if (draft === query) return;
 			const next = applyListingFilters(draft);
-			router.push(next ? `${pathname}?${next}` : pathname, { scroll: false });
+			startTransition(() => {
+				select(next);
+				router.push(next ? `${pathname}?${next}` : pathname, { scroll: false });
+			});
 		},
-		[router, pathname, query],
+		[router, pathname, query, select],
 	);
 
 	const {
@@ -111,7 +122,7 @@ export function CategoryPageClient({
 		handleSortChange,
 		handleRemoveFilter: removeBaseFilter,
 		handleClearFilters,
-	} = useProductFilters({ products, priceFilter });
+	} = useProductFilters({ products, priceFilter, controls: displayed, onNavigate: applyFilters });
 
 	const volumeLabel = useCallback(
 		(value: string) => {
@@ -136,11 +147,23 @@ export function CategoryPageClient({
 			...(selectedVolume ? [{ key: "volume", label: t("volume"), value: volumeLabel(selectedVolume) }] : []),
 			...specFilters.flatMap((group) =>
 				group.options
-					.filter((option) => option.selected)
+					.filter((option) =>
+						pending ? displayed.get(group.param)?.trim() === option.value : option.selected,
+					)
 					.map((option) => ({ key: group.param, label: group.title, value: option.label })),
 			),
 		],
-		[specFilters, baseActiveFilters, selectedBrands, selectedVolume, brandFacets, t, volumeLabel],
+		[
+			pending,
+			displayed,
+			specFilters,
+			baseActiveFilters,
+			selectedBrands,
+			selectedVolume,
+			brandFacets,
+			t,
+			volumeLabel,
+		],
 	);
 
 	const handleRemoveFilter = useCallback(
@@ -189,6 +212,7 @@ export function CategoryPageClient({
 				volumes: volumeFacets.map((facet) => ({ ...facet, label: volumeLabel(facet.value) })),
 				specFilters,
 				activeCount: activeFilters.length,
+				hideSpecCounts: pending,
 			}
 		: null;
 
@@ -212,30 +236,33 @@ export function CategoryPageClient({
 				<div className={`min-w-0 ${mobileCards.switchable}`}>
 					<ListingToolbar
 						resultCount={resultCount}
+						pending={pending}
 						sortValue={sortValue}
 						onSortChange={handleSortChange}
 						activeFilters={activeFilters}
 						onRemoveFilter={handleRemoveFilter}
 						panel={panel}
 					/>
-					{filteredProducts.length > 0 ? (
-						<ProductGrid
-							products={filteredProducts}
-							groupHeading={groupHeading}
-							columns={hasPanel ? "listing" : "full"}
-							list={itemList}
-						/>
-					) : (
-						<ListingEmptyState
-							totalCount={totalCount}
-							localeDropped={localeDropped}
-							hasActiveFilters={activeFilters.length > 0}
-							onClearFilters={handleClearFilters}
-						/>
-					)}
-					<Suspense fallback={<PaginationSkeleton />}>
-						<Pagination pageInfo={pageInfo} />
-					</Suspense>
+					<div aria-busy={pending} className={pending ? "opacity-60" : undefined}>
+						{filteredProducts.length > 0 ? (
+							<CategoryGrid
+								products={filteredProducts}
+								groupHeading={groupHeading}
+								columns={hasPanel ? "listing" : "full"}
+								list={itemList}
+							/>
+						) : (
+							<ListingEmptyState
+								totalCount={totalCount}
+								localeDropped={localeDropped}
+								hasActiveFilters={activeFilters.length > 0}
+								onClearFilters={handleClearFilters}
+							/>
+						)}
+						<Suspense fallback={<PaginationSkeleton />}>
+							<Pagination pageInfo={pageInfo} />
+						</Suspense>
+					</div>
 				</div>
 			</div>
 		</div>

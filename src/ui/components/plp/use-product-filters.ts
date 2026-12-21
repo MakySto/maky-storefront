@@ -20,11 +20,18 @@ import { priceBandFormatter, priceRangeLabel, type PriceFilter } from "./price-r
 /** The orders the listing offers; anything else in the URL reads as the default one. */
 const SORT_OPTIONS: readonly SortOption[] = ["featured", "newest", "price_asc", "price_desc"];
 
+function listingSort(value: string | null): SortOption {
+	return SORT_OPTIONS.find((option) => option === value) ?? "featured";
+}
+
 /** Query parameters that position a page. Any change to the filters or the order starts over. */
 const PAGE_POSITION_PARAMS = ["cursor", "direction"] as const;
 
 interface UseProductFiltersOptions {
 	products: ProductCardData[];
+	/** A category can display the next selection before its products arrive. */
+	controls?: URLSearchParams;
+	onNavigate?: (query: string) => void;
 	/** Categories resolved from URL slugs (server-side) for active filter display */
 	resolvedCategories?: Array<{ slug: string; id: string; name: string }>;
 	/** Whether to include category filter (only for /products page) */
@@ -78,6 +85,8 @@ export function useProductFilters({
 	resolvedCategories = [],
 	enableCategoryFilter = false,
 	priceFilter = null,
+	controls,
+	onNavigate,
 }: UseProductFiltersOptions): UseProductFiltersResult {
 	const router = useRouter();
 	const pathname = usePathname();
@@ -98,10 +107,11 @@ export function useProductFilters({
 		() => searchParams.get("sizes")?.split(",").filter(Boolean) || [],
 		[searchParams],
 	);
-	const selectedPriceRange = searchParams.get("price") || null;
-	const requestedSort = searchParams.get("sort") as SortOption | null;
-	const sortValue: SortOption =
-		requestedSort && SORT_OPTIONS.includes(requestedSort) ? requestedSort : "featured";
+	const selectedPriceRange = (controls ?? searchParams).get("price") || null;
+	const sortValue = listingSort((controls ?? searchParams).get("sort"));
+	// The page still belongs to the previous query until the server returns. Sorting
+	// just those twelve cards now would show the wrong set and emit false analytics.
+	const committedSort = listingSort(searchParams.get("sort"));
 
 	// Update URL with new filters (triggers server re-fetch for server-side filters)
 	const updateFilters = useCallback(
@@ -112,7 +122,7 @@ export function useProductFilters({
 			price?: string | null;
 			sort?: string;
 		}) => {
-			const params = new URLSearchParams(searchParams.toString());
+			const params = new URLSearchParams((controls ?? searchParams).toString());
 			// A new filter or order is a new list: page 3 of the old one means nothing in it, and
 			// a cursor from one order handed to Saleor under another is an error, not a page.
 			for (const key of PAGE_POSITION_PARAMS) params.delete(key);
@@ -158,9 +168,10 @@ export function useProductFilters({
 			}
 
 			const queryString = params.toString();
+			if (onNavigate) return onNavigate(queryString);
 			router.push(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
 		},
-		[router, pathname, searchParams],
+		[router, pathname, searchParams, controls, onNavigate],
 	);
 
 	// Filter handlers
@@ -235,9 +246,12 @@ export function useProductFilters({
 	);
 
 	const handleClearFilters = useCallback(() => {
-		const query = applyListingFilters(editListingFilters(searchParams.toString(), { type: "clear" }));
+		const query = applyListingFilters(
+			editListingFilters((controls ?? searchParams).toString(), { type: "clear" }),
+		);
+		if (onNavigate) return onNavigate(query);
 		router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
-	}, [router, pathname, searchParams]);
+	}, [router, pathname, searchParams, controls, onNavigate]);
 
 	// Extract filter options with selected values included for deselection
 	const colorOptions = useMemo(
@@ -258,8 +272,8 @@ export function useProductFilters({
 
 	// Sort (server-side primary, client-side fallback)
 	const filteredProducts = useMemo(
-		() => sortProductsClientSide(clientFilteredProducts, sortValue),
-		[clientFilteredProducts, sortValue],
+		() => sortProductsClientSide(clientFilteredProducts, committedSort),
+		[clientFilteredProducts, committedSort],
 	);
 
 	// Offered bands: only those computed for this listing, in its currency.
