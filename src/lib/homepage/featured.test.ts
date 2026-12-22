@@ -61,9 +61,8 @@ const {
 	prewarmFeaturedShelves,
 	FEATURED_PRODUCTS_LIMIT,
 } = await import("./featured");
-const { MAX_AGE_MS, REFRESH_AFTER_MS, __forgetShelves, expireShelf, shelvesTouchedBy } = await import(
-	"./shelf-store"
-);
+const { MAX_AGE_MS, REFRESH_AFTER_MS, SETTLED_AFTER_MS, __forgetShelves, expireShelf, shelvesTouchedBy } =
+	await import("./shelf-store");
 const { HOMEPAGE_BRAND_SLUGS } = await import("@/lib/brands/catalog");
 
 const SK = CHANNEL_MAP.sk.saleorSlug;
@@ -429,9 +428,10 @@ describe("reading ahead of the visitors", () => {
 			const shown = await selection;
 			return shown?.source === "shelves" && shown.shelves[0]?.products.map((p) => p.id);
 		};
-		expect(await visit()).toEqual(["old"]);
 		const stop = keepFeaturedShelves();
 		try {
+			await vi.advanceTimersByTimeAsync(SETTLED_AFTER_MS);
+			expect(await visit()).toEqual(["old"]);
 			shelves["cat-nosice-lyzi"] = shelf([product("new", "Nosič lyží", "Thule")]);
 			await vi.advanceTimersByTimeAsync(REFRESH_AFTER_MS + 60_000);
 			expect(reads()).toHaveLength(2);

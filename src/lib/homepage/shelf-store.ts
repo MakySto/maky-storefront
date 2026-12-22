@@ -34,6 +34,12 @@ import { inBatch } from "@/lib/revalidate-load";
 export const MAX_AGE_MS = 60 * 60_000;
 /** The keeper reads a shelf again at this age. The quarter of an hour left covers several failed tries. */
 export const REFRESH_AFTER_MS = 45 * 60_000;
+/**
+ * What a process read in its first minutes is read once more after this long. A deploy runs two processes side by
+ * side and moves the customers from one to the other; a change announced meanwhile reaches only the one they are
+ * on, and the other, which read its shelves at boot, would show the old price until their usual refresh.
+ */
+export const SETTLED_AFTER_MS = 15 * 60_000;
 /** A shelf that failed with a visitor waiting is left out, without asking, for this long. */
 const FAULT_MS = 2 * 60_000;
 /** After a failed read the keeper leaves Saleor alone for this long. */
@@ -323,18 +329,21 @@ export async function fillShelves(
 
 /**
  * The shelf the keeper should read next, or null: of those that are due the one tried longest ago, so that
- * one shelf that keeps failing does not hold back the others. Due is a shelf of `REFRESH_AFTER_MS`, and one that
- * is missing (expired by an event, or not reached in time) where a homepage showed it lately. One that keeps
- * expiring is due every `REREAD_EVERY_MS`, and none that is missing is while a catalogue write is running
- * (`@/lib/revalidate-load`): every one of its thousands of events would ask for them again.
+ * one shelf that keeps failing does not hold back the others. Due is a shelf of `REFRESH_AFTER_MS`, one that was
+ * read before `settledAt` once that has passed, and one that is missing (expired by an event, or not reached in
+ * time) where a homepage showed it lately. One that keeps expiring is due every `REREAD_EVERY_MS`, and none that
+ * is missing is while a catalogue write is running (`@/lib/revalidate-load`): every one of its thousands of events
+ * would ask for them again.
  */
-function nextDue(now: number): Shelf | null {
+function nextDue(now: number, settledAt: number): Shelf | null {
 	const batch = inBatch(now);
 	let next: Shelf | null = null;
+	const old = (readAt: number) =>
+		now - readAt >= REFRESH_AFTER_MS || (readAt < settledAt && now >= settledAt);
 	for (const shelf of state().shelves.values()) {
 		if (shelf.loading) continue;
 		const due = shelf.kept
-			? now - shelf.kept.readAt >= REFRESH_AFTER_MS && now - shelf.wantedAt < UNUSED_MS
+			? old(shelf.kept.readAt) && now - shelf.wantedAt < UNUSED_MS
 			: !batch &&
 				now - shelf.shownAt < ACTIVE_MS &&
 				(shelf.triedAt > 0 || shelf.rereadUntil <= now + REREAD_EVERY_MS);
@@ -350,13 +359,14 @@ function nextDue(now: number): Shelf | null {
 export function startShelfKeeper(read: ShelfReader): () => void {
 	let running = false;
 	let quietUntil = 0;
+	const settledAt = Date.now() + SETTLED_AFTER_MS;
 	const pass = async () => {
 		if (running) return;
 		running = true;
 		try {
 			for (;;) {
 				const now = Date.now();
-				const shelf = now < quietUntil ? null : nextDue(now);
+				const shelf = now < quietUntil ? null : nextDue(now, settledAt);
 				if (!shelf) return;
 				if (shelf.triedAt === 0) shelf.rereadUntil = Math.max(shelf.rereadUntil, now) + REREAD_EVERY_MS;
 				const end = await load(shelf, read);

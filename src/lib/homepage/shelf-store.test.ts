@@ -4,6 +4,7 @@ import { BATCH_EVENTS_PER_MINUTE, __resetRevalidateLoad, noteRevalidateArrival }
 import {
 	MAX_AGE_MS,
 	REFRESH_AFTER_MS,
+	SETTLED_AFTER_MS,
 	__forgetShelves,
 	categoryIds,
 	expireShelf,
@@ -15,6 +16,7 @@ import {
 	startShelfKeeper,
 	type FeaturedProduct,
 	type ShelfAnswer,
+	type ShelfReader,
 } from "./shelf-store";
 
 const MINUTE = 60_000;
@@ -262,9 +264,27 @@ describe("an announced change", () => {
 });
 
 describe("the keeper", () => {
-	it("reads a shelf again before it runs out, so that nobody waits for it", async () => {
+	/** A keeper of a process that has been up for a while. */
+	const keep = async (read: ShelfReader) => {
+		stop = startShelfKeeper(read);
+		await vi.advanceTimersByTimeAsync(SETTLED_AFTER_MS);
+	};
+
+	it("reads once more what the process read at boot, when a change may have reached only the one before it", async () => {
 		await fillShelves(SK, ["stresne-boxy"], quick);
 		stop = startShelfKeeper(quick);
+		await vi.advanceTimersByTimeAsync(SETTLED_AFTER_MS - 1);
+		expect(await shown(SK, "stresne-boxy")).toEqual(["1"]);
+
+		await vi.advanceTimersByTimeAsync(1);
+		expect(await shown(SK, "stresne-boxy")).toEqual(["2"]);
+		await vi.advanceTimersByTimeAsync(REFRESH_AFTER_MS - 1);
+		expect(asked).toHaveLength(2);
+	});
+
+	it("reads a shelf again before it runs out, so that nobody waits for it", async () => {
+		await keep(quick);
+		await fillShelves(SK, ["stresne-boxy"], quick);
 		await vi.advanceTimersByTimeAsync(REFRESH_AFTER_MS - 1);
 		expect(asked).toHaveLength(1);
 
@@ -277,9 +297,9 @@ describe("the keeper", () => {
 	});
 
 	it("leaves the old answer to the visitors while the new one is read, one shelf at a time", async () => {
+		await keep(slow);
 		await fillShelves(SK, ["stresne-boxy", "autochladnicky"], quick);
 		await fillShelves(DE, ["stresne-boxy"], quick);
-		stop = startShelfKeeper(slow);
 		await vi.advanceTimersByTimeAsync(REFRESH_AFTER_MS);
 		expect(open.map(({ key }) => key)).toEqual(["sk-eur/stresne-boxy"]);
 		expect(await shown(SK, "stresne-boxy")).toEqual(["1"]);
@@ -291,9 +311,9 @@ describe("the keeper", () => {
 	});
 
 	it("keeps the old answer through failed reads, and not a minute past its hour", async () => {
-		await fillShelves(SK, ["stresne-boxy"], quick);
 		const failing = vi.fn(async () => fault);
-		stop = startShelfKeeper(failing);
+		await keep(failing);
+		await fillShelves(SK, ["stresne-boxy"], quick);
 		await vi.advanceTimersByTimeAsync(MAX_AGE_MS - 1);
 		expect(await shown(SK, "stresne-boxy", failing)).toEqual(["1"]);
 		// Every two minutes or so in the last quarter of the hour, not at every tick.
@@ -305,11 +325,9 @@ describe("the keeper", () => {
 	});
 
 	it("does not let one failing shelf hold back the others", async () => {
+		await keep((channel, slug) => (slug === "stresne-boxy" ? Promise.resolve(fault) : quick(channel, slug)));
 		await fillShelves(SK, ["stresne-boxy", "nosice-bicyklov", "autochladnicky"], quick);
 		asked = [];
-		stop = startShelfKeeper((channel, slug) =>
-			slug === "stresne-boxy" ? Promise.resolve(fault) : quick(channel, slug),
-		);
 		await vi.advanceTimersByTimeAsync(REFRESH_AFTER_MS + 5 * MINUTE);
 		expect(asked).toEqual(["sk-eur/nosice-bicyklov", "sk-eur/autochladnicky"]);
 	});
