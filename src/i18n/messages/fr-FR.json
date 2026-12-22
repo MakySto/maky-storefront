@@ -388,7 +388,17 @@
 		"listingOtherShelfAction": "Voir les kits de la catégorie {category}",
 		"listingOtherShelfAll": "Tous les kits pour votre voiture ({count})",
 		"listingVanShelfBody": "Pour {vehicle}, nous avons aussi des kits dans la catégorie {category}.",
-		"listingVanShelfAction": "Voir les kits ({count})"
+		"listingVanShelfAction": "Voir les kits ({count})",
+		"generationPicker": {
+			"yearNote": "C'est l'année de fabrication qui compte, pas la première immatriculation.",
+			"allYears": "Toutes les années",
+			"show": "Voir les barres de toit",
+			"noSet": "Nous n'avons ici aucun ensemble pour l'année {year}.",
+			"unsure": "Vous ne savez pas laquelle est la vôtre ?",
+			"inYear": "{count, plural, one {En {year}, une seule génération était produite.} =2 {En {year}, deux générations étaient produites.} other {En {year}, # générations étaient produites.}}",
+			"all": "{count, plural, one {# génération} other {# générations}}",
+			"neighbour": "Une voiture de {year} peut aussi être la {generation}."
+		}
 	},
 	"cart": {
 		"yourCart": "Votre panier",

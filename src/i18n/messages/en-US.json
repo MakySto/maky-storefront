@@ -388,7 +388,17 @@
 		"listingOtherShelfAction": "See the sets in {category}",
 		"listingOtherShelfAll": "All sets for your car ({count})",
 		"listingVanShelfBody": "For the {vehicle} we also have sets in {category}.",
-		"listingVanShelfAction": "See the sets ({count})"
+		"listingVanShelfAction": "See the sets ({count})",
+		"generationPicker": {
+			"yearNote": "Go by the year it was built, not the first registration.",
+			"allYears": "All years",
+			"show": "Show roof racks",
+			"noSet": "We have no set here for the year {year}.",
+			"unsure": "Not sure which one you have?",
+			"inYear": "{count, plural, one {One generation was built in {year}.} =2 {Two generations were built in {year}.} other {# generations were built in {year}.}}",
+			"all": "{count, plural, one {# generation} other {# generations}}",
+			"neighbour": "A car built in {year} can also be the {generation}."
+		}
 	},
 	"cart": {
 		"yourCart": "Your cart",

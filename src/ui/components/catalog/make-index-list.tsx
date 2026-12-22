@@ -29,7 +29,7 @@ export function MakeIndexList({
 	const folds = makes.length > MAKE_INDEX_VISIBLE;
 	return (
 		<>
-			<ul id={listId} className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+			<ul id={listId} className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
 				{makes.map((make, index) => (
 					<li key={make.key} className={cn(folds && !open && index >= MAKE_INDEX_VISIBLE && "hidden")}>
 						{/* No prefetch: 60+ makes, each prefetched as ~5 requests the moment the list
@@ -38,7 +38,7 @@ export function MakeIndexList({
 						<Link
 							href={make.href}
 							prefetch={false}
-							className="border-border-default hover:border-action-primary bg-surface-primary text-text-primary flex h-full items-center rounded-lg border px-3 py-2 text-sm font-medium break-words transition-colors"
+							className="border-border-default bg-surface-card text-category-heading hover:border-brand focus-visible:ring-brand flex h-full min-h-12 items-center rounded-lg border px-3.5 py-2.5 text-base leading-tight font-bold tracking-[-0.02em] wrap-anywhere transition-[border-color,box-shadow] hover:shadow-md focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden"
 						>
 							{make.name}
 						</Link>
@@ -51,7 +51,7 @@ export function MakeIndexList({
 					aria-expanded={open}
 					aria-controls={listId}
 					onClick={() => setOpen((value) => !value)}
-					className="text-text-link hover:text-text-link-hover focus-visible:ring-ring mt-4 inline-flex items-center gap-1.5 rounded-xs text-sm font-semibold underline decoration-1 underline-offset-2 focus-visible:ring-2 focus-visible:outline-hidden"
+					className="text-brand focus-visible:ring-ring mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-xs text-sm font-semibold underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden"
 				>
 					{open ? showLessLabel : showAllLabel}
 					<ChevronDown
