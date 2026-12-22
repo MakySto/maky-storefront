@@ -52,12 +52,14 @@ import {
 	type ViewSearch,
 } from "@/lib/fitment/vehicle-view";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
+import { vehiclePicture, type VehiclePicture } from "@/lib/vehicle-media/released";
 import { addressView, cardFits, pageSelection, settleView } from "@/lib/fitment/vehicle-page-fit";
 import { type BreadcrumbItem } from "@/ui/components/breadcrumbs";
 import { ContentBlocks } from "@/ui/components/catalog/content-blocks";
 import { GenerationPicker, GenerationPickerView } from "@/ui/components/catalog/generation-picker";
 import { ModelTiles } from "@/ui/components/catalog/model-tiles";
 import { CatalogOfferList } from "@/ui/components/catalog/offer-list";
+import { VehiclePhoto } from "@/ui/components/catalog/vehicle-photo";
 import { MarketSwitchTargets } from "@/ui/components/header/market-switch-targets";
 import { CategoryHero } from "@/ui/components/plp/category-hero";
 import { RouteLoading } from "@/ui/components/route-loading";
@@ -211,6 +213,16 @@ function vehicleDisplayName(tree: CatalogTree, node: CatalogNode): string {
 		.map((step) => step.name)
 		.filter(Boolean)
 		.join(" ");
+}
+
+/**
+ * The approved picture of a vehicle, by its id alone. Most have none, and the page is then the one without pictures.
+ * Models and generations only: whether the shop shows makes' logos is not decided.
+ */
+function pictureOf(channel: string, { vehicleId, kind }: Pick<CatalogNode, "vehicleId" | "kind">) {
+	const language = catalogLanguageForChannel(channel);
+	if (!language || kind === "make") return null;
+	return vehiclePicture({ vehicleId, kind, market: REVERSE_MAP[channel] ?? channel, language });
 }
 
 type CoverLink = { href: string; text: string; nofollow?: boolean };
@@ -454,6 +466,14 @@ async function VehiclePage({ params, searchParams }: Params) {
 					lastYear,
 				}
 			: null;
+	const asks = node.kind === "model" && !offersFor && picker !== null && picker.choices.length > 0;
+	const pictured = (asks ? picker.choices : []).flatMap(({ id }): [string, VehiclePicture][] => {
+		const picture = pictureOf(channel, { vehicleId: id, kind: "generation" });
+		return picture ? [[id, picture]] : [];
+	});
+	const pictures = pictured.length > 0 ? Object.fromEntries(pictured) : undefined;
+	// The cover shows the one generation the page is about. Where it asks which one, the cards do.
+	const cover = pictureOf(channel, offersFor ?? node);
 	const links: CoverLink[] = [];
 	if (picker) {
 		const titles = picker.choices.map(({ name }) => generationTitle(picker.model, name));
@@ -500,6 +520,16 @@ async function VehiclePage({ params, searchParams }: Params) {
 				}
 				disclosure={{ more: t("common.showMore"), less: t("common.showLess") }}
 				note={<CoverLinks links={links} />}
+				picture={
+					cover ? (
+						<VehiclePhoto
+							picture={cover}
+							sizes="(min-width: 640px) 376px, 50vw"
+							loading="eager"
+							className="aspect-auto h-full rounded-none"
+						/>
+					) : null
+				}
 			/>
 			{/* The shop's own width from the crumbs down, so the heading, the cards and the advice share one left
 			    edge; the prose keeps its reading measure inside it. */}
@@ -529,11 +559,11 @@ async function VehiclePage({ params, searchParams }: Params) {
 						)}
 					/>
 				) : null}
-				{node.kind === "model" && !offersFor && picker && picker.choices.length > 0 ? (
+				{asks ? (
 					// The picker reads the year from the address, which the prerendered shell does not know: it
 					// holds the same cards without one.
-					<Suspense fallback={<GenerationPickerView {...picker} />}>
-						<GenerationPicker {...picker} />
+					<Suspense fallback={<GenerationPickerView {...picker} pictures={pictures} />}>
+						<GenerationPicker {...picker} pictures={pictures} />
 					</Suspense>
 				) : null}
 			</div>
@@ -565,6 +595,18 @@ async function VehiclePage({ params, searchParams }: Params) {
 							<ContentBlocks blocks={body} market={market} id="body" linkable={isLinkable} />
 						</div>
 					</section>
+				) : null}
+				{/* Next to the photos the licences ask for a way to their authors, not for the names (owner, 2026-12-22). */}
+				{[cover, ...pictured.map(([, picture]) => picture)].some((picture) => picture?.credited) ? (
+					<p className="mt-10 text-sm">
+						<Link
+							href={marketHref(channel, "/autori-fotiek")}
+							prefetch={false}
+							className="text-text-secondary focus-visible:ring-ring -my-3 inline-block rounded-xs py-3 underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden"
+						>
+							{t("photoCredits.title")}
+						</Link>
+					</p>
 				) : null}
 			</div>
 		</>

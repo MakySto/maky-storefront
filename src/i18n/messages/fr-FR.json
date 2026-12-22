@@ -1135,6 +1135,14 @@
 		"viewYearEmpty": "Nous n'avons ici aucun ensemble pour l'année {year}.",
 		"viewEmptyHint": "Choisissez un autre type de toit ou une autre année."
 	},
+	"photoCredits": {
+		"title": "Auteurs des photos",
+		"intro": "Ces photos de voitures proviennent de sources libres et nous les avons modifiées. Voici leurs auteurs, les originaux et les licences.",
+		"ai": "Pour ces modifications, nous avons aussi utilisé l'intelligence artificielle.",
+		"shareAlike": "Nos versions des photos sous licence CC BY-SA peuvent être utilisées sous la même licence.",
+		"empty": "Aucune photo avec mention d'auteur n'est affichée pour le moment.",
+		"author": "Auteur : {name}"
+	},
 	"company": {
 		"operatedBy": "Vendeur :",
 		"companyId": "Numéro d’identification de l’entreprise (IČO) :",

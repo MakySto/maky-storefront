@@ -1135,6 +1135,14 @@
 		"viewYearEmpty": "We have no set here for the year {year}.",
 		"viewEmptyHint": "Choose another roof type or year."
 	},
+	"photoCredits": {
+		"title": "Photo credits",
+		"intro": "These car photos come from free sources and we have edited them. Here are their authors, originals and licenses.",
+		"ai": "We also used artificial intelligence to edit them.",
+		"shareAlike": "You may use our versions of photos licensed under CC BY-SA under the same license.",
+		"empty": "There is currently no photo here that names an author.",
+		"author": "Author: {name}"
+	},
 	"company": {
 		"operatedBy": "Seller:",
 		"companyId": "Slovak company identification number (IČO):",

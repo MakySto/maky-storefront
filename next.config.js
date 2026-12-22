@@ -215,7 +215,8 @@ const config = {
 			},
 			{
 				// Public folder assets - cache for 1 month (logos, favicons, etc.)
-				source: "/(.*)\\.(ico|png|jpg|jpeg|gif|svg|webp|woff|woff2|webmanifest)",
+				// Not the vehicle pictures: their route says how long a copy may outlive a withdrawal.
+				source: "/((?!vehicle-media/).*)\\.(ico|png|jpg|jpeg|gif|svg|webp|woff|woff2|webmanifest)",
 				headers: [
 					{
 						key: "Cache-Control",

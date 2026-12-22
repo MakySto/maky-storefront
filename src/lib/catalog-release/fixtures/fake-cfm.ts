@@ -175,6 +175,26 @@ export type TyreSizesSpec = {
 	readonly id?: string;
 };
 
+/** Where the stand-in serves the files of the vehicle pictures, as CFM does: on the pointer's origin. */
+export const VARIANT_BASE = "https://cfm.example/vehicle-media/";
+
+/** A list of approved vehicle pictures, as bytes and as what a manifest says about it. */
+export type MediaFile = {
+	readonly name: string;
+	readonly bytes: Uint8Array;
+	readonly sha256: string;
+	readonly release: number;
+	readonly id: string;
+};
+
+/** The document, serialised, under the name CFM gives a release of it. */
+export function mediaFile(release: number, document: Doc): MediaFile {
+	const bytes = encoder.encode(JSON.stringify(document));
+	const sha256 = createHash("sha256").update(bytes).digest("hex");
+	const name = `maky_vehicle_media_1-v${release}-${sha256.slice(0, 16)}.json`;
+	return { name, bytes, sha256, release, id: String(document.id) };
+}
+
 export type TargetSpec = {
 	readonly file: ContentFile;
 	readonly release: number;
@@ -189,6 +209,8 @@ export type ManifestSpec = {
 	readonly fitment?: { readonly file: FitmentFile; readonly release: number } | null;
 	/** Left out, the manifest is a 1.0.0 one with no `tyreSizes` key at all. */
 	readonly tyreSizes?: TyreSizesSpec | null;
+	/** Left out, the manifest has no `vehicleMedia` key; with it, it is a 1.2.0 one. */
+	readonly vehicleMedia?: MediaFile | null;
 	/** Change the document before it is sealed, to build the one wrong thing a test is about. */
 	readonly edit?: (document: Doc) => void;
 };
@@ -253,6 +275,21 @@ export function manifestDocument(spec: ManifestSpec): Doc {
 				}
 			: null;
 	}
+	if (spec.vehicleMedia !== undefined) {
+		const list = spec.vehicleMedia;
+		document.schemaVersion = "1.2.0";
+		document.vehicleMedia = list
+			? {
+					release: list.release,
+					id: list.id,
+					file: list.name,
+					sha256: list.sha256,
+					bytes: list.bytes.byteLength,
+					contract: { schema: "maky.vehicle-media/1" },
+					variantBase: VARIANT_BASE,
+				}
+			: null;
+	}
 	spec.edit?.(document);
 	document.selfSha256 = manifestSelfSha256(document);
 	return document;
@@ -300,6 +337,7 @@ export class FakeCfm {
 			this.add(spec.tyreSizes.index);
 			this.add(spec.tyreSizes.families);
 		}
+		if (spec.vehicleMedia) this.add(spec.vehicleMedia);
 		this.serve(encoder.encode(JSON.stringify(document, null, 1)));
 		return document;
 	}
@@ -371,6 +409,7 @@ const ENV = [
 	"MAKY_CATALOG_CONTENT_SHA256SUMS",
 	"MAKY_FITMENT_PROVIDER",
 	"MAKY_FITMENT_URL",
+	"MAKY_VEHICLE_MEDIA",
 	"NEXT_PUBLIC_SALEOR_API_URL",
 ] as const;
 

@@ -3,10 +3,11 @@
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ArrowRight } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { ArrowRight, Car } from "lucide-react";
+import { useId } from "react";
 
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
+import { VehiclePhoto } from "@/ui/components/catalog/vehicle-photo";
 import { BODY_LABEL_KEYS } from "@/ui/components/vehicle/candidate-label";
 import { ROOF_LABEL_KEY } from "@/ui/components/fitment/verdict-presentation";
 import { ROOF_IMAGE } from "@/ui/components/vehicle/roof-question";
@@ -17,6 +18,7 @@ import {
 	type GenerationChoice,
 } from "@/lib/catalog-content/generation-choice";
 import { parseVehicleView, vehicleViewQuery } from "@/lib/fitment/vehicle-view";
+import type { VehiclePicture } from "@/lib/vehicle-media/released";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -26,8 +28,8 @@ type Props = {
 	choices: readonly GenerationChoice[];
 	/** The last year a generation still in production is asked about. */
 	lastYear: number;
-	/** A picture per generation id. Once one card has one, every card keeps the same place and shows its roof in it. */
-	pictures?: Readonly<Record<string, ReactNode>>;
+	/** By generation id. Once one card has a picture, every card keeps the same place for it. */
+	pictures?: Readonly<Record<string, VehiclePicture>>;
 };
 
 /** Columns by the number of cards, where it is not two on a phone and three beside each other from there on. */
@@ -132,6 +134,7 @@ export function GenerationPickerView({
 									choice.href && choice.href + vehicleViewQuery(parseVehicleView(asked, choice, lastYear - 1))
 								}
 								big={big}
+								alone={shown.length === 1}
 								drawn={drawn}
 								age={
 									other && other.from !== choice.from
@@ -167,6 +170,7 @@ function GenerationCard({
 	model,
 	href,
 	big,
+	alone,
 	drawn,
 	age,
 	axis,
@@ -178,6 +182,8 @@ function GenerationCard({
 	model: string;
 	href: string | null;
 	big: boolean;
+	/** The only card left, as wide as a phone. */
+	alone: boolean;
 	/** Without a picture, a wide screen shows the drawing of its roof. */
 	drawn: boolean;
 	age: string | null;
@@ -185,7 +191,7 @@ function GenerationCard({
 	lastYear: number;
 	year: number | null;
 	/** `undefined` when no card has a picture, `null` when only this one is without. */
-	picture: ReactNode | undefined;
+	picture: VehiclePicture | null | undefined;
 }) {
 	const t = useTranslations("fitment");
 	const { from, to, body, roofs, years } = choice;
@@ -194,6 +200,23 @@ function GenerationCard({
 	// A generation without a page in this market still has to be seen, or its owner would take the older one for
 	// theirs: its card leads to the people who can answer.
 	const noSet = href !== null && year !== null && !years.includes(year);
+	const phone = alone ? "100vw" : "50vw";
+	// The drawing shows one roof: for a generation sold for two, or with none on record, a plain sign holds the place.
+	const [onlyRoof] = roofs.length === 1 ? roofs : [];
+	const standIn = onlyRoof ? (
+		<Image
+			src={ROOF_IMAGE[onlyRoof]}
+			alt=""
+			width={720}
+			height={450}
+			sizes={`(min-width: 768px) 320px, ${phone}`}
+			className="h-full w-full object-cover"
+		/>
+	) : (
+		<span className="text-text-tertiary flex h-full items-center justify-center">
+			<Car className="size-10" strokeWidth={1.25} aria-hidden />
+		</span>
+	);
 
 	return (
 		<LinkWithChannel
@@ -211,17 +234,16 @@ function GenerationCard({
 						big && "md:order-last md:aspect-auto md:w-[46%]",
 					)}
 				>
-					{picture ??
-						(roofs[0] ? (
-							<Image
-								src={ROOF_IMAGE[roofs[0]]}
-								alt=""
-								width={720}
-								height={450}
-								sizes="(min-width: 768px) 320px, 50vw"
-								className="h-full w-full object-cover"
-							/>
-						) : null)}
+					{picture ? (
+						<VehiclePhoto
+							picture={picture}
+							sizes={`(min-width: 768px) ${big ? "310px" : "33vw"}, ${phone}`}
+							className="aspect-auto h-full rounded-none"
+							fallback={standIn}
+						/>
+					) : (
+						standIn
+					)}
 				</span>
 			) : null}
 			<span className={cn("flex min-w-0 flex-1 flex-col p-3.5", big && "sm:p-6")}>

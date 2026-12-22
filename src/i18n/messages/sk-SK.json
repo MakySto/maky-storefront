@@ -1135,6 +1135,14 @@
 		"viewYearEmpty": "Pre rok {year} tu zostavu nemáme.",
 		"viewEmptyHint": "Vyberte iný typ strechy alebo rok."
 	},
+	"photoCredits": {
+		"title": "Autori fotiek",
+		"intro": "Tieto fotky áut sú z voľných zdrojov a upravili sme ich. Tu sú ich autori, originály a licencie.",
+		"ai": "Pri úprave sme použili aj umelú inteligenciu.",
+		"shareAlike": "Naše úpravy fotiek s licenciou CC BY-SA môžete použiť pod tou istou licenciou.",
+		"empty": "Teraz tu nemáme žiadnu fotku, pri ktorej uvádzame autora.",
+		"author": "Autor: {name}"
+	},
 	"company": {
 		"operatedBy": "Internetový obchod prevádzkuje:",
 		"companyId": "IČO:",

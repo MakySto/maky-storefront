@@ -1135,6 +1135,14 @@
 		"viewYearEmpty": "Pro rok {year} tu sestavu nemáme.",
 		"viewEmptyHint": "Vyberte jiný typ střechy nebo rok."
 	},
+	"photoCredits": {
+		"title": "Autoři fotek",
+		"intro": "Tyto fotky aut jsou z volných zdrojů a upravili jsme je. Zde jsou jejich autoři, originály a licence.",
+		"ai": "Při úpravě jsme použili i umělou inteligenci.",
+		"shareAlike": "Naše úpravy fotek s licencí CC BY-SA můžete použít pod stejnou licencí.",
+		"empty": "Teď tu nemáme žádnou fotku, u které uvádíme autora.",
+		"author": "Autor: {name}"
+	},
 	"company": {
 		"operatedBy": "Provozovatel:",
 		"companyId": "IČO:",

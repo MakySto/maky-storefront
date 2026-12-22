@@ -5,6 +5,13 @@ import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/p
 import { join } from "node:path";
 
 import {
+	type VehicleMediaEntry,
+	type VehicleMediaRevocation,
+	VEHICLE_MEDIA_SCHEMA,
+	parseVehicleMediaRevocation,
+} from "@/lib/vehicle-media/contract";
+
+import {
 	type ContentEntry,
 	type FitmentEntry,
 	type TyreFileEntry,
@@ -12,6 +19,7 @@ import {
 	parseContentEntry,
 	parseFitmentEntry,
 	parseTyreSizesEntry,
+	parseVehicleMediaEntry,
 } from "./manifest";
 
 /**
@@ -68,6 +76,16 @@ export type CacheDocument = {
 	 * recorded before the pair existed, which is the same as none.
 	 */
 	readonly tyreSizes?: TyreSizesEntry | null;
+	/**
+	 * The approved vehicle pictures, with every withdrawal this process has seen and not only the ones the kept
+	 * list names: a restart must not forget one.
+	 */
+	readonly vehicleMedia?: KeptVehicleMedia | null;
+};
+
+export type KeptVehicleMedia = {
+	readonly entry: VehicleMediaEntry;
+	readonly revoked: readonly VehicleMediaRevocation[];
 };
 
 function root(dir: string): string {
@@ -151,6 +169,28 @@ function tyreSizesDocument(entry: TyreSizesEntry): Record<string, unknown> {
 	};
 }
 
+/** The picture list as the manifest writes it, and the withdrawals beside it. */
+function vehicleMediaDocument({ entry, revoked }: KeptVehicleMedia): Record<string, unknown> {
+	return { ...entry, contract: { schema: VEHICLE_MEDIA_SCHEMA }, revoked };
+}
+
+/**
+ * Read apart from the rest: a kept picture list that cannot be used must not cost the kept catalogue. Whether its
+ * `variantBase` is still on the pointer's origin is asked by the restore, which knows the pointer.
+ */
+function keptVehicleMedia(raw: unknown): KeptVehicleMedia | null {
+	const kept = raw as { variantBase?: unknown; revoked?: unknown } | null | undefined;
+	if (!Array.isArray(kept?.revoked)) return null;
+	try {
+		return {
+			entry: parseVehicleMediaEntry(kept, String(kept.variantBase)),
+			revoked: kept.revoked.map(parseVehicleMediaRevocation),
+		};
+	} catch {
+		return null;
+	}
+}
+
 export async function writeActive(dir: string, held: CacheDocument): Promise<void> {
 	const document = {
 		artifact: ARTIFACT,
@@ -160,6 +200,7 @@ export async function writeActive(dir: string, held: CacheDocument): Promise<voi
 		fitment: held.fitment ? fitmentDocument(held.fitment) : null,
 		// A record written before the pair existed has no such key, and a build from before it ignores the key.
 		...(held.tyreSizes ? { tyreSizes: tyreSizesDocument(held.tyreSizes) } : {}),
+		...(held.vehicleMedia ? { vehicleMedia: vehicleMediaDocument(held.vehicleMedia) } : {}),
 	};
 	await writeAtomically(dir, ACTIVE_FILE, JSON.stringify(document, null, 1));
 }
@@ -190,6 +231,7 @@ export async function readActive(dir: string): Promise<CacheDocument | null> {
 	}
 	const content: Record<string, ContentEntry> = {};
 	for (const [market, entry] of Object.entries(entries)) content[market] = parseContentEntry(market, entry);
+	const vehicleMedia = keptVehicleMedia(document.vehicleMedia);
 	return {
 		manifestVersion: Number.isSafeInteger(document.manifestVersion)
 			? (document.manifestVersion as number)
@@ -198,6 +240,7 @@ export async function readActive(dir: string): Promise<CacheDocument | null> {
 		fitment: document.fitment == null ? null : parseFitmentEntry(document.fitment),
 		// Named only when a pair was recorded, so a set without one reads back exactly as it was written.
 		...(document.tyreSizes == null ? {} : { tyreSizes: parseTyreSizesEntry(document.tyreSizes) }),
+		...(vehicleMedia ? { vehicleMedia } : {}),
 	};
 }
 
@@ -207,6 +250,7 @@ export function filesOf(held: CacheDocument): string[] {
 		...Object.values(held.content).map((entry) => entry.file),
 		...(held.fitment ? [held.fitment.file] : []),
 		...(held.tyreSizes ? [held.tyreSizes.index.file, held.tyreSizes.families.file] : []),
+		...(held.vehicleMedia ? [held.vehicleMedia.entry.file] : []),
 	];
 }
 

@@ -1135,6 +1135,14 @@
 		"viewYearEmpty": "Für das Baujahr {year} haben wir hier kein Set.",
 		"viewEmptyHint": "Wählen Sie einen anderen Dachtyp oder ein anderes Baujahr."
 	},
+	"photoCredits": {
+		"title": "Bildnachweise",
+		"intro": "Diese Autofotos stammen aus freien Quellen und wurden von uns bearbeitet. Hier finden Sie Urheber, Originale und Lizenzen.",
+		"ai": "Bei der Bearbeitung haben wir auch künstliche Intelligenz eingesetzt.",
+		"shareAlike": "Unsere Bearbeitungen von Fotos mit der Lizenz CC BY-SA dürfen Sie unter derselben Lizenz verwenden.",
+		"empty": "Zurzeit zeigen wir kein Foto, bei dem wir einen Urheber nennen.",
+		"author": "Urheber: {name}"
+	},
 	"company": {
 		"operatedBy": "Anbieter:",
 		"companyId": "Unternehmensidentifikationsnummer (IČO):",

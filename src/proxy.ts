@@ -74,8 +74,19 @@ import {
  *
  * `feeds` holds the product feeds Merchant Center fetches (`/feeds/google-sk.xml.gz`), under the same
  * rule: a name that is not a known market's feed is a real 404.
+ *
+ * `vehicle-media` holds the approved vehicle pictures (`/vehicle-media/sk/<file>`), under the same rule: a file
+ * the current list does not allow in that market is a real 404.
  */
-const RESERVED_FIRST_SEGMENTS = new Set(["checkout", "api", "_next", ".well-known", "sitemaps", "feeds"]);
+const RESERVED_FIRST_SEGMENTS = new Set([
+	"checkout",
+	"api",
+	"_next",
+	".well-known",
+	"sitemaps",
+	"feeds",
+	"vehicle-media",
+]);
 
 /**
  * Detect the best market for a visitor based on cookie, geo, or language.

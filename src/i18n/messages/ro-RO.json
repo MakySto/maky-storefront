@@ -1135,6 +1135,14 @@
 		"viewYearEmpty": "Pentru anul {year} nu avem aici niciun set.",
 		"viewEmptyHint": "Alegeți alt tip de acoperiș sau alt an."
 	},
+	"photoCredits": {
+		"title": "Autorii fotografiilor",
+		"intro": "Aceste fotografii de mașini provin din surse libere și le-am modificat. Aici găsești autorii, originalele și licențele.",
+		"ai": "Pentru modificări am folosit și inteligența artificială.",
+		"shareAlike": "Versiunile noastre ale fotografiilor cu licența CC BY-SA pot fi folosite sub aceeași licență.",
+		"empty": "Momentan nu avem aici nicio fotografie la care indicăm autorul.",
+		"author": "Autor: {name}"
+	},
 	"company": {
 		"operatedBy": "Vânzătorul:",
 		"companyId": "Număr de identificare a societății (IČO):",

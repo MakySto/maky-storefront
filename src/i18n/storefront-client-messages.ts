@@ -2,7 +2,7 @@ import type { AbstractIntlMessages } from "next-intl";
 
 // getTranslations still sees the complete, fallback-merged catalog on the server.
 // Checkout and order confirmation have their own providers outside [channel].
-const serverOnly = ["tyrePages", "catalog", "search", "brands", "trust", "cms", "company"];
+const serverOnly = ["tyrePages", "catalog", "search", "brands", "trust", "cms", "company", "photoCredits"];
 const checkoutOnly = [
 	"payment",
 	"b2b",

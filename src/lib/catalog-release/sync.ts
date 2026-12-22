@@ -11,6 +11,15 @@ import { transportChecksum } from "@/lib/fitment/dataset-hash";
 import { expectedSaleorInstance } from "@/lib/fitment/saleor-instance";
 import { validateFitmentDataset } from "@/lib/fitment/validate";
 import { activateTyreLists, resetTyreListsToBuild } from "@/lib/tyre-size/active-lists";
+import {
+	type VehicleMediaEntry,
+	type VehicleMediaList,
+	parseVehicleMedia,
+	takeVehicleMedia,
+	vehicleMediaRefusal,
+	withRevocations,
+} from "@/lib/vehicle-media/contract";
+import { vehicleMediaEnabled } from "@/lib/vehicle-media/setting";
 
 import { type CacheDocument, filesOf, loadFile, prune, readActive, storeFile, writeActive } from "./cache";
 import { type ReleaseConfig, type ReleaseSetting, describePointer, releaseSetting } from "./config";
@@ -57,6 +66,10 @@ import {
  *     two are swapped in one step or not at all. Until a manifest names a pair the process serves the copy
  *     it was built with, and a pair that fails changes nothing: a size switched off in CFM leaves the shop
  *     when the pair without it verifies, with no deploy.
+ *   - THE APPROVED VEHICLE PICTURES ARE ONE LIST (manifest 1.2.0, `vehicleMedia`), followed only while
+ *     `MAKY_VEHICLE_MEDIA` is on. It is looked at first in a pass, with the pointer's own time limit, because the
+ *     news it brings can be a picture somebody withdrew. It never moves to a lower release and never forgets a
+ *     withdrawal, and nothing that is wrong with it touches the catalogue.
  *   - A RESTART MAY BEGIN FROM THE LAST VERIFIED RELEASE (opt-in, `MAKY_RELEASE_CACHE_DIR`, see `cache.ts`).
  *     The first pass restores it from disk, through the same checks a download gets and before the network
  *     is asked anything. Without it, a restart forgets and the older settings answer until the first pass has
@@ -126,6 +139,15 @@ type TyreSizesState = {
 	retryAt: number;
 };
 
+type VehicleMediaState = {
+	/** The last list that verified, with every withdrawal this process has seen. */
+	active: { readonly list: VehicleMediaList; readonly activatedAt: number } | null;
+	desired: VehicleMediaEntry | null;
+	fault: ReleaseFault | null;
+	failures: number;
+	retryAt: number;
+};
+
 type ManifestState = {
 	held: { readonly manifest: ReleaseManifest; readonly sha256: string } | null;
 	etag: string | null;
@@ -153,6 +175,7 @@ type ReleaseState = {
 	readonly targets: Map<string, TargetState>;
 	readonly fitment: FitmentState;
 	readonly tyreSizes: TyreSizesState;
+	readonly vehicleMedia: VehicleMediaState;
 	readonly cache: CacheState;
 	timer: ReturnType<typeof setTimeout> | null;
 	running: Promise<void> | null;
@@ -180,6 +203,7 @@ function shared(): ReleaseState {
 		targets: new Map(),
 		fitment: { active: null, desired: null, fault: null, failures: 0, retryAt: 0 },
 		tyreSizes: { active: null, desired: null, fault: null, failures: 0, retryAt: 0 },
+		vehicleMedia: { active: null, desired: null, fault: null, failures: 0, retryAt: 0 },
 		cache: { restored: false, stored: new Set(), dirty: false },
 		timer: null,
 		running: null,
@@ -312,11 +336,19 @@ async function readBody(response: Response, limit: number, tooLarge: ReleaseFaul
 	return out;
 }
 
-/** A file of exactly `expected` bytes from `url`, or the contract code that says why not. */
-async function downloadFile(url: string, expected: number, timeoutMs: number): Promise<Uint8Array> {
+/**
+ * A file of exactly `expected` bytes from `url`, or the contract code that says why not. Exported for the vehicle
+ * pictures (`vehicle-media/files.ts`), which are read from the same origin under the same limits.
+ */
+export async function downloadFile(
+	url: string,
+	expected: number,
+	timeoutMs: number,
+	accept = "application/json",
+): Promise<Uint8Array> {
 	let response: Response;
 	try {
-		response = await fetchSameOrigin(url, { accept: "application/json" }, timeoutMs);
+		response = await fetchSameOrigin(url, { accept }, timeoutMs);
 	} catch (error) {
 		if (error instanceof ReleaseFailure) throw error;
 		throw new ReleaseFailure("file_unreachable", describe(error));
@@ -458,6 +490,35 @@ function applyTyreSizes(state: ReleaseState, manifest: ReleaseManifest): void {
 	tyres.desired = wanted;
 }
 
+/**
+ * What the manifest now says about the vehicle pictures. As with the tyre sizes, a manifest that names no list or
+ * one this build cannot read leaves what is served: CFM takes a picture away by a list that withdraws it.
+ */
+function applyVehicleMedia(state: ReleaseState, manifest: ReleaseManifest): void {
+	if (!vehicleMediaEnabled()) return;
+	const media = state.vehicleMedia;
+	const wanted = manifest.vehicleMedia;
+	const refused = wanted && vehicleMediaRefusal(media.active?.list.entry ?? null, wanted);
+	const fault: ReleaseFault | null = refused
+		? { code: "vehicle_media_invalid", message: refused }
+		: manifest.vehicleMediaFault;
+	if (fault) {
+		media.desired = null;
+		media.fault = fault;
+		logOnce(state, "vehicle-media", `vehicle media: ${fault.message}; keeping what is served`, "error");
+		return;
+	}
+	if (media.desired?.sha256 !== wanted?.sha256 || media.desired?.release !== wanted?.release) {
+		media.failures = 0;
+		media.retryAt = 0;
+	}
+	media.fault = null;
+	media.desired = wanted;
+	// The same list, perhaps served from another address since this process took it.
+	if (media.active && wanted?.release === media.active.list.entry.release)
+		media.active = { ...media.active, list: { ...media.active.list, entry: wanted } };
+}
+
 /** What the manifest now wants: new work for every target whose file changed, nothing for the rest. */
 function applyManifest(state: ReleaseState, manifest: ReleaseManifest): void {
 	const named = new Set(Object.keys(manifest.content));
@@ -494,6 +555,7 @@ function applyManifest(state: ReleaseState, manifest: ReleaseManifest): void {
 	}
 
 	applyTyreSizes(state, manifest);
+	applyVehicleMedia(state, manifest);
 
 	const fitment = state.fitment;
 	const wanted = manifest.fitment;
@@ -882,6 +944,56 @@ async function activateTyreSizes(state: ReleaseState, config: ReleaseConfig): Pr
 	}
 }
 
+/** Verified bytes → the list, or the contract code that says why they are not the one the manifest named. */
+function verifyVehicleMedia(bytes: Uint8Array, entry: VehicleMediaEntry): VehicleMediaList {
+	const parsed = parseVehicleMedia(bytes, entry);
+	if (!parsed.ok) throw new ReleaseFailure("vehicle_media_invalid", `${entry.file}: ${parsed.reason}`);
+	return parsed.list;
+}
+
+async function activateVehicleMedia(state: ReleaseState, config: ReleaseConfig): Promise<void> {
+	const media = state.vehicleMedia;
+	const entry = media.desired;
+	const manifest = state.manifest.held?.manifest;
+	if (!vehicleMediaEnabled() || !entry || !manifest || media.retryAt > wallClockMs()) return;
+	const held = media.active?.list ?? null;
+	if (held?.entry.release === entry.release) return;
+
+	try {
+		// The pointer's time limit, not a file's: the list is small, and the catalogue waits behind it.
+		const bytes = await downloadFile(
+			fileUrl(manifest.base, entry.file),
+			entry.bytes,
+			config.manifestTimeoutMs,
+		);
+		const { list, refused } = takeVehicleMedia(held, verifyVehicleMedia(bytes, entry));
+		if (refused) throw new ReleaseFailure("vehicle_media_invalid", refused);
+		media.active = { list, activatedAt: wallClockMs() };
+		media.fault = null;
+		media.failures = 0;
+		media.retryAt = 0;
+		state.logged.delete("vehicle-media");
+		console.log(
+			`[release] vehicle media active: ${entry.id} release ${entry.release} ` +
+				`(${list.byVehicleId.size} vehicles, ${list.revoked.length} withdrawn, ${list.faults.length} left out)`,
+		);
+		for (const { mediaId, reason } of list.faults.slice(0, 20))
+			console.warn(`[release] vehicle media: ${mediaId ?? "an entry"} left out: ${reason}`);
+		state.cache.dirty = true;
+		await remember(state, config, entry.file, bytes);
+	} catch (error) {
+		const fault =
+			error instanceof ReleaseFailure
+				? error.fault
+				: { code: "file_unreachable" as const, message: describe(error) };
+		media.fault = fault;
+		media.failures += 1;
+		media.retryAt = wallClockMs() + backoff(media.failures);
+		const keeping = held ? `keeping release ${held.entry.release}` : "pages stay text";
+		logOnce(state, "vehicle-media", `vehicle media: ${fault.code}: ${fault.message}; ${keeping}`, "error");
+	}
+}
+
 // ── what is kept for the next boot ───────────────────────────────────────────
 
 /** Keep verified bytes for the next boot. Best effort: a cache that cannot be written is one line, never a failure. */
@@ -917,12 +1029,19 @@ function keptSet(state: ReleaseState): CacheDocument | null {
 		pair && state.cache.stored.has(pair.index.file) && state.cache.stored.has(pair.families.file)
 			? pair
 			: null;
-	if (fitment === null && tyreSizes === null && Object.keys(content).length === 0) return null;
+	const pictures = state.vehicleMedia.active?.list;
+	const vehicleMedia =
+		pictures && state.cache.stored.has(pictures.entry.file)
+			? { entry: pictures.entry, revoked: pictures.revoked }
+			: null;
+	if (fitment === null && tyreSizes === null && vehicleMedia === null && Object.keys(content).length === 0)
+		return null;
 	return {
 		manifestVersion: state.manifest.held?.manifest.manifestVersion ?? null,
 		content,
 		fitment,
 		tyreSizes,
+		vehicleMedia,
 	};
 }
 
@@ -1042,6 +1161,26 @@ async function restore(state: ReleaseState, config: ReleaseConfig): Promise<void
 		}
 	}
 
+	// Taken back whether or not the switch is on: what was seen withdrawn is not forgotten while it is off.
+	const pictures = recorded.vehicleMedia;
+	if (pictures && !state.vehicleMedia.active) {
+		const kept = pictures.entry;
+		try {
+			if (new URL(kept.variantBase).origin !== new URL(config.manifestUrl).origin)
+				throw new Error("it was published on another origin");
+			const list = verifyVehicleMedia(await loadFile(dir, kept.file, kept.bytes), kept);
+			state.vehicleMedia.active = {
+				list: withRevocations(list, pictures.revoked),
+				activatedAt: wallClockMs(),
+			};
+			state.cache.stored.add(kept.file);
+			restored.push(`vehicle media ${kept.id}`);
+		} catch (error) {
+			const fault = error instanceof ReleaseFailure ? error.fault.message : describe(error);
+			refused.push(`vehicle media (${kept.file}): ${fault}`);
+		}
+	}
+
 	if (restored.length > 0) {
 		console.log(
 			`[release] restored from the cache: ${restored.join(
@@ -1055,6 +1194,7 @@ async function restore(state: ReleaseState, config: ReleaseConfig): Promise<void
 
 /** Work through everything the manifest wants that is not yet active and is due. */
 async function reconcile(state: ReleaseState, config: ReleaseConfig): Promise<void> {
+	await activateVehicleMedia(state, config);
 	const now = wallClockMs();
 	const bySha = new Map<string, string[]>();
 	for (const [market, slot] of state.targets) {
@@ -1218,6 +1358,16 @@ export function releasedFitment(): ReleasedFitment | null {
 	};
 }
 
+/**
+ * The vehicle pictures in use, and the loader's clock to judge their dates by, or `null` when there are none.
+ *
+ * The clock comes with the list because a render may not read one itself (`wallClockMs`).
+ */
+export function releasedVehicleMedia(): { readonly list: VehicleMediaList; readonly now: number } | null {
+	const active = (globalThis as WithState)[STATE]?.vehicleMedia.active;
+	return active && vehicleMediaEnabled() ? { list: active.list, now: wallClockMs() } : null;
+}
+
 // ── a read-only view, for the status document ────────────────────────────────
 
 export type TargetView = {
@@ -1257,6 +1407,12 @@ export type ReleaseView = {
 		readonly active: { readonly entry: TyreSizesEntry; readonly activatedAt: number } | null;
 		readonly fault: ReleaseFault | null;
 	};
+	/** `null` while the switch is off: a process that shows no pictures has none to confirm. */
+	readonly vehicleMedia: {
+		readonly desired: VehicleMediaEntry | null;
+		readonly active: { readonly list: VehicleMediaList; readonly activatedAt: number } | null;
+		readonly fault: ReleaseFault | null;
+	} | null;
 };
 
 /** A copy of what this process holds. Reading it loads nothing, contacts nothing and changes nothing. */
@@ -1303,5 +1459,12 @@ export function inspectRelease(): ReleaseView {
 			fault: state.tyreSizes.fault,
 			active: state.tyreSizes.active ? { ...state.tyreSizes.active } : null,
 		},
+		vehicleMedia: vehicleMediaEnabled()
+			? {
+					desired: state.vehicleMedia.desired,
+					fault: state.vehicleMedia.fault,
+					active: state.vehicleMedia.active ? { ...state.vehicleMedia.active } : null,
+				}
+			: null,
 	};
 }

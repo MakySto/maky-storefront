@@ -18,6 +18,8 @@ interface CategoryHeroProps {
 	eyebrow?: string | null;
 	/** The category's scenery photo (its own, or its parent's), or none. */
 	photo?: SceneryImage | null;
+	/** The picture of the one vehicle the page is about, in the slim cover, where the drawing is otherwise. */
+	picture?: ReactNode;
 	breadcrumbs: BreadcrumbItem[];
 	/** The shop's promises along the banner's foot, on a desktop (`HeroBenefits variant="banner"`). */
 	benefits?: ReactNode;
@@ -78,6 +80,7 @@ function CategoryCover({
 	lead,
 	note,
 	photo,
+	picture,
 	eyebrow,
 	breadcrumbs,
 	disclosure,
@@ -98,6 +101,11 @@ function CategoryCover({
 							<Scenery photo={photo} sizes="(min-width: 1408px) 632px, (min-width: 640px) 46vw, 100vw" />
 						</div>
 					</>
+				) : picture ? (
+					// Out of the flow on a wide screen: the copy alone sets how tall the cover is.
+					<div className="bg-surface-muted relative h-[clamp(6.5rem,29vw,10rem)] overflow-hidden sm:col-start-2 sm:row-start-1 sm:h-auto">
+						<div className="absolute inset-0">{picture}</div>
+					</div>
 				) : (
 					<div
 						aria-hidden
