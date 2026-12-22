@@ -349,15 +349,62 @@ describe("the makers a market sells, read from Saleor", () => {
 		expect(executePublicGraphQL).toHaveBeenCalledTimes(3 + markets.length);
 	});
 
-	it("stops both batches on incomplete counts without publishing a missing maker as zero", async () => {
+	it("ends the batch on incomplete counts without publishing a missing maker as zero", async () => {
 		vi.mocked(executePublicGraphQL)
 			.mockResolvedValueOnce(makers("thule", "yakima") as never)
 			.mockResolvedValueOnce(counts(2) as never);
 		const warm = createBrandWarmup(0);
 		await warm(["sk"]);
+		// Within the minute the market is left alone, and so are those behind it.
 		await warm(["de"]);
 		await expect(stockedBrandSlugs(SK)).rejects.toThrow("incomplete maker counts");
 		expect(executePublicGraphQL).toHaveBeenCalledTimes(2);
+	});
+
+	it("comes back to the markets a batch did not get to, and asks for the makers again if that had failed", async () => {
+		vi.useFakeTimers();
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+		try {
+			let saleorDown = true;
+			const counted: string[] = [];
+			vi.mocked(executePublicGraphQL).mockImplementation((async (
+				document: unknown,
+				options: { variables: { channel: string } },
+			) => {
+				if (saleorDown) return down;
+				if (!String(document).includes("BrandCounts")) return makers("thule");
+				counted.push(options.variables.channel);
+				return counts(1);
+			}) as never);
+			// A visitor was first, and his read failed: the boot pass finds the market left alone.
+			await expect(stockedBrandSlugs(SK)).rejects.toThrow();
+			const warm = createBrandWarmup(0);
+			await warm(["sk"]);
+			expect(executePublicGraphQL).toHaveBeenCalledTimes(1);
+			expect(log).toHaveBeenLastCalledWith(expect.stringContaining("0 of 1 maker lists"));
+			expect(log).toHaveBeenLastCalledWith(expect.stringContaining("stopped at sk-eur: [Brands] makers"));
+
+			await vi.advanceTimersByTimeAsync(61_000);
+			await warm(["de", "at"]);
+			expect(executePublicGraphQL).toHaveBeenCalledTimes(2);
+
+			saleorDown = false;
+			// With no market of its own it waits until those that failed may be asked again.
+			const last = warm([]);
+			await vi.advanceTimersByTimeAsync(59_000);
+			expect(executePublicGraphQL).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(2_000);
+			await last;
+			expect(counted).toEqual([SK, "de-eur", "at-eur"]);
+			expect(log).toHaveBeenLastCalledWith(expect.stringMatching(/3 of 3 maker lists built in \d+ s$/));
+
+			const lines = log.mock.calls.length;
+			await warm([]);
+			expect(log).toHaveBeenCalledTimes(lines);
+		} finally {
+			log.mockRestore();
+			vi.useRealTimers();
+		}
 	});
 
 	it("does not mistake an unavailable manufacturer dictionary for an empty one", async () => {

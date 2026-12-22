@@ -104,7 +104,12 @@ describe("catalogue warm-up", () => {
 			finish();
 		}
 		await __bootWarmupsSettled();
-		expect(mocks.brands.mock.calls).toEqual([[["sk"]], [["de"]]]);
+		// And twice for the markets that could not be counted in their turn.
+		expect(mocks.brands.mock.calls).toEqual([[["sk"]], [["de"]], [[]], [[]]]);
+		const order = mocks.brands.mock.invocationCallOrder;
+		const walk = mocks.sitemap.mock.invocationCallOrder[0]!;
+		expect(order[2]).toBeLessThan(walk);
+		expect(order[3]).toBeGreaterThan(walk);
 		expect(calls(CategoryNavigationDocument).map(([, options]) => options.variables.channel)).toEqual([
 			sk,
 			"de-eur",
@@ -184,7 +189,7 @@ describe("catalogue warm-up", () => {
 		mocks.home.mockRejectedValue(new Error("sk-eur: timeout"));
 		startBootWarmups(all);
 		await __bootWarmupsSettled();
-		expect(mocks.brands).toHaveBeenCalledTimes(2);
+		expect(mocks.brands.mock.calls.slice(0, 2)).toEqual([[["sk"]], [["de"]]]);
 		expect(mocks.sitemap).toHaveBeenCalledOnce();
 	});
 
