@@ -2,7 +2,13 @@ import "server-only";
 
 import { releasedVehicleMedia } from "@/lib/catalog-release/sync";
 
-import { type VehicleKind, type VehicleMediaVariant, vehicleMediaFor } from "./contract";
+import {
+	type VehicleKind,
+	type VehicleMediaCredited,
+	type VehicleMediaVariant,
+	vehicleMediaCredits,
+	vehicleMediaFor,
+} from "./contract";
 
 /** The shop's own address of a variant. The market is in it, so that rights which end in one market end there. */
 export function vehiclePictureUrl(market: string, file: string): string {
@@ -15,13 +21,14 @@ export type VehiclePicture = {
 		readonly url: string;
 	})[];
 	readonly alt: string;
+	/** Its author is named on the market's page of authors: the page that shows the picture links there. */
+	readonly credited: boolean;
 };
 
 /**
  * The approved picture of this vehicle in this market, or `null` for the text the page has without one.
  *
- * Read from memory: no request, no Saleor call and no file. A picture whose licence asks for a credit is not
- * shown, because the shop has no place for one; the owner approves own and bought photos only (2026-12-21).
+ * Read from memory: no request, no Saleor call and no file.
  */
 export function vehiclePicture(where: {
 	readonly vehicleId: string;
@@ -31,9 +38,10 @@ export function vehiclePicture(where: {
 }): VehiclePicture | null {
 	const released = releasedVehicleMedia();
 	const view = released && vehicleMediaFor(released.list, { ...where, now: released.now });
-	if (!view || view.credit) return null;
+	if (!view) return null;
 	return {
 		alt: view.alt,
+		credited: view.credit !== null,
 		variants: view.variants.map(({ file, width, height, format }) => ({
 			url: vehiclePictureUrl(where.market, file),
 			width,
@@ -41,4 +49,10 @@ export function vehiclePicture(where: {
 			format,
 		})),
 	};
+}
+
+/** The photos this market shows now whose authors it has to name (`/autori-fotiek`). */
+export function creditedPictures(market: string): readonly VehicleMediaCredited[] {
+	const released = releasedVehicleMedia();
+	return released ? vehicleMediaCredits(released.list, { market, now: released.now }) : [];
 }

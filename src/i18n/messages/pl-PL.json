@@ -1135,6 +1135,14 @@
 		"viewYearEmpty": "Dla rocznika {year} nie mamy tu zestawu.",
 		"viewEmptyHint": "Wybierz inny typ dachu lub rok."
 	},
+	"photoCredits": {
+		"title": "Autorzy zdjęć",
+		"intro": "Te zdjęcia samochodów pochodzą z wolnych źródeł i zostały przez nas zmienione. Tu podajemy ich autorów, oryginały i licencje.",
+		"ai": "Do zmian użyliśmy także sztucznej inteligencji.",
+		"shareAlike": "Nasze wersje zdjęć na licencji CC BY-SA można wykorzystać na tej samej licencji.",
+		"empty": "Obecnie nie mamy tu zdjęcia, przy którym podajemy autora.",
+		"author": "Autor: {name}"
+	},
 	"company": {
 		"operatedBy": "Sprzedawca:",
 		"companyId": "Numer identyfikacyjny przedsiębiorstwa (IČO):",

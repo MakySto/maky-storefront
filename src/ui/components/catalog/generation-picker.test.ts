@@ -138,15 +138,34 @@ describe("GenerationPicker", () => {
 	});
 
 	it("keeps the same place on every card once one of them has a picture", () => {
-		const place = /aspect-3\/2/g;
+		const place = /bg-surface-muted block aspect-3\/2/g;
 		const photo = {
 			alt: "",
+			credited: true,
 			variants: [{ url: "/vehicle-media/sk/a.webp", width: 960, height: 640, format: "webp" as const }],
 		};
 		expect(render().html.match(place)).toBeNull();
 		const { html } = render("", { pictures: { FN: photo } });
 		expect(html.match(place)).toHaveLength(5);
 		expect(html.split('src="/vehicle-media/')).toHaveLength(2);
+	});
+
+	it("draws the roof beside a generation without a picture only when it is sold for that one roof", () => {
+		const photo = {
+			alt: "",
+			credited: false,
+			variants: [{ url: "/vehicle-media/sk/a.webp", width: 960, height: 640, format: "webp" as const }],
+		};
+		const cards: GenerationChoice[] = [
+			choice("FN", 2025, null),
+			choice("C8", 2018, 2025),
+			{ ...choice("C7", 2011, 2018), roofs: ["flush-rails", "raised-rails"] },
+			{ ...choice("4F", 2005, 2011), roofs: [] },
+		];
+		const { html } = render("", { choices: cards, pictures: { FN: photo } });
+		const [fn, c8, c7, f4] = html.split("<a ").slice(1);
+		expect([fn, c8, c7, f4].map((card) => card!.includes("roof-types"))).toEqual([false, true, false, false]);
+		expect([c7, f4].every((card) => card!.includes("lucide-car"))).toBe(true);
 	});
 
 	it.each(readdirSync(DIR))("%s has every word", (file) => {

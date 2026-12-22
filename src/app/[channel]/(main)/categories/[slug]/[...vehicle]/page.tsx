@@ -466,7 +466,8 @@ async function VehiclePage({ params, searchParams }: Params) {
 					lastYear,
 				}
 			: null;
-	const pictured = (picker?.choices ?? []).flatMap(({ id }): [string, VehiclePicture][] => {
+	const asks = node.kind === "model" && !offersFor && picker !== null && picker.choices.length > 0;
+	const pictured = (asks ? picker.choices : []).flatMap(({ id }): [string, VehiclePicture][] => {
 		const picture = pictureOf(channel, { vehicleId: id, kind: "generation" });
 		return picture ? [[id, picture]] : [];
 	});
@@ -558,7 +559,7 @@ async function VehiclePage({ params, searchParams }: Params) {
 						)}
 					/>
 				) : null}
-				{node.kind === "model" && !offersFor && picker && picker.choices.length > 0 ? (
+				{asks ? (
 					// The picker reads the year from the address, which the prerendered shell does not know: it
 					// holds the same cards without one.
 					<Suspense fallback={<GenerationPickerView {...picker} pictures={pictures} />}>
@@ -594,6 +595,18 @@ async function VehiclePage({ params, searchParams }: Params) {
 							<ContentBlocks blocks={body} market={market} id="body" linkable={isLinkable} />
 						</div>
 					</section>
+				) : null}
+				{/* Next to the photos the licences ask for a way to their authors, not for the names (owner, 2026-12-22). */}
+				{[cover, ...pictured.map(([, picture]) => picture)].some((picture) => picture?.credited) ? (
+					<p className="mt-10 text-sm">
+						<Link
+							href={marketHref(channel, "/autori-fotiek")}
+							prefetch={false}
+							className="text-text-secondary focus-visible:ring-ring -my-3 inline-block rounded-xs py-3 underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden"
+						>
+							{t("photoCredits.title")}
+						</Link>
+					</p>
 				) : null}
 			</div>
 		</>

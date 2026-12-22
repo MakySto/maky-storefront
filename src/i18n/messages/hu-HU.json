@@ -1135,6 +1135,14 @@
 		"viewYearEmpty": "A {year}. évhez itt nincs szettünk.",
 		"viewEmptyHint": "Válasszon másik tetőtípust vagy évet."
 	},
+	"photoCredits": {
+		"title": "Fotók szerzői",
+		"intro": "Ezek az autófotók szabad forrásból származnak, és szerkesztettük őket. Itt találja a szerzőket, az eredeti képeket és a licenceket.",
+		"ai": "A szerkesztéshez mesterséges intelligenciát is használtunk.",
+		"shareAlike": "A CC BY-SA licencű fotók általunk szerkesztett változatát ugyanezzel a licenccel lehet felhasználni.",
+		"empty": "Jelenleg nincs itt olyan fotó, amelynél szerzőt tüntetünk fel.",
+		"author": "Szerző: {name}"
+	},
 	"company": {
 		"operatedBy": "Az eladó:",
 		"companyId": "Cégazonosító szám (IČO):",

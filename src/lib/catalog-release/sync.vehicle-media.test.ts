@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { vehiclePicture } from "@/lib/vehicle-media/released";
+import { creditedPictures, vehiclePicture } from "@/lib/vehicle-media/released";
 
 import {
 	type Doc,
@@ -167,21 +167,30 @@ describe("a published list", () => {
 		expect(shown()).not.toBeNull();
 	});
 
-	it("shows no picture whose licence asks for a credit, because the shop has no place for one", async () => {
+	it("shows a free picture, and names its author on the market's page of authors only while it may be shown", async () => {
+		const free = {
+			author: "A",
+			title: "T.jpg",
+			sourceUrl: "https://photos.example/1",
+			license: { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" },
+			modified: true,
+		};
 		publish(
 			1,
-			list(1, (doc) => {
-				doc.items[0].credit = {
-					author: "A",
-					title: "T",
-					sourceUrl: "https://photos.example/1",
-					license: { name: "L", url: "https://photos.example/l" },
-					modified: true,
-				};
-			}),
+			list(1, (doc) => (doc.items[0].credit = free)),
 		);
 		await pass();
-		expect(shown()).toBeNull();
+		expect(shown()?.credited).toBe(true);
+		expect(creditedPictures("sk")).toEqual([
+			{ mediaId: C8_MEDIA, vehicleId: C8, aiEdited: true, credit: free },
+		]);
+		expect(creditedPictures("fr")).toEqual([]);
+		publish(
+			2,
+			list(2, (doc) => (doc.revoked.push({ mediaId: C8_MEDIA, markets: null }), (doc.items = []))),
+		);
+		await pass();
+		expect(creditedPictures("sk")).toEqual([]);
 	});
 
 	it("ends at the instant its rights do, with no new list", async () => {

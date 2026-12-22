@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Car } from "lucide-react";
 import { useId } from "react";
 
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
@@ -28,7 +28,7 @@ type Props = {
 	choices: readonly GenerationChoice[];
 	/** The last year a generation still in production is asked about. */
 	lastYear: number;
-	/** By generation id. Once one card has a picture, every card keeps the same place and shows its roof in it. */
+	/** By generation id. Once one card has a picture, every card keeps the same place for it. */
 	pictures?: Readonly<Record<string, VehiclePicture>>;
 };
 
@@ -201,16 +201,22 @@ function GenerationCard({
 	// theirs: its card leads to the people who can answer.
 	const noSet = href !== null && year !== null && !years.includes(year);
 	const phone = alone ? "100vw" : "50vw";
-	const roof = roofs[0] ? (
+	// The drawing shows one roof: for a generation sold for two, or with none on record, a plain sign holds the place.
+	const [onlyRoof] = roofs.length === 1 ? roofs : [];
+	const standIn = onlyRoof ? (
 		<Image
-			src={ROOF_IMAGE[roofs[0]]}
+			src={ROOF_IMAGE[onlyRoof]}
 			alt=""
 			width={720}
 			height={450}
 			sizes={`(min-width: 768px) 320px, ${phone}`}
 			className="h-full w-full object-cover"
 		/>
-	) : null;
+	) : (
+		<span className="text-text-tertiary flex h-full items-center justify-center">
+			<Car className="size-10" strokeWidth={1.25} aria-hidden />
+		</span>
+	);
 
 	return (
 		<LinkWithChannel
@@ -233,10 +239,10 @@ function GenerationCard({
 							picture={picture}
 							sizes={`(min-width: 768px) ${big ? "310px" : "33vw"}, ${phone}`}
 							className="aspect-auto h-full rounded-none"
-							fallback={roof}
+							fallback={standIn}
 						/>
 					) : (
-						roof
+						standIn
 					)}
 				</span>
 			) : null}

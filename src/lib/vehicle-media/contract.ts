@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 /**
  * The list of vehicle pictures CFM approves for the shop: make logos, model illustrations and photos of one
- * generation, with the credit each licence asks for.
+ * generation, with the author and licence of each free one.
  *
  * Contract: `backend/docs/contracts/VEHICLE_MEDIA_V1.md` in CarFitManager-4, with its JSON Schema and the
  * example kept here as a fixture. This is the consumer half of it and is pure (bytes in, a verdict out).
@@ -82,8 +82,10 @@ export type VehicleMediaItem = {
 	/** By language. A language it does not state is served as decorative, never with another language's text. */
 	readonly alt: Readonly<Record<string, string>>;
 	readonly variants: readonly VehicleMediaVariant[];
-	/** `null` when CFM recorded that the licence asks for no credit. */
+	/** `null` for the shop's own and bought photos, which name nobody. */
 	readonly credit: VehicleMediaCredit | null;
+	/** An AI edited the photo, if only its background. */
+	readonly aiEdited: boolean;
 };
 
 /** `markets: null` = withdrawn everywhere. */
@@ -208,6 +210,7 @@ function item(raw: Record<string, unknown>): VehicleMediaItem {
 	if (validTo !== null && validTo <= validFrom) fail("validTo is not after validFrom");
 	const variants = list(raw.variants, "variants").map(variant);
 	if (variants.length === 0) fail("variants is empty");
+	if (typeof raw.aiEdited !== "boolean") fail("aiEdited is not stated");
 	return {
 		mediaId: matching(raw.mediaId, MEDIA_ID_RE, "mediaId"),
 		kind,
@@ -220,6 +223,7 @@ function item(raw: Record<string, unknown>): VehicleMediaItem {
 		),
 		variants,
 		credit: credit(raw.credit),
+		aiEdited: raw.aiEdited,
 	};
 }
 
@@ -335,7 +339,7 @@ export type VehicleMediaView = {
 	readonly variants: readonly VehicleMediaVariant[];
 	/** Empty = decorative: the name and the years are always beside it as text. */
 	readonly alt: string;
-	/** Has to be shown on the page that shows the picture, unless `null`. */
+	/** Unless `null`, named on the market's page of authors, which the page with the picture links to. */
 	readonly credit: VehicleMediaCredit | null;
 };
 
@@ -378,6 +382,24 @@ export function vehicleMediaFor(
 		alt: found.alt[where.language] ?? "",
 		credit: found.credit,
 	};
+}
+
+export type VehicleMediaCredited = Pick<VehicleMediaItem, "mediaId" | "vehicleId" | "aiEdited"> & {
+	readonly credit: VehicleMediaCredit;
+};
+
+/** Every picture `market` may show at `now` whose author has to be named: the list on the page of authors. */
+export function vehicleMediaCredits(
+	media: VehicleMediaList | null,
+	{ market, now }: { readonly market: string; readonly now: number },
+): readonly VehicleMediaCredited[] {
+	if (!media) return [];
+	return [...media.byVehicleId.values()].flat().flatMap((picture) => {
+		const { mediaId, vehicleId, aiEdited, credit: owed } = picture;
+		return owed && mayShow(media, picture, market, now)
+			? [{ mediaId, vehicleId, aiEdited, credit: owed }]
+			: [];
+	});
 }
 
 /**

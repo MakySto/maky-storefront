@@ -17,7 +17,8 @@ const srcSet = (variants: VehiclePicture["variants"], format: "avif" | "webp") =
  * Not `next/image`: the optimizer would keep its own copy of a picture whose rights can end. The place is held from
  * the start, so nothing on the page moves when the file arrives, and shows `fallback`, or stays quietly empty, when
  * it does not: a page saved before a withdrawal still names a file that is no longer handed out. In a place of
- * another shape than its own 3:2 the car is shown whole, never cropped.
+ * another shape than its own 3:2 the car is shown whole, never cropped, and its soft edges leave no line where the
+ * picture's background meets the place's.
  */
 export function VehiclePhoto({
 	picture,
@@ -42,7 +43,12 @@ export function VehiclePhoto({
 	if (!widest) return fallback;
 	const avif = srcSet(picture.variants, "avif");
 	return (
-		<span className={cn("block aspect-3/2 overflow-hidden rounded-md", className)}>
+		<span
+			className={cn(
+				"[container-type:size] flex aspect-3/2 items-center justify-center overflow-hidden rounded-md",
+				className,
+			)}
+		>
 			{failed ? (
 				fallback
 			) : (
@@ -59,7 +65,7 @@ export function VehiclePhoto({
 						loading={loading}
 						decoding="async"
 						onError={() => setFailed(true)}
-						className="h-full w-full object-contain"
+						className="aspect-3/2 h-auto w-[min(100cqw,150cqh)] mask-y-from-94% mask-x-from-94% object-contain"
 					/>
 				</picture>
 			)}

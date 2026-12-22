@@ -1135,6 +1135,14 @@
 		"viewYearEmpty": "Qui non abbiamo un set per l'anno {year}.",
 		"viewEmptyHint": "Scelga un altro tipo di tetto o un altro anno."
 	},
+	"photoCredits": {
+		"title": "Autori delle foto",
+		"intro": "Queste foto di auto provengono da fonti libere e le abbiamo modificate. Qui trovi autori, originali e licenze.",
+		"ai": "Per le modifiche abbiamo usato anche l'intelligenza artificiale.",
+		"shareAlike": "Le nostre versioni delle foto con licenza CC BY-SA si possono usare con la stessa licenza.",
+		"empty": "Al momento non c'è nessuna foto di cui indichiamo l'autore.",
+		"author": "Autore: {name}"
+	},
 	"company": {
 		"operatedBy": "Venditore:",
 		"companyId": "Numero identificativo dell’impresa (IČO):",

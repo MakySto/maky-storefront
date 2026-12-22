@@ -58,6 +58,7 @@ export const METADATA_ROUTE_PATHS: ReadonlySet<string> = new Set([
  */
 export const MARKET_ROOT_SEGMENTS: ReadonlySet<string> = new Set([
 	"account",
+	"autori-fotiek",
 	"cart",
 	"categories",
 	"collections",

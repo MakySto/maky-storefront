@@ -91,13 +91,13 @@
 	"vehicleMedia": {
 		"release": 2,
 		"id": "vehicle-media-example.2",
-		"file": "maky_vehicle_media_1-v2-1e8474b9c7841f38.json",
-		"sha256": "1e8474b9c7841f38f11b7977db9ad55235d88d91f220e286888eb7b5752fb3e0",
-		"bytes": 2484,
+		"file": "maky_vehicle_media_1-v2-dd6bf89733e4d47a.json",
+		"sha256": "dd6bf89733e4d47a63d15b6ffa7d653d2d98e6048b9636de5f6b92d7eb5e06cc",
+		"bytes": 2505,
 		"contract": {
 			"schema": "maky.vehicle-media/1"
 		},
 		"variantBase": "https://cfm.example/vehicle-media/"
 	},
-	"selfSha256": "81319f69bc67ac2d32375d61473f2b912f0b2b3462a4910fd93a739ad24790b6"
+	"selfSha256": "4e575843c56595c349ca3802f0f1264b8467633e2ebb30286e60ad653e99914b"
 }

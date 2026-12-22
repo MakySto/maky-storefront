@@ -79,6 +79,8 @@ export const ROUTE_POLICY: readonly MarketRoutePolicy[] = [
 	// DIRECTORY is Slovak; each market's address carries its own word (`ROUTE_WORDS` in
 	// `lib/channel-map.ts`: `/de/marken`, `/us/brands`). The same holds for the legal pages above.
 	{ segment: "znacky", kind: "catalogue", markets: "all", indexable: true },
+	// Who made the car photos (`lib/vehicle-media`). An answer about a photo, not a page to find in a search.
+	{ segment: "autori-fotiek", kind: "static", markets: "all", indexable: false },
 	// Search result pages are thin and infinite; crawling them wastes budget.
 	{ segment: "search", kind: "catalogue", markets: "all", indexable: false },
 

@@ -14,6 +14,7 @@ import {
 	type VehicleMediaList,
 	parseVehicleMedia,
 	takeVehicleMedia,
+	vehicleMediaCredits,
 	vehicleMediaFor,
 	vehicleMediaVariantFor,
 } from "./contract";
@@ -28,7 +29,7 @@ import {
  */
 
 const EXAMPLE = readFileSync(join(__dirname, "fixtures", "vehicle-media.example.json"));
-const EXAMPLE_SHA256 = "1e8474b9c7841f38f11b7977db9ad55235d88d91f220e286888eb7b5752fb3e0";
+const EXAMPLE_SHA256 = "dd6bf89733e4d47a63d15b6ffa7d653d2d98e6048b9636de5f6b92d7eb5e06cc";
 
 const MAKE = "veh:mk:8f572ed9-e52a-4ca5-8a8d-f5c99c9ad32c";
 const MODEL = "veh:md:d7f5602c-c7b2-4ba5-80c0-b3a02222ebb1";
@@ -227,6 +228,7 @@ describe("one bad entry", () => {
 		["no variant", (item) => (item.variants = [])],
 		["no markets", (item) => (item.markets = [])],
 		["a credit nobody decided about", (item) => delete item.credit],
+		["nothing said about AI", (item) => delete item.aiEdited],
 		["a source that is not https", (item) => (item.credit.sourceUrl = "javascript:alert(1)")],
 		["rights that end before they start", (item) => (item.validTo = "2026-01-01T00:00:00Z")],
 		["an impossible date", (item) => (item.validFrom = "2026-13-01T00:00:00Z")],
@@ -242,6 +244,21 @@ describe("one bad entry", () => {
 		expect(show(media, C8)).toBeNull();
 		expect(show(media, FN)).not.toBeNull();
 		expect(media.faults).toHaveLength(1);
+	});
+});
+
+describe("the authors a market has to name", () => {
+	const named = (media: VehicleMediaList | null, market = "sk", now = NOW) =>
+		vehicleMediaCredits(media, { market, now }).map(({ vehicleId, credit }) => [vehicleId, credit.author]);
+
+	it("are those of the free photos it may show now, and of no others", () => {
+		expect(named(listOf())).toEqual([[C8, "Example Author"]]);
+		expect(named(null)).toEqual([]);
+		expect(named(listOf((doc) => (doc.items[0].credit = null)))).toEqual([]);
+		expect(named(listOf(), "sk", Date.parse("2027-12-01T00:00:00Z"))).toEqual([]);
+		const withdrawn = listOf((doc) => doc.revoked.push({ mediaId: C8_MEDIA, markets: ["de"] }));
+		expect(named(withdrawn, "de")).toEqual([]);
+		expect(named(withdrawn)).toHaveLength(1);
 	});
 });
 
