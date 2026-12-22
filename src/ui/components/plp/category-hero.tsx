@@ -145,10 +145,15 @@ function CategoryCover({
 						)}
 						data-catalogue="category"
 					>
-						{title}
+						{slim ? <WholeNames text={title} /> : title}
 					</h1>
 					{description && (
-						<div className="text-text-secondary mt-2 max-w-xl text-sm leading-relaxed wrap-anywhere lg:mt-3 lg:text-base">
+						<div
+							className={cn(
+								"text-text-secondary mt-2 text-sm leading-relaxed wrap-anywhere lg:mt-3 lg:text-base",
+								slim ? "max-w-2xl text-pretty" : "max-w-xl",
+							)}
+						>
 							{disclosure ? (
 								<CategoryLead description={description} disclosure={disclosure} />
 							) : (
@@ -156,7 +161,7 @@ function CategoryCover({
 							)}
 						</div>
 					)}
-					{lead && <div className="text-text-secondary mt-2 max-w-xl lg:mt-3">{lead}</div>}
+					{lead && <div className="text-text-secondary mt-2 max-w-2xl lg:mt-3">{lead}</div>}
 					{note}
 					{benefits}
 				</div>
@@ -230,6 +235,19 @@ export function CategoryHero(props: CategoryHeroProps) {
 				{benefits}
 			</div>
 		</section>
+	);
+}
+
+/** A heading that does not break inside "Mercedes-Benz". A longer compound may: it has to fit a phone. */
+function WholeNames({ text }: { text: string }) {
+	return text.split(/(\S+-\S+)/).map((part, index) =>
+		index % 2 && part.length <= 14 ? (
+			<span key={index} className="whitespace-nowrap">
+				{part}
+			</span>
+		) : (
+			part
+		),
 	);
 }
 

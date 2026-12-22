@@ -393,7 +393,7 @@
 			"yearNote": "Cuenta el año de fabricación, no la primera matriculación.",
 			"allYears": "Todos los años",
 			"show": "Ver barras de techo",
-			"others": "Otras generaciones",
+			"noSet": "Aquí no tenemos ningún conjunto para el año {year}.",
 			"unsure": "¿No sabe cuál tiene?",
 			"inYear": "{count, plural, one {En {year} se fabricó una generación.} =2 {En {year} se fabricaron dos generaciones.} other {En {year} se fabricaron # generaciones.}}",
 			"all": "{count, plural, one {# generación} other {# generaciones}}",

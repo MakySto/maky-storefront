@@ -393,7 +393,7 @@
 			"yearNote": "Liczy się rok produkcji, nie pierwsza rejestracja.",
 			"allYears": "Wszystkie lata",
 			"show": "Pokaż bagażniki",
-			"others": "Pozostałe generacje",
+			"noSet": "Dla rocznika {year} nie mamy tu zestawu.",
 			"unsure": "Nie wiesz, którą masz?",
 			"inYear": "{count, plural, one {W {year} roku produkowano jedną generację.} =2 {W {year} roku produkowano dwie generacje.} few {W {year} roku produkowano # generacje.} other {W {year} roku produkowano # generacji.}}",
 			"all": "{count, plural, one {# generacja} few {# generacje} other {# generacji}}",

@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowRight } from "lucide-react";
@@ -13,18 +12,15 @@ import { ROOF_LABEL_KEY } from "@/ui/components/fitment/verdict-presentation";
 import { ROOF_IMAGE } from "@/ui/components/vehicle/roof-question";
 import {
 	builtIn,
-	newestSharedYear,
+	generationTitle,
 	yearsBuilt,
 	type GenerationChoice,
 } from "@/lib/catalog-content/generation-choice";
-import type { GenerationPickerLayout } from "@/lib/catalog-content/generation-picker-layout";
 import { parseVehicleView, vehicleViewQuery } from "@/lib/fitment/vehicle-view";
 import { cn } from "@/lib/utils";
 
 type Props = {
-	/** `pair` puts the generations one year leaves open side by side; `year` asks for the year first. */
-	layout: GenerationPickerLayout;
-	/** The model's name, said on every card beside the generation's. */
+	/** The model's name, said on every card with the generation's. */
 	model: string;
 	/** Newest first. */
 	choices: readonly GenerationChoice[];
@@ -34,8 +30,17 @@ type Props = {
 	pictures?: Readonly<Record<string, ReactNode>>;
 };
 
+/** Columns by the number of cards, where it is not two on a phone and three beside each other from there on. */
+const COLUMNS: Record<number, string> = {
+	1: "sm:grid-cols-2",
+	2: "grid-cols-2",
+	4: "grid-cols-2 md:grid-cols-4",
+	5: "grid-cols-2 md:grid-cols-3 xl:grid-cols-5",
+};
+
 /**
- * The way from a model to its generation for somebody who knows their car's year and not its code.
+ * The way from a model to its generation for somebody who knows their car's year and not its code: the year
+ * first, then the generations built in it (owner, 2026-12-22, over a layout that began with the newest two).
  *
  * The year lives in the address (`?year=`), like on the generation's own page: it can be sent, and every card
  * hands it on together with the other answers, so the offer opens narrowed to it. A year two generations were
@@ -47,7 +52,6 @@ export function GenerationPicker(props: Props) {
 
 /** The picker for a given query string. With none it is what the prerendered page shows until the address is read. */
 export function GenerationPickerView({
-	layout,
 	model,
 	choices,
 	lastYear,
@@ -61,17 +65,11 @@ export function GenerationPickerView({
 	const year = /^\d{4}$/.test(asked.year ?? "") ? Number(asked.year) : null;
 	const known = year !== null && year <= lastYear && choices.some((choice) => builtIn(choice, year));
 	const chosenYear = known ? year : null;
-	const sharedYear = chosenYear ?? (layout === "pair" ? newestSharedYear(choices) : null);
-
-	// The cards set large: the ones the year leaves, and in `pair` before any year the newest two.
-	const large =
-		sharedYear !== null
-			? choices.filter((choice) => builtIn(choice, sharedYear))
-			: layout === "pair"
-				? choices.slice(0, 2)
-				: [];
-	const rest =
-		layout === "year" && chosenYear !== null ? [] : choices.filter((choice) => !large.includes(choice));
+	const shown = chosenYear === null ? choices : choices.filter((choice) => builtIn(choice, chosenYear));
+	// One or two are set large, side by side: what tells them apart is what the page is about.
+	const big = shown.length <= 2;
+	// The drawing shows one roof: beside a generation sold for two it would say the wrong thing.
+	const drawn = big && shown.every(({ roofs }) => roofs.length === 1);
 
 	const chooseYear = (value: string) => {
 		const next = new URLSearchParams(search);
@@ -88,29 +86,6 @@ export function GenerationPickerView({
 		from: Math.min(...choices.map(({ from }) => from)),
 		to: Math.max(...choices.map(({ to }) => to ?? lastYear)),
 	};
-	const card = (choice: GenerationChoice, big: boolean) => {
-		const other = large.length === 2 ? large.find(({ id }) => id !== choice.id) : undefined;
-		return (
-			<li key={choice.id} className="min-w-0">
-				<GenerationCard
-					choice={choice}
-					model={model}
-					href={choice.href + vehicleViewQuery(parseVehicleView(asked, choice, lastYear - 1))}
-					big={big}
-					age={
-						big && other && other.from !== choice.from
-							? t(choice.from > other.from ? "selector.generationNewer" : "selector.generationOlder")
-							: null
-					}
-					axis={axis}
-					lastYear={lastYear}
-					year={sharedYear}
-					picture={pictures ? pictures[choice.id] ?? null : undefined}
-				/>
-			</li>
-		);
-	};
-
 	return (
 		<section aria-labelledby={headingId} className="mt-6 sm:mt-8">
 			<h2
@@ -122,49 +97,56 @@ export function GenerationPickerView({
 			<p className="text-text-secondary mt-1 text-sm">{t("generationPicker.yearNote")}</p>
 
 			<div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-				{layout === "year" ? (
-					<label className="flex items-center gap-3">
-						<span className="text-text-primary shrink-0 text-sm font-semibold">{t("selector.stepYear")}</span>
-						<select
-							value={chosenYear ?? ""}
-							onChange={(event) => chooseYear(event.target.value)}
-							className="border-border-strong bg-surface-card text-text-primary hover:border-brand focus-visible:border-brand focus-visible:ring-brand h-12 min-w-0 flex-1 rounded-md border pr-10 pl-4 text-base font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden sm:w-44"
-						>
-							<option value="">{t("generationPicker.allYears")}</option>
-							{yearsBuilt(choices, lastYear).map((option) => (
-								<option key={option} value={option}>
-									{option}
-								</option>
-							))}
-						</select>
-					</label>
-				) : null}
+				<label className="flex items-center gap-3">
+					<span className="text-text-primary shrink-0 text-sm font-semibold">{t("selector.stepYear")}</span>
+					<select
+						value={chosenYear ?? ""}
+						onChange={(event) => chooseYear(event.target.value)}
+						className="border-border-strong bg-surface-card text-text-primary hover:border-brand focus-visible:border-brand focus-visible:ring-brand h-12 min-w-0 flex-1 rounded-md border pr-10 pl-4 text-base font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-hidden sm:w-44"
+					>
+						<option value="">{t("generationPicker.allYears")}</option>
+						{yearsBuilt(choices, lastYear).map((option) => (
+							<option key={option} value={option}>
+								{option}
+							</option>
+						))}
+					</select>
+				</label>
 				{/* In the page from the start, so a change of the year is announced and nothing moves for it. */}
 				<p role="status" className="text-text-primary min-h-6 text-base font-semibold">
-					{sharedYear !== null
-						? t("generationPicker.inYear", {
-								year: String(sharedYear),
-								count: choices.filter((choice) => builtIn(choice, sharedYear)).length,
-							})
+					{chosenYear !== null
+						? t("generationPicker.inYear", { year: String(chosenYear), count: shown.length })
 						: t("generationPicker.all", { count: choices.length })}
 				</p>
 			</div>
 
-			{large.length > 0 ? (
-				<ul className={cn("mt-3 grid gap-3 sm:gap-4", large.length > 1 ? "grid-cols-2" : "sm:grid-cols-2")}>
-					{large.map((choice) => card(choice, true))}
-				</ul>
-			) : null}
-			{rest.length > 0 ? (
-				<>
-					{large.length > 0 ? (
-						<h3 className="text-text-primary mt-7 text-base font-bold">{t("generationPicker.others")}</h3>
-					) : null}
-					<ul className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5">
-						{rest.map((choice) => card(choice, false))}
-					</ul>
-				</>
-			) : null}
+			<ul className={cn("mt-3 grid gap-3 sm:gap-4", COLUMNS[shown.length] ?? "grid-cols-2 md:grid-cols-3")}>
+				{shown.map((choice) => {
+					const other = big ? shown.find(({ id }) => id !== choice.id) : undefined;
+					return (
+						<li key={choice.id} className="min-w-0">
+							<GenerationCard
+								choice={choice}
+								model={model}
+								href={
+									choice.href && choice.href + vehicleViewQuery(parseVehicleView(asked, choice, lastYear - 1))
+								}
+								big={big}
+								drawn={drawn}
+								age={
+									other && other.from !== choice.from
+										? t(choice.from > other.from ? "selector.generationNewer" : "selector.generationOlder")
+										: null
+								}
+								axis={axis}
+								lastYear={lastYear}
+								year={chosenYear}
+								picture={pictures ? pictures[choice.id] ?? null : undefined}
+							/>
+						</li>
+					);
+				})}
+			</ul>
 
 			<p className="text-text-secondary mt-5 text-sm">
 				{t("generationPicker.unsure")}{" "}
@@ -185,6 +167,7 @@ function GenerationCard({
 	model,
 	href,
 	big,
+	drawn,
 	age,
 	axis,
 	lastYear,
@@ -193,8 +176,10 @@ function GenerationCard({
 }: {
 	choice: GenerationChoice;
 	model: string;
-	href: string;
+	href: string | null;
 	big: boolean;
+	/** Without a picture, a wide screen shows the drawing of its roof. */
+	drawn: boolean;
 	age: string | null;
 	axis: { from: number; to: number };
 	lastYear: number;
@@ -203,12 +188,16 @@ function GenerationCard({
 	picture: ReactNode | undefined;
 }) {
 	const t = useTranslations("fitment");
-	const { from, to, body, roofs } = choice;
+	const { from, to, body, roofs, years } = choice;
 	const facts = [body ? t(BODY_LABEL_KEYS[body]) : null, ...roofs.map((roof) => t(ROOF_LABEL_KEY[roof]))];
 
+	// A generation without a page in this market still has to be seen, or its owner would take the older one for
+	// theirs: its card leads to the people who can answer.
+	const noSet = href !== null && year !== null && !years.includes(year);
+
 	return (
-		<Link
-			href={href}
+		<LinkWithChannel
+			href={href ?? "/kontakt"}
 			prefetch={false}
 			className={cn(
 				"group border-border-default bg-surface-card hover:border-brand focus-visible:ring-brand flex h-full flex-col overflow-hidden rounded-lg border transition-[border-color,box-shadow] hover:shadow-md focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden",
@@ -255,21 +244,27 @@ function GenerationCard({
 				<span
 					className={cn("text-text-primary mt-0.5 font-semibold", big ? "text-base sm:text-lg" : "text-sm")}
 				>
-					{`${model} ${choice.name}`}
+					{generationTitle(model, choice.name)}
 				</span>
 				<BuiltYears from={from} to={to ?? lastYear} axis={axis} year={year} />
 				<span className="text-text-secondary flex flex-col text-sm leading-snug">
 					{facts.map((fact) => (fact ? <span key={fact}>{fact}</span> : null))}
 				</span>
-				<span className="text-brand mt-auto flex items-center gap-1.5 pt-3.5 text-sm font-bold">
-					{t("generationPicker.show")}
-					<ArrowRight
-						className="size-4 shrink-0 group-hover:translate-x-0.5 motion-safe:transition-transform"
-						aria-hidden
-					/>
-				</span>
+				{noSet ? (
+					<span className="text-text-primary mt-auto pt-3.5 text-sm leading-snug font-semibold">
+						{t("generationPicker.noSet", { year: String(year) })}
+					</span>
+				) : (
+					<span className="text-brand mt-auto pt-3.5 text-sm leading-snug font-bold">
+						{t(href === null ? "selector.roofMissingContact" : "generationPicker.show")}
+						<ArrowRight
+							className="mb-0.5 ml-1.5 inline size-4 group-hover:translate-x-0.5 motion-safe:transition-transform"
+							aria-hidden
+						/>
+					</span>
+				)}
 			</span>
-			{picture === undefined && big && roofs[0] ? (
+			{picture === undefined && drawn && roofs[0] ? (
 				<Image
 					src={ROOF_IMAGE[roofs[0]]}
 					alt=""
@@ -279,7 +274,7 @@ function GenerationCard({
 					className="mr-6 hidden h-auto w-[38%] max-w-64 self-center rounded-md object-contain lg:block"
 				/>
 			) : null}
-		</Link>
+		</LinkWithChannel>
 	);
 }
 

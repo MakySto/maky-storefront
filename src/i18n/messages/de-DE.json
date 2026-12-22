@@ -393,7 +393,7 @@
 			"yearNote": "Entscheidend ist das Baujahr, nicht die Erstzulassung.",
 			"allYears": "Alle Baujahre",
 			"show": "Dachträger anzeigen",
-			"others": "Weitere Generationen",
+			"noSet": "Für das Baujahr {year} haben wir hier kein Set.",
 			"unsure": "Sie wissen nicht, welche Sie haben?",
 			"inYear": "{count, plural, one {{year} wurde eine Generation gebaut.} =2 {{year} wurden zwei Generationen gebaut.} other {{year} wurden # Generationen gebaut.}}",
 			"all": "{count, plural, one {# Generation} other {# Generationen}}",

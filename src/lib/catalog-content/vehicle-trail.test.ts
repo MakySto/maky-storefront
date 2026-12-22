@@ -144,6 +144,11 @@ describe("which pages may be linked", () => {
 		expect(vehiclePageLinkable("sk-eur", at("gn-g61"))).toBe(true);
 	});
 
+	it("refuses a vehicle that has no page in this language: its address answers 404", () => {
+		expect(at("md-x1").page).toBeNull();
+		expect(vehiclePageLinkable("sk-eur", at("md-x1"))).toBe(false);
+	});
+
 	it("addresses the vehicle in the market's own prefix", () => {
 		expect(vehiclePageAddress("sk-eur", at("gn-g61"))).toBe("/sk/stresne-nosice/bmw/5-rad-touring/g61");
 	});

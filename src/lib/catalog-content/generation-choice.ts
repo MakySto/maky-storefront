@@ -2,19 +2,24 @@
  * What a shopper needs to recognise their generation of a model without knowing its code: the years it was
  * built, its body and the roof its sets are made for. All of it is CFM's data, nothing is read out of a name.
  *
- * Two generations are often built in the same calendar year (the Audi A6 Avant C8 and FN in 2025). A year alone
- * does not separate them, so nothing here picks one: every generation built that year stays on offer.
+ * Two generations are often built in the same calendar year (the Audi A6 Avant C8 and FN in 2025; true of 288
+ * of the 341 models with more than one generation, 2026-12-22). A year alone does not separate them, so
+ * nothing here picks one: every generation built that year stays on offer.
  *
  * Pure: the page builds the choices, the picker in the browser asks the same questions of them.
  */
-import type { BodyType, RoofType, VehicleGeneration } from "@/lib/fitment/contract";
+import type { BodyType, FitmentDataset, RoofType, VehicleGeneration } from "@/lib/fitment/contract";
 import { ROOF_GROUP_ORDER } from "@/lib/fitment/offer-fit";
+import { yearsOnOffer } from "@/lib/fitment/vehicle-view";
 import { type CatalogNode, type CatalogTree, nodeLabel } from "./tree";
+
+type Built = Pick<VehicleGeneration, "productionYearFrom" | "productionYearTo" | "qualifiers">;
 
 export interface GenerationChoice {
 	readonly id: string;
-	/** The generation's page, without parameters. */
-	readonly href: string;
+	/** The generation's page, without parameters. `null` where this market has no page for it (yet). */
+	readonly href: string | null;
+	/** Its own name beside the model's: without years (they are said apart), empty when it has none of its own. */
 	readonly name: string;
 	readonly from: number;
 	/** `null` while it is still built. */
@@ -23,37 +28,81 @@ export interface GenerationChoice {
 	readonly body: BodyType | null;
 	/** The roofs its sets are made for, in the listing's order. */
 	readonly roofs: readonly RoofType[];
+	/** The years of it the shop has a set for: the ones its own page offers to narrow to. */
+	readonly years: readonly number[];
 }
 
-/** Newest first. A generation without a first year cannot be recognised by its years and gives `null` for all. */
+/** The generations of one model, newest first. `lastYear` is the last one a generation still built is asked about. */
 export function generationChoices(
 	tree: Pick<CatalogTree, "applicationsOf">,
 	nodes: readonly CatalogNode[],
-	generations: readonly Pick<VehicleGeneration, "id" | "qualifiers">[],
-	hrefOf: (node: CatalogNode) => string,
-): GenerationChoice[] | null {
-	const bodies = new Map(generations.map(({ id, qualifiers }) => [id, qualifiers?.bodyTypes]));
-	const choices: GenerationChoice[] = [];
-	for (const node of nodes) {
-		if (node.kind !== "generation" || node.productionYearFrom === undefined) return null;
-		const roofs = (tree.applicationsOf.get(node.vehicleId) ?? []).flatMap((application) =>
+	dataset: Pick<FitmentDataset, "models" | "generations">,
+	lastYear: number,
+	hrefOf: (node: CatalogNode) => string | null,
+): GenerationChoice[] {
+	const byId = new Map(dataset.generations.map((generation) => [generation.id, generation]));
+	const modelName = new Map(dataset.models.map(({ id, name }) => [id, name]));
+	const choices = nodes.flatMap((node): GenerationChoice[] => {
+		const generation = byId.get(node.vehicleId);
+		if (!generation) return [];
+		const { productionYearFrom: from, productionYearTo: to } = generation;
+		const applications = tree.applicationsOf.get(node.vehicleId) ?? [];
+		const roofs = applications.flatMap((application) =>
 			application.negative ? [] : application.qualifiers.roofTypes ?? [],
 		);
-		const body = bodies.get(node.vehicleId);
-		choices.push({
-			id: node.vehicleId,
-			href: hrefOf(node),
-			name: nodeLabel(node),
-			from: node.productionYearFrom,
-			to: node.productionYearTo ?? null,
-			body: body?.length === 1 ? body[0]! : null,
-			roofs: ROOF_GROUP_ORDER.filter((roof) => roofs.includes(roof)),
-		});
-	}
+		return [
+			{
+				id: node.vehicleId,
+				href: hrefOf(node),
+				// CFM names some generations after their model ("E-Class Kombi" of the E-Class Kombi).
+				name: generation.name === modelName.get(generation.modelId) ? "" : withoutYears(nodeLabel(node)),
+				from,
+				to,
+				body: onlyBody([generation]),
+				roofs: ROOF_GROUP_ORDER.filter((roof) => roofs.includes(roof)),
+				years: yearsOnOffer(applications, { from, to }, lastYear - 1),
+			},
+		];
+	});
 	return choices.sort(
 		(a, b) =>
 			b.from - a.from || (b.to ?? Infinity) - (a.to ?? Infinity) || a.name.localeCompare(b.name, "sk"),
 	);
+}
+
+function onlyBody(generations: readonly Pick<Built, "qualifiers">[]): BodyType | null {
+	const bodies = new Set(generations.flatMap(({ qualifiers }) => qualifiers?.bodyTypes ?? []));
+	return bodies.size === 1 ? [...bodies][0]! : null;
+}
+
+/** When a model was built and in which body, over all its generations, for a card that leads to it. */
+export function modelFacts(
+	generations: readonly Built[],
+): Pick<GenerationChoice, "from" | "to" | "body"> | null {
+	if (generations.length === 0) return null;
+	const ends = generations.map(({ productionYearTo }) => productionYearTo);
+	return {
+		from: Math.min(...generations.map(({ productionYearFrom }) => productionYearFrom)),
+		to: ends.includes(null) ? null : Math.max(...ends.map(Number)),
+		body: onlyBody(generations),
+	};
+}
+
+/** "JY (2013 – 2021)" is "JY" and "1991-2000" is nothing: some of CFM's names carry the years. */
+function withoutYears(name: string): string {
+	return name
+		.replace(/\s*\([^()]*\b(?:19|20)\d{2}\b[^()]*\)/g, "")
+		.replace(/^\s*(?:19|20)\d{2}\s*[-–—]\s*(?:(?:19|20)\d{2})?\s*$/, "")
+		.trim();
+}
+
+/** "A6 Avant FN"; and "300 C (LX)", not "300 C 300 C (LX)", for a generation named after its model. */
+export function generationTitle(model: string, name: string): string {
+	if (!name) return model;
+	const repeats =
+		name.toLocaleLowerCase().startsWith(model.toLocaleLowerCase()) &&
+		!/^[\p{L}\p{N}]/u.test(name.slice(model.length));
+	return repeats ? name : `${model} ${name}`;
 }
 
 type Span = Pick<GenerationChoice, "from" | "to">;
@@ -68,12 +117,6 @@ export function yearsBuilt(choices: readonly Span[], lastYear: number): number[]
 	for (const { from, to } of choices)
 		for (let year = from; year <= (to ?? lastYear); year += 1) years.add(year);
 	return [...years].sort((a, b) => b - a);
-}
-
-/** The newest year two or more generations were built in, or `null` where they follow one another cleanly. */
-export function newestSharedYear(choices: readonly Span[]): number | null {
-	const starts = [...new Set(choices.map(({ from }) => from))].sort((a, b) => b - a);
-	return starts.find((year) => choices.filter((choice) => builtIn(choice, year)).length > 1) ?? null;
 }
 
 /**

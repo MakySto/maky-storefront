@@ -393,7 +393,7 @@
 			"yearNote": "Rozhoduje rok výroby, ne první registrace.",
 			"allYears": "Všechny roky",
 			"show": "Zobrazit nosiče",
-			"others": "Ostatní generace",
+			"noSet": "Pro rok {year} tu sestavu nemáme.",
 			"unsure": "Nevíte, kterou máte?",
 			"inYear": "{count, plural, one {V roce {year} se vyráběla jedna generace.} =2 {V roce {year} se vyráběly dvě generace.} few {V roce {year} se vyráběly # generace.} other {V roce {year} se vyrábělo # generací.}}",
 			"all": "{count, plural, one {# generace} few {# generace} other {# generací}}",

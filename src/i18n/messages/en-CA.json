@@ -393,7 +393,7 @@
 			"yearNote": "Go by the year it was built, not the first registration.",
 			"allYears": "All years",
 			"show": "Show roof racks",
-			"others": "Other generations",
+			"noSet": "We have no set here for the year {year}.",
 			"unsure": "Not sure which one you have?",
 			"inYear": "{count, plural, one {One generation was built in {year}.} =2 {Two generations were built in {year}.} other {# generations were built in {year}.}}",
 			"all": "{count, plural, one {# generation} other {# generations}}",

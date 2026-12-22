@@ -41,11 +41,13 @@ export function vehiclePageAddress(channel: string, node: CatalogNode): string {
 }
 
 /**
- * May a step be a link? Not when its page is withheld, and not when CFM retired it into a redirect: the
- * step keeps its place (dropping it would misdescribe where the page sits) and is plain text.
+ * May a step be a link? Not when it has no page in this language (`/de/dachtraeger/mazda/cx-5/ki` answered
+ * 404 on 2026-12-22 and its sets linked to it), not when its page is withheld, and not when CFM retired it
+ * into a redirect: the step keeps its place (dropping it would misdescribe where the page sits) and is
+ * plain text.
  */
 export function vehiclePageLinkable(channel: string, node: CatalogNode): boolean {
-	if (node.page && !isPubliclyVisible(node.page)) return false;
+	if (!node.page || !isPubliclyVisible(node.page)) return false;
 	return !catalogRedirectTarget(REVERSE_MAP[channel] ?? channel, node.urlPath);
 }
 

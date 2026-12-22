@@ -393,7 +393,7 @@
 			"yearNote": "Contează anul fabricației, nu prima înmatriculare.",
 			"allYears": "Toți anii",
 			"show": "Vezi barele de acoperiș",
-			"others": "Celelalte generații",
+			"noSet": "Pentru anul {year} nu avem aici niciun set.",
 			"unsure": "Nu știți ce generație aveți?",
 			"inYear": "{count, plural, one {În {year} s-a fabricat o generație.} =2 {În {year} s-au fabricat două generații.} few {În {year} s-au fabricat # generații.} other {În {year} s-au fabricat # de generații.}}",
 			"all": "{count, plural, one {# generație} few {# generații} other {# de generații}}",

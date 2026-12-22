@@ -393,7 +393,7 @@
 			"yearNote": "Conta l'anno di produzione, non la prima immatricolazione.",
 			"allYears": "Tutti gli anni",
 			"show": "Mostra i portapacchi",
-			"others": "Altre generazioni",
+			"noSet": "Qui non abbiamo un set per l'anno {year}.",
 			"unsure": "Non sai quale hai?",
 			"inYear": "{count, plural, one {Nel {year} era in produzione una generazione.} =2 {Nel {year} erano in produzione due generazioni.} other {Nel {year} erano in produzione # generazioni.}}",
 			"all": "{count, plural, one {# generazione} other {# generazioni}}",

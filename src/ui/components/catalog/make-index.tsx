@@ -46,9 +46,11 @@ export async function CatalogMakeIndex({ channel, slug }: { channel: string; slu
 	const t = await getTranslations({ locale: getLocaleFromChannel(channel), namespace: "catalog" });
 
 	return (
-		<section className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-			<h2 className="text-text-primary text-xl font-bold sm:text-2xl">{t("makeIndexTitle")}</h2>
-			<p className="text-text-secondary mt-2 text-sm">{t("makeIndexIntro")}</p>
+		<section className="max-w-page mx-auto w-full px-4 py-10 sm:px-6 lg:px-8">
+			<h2 className="text-text-primary text-xl leading-tight font-bold tracking-[-0.02em] sm:text-2xl">
+				{t("makeIndexTitle")}
+			</h2>
+			<p className="text-text-secondary mt-1 text-sm">{t("makeIndexIntro")}</p>
 			<MakeIndexList
 				makes={makes.map((make) => ({
 					key: make.vehicleId,

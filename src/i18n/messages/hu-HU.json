@@ -393,7 +393,7 @@
 			"yearNote": "A gyártási év számít, nem az első forgalomba helyezés.",
 			"allYears": "Minden év",
 			"show": "Tetőcsomagtartók",
-			"others": "További generációk",
+			"noSet": "A {year}. évhez itt nincs szettünk.",
 			"unsure": "Nem tudja, melyik az Öné?",
 			"inYear": "{count, plural, one {{year}: egy generációt gyártottak.} =2 {{year}: két generációt gyártottak.} other {{year}: # generációt gyártottak.}}",
 			"all": "{count, plural, one {# generáció} other {# generáció}}",
