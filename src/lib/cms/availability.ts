@@ -121,13 +121,14 @@ export function isCmsRoute(segment: string): boolean {
 /**
  * The brand index (`/znacky`) lists the makers this channel sells. Abroad that is none today — the
  * Nordrive sets carry no maker in Saleor — and the page was an empty, indexable list linked from
- * every page. Only an authoritative empty answer hides the link; a fault keeps it.
+ * every page. Only an authoritative empty answer hides the link; a fault keeps it, and so does a market
+ * nobody has counted yet: these menus are in the shell of every page, which must not wait for the counts.
  */
 const BRANDS_SEGMENT = "znacky";
 
 async function brandsOffered(channel: string): Promise<boolean> {
 	try {
-		return (await stockedBrandSlugs(channel)).size > 0;
+		return (await stockedBrandSlugs(channel, { waitBriefly: true })).size > 0;
 	} catch {
 		return true;
 	}

@@ -13,6 +13,13 @@ import { markSitemapStale } from "@/lib/seo/sitemap-snapshot";
 import { expireCategoryAnswers } from "@/lib/listing/category-invalidation";
 import { invalidateKept } from "@/lib/cache/kept-read";
 import { abandonFlush, flushThrottled, submitThrottled } from "@/lib/revalidate-throttle";
+import {
+	expireShelf,
+	forgetCategoryIds,
+	shelvesOf,
+	shelvesTouchedBy,
+	type AnnouncedProduct,
+} from "@/lib/homepage/shelf-store";
 import { verifySaleorJws } from "@/lib/saleor/webhook-jws";
 import { detailAllowed, recordRevalidateRequest, type Outcome } from "@/lib/revalidate-stats";
 import { noteRevalidateArrival, revalidateWindowMs } from "@/lib/revalidate-load";
@@ -162,6 +169,11 @@ function revalidateProductMisses(channel: string, locale: string, tags: string[]
 	tags.push(tag);
 }
 
+/** Every shelf of the homepage of these markets, for a change that names no product: a category, a purge by hand. */
+function expireAllShelves(channels: readonly string[]) {
+	for (const channel of channels) for (const shelf of shelvesOf(channel)) expireShelf(channel, shelf);
+}
+
 /**
  * Runs `work` through the throttle (`@/lib/revalidate-throttle`): now, or once at the end of the window
  * for every event that arrived inside it. The flush runs in `after()`, which keeps the request store the
@@ -274,6 +286,10 @@ async function handlePost(request: NextRequest, note: RequestNote, receivedAt: n
 	noteRevalidateArrival(receivedAt);
 	const windowMs = revalidateWindowMs(receivedAt);
 	const throttled = (key: string, work: () => void) => throttledRevalidation(key, work, windowMs);
+	/** Every shelf of the homepage has a key of its own, so a change in one category leaves the others in use. */
+	const expireShelves = (channel: string, shelves: readonly string[]) => {
+		for (const shelf of shelves) throttled(`shelf:${channel}:${shelf}`, () => expireShelf(channel, shelf));
+	};
 
 	try {
 		const payload = JSON.parse(rawBody);
@@ -399,6 +415,16 @@ async function handlePost(request: NextRequest, note: RequestNote, receivedAt: n
 						expireHomeAndSitemap();
 					};
 					if (throttled(`market:${channel}`, rest) === "deferred") deferred++;
+					// The homepage's products are kept outside the entries expired above: only the shelves this
+					// product can be on are read again.
+					const changed: AnnouncedProduct = {
+						slugs,
+						...(categorySlug ? { categorySlug: categoryBaseSlug(channel, categorySlug) } : {}),
+						...(resource.parentCategorySlug
+							? { parentCategorySlug: categoryBaseSlug(channel, resource.parentCategorySlug) }
+							: {}),
+					};
+					expireShelves(channel, shelvesTouchedBy(channel, changed));
 					// Joining or leaving a collection shows on the collection's own page.
 					for (const collection of resource.collectionSlugs ?? []) {
 						const work = () =>
@@ -439,6 +465,8 @@ async function handlePost(request: NextRequest, note: RequestNote, receivedAt: n
 					// for its category's translation was cached as not-found.
 					revalidateProductMisses(channel, locale, revalidatedTags);
 					expireHomeAndSitemap();
+					forgetCategoryIds();
+					expireAllShelves([channel]);
 					break;
 
 				case "collection":
@@ -483,6 +511,7 @@ async function handlePost(request: NextRequest, note: RequestNote, receivedAt: n
 					};
 					if (throttled(`list:${channel}`, expireProductList) === "deferred") deferred++;
 					if (throttled(`market:${channel}`, unnamed) === "deferred") deferred++;
+					expireShelves(channel, shelvesOf(channel));
 				}
 			}
 
@@ -589,6 +618,8 @@ export async function GET(request: NextRequest) {
 		revalidatedPaths.push("/ (all routes)");
 		// Everything the process keeps under those entries goes too (`@/lib/cache/kept-read`).
 		invalidateKept(() => true, "drop");
+		forgetCategoryIds();
+		expireAllShelves([...SALEOR_SLUGS]);
 
 		const fixedTagProfiles = Object.values(CACHE_PROFILES).filter((p) => !p.tagPattern.includes("{"));
 		for (const p of fixedTagProfiles) {
@@ -640,6 +671,7 @@ export async function GET(request: NextRequest) {
 		);
 		revalidatePath(path);
 		revalidatedPaths.push(path);
+		expireAllShelves([...SALEOR_SLUGS].filter((slug) => path === `/${slug}`));
 	}
 
 	if (tag) {
@@ -655,6 +687,7 @@ export async function GET(request: NextRequest) {
 		// `category:{channel}:{locale}:{slug}`: what is kept under that entry goes with it.
 		const [kind, tagChannel, , tagSlug] = tag.split(":");
 		if (kind === "category" && tagChannel && tagSlug) expireCategoryAnswers(tagChannel, tagSlug, "drop");
+		if (kind === "sitemap" && tagChannel) expireAllShelves([tagChannel]);
 	}
 
 	console.log("[Revalidate] Done:", { paths: revalidatedPaths, tags: revalidatedTags });

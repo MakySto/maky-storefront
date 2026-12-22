@@ -238,6 +238,64 @@ describe("the makers a market sells, read from Saleor", () => {
 		expect(executePublicGraphQL).not.toHaveBeenCalled();
 	});
 
+	it("does not hold the homepage for a market nobody has counted, and has the makers for the next visitor", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(makers("thule") as never);
+			let answer!: (value: unknown) => void;
+			vi.mocked(executePublicGraphQL).mockReturnValueOnce(
+				new Promise((resolve) => (answer = resolve)) as never,
+			);
+			vi.mocked(cacheLife).mockClear();
+
+			const homepage = expect(stockedBrandSlugs(SK, { waitBriefly: true })).rejects.toThrow("still counting");
+			// A page that needs the answer waits for the same count.
+			const brandPage = stockedBrandSlugs(SK);
+			await vi.advanceTimersByTimeAsync(1_500);
+			await homepage;
+			expect(vi.mocked(cacheLife).mock.calls.at(-1)?.[0]).toEqual(FAULT_CACHE_LIFE);
+
+			answer(counts(7));
+			expect([...(await brandPage)]).toEqual(["thule"]);
+			expect([...(await stockedBrandSlugs(SK, { waitBriefly: true }))]).toEqual(["thule"]);
+			expect(executePublicGraphQL).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("waits for the counts in a build, whose pages are served for hours", async () => {
+		vi.useFakeTimers();
+		vi.stubEnv("NEXT_PHASE", "phase-production-build");
+		try {
+			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(makers("thule") as never);
+			vi.mocked(executePublicGraphQL).mockReturnValueOnce(
+				new Promise((resolve) => setTimeout(resolve, 4_000, counts(7))) as never,
+			);
+			vi.mocked(cacheLife).mockClear();
+
+			const page = stockedBrandSlugs(SK, { waitBriefly: true });
+			await vi.advanceTimersByTimeAsync(4_000);
+			expect([...(await page)]).toEqual(["thule"]);
+			expect(vi.mocked(cacheLife).mock.calls).toEqual([["hours"]]);
+		} finally {
+			vi.unstubAllEnvs();
+			vi.useRealTimers();
+		}
+	});
+
+	it("gives the homepage a first count that arrives in time, and leaves no timer behind", async () => {
+		vi.useFakeTimers();
+		try {
+			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(makers("thule", "yakima") as never);
+			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(counts(7, 0) as never);
+			expect([...(await stockedBrandSlugs(SK, { waitBriefly: true }))]).toEqual(["thule"]);
+			expect(vi.getTimerCount()).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("shares a single count between boot and a separate page bundle, even if a visitor wins the race", async () => {
 		vi.stubEnv("MAKY_LIVE_MARKETS", "sk");
 		try {

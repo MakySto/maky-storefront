@@ -70,6 +70,16 @@ const COUNTS_DEADLINE_MS = 6_000;
 const FRESH_MS = 10 * 60_000;
 
 /**
+ * How long a page that is complete without the makers waits for a market nobody has counted yet: the
+ * menus (is there a "Značky" to link?) and the homepage's brand strip and promise. They sit in the page's
+ * shell, and Next sends no byte before the shell is whole, so the first visitor of a market after a
+ * restart waited for the list of makers and for every dozen of counts behind it (9.2 s to the first byte
+ * of a cold /de on the deploy of 2026-12-22). Past this the page goes out as it does on a fault, the
+ * counting carries on, and a visitor some seconds later has the makers.
+ */
+const BRIEF_WAIT_MS = 1_500;
+
+/**
  * How long a market that could not be counted is left alone. Counting is the heaviest read the shop
  * makes (Saleor runs a COUNT per maker, and a client deadline does not cancel it there): asking again
  * on every render of a slow Saleor is what turns a slow minute into a long one. Within the pause a
@@ -247,8 +257,14 @@ async function askSaleorForMakers(channel: string, readValues: typeof readBrandV
  * seconds only, see `@/lib/cache-fault`. Where the process holds an earlier answer, that answer
  * stands in for the fault (and is remembered for seconds only, too).
  */
-async function saleorBrands(channel: string): Promise<Maker[]> {
-	return valueOrThrow(await readSaleorBrands(channel));
+async function saleorBrands(
+	channel: string,
+	{ waitBriefly = false }: BrandReadOptions = {},
+): Promise<Maker[]> {
+	// Nobody is waiting for a build, and what it leaves behind is served for hours: a prerendered page that gave
+	// up on the counts would ship as a page with a fault, without its makers and stale within seconds.
+	const brief = waitBriefly && process.env.NEXT_PHASE !== "phase-production-build";
+	return valueOrThrow(await (brief ? readBrandsBriefly(channel) : readSaleorBrands(channel)));
 }
 
 async function readSaleorBrands(channel: string): Promise<CachedRead<Maker[]>> {
@@ -273,6 +289,39 @@ async function readSaleorBrands(channel: string): Promise<CachedRead<Maker[]>> {
 	if (loaded.ok) return answered(loaded.makers);
 	return faulted(loaded.message);
 }
+
+/**
+ * What the process holds, or a first count within `BRIEF_WAIT_MS`. Where an answer exists this is
+ * `readSaleorBrands` and its shared entry, so Saleor is not asked to count more often for it.
+ */
+async function readBrandsBriefly(channel: string): Promise<CachedRead<Maker[]>> {
+	"use cache";
+	cacheLife("hours");
+	cacheTag("brands", `brands:${channel}`);
+
+	if (kept.has(channel)) return readSaleorBrands(channel);
+
+	// Outside this render: the count has to outlive a page that did not wait for it.
+	const counting = runDetached(() => loadMakers(channel));
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const patience = new Promise<Loaded>((resolve) => {
+		timer = setTimeout(resolve, BRIEF_WAIT_MS, {
+			ok: false,
+			message: `[Brands] not counted within ${BRIEF_WAIT_MS} ms, still counting`,
+		});
+	});
+	const loaded = await Promise.race([counting, patience]);
+	clearTimeout(timer);
+	return loaded.ok ? answered(loaded.makers) : faulted(loaded.message);
+}
+
+type BrandReadOptions = {
+	/**
+	 * Do not hold the page for a market that has not been counted yet: throw after `BRIEF_WAIT_MS`. A build
+	 * waits for the counts all the same.
+	 */
+	readonly waitBriefly?: boolean;
+};
 
 /**
  * One sequential boot pass, which may be split around other work. BrandValues is
@@ -321,8 +370,11 @@ export function createBrandWarmup(gapMs = WARMUP_GAP_MS) {
  * description: is there a brand page worth linking at all, and may a claim name a maker here.
  * Throws on a fault, like `getBrands`; the caller decides what an unknown answer means.
  */
-export async function stockedBrandSlugs(channel: string): Promise<ReadonlySet<string>> {
-	return new Set((await saleorBrands(channel)).map((maker) => maker.slug));
+export async function stockedBrandSlugs(
+	channel: string,
+	options?: BrandReadOptions,
+): Promise<ReadonlySet<string>> {
+	return new Set((await saleorBrands(channel, options)).map((maker) => maker.slug));
 }
 
 /** Pure half of `getBrands`, exported for its test. */
@@ -352,9 +404,9 @@ export function mergeBrands(
  * This market's brands, alphabetically. Saleor's fault throws (the page shows its error state);
  * Payload's is survived — the brands appear as wordmarks until the CMS answers again.
  */
-export async function getBrands(channel: string): Promise<Brand[]> {
+export async function getBrands(channel: string, options?: BrandReadOptions): Promise<Brand[]> {
 	const [makers, entries] = await Promise.all([
-		saleorBrands(channel),
+		saleorBrands(channel, options),
 		getCmsBrands(channel).catch((error: unknown) => {
 			console.warn("[Brands] CMS entries left out:", error instanceof Error ? error.message : error);
 			return [] as CmsBrand[];

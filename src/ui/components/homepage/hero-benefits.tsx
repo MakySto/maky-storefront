@@ -24,11 +24,12 @@ const NAMED_BRANDS: readonly string[] = ["thule", "yakima", "menabo"];
 /**
  * Whether this market sells every maker the brands promise names. Abroad none of them is sold
  * (2026-09-25: the foreign channels hold only the Nordrive sets), and "Bewährte Marken: Thule,
- * Yakima, Menabo und mehr" stood over a shop without one of them. A fault makes no claim.
+ * Yakima, Menabo und mehr" stood over a shop without one of them. A fault makes no claim,
+ * and neither does a market nobody has counted yet: a strip of promises holds no page.
  */
 async function claimsNamedBrands(channel: string): Promise<boolean> {
 	try {
-		const stocked = await stockedBrandSlugs(channel);
+		const stocked = await stockedBrandSlugs(channel, { waitBriefly: true });
 		return NAMED_BRANDS.every((slug) => stocked.has(slug));
 	} catch {
 		return false;

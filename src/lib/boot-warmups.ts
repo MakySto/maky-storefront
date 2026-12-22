@@ -35,11 +35,13 @@ export function startBootWarmups({
 	sitemap,
 	categories = false,
 	search = false,
+	home = false,
 }: {
 	readonly brands: boolean;
 	readonly sitemap: boolean;
 	readonly search?: boolean;
 	readonly categories?: boolean;
+	readonly home?: boolean;
 }): void {
 	const chain = (async () => {
 		const markets = liveMarkets();
@@ -62,11 +64,18 @@ export function startBootWarmups({
 				await pass(batch);
 			});
 
+		const warmHome = (batch: readonly string[]) =>
+			warm("homepage-shelves", async () =>
+				(await import("./homepage/featured")).prewarmFeaturedShelves(batch),
+			);
+
 		const first = markets.slice(0, 1);
 		const rest = markets.slice(1);
+		if (home) await warmHome(first);
 		if (categories) await warmCategories(first);
 		if (search) await warmSearch(first);
 		if (brands) await warmBrands(first);
+		if (home && rest.length) await warmHome(rest);
 		if (categories && rest.length) await warmCategories(rest);
 		if (brands && rest.length) await warmBrands(rest);
 		if (search && rest.length) await warmSearch(rest);

@@ -15,12 +15,14 @@ import { peekShelfIndex, readShelfIndex } from "./search/shelf-source";
 import { resetSitemapSnapshotsForTests } from "./seo/sitemap-snapshot";
 
 vi.mock("server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ graphql: vi.fn(), brands: vi.fn(), sitemap: vi.fn() }));
+const mocks = vi.hoisted(() => ({ graphql: vi.fn(), brands: vi.fn(), sitemap: vi.fn(), home: vi.fn() }));
 vi.mock("@/lib/graphql", () => ({ executePublicGraphQL: mocks.graphql }));
 vi.mock("./brands/catalog", () => ({ createBrandWarmup: () => mocks.brands }));
 vi.mock("./seo/product-walk", () => ({ prewarmProductWalks: mocks.sitemap }));
+// Its own tests: lib/homepage/featured.test.ts.
+vi.mock("./homepage/featured", () => ({ prewarmFeaturedShelves: mocks.home }));
 
-const all = { brands: true, sitemap: true, categories: true, search: true };
+const all = { brands: true, sitemap: true, categories: true, search: true, home: true };
 const sk = "sk-eur";
 const bikes = "nosice-bicyklov";
 const types = {
@@ -169,11 +171,29 @@ describe("catalogue warm-up", () => {
 		expect(mocks.sitemap).toHaveBeenCalledOnce();
 	});
 
+	it("reads the first market's homepage before anything else, and the others' before their categories", async () => {
+		const asked: number[] = [];
+		mocks.home.mockImplementation(async () => void asked.push(calls(CategoryNavigationDocument).length));
+		startBootWarmups(all);
+		await __bootWarmupsSettled();
+		expect(mocks.home.mock.calls).toEqual([[["sk"]], [["de"]]]);
+		expect(asked).toEqual([0, 1]);
+	});
+
+	it("goes on with the rest when the homepage's products cannot be read", async () => {
+		mocks.home.mockRejectedValue(new Error("sk-eur: timeout"));
+		startBootWarmups(all);
+		await __bootWarmupsSettled();
+		expect(mocks.brands).toHaveBeenCalledTimes(2);
+		expect(mocks.sitemap).toHaveBeenCalledOnce();
+	});
+
 	it("does no data work when disabled", async () => {
 		startBootWarmups({ brands: false, sitemap: false, categories: false, search: false });
 		await __bootWarmupsSettled();
 		expect(mocks.graphql).not.toHaveBeenCalled();
 		expect(mocks.brands).not.toHaveBeenCalled();
 		expect(mocks.sitemap).not.toHaveBeenCalled();
+		expect(mocks.home).not.toHaveBeenCalled();
 	});
 });
