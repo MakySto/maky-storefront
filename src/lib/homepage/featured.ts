@@ -26,6 +26,7 @@ import {
 	isShelfKept,
 	noteHomepageVisit,
 	readShelf,
+	shelfReadAt,
 	startShelfKeeper,
 	type CategoryIds,
 	type FeaturedProduct,
@@ -178,12 +179,31 @@ async function readShelves(channel: string, slugs: readonly string[]): Promise<F
 		}
 		const shelf = await readShelf(channel, slug, readShelfFromSaleor);
 		if (!shelf.ok) missed.push(`${slug} (${shelf.message})`);
-		else if (shelf.value.length > 0) shelves.push({ slug, products: shelf.value });
+		else shelves.push({ slug, products: shelf.value });
 	}
 	if (missed.length > 0) {
 		console.warn(`[Homepage] featured shelves left out for ${channel}: ${missed.join(", ")}`);
 	}
-	return shelves;
+	return withoutMoved(channel, shelves).filter((shelf) => shelf.products.length > 0);
+}
+
+/**
+ * Each product on one shelf only. Saleor has a product in one category, so where two shelves show it, it has
+ * moved and the shelf read last knows where to; the other still has its old price, and its old address if that
+ * changed too. A notice that names neither the old address nor the product's id cannot expire that shelf.
+ */
+function withoutMoved(channel: string, shelves: readonly FeaturedShelf[]): FeaturedShelf[] {
+	const readAt = new Map(shelves.map(({ slug }) => [slug, shelfReadAt(channel, slug)]));
+	const home = new Map<string, string>();
+	for (const { slug, products } of shelves)
+		for (const { id } of products) {
+			const other = home.get(id);
+			if (other === undefined || readAt.get(slug)! > readAt.get(other)!) home.set(id, slug);
+		}
+	return shelves.map(({ slug, products }) => ({
+		slug,
+		products: products.filter(({ id }) => home.get(id) === slug),
+	}));
 }
 
 /** Every shelf the homepage could show, offered in the market or not. */
@@ -232,7 +252,8 @@ async function readShelfFromSaleor(channel: string, slug: string): Promise<Cache
 	const ids = await categoryIds(readCategoryIds);
 	if (!ids.ok) return ids;
 	const categoryId = ids.value[slug];
-	if (!categoryId) return answered({ products: [], candidates: new Set(), categories: new Set() });
+	if (!categoryId)
+		return answered({ products: [], candidates: new Set(), ids: new Set(), categories: new Set() });
 
 	const locale = getLocaleFromChannel(channel);
 	const lang = getLocaleConfigByLocale(locale).graphqlLanguageCode;
@@ -265,6 +286,7 @@ async function readShelfFromSaleor(channel: string, slug: string): Promise<Cache
 	return answered({
 		products: pickAcrossBrands(localized, brandOf, (product) => product.name, FEATURED_PER_CATEGORY),
 		candidates: new Set(nodes.map((node) => node.slug)),
+		ids: new Set(nodes.map((node) => node.id)),
 		categories: new Set(nodes.flatMap((node) => (node.category ? [node.category.slug] : []))),
 	});
 }

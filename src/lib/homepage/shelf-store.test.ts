@@ -25,6 +25,7 @@ const DE = "de-eur";
 const answer = (price: string, more: Partial<ShelfAnswer> = {}): ShelfAnswer => ({
 	products: [{ id: price } as FeaturedProduct],
 	candidates: new Set(["box"]),
+	ids: new Set(),
 	categories: new Set(["stresne-boxy"]),
 	...more,
 });
@@ -192,8 +193,71 @@ describe("an announced change", () => {
 			"autochladnicky",
 		]);
 		open[0]!.settle(answered(answer("old")));
-		await reading;
+		await vi.advanceTimersByTimeAsync(0);
+		// Nobody gets the old answer, not even who came before the change: it is read once more.
+		open[1]!.settle(answered(answer("new")));
+		expect(await reading).toMatchObject({ value: [{ id: "new" }] });
+		expect(await shown(SK, "stresne-boxy")).toEqual(["new"]);
+	});
+
+	it("does not hand that answer to a visitor who joined the read after the change", async () => {
+		expireShelf(SK, "stresne-boxy");
+		const before = readShelf(SK, "stresne-boxy", slow);
+		shelvesTouchedBy(SK, { slugs: ["box"], categorySlug: "autochladnicky" });
+		const after = readShelf(SK, "stresne-boxy", slow);
+		open[0]!.settle(answered(answer("old")));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(open).toHaveLength(2);
+		open[1]!.settle(answered(answer("new")));
+		for (const visitor of [before, after]) expect(await visitor).toMatchObject({ value: [{ id: "new" }] });
+	});
+
+	it("leaves the shelf out for a visitor whose second read is overtaken by a change as well", async () => {
+		expireShelf(SK, "stresne-boxy");
+		const visitor = readShelf(SK, "stresne-boxy", slow);
+		for (const read of [0, 1]) {
+			expireShelf(SK, "stresne-boxy");
+			open[read]!.settle(answered(answer("old")));
+			await vi.advanceTimersByTimeAsync(0);
+		}
+		expect(await visitor).toMatchObject({ ok: false });
+		expect(open).toHaveLength(2);
+		// That was not a fault of Saleor's: the next visitor asks at once.
 		expect(await shown(SK, "stresne-boxy")).toEqual(["7"]);
+	});
+
+	it("does not take the failure of a read it has overtaken for one of the shelf", async () => {
+		expireShelf(SK, "stresne-boxy");
+		const before = readShelf(SK, "stresne-boxy", slow);
+		expireShelf(SK, "stresne-boxy");
+		open[0]!.settle(fault);
+		await vi.advanceTimersByTimeAsync(0);
+		open[1]!.settle(answered(answer("new")));
+		expect(await before).toMatchObject({ value: [{ id: "new" }] });
+		expect(await shown(SK, "stresne-boxy")).toEqual(["new"]);
+	});
+
+	it("keeps the newer answer when the failure of an older read lands after it", async () => {
+		expireShelf(SK, "stresne-boxy");
+		const before = readShelf(SK, "stresne-boxy", slow);
+		expireShelf(SK, "stresne-boxy");
+		expect(await shown(SK, "stresne-boxy")).toEqual(["7"]);
+		open[0]!.settle(fault);
+		expect(await before).toMatchObject({ value: [{ id: "7" }] });
+		expect(await shown(SK, "stresne-boxy")).toEqual(["7"]);
+	});
+
+	it("finds the shelf a product has left by its id, where it was renamed as well", async () => {
+		await readShelf("cz-czk", "stresne-boxy", async () =>
+			answered(answer("old", { candidates: new Set(["box"]), ids: new Set(["id-box"]) })),
+		);
+		await fillShelves("cz-czk", ["autochladnicky"], quick);
+		const moved = { slugs: ["box-new"], categorySlug: "autochladnicky" };
+		expect(shelvesTouchedBy("cz-czk", moved)).toEqual(["autochladnicky"]);
+		expect(shelvesTouchedBy("cz-czk", { ...moved, id: "id-box" })).toEqual([
+			"stresne-boxy",
+			"autochladnicky",
+		]);
 	});
 });
 
