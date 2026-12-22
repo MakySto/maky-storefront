@@ -20,8 +20,6 @@ const sent: {
 	retry?: boolean;
 	signal?: AbortSignal;
 }[] = [];
-const tags: string[] = [];
-const lives: unknown[] = [];
 /** Shelf reads running at once, and the most there ever were. */
 let inFlight = 0;
 let mostInFlight = 0;
@@ -52,13 +50,19 @@ vi.mock("@/lib/graphql", async (importOriginal) => ({
 
 vi.mock("next/cache", async (importOriginal) => ({
 	...(await importOriginal<typeof import("next/cache")>()),
-	cacheLife: (life: unknown) => lives.push(life),
-	cacheTag: (...added: string[]) => tags.push(...added),
+	cacheLife: () => {},
+	cacheTag: () => {},
 }));
 
-const { getFeaturedSelection, featuredShelfSlugs, FEATURED_PRODUCTS_LIMIT } = await import("./featured");
+const {
+	getFeaturedSelection,
+	featuredShelfSlugs,
+	keepFeaturedShelves,
+	prewarmFeaturedShelves,
+	FEATURED_PRODUCTS_LIMIT,
+} = await import("./featured");
+const { MAX_AGE_MS, REFRESH_AFTER_MS, __forgetShelves } = await import("./shelf-store");
 const { HOMEPAGE_BRAND_SLUGS } = await import("@/lib/brands/catalog");
-const { DECORATION_FAULT_CACHE_LIFE, FAULT_CACHE_LIFE } = await import("@/lib/cache-fault");
 
 const SK = CHANNEL_MAP.sk.saleorSlug;
 const DE = CHANNEL_MAP.de.saleorSlug;
@@ -139,8 +143,7 @@ beforeEach(() => {
 	categories = categoryIds(ALL_HOME);
 	shelves = {};
 	sent.length = 0;
-	tags.length = 0;
-	lives.length = 0;
+	__forgetShelves();
 	mostInFlight = 0;
 	clock = 0;
 	shelfTakesMs = 0;
@@ -240,7 +243,6 @@ describe("the market's shelves, where the collection holds nothing the market se
 		const got = selection?.source === "shelves" ? selection.shelves : [];
 		expect(got.map((s) => s.slug)).toEqual(["stresne-boxy", "autochladnicky"]);
 		expect(got[0]?.products.map((p) => p.id)).toEqual(["m1", "d1", "v1", "f1", "f2"]);
-		expect(tags).toContain(`sitemap:${SK}`);
 	});
 
 	it("leaves out a product that cannot be bought here", async () => {
@@ -260,8 +262,9 @@ describe("the market's shelves, where the collection holds nothing the market se
 		expect(warn).toHaveBeenCalledWith(
 			expect.stringMatching(/featured shelves left out for sk-eur: nosice-lyzi/),
 		);
-		// Asked again in minutes, not seconds: a slow Saleor is not asked every few seconds.
-		expect(lives).toContainEqual(DECORATION_FAULT_CACHE_LIFE);
+		// The next visitor is not made to wait for it again: a slow Saleor is asked every two minutes at most.
+		await getFeaturedSelection(SK, ["stresne-boxy", "nosice-lyzi"]);
+		expect(sent.filter((s) => s.operation === "HomepageShelf")).toHaveLength(2);
 	});
 
 	it("leaves the section out when no shelf could be read", async () => {
@@ -274,20 +277,18 @@ describe("the market's shelves, where the collection holds nothing the market se
 		categories = { ok: false, error: { type: "network", message: "timeout" } };
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 		expect(await getFeaturedSelection(SK, ALL_HOME)).toBeNull();
-		expect(warn).toHaveBeenCalledWith(
-			expect.stringContaining("featured products left out"),
-			expect.anything(),
-		);
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining("homepage categories unavailable: timeout"));
+		// Asked once, not once per shelf.
+		expect(sent.filter((s) => s.operation === "CategoriesBySlug")).toHaveLength(1);
 	});
 
 	it("reads one shelf at a time, so a homepage never holds more than one Saleor slot", async () => {
 		await getFeaturedSelection(SK, ALL_HOME);
 		expect(sent.filter((s) => s.operation === "HomepageShelf")).toHaveLength(6);
 		expect(mostInFlight).toBe(1);
-		expect(lives).not.toContainEqual(FAULT_CACHE_LIFE);
 	});
 
-	it("starts no further shelf once the reads have used their time; those are asked on the next render", async () => {
+	it("starts no further shelf once the reads have used their time; the next visitor asks for those", async () => {
 		shelfTakesMs = 4_500;
 		for (const slug of ALL_HOME) shelves[`cat-${slug}`] = shelf([product(slug, `Produkt ${slug}`, "Thule")]);
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -300,7 +301,22 @@ describe("the market's shelves, where the collection holds nothing the market se
 		]);
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining("nosice-lyzi (out of time)"));
 		expect(sent.filter((s) => s.operation === "HomepageShelf")).toHaveLength(2);
-		expect(lives).toContainEqual(FAULT_CACHE_LIFE);
+
+		const next = await getFeaturedSelection(SK, ALL_HOME);
+		expect(next?.source === "shelves" && next.shelves.map((s) => s.slug)).toEqual([
+			"stresne-boxy",
+			"nosice-bicyklov",
+			"nosice-lyzi",
+			"snehove-retaze",
+		]);
+		expect(sent.filter((s) => s.operation === "HomepageShelf")).toHaveLength(4);
+	});
+
+	it("takes an answer without a product list for a fault, not for an empty shelf", async () => {
+		shelves["cat-nosice-lyzi"] = { ok: true, data: { products: null } };
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		expect(await getFeaturedSelection(SK, ["nosice-lyzi"])).toBeNull();
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining("no product list"));
 	});
 
 	it("leaves the section out when the collection cannot be read", async () => {
@@ -310,5 +326,53 @@ describe("the market's shelves, where the collection holds nothing the market se
 		expect(await getFeaturedSelection(SK, ALL_HOME)).toBeNull();
 		expect(sent.map((s) => s.operation)).toEqual(["ProductListByCollection"]);
 		warn.mockRestore();
+	});
+});
+
+describe("reading ahead of the visitors", () => {
+	const reads = () => sent.filter((s) => s.operation === "HomepageShelf").map((s) => s.variables.channel);
+
+	it("fills every shelf of the given markets at boot, and the first visitor asks Saleor for none", async () => {
+		vi.spyOn(console, "log").mockImplementation(() => {});
+		for (const slug of ALL_HOME) shelves[`cat-${slug}`] = shelf([product(slug, `Produkt ${slug}`, "Thule")]);
+		await prewarmFeaturedShelves(["sk", "de"]);
+		expect(reads()).toEqual([...Array<string>(6).fill(SK), ...Array<string>(6).fill(DE)]);
+		// The categories have the same ids in every market.
+		expect(sent.filter((s) => s.operation === "CategoriesBySlug")).toHaveLength(1);
+		expect(mostInFlight).toBe(1);
+
+		const selection = await getFeaturedSelection(SK, ALL_HOME);
+		expect(selection?.source === "shelves" && selection.shelves).toHaveLength(6);
+		expect(reads()).toHaveLength(12);
+	});
+
+	it("gives up on the first failure, and says which market it was", async () => {
+		shelves["cat-nosice-bicyklov"] = { ok: false, error: { type: "network", message: "timeout" } };
+		await expect(prewarmFeaturedShelves(["sk", "de"])).rejects.toThrow(/^sk-eur: .*nosice-bicyklov.*timeout/);
+		expect(reads()).toHaveLength(2);
+	});
+
+	it("keeps them from running out, with the prices of the moment", async () => {
+		vi.useFakeTimers();
+		shelves["cat-nosice-lyzi"] = shelf([product("old", "Nosič lyží", "Thule")]);
+		const visit = async () => {
+			const selection = getFeaturedSelection(SK, ["nosice-lyzi"]);
+			await vi.advanceTimersByTimeAsync(5);
+			const shown = await selection;
+			return shown?.source === "shelves" && shown.shelves[0]?.products.map((p) => p.id);
+		};
+		expect(await visit()).toEqual(["old"]);
+		const stop = keepFeaturedShelves();
+		try {
+			shelves["cat-nosice-lyzi"] = shelf([product("new", "Nosič lyží", "Thule")]);
+			await vi.advanceTimersByTimeAsync(REFRESH_AFTER_MS + 60_000);
+			expect(reads()).toHaveLength(2);
+			await vi.advanceTimersByTimeAsync(MAX_AGE_MS - REFRESH_AFTER_MS);
+			expect(await visit()).toEqual(["new"]);
+			expect(reads()).toHaveLength(2);
+		} finally {
+			stop();
+			vi.useRealTimers();
+		}
 	});
 });

@@ -1,31 +1,36 @@
-import { cacheLife, cacheTag } from "next/cache";
 import {
 	CategoriesBySlugDocument,
 	HomepageShelfDocument,
+	LanguageCodeEnum,
 	OrderDirection,
 	ProductListByCollectionDocument,
 	ProductOrderField,
 	StockAvailability,
 	type ProductListByCollectionQuery,
-	type ProductListItemFragment,
 } from "@/gql/graphql";
 import { categoriesFor } from "@/config/categories";
 import { getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { HOMEPAGE_BRAND_SLUGS } from "@/lib/brands/catalog";
-import {
-	answered,
-	faultedDecoration,
-	rememberBriefly,
-	valueOrThrow,
-	type CachedRead,
-} from "@/lib/cache-fault";
+import { answered, faultedDecoration, valueOrThrow, type CachedRead } from "@/lib/cache-fault";
 import { CACHE_PROFILES, applyCacheProfile } from "@/lib/cache-manifest";
+import { CHANNEL_MAP } from "@/lib/channel-map";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { BRAND_ATTRIBUTE_SLUG } from "@/lib/listing/facet-params";
 import { resolveExactLocaleProducts } from "@/lib/saleor/exact-locale";
 import { lookupBySlug } from "@/lib/saleor/slug-lookup";
-import { sitemapTag } from "@/lib/seo/catalogue-walk";
 import { pickAcrossBrands } from "./featured-groups";
+import {
+	FEATURED_SKIPPED_CATEGORIES,
+	categoryIds,
+	fillShelves,
+	isShelfKept,
+	noteHomepageVisit,
+	readShelf,
+	startShelfKeeper,
+	type CategoryIds,
+	type FeaturedProduct,
+	type ShelfAnswer,
+} from "./shelf-store";
 
 /**
  * The products the homepage recommends (owner's choice on 2026-11-29: "Kolekcia + automatická
@@ -62,18 +67,13 @@ export const FEATURED_PER_CATEGORY = 5;
  */
 const SHELF_CANDIDATES = 60;
 
-/** Shelves the fallback never draws from (see above). */
-export const FEATURED_SKIPPED_CATEGORIES: ReadonlySet<string> = new Set(["stresne-nosice"]);
-
 /**
  * The fallback decorates the homepage; a slow Saleor leaves a shelf out instead. Each shelf's read
  * has this deadline, and no further shelf is started once the reads together have taken
- * `SHELVES_BUDGET_MS`: a partial selection is retried after a short revalidation.
+ * `SHELVES_BUDGET_MS`: the next visitor, or the keeper before him, asks for the rest.
  */
 const SHELF_DEADLINE_MS = 5_000;
 const SHELVES_BUDGET_MS = 8_000;
-
-export type FeaturedProduct = ProductListItemFragment;
 
 export type FeaturedShelf = {
 	/** The category's Slovak base slug from `@/config/categories`. */
@@ -94,9 +94,8 @@ export function featuredShelfSlugs(offered: readonly string[]): string[] {
 
 /**
  * What the featured section shows in this market, or `null` for no section. Never throws: a fault
- * of the collection or of the category ids is logged and the section is left out for that render, a
- * fault of one shelf leaves that shelf out; the cache remembers a fault for seconds only
- * (`@/lib/cache-fault`), so a later visitor asks again.
+ * of the collection is logged and the section is left out for that render, a fault of a shelf leaves that
+ * shelf out. Both are remembered for two minutes, so a later visitor asks again.
  */
 export async function getFeaturedSelection(
 	channel: string,
@@ -109,7 +108,7 @@ export async function getFeaturedSelection(
 		}
 		const slugs = featuredShelfSlugs(offered);
 		if (slugs.length === 0) return null;
-		const shelves = valueOrThrow(await readShelves(channel, slugs));
+		const shelves = await readShelves(channel, slugs);
 		return shelves.length > 0 ? { source: "shelves", shelves } : null;
 	} catch (error) {
 		console.warn(
@@ -160,89 +159,80 @@ function brandOf(product: FeaturedProduct): string {
 }
 
 /**
- * The shelves, one Saleor query at a time.
+ * The market's shelves for one visitor: what the process keeps (`./shelf-store.ts`), and one Saleor query
+ * after another for what it does not. A shelf that cannot be read is left out and the others are shown, and a
+ * homepage never holds more than one of the process's Saleor slots.
  *
- * The first render after a cold cache used to send all six shelf queries at once, which took every
- * slot of the process's Saleor queue (`lib/graphql.ts`, six) for as long as the slowest took, and a
- * fault on one shelf sent all six again a few seconds later (a fault is remembered for seconds,
- * `@/lib/cache-fault`). Now each shelf is a cache entry of its own: a shelf that answered is kept for
- * hours whatever happens to the others, a shelf that could not be read is left out of this render
- * and asked for again on its own, and a homepage never holds more than one slot. The shelves stream
- * in behind the section's skeleton, so reading them one after another costs no visitor a blank page.
- *
- * Cache the time-bounded selection too. Otherwise the cold warming pass can stop after e.g. four
- * shelves, while the final prerender flies through those four cache hits and asks for a fifth
- * key that was never warmed. Next discards the entire section on that unexpected miss. The
- * outer read inherits tags and lifetimes from its children, including a failed shelf's backoff.
+ * Only at request time: the store is read by the clock, which a prerender may not do. The page renders the
+ * section behind `connection()` wherever there are shelves.
  */
-async function readShelves(channel: string, slugs: readonly string[]): Promise<CachedRead<FeaturedShelf[]>> {
-	"use cache";
-	const categories = await readShelfCategoryIds(channel, slugs);
-	if (!categories.ok) return categories;
-	const ids = categories.value;
+async function readShelves(channel: string, slugs: readonly string[]): Promise<FeaturedShelf[]> {
+	noteHomepageVisit(channel, slugs);
 	const started = performance.now();
 	const shelves: FeaturedShelf[] = [];
 	const missed: string[] = [];
 	for (const slug of slugs) {
-		const id = ids[slug];
-		if (!id) continue;
-		if (performance.now() - started > SHELVES_BUDGET_MS) {
-			// Retry an incomplete selection soon. Each already attempted shelf keeps its own
-			// cache lifetime, so the next pass only needs Saleor for the unvisited shelves.
-			rememberBriefly();
+		if (!isShelfKept(channel, slug) && performance.now() - started > SHELVES_BUDGET_MS) {
 			missed.push(`${slug} (out of time)`);
 			continue;
 		}
-		const shelf = await readShelf(channel, slug, id);
+		const shelf = await readShelf(channel, slug, readShelfFromSaleor);
 		if (!shelf.ok) missed.push(`${slug} (${shelf.message})`);
 		else if (shelf.value.length > 0) shelves.push({ slug, products: shelf.value });
 	}
 	if (missed.length > 0) {
 		console.warn(`[Homepage] featured shelves left out for ${channel}: ${missed.join(", ")}`);
 	}
-	return answered(shelves);
+	return shelves;
 }
 
-/**
- * The ids of the homepage's categories, cached like the market's assortment: for hours, under
- * `sitemap:{channel}`, which `/api/revalidate` expires on every catalogue event of the channel.
- */
-async function readShelfCategoryIds(
-	channel: string,
-	slugs: readonly string[],
-): Promise<CachedRead<Record<string, string>>> {
-	"use cache";
-	cacheLife(CACHE_PROFILES.sitemap.cacheProfile);
-	cacheTag(sitemapTag(channel));
-	const lang = getLocaleConfigByLocale(getLocaleFromChannel(channel)).graphqlLanguageCode;
+/** Every shelf the homepage could show, offered in the market or not. */
+const ALL_SHELVES = () => featuredShelfSlugs(categoriesFor("home").map((category) => category.slug));
 
+/**
+ * Reads the shelves of these markets before their first visitor, one query after another; a market that does
+ * not sell a category answers with an empty shelf. Stops at the first failure: a Saleor that is struggling
+ * right after a restart is not asked sixty times.
+ */
+export async function prewarmFeaturedShelves(markets: readonly string[]): Promise<void> {
+	const started = Date.now();
+	let filled = 0;
+	for (const market of markets) {
+		const channel = CHANNEL_MAP[market]?.saleorSlug;
+		if (!channel) continue;
+		const result = await fillShelves(channel, ALL_SHELVES(), readShelfFromSaleor);
+		if (!result.ok) throw new Error(`${channel}: ${result.message}`);
+		filled += result.value;
+	}
+	console.log(`[homepage-shelves] ${markets.join(",")}: ${filled} read in ${Date.now() - started} ms`);
+}
+
+/** Reads every kept shelf again before it runs out (`./shelf-store.ts`). */
+export const keepFeaturedShelves = () => startShelfKeeper(readShelfFromSaleor);
+
+async function readCategoryIds(): Promise<CachedRead<CategoryIds>> {
+	const slugs = ALL_SHELVES();
 	const result = await executePublicGraphQL(CategoriesBySlugDocument, {
-		variables: { slugs: [...slugs], first: slugs.length, lang },
+		variables: { slugs, first: slugs.length, lang: LanguageCodeEnum.Sk },
 		revalidate: 0,
 		retry: false,
 		signal: AbortSignal.timeout(SHELF_DEADLINE_MS),
 	});
-	if (!result.ok) return faultedDecoration(`homepage categories unavailable: ${result.error.message}`);
+	if (!result.ok) return { ok: false, message: `homepage categories unavailable: ${result.error.message}` };
 	return answered(
 		Object.fromEntries((result.data.categories?.edges ?? []).map(({ node }) => [node.slug, node.id])),
 	);
 }
 
-/**
- * One shelf's products, cached for hours under `sitemap:{channel}` like the rest of the market's
- * catalogue reads: a price, a stock change or a new product reaches the homepage without a deploy.
- */
-async function readShelf(
-	channel: string,
-	slug: string,
-	categoryId: string,
-): Promise<CachedRead<FeaturedProduct[]>> {
-	"use cache";
-	cacheLife(CACHE_PROFILES.sitemap.cacheProfile);
-	cacheTag(sitemapTag(channel));
+/** One shelf's products as Saleor holds them now. Never throws for a fault, and never calls one an empty shelf. */
+async function readShelfFromSaleor(channel: string, slug: string): Promise<CachedRead<ShelfAnswer>> {
+	const ids = await categoryIds(readCategoryIds);
+	if (!ids.ok) return ids;
+	const categoryId = ids.value[slug];
+	if (!categoryId) return answered({ products: [], candidates: new Set(), categories: new Set() });
+
 	const locale = getLocaleFromChannel(channel);
 	const lang = getLocaleConfigByLocale(locale).graphqlLanguageCode;
-
 	const result = await executePublicGraphQL(HomepageShelfDocument, {
 		variables: {
 			channel,
@@ -262,10 +252,16 @@ async function readShelf(
 		retry: false,
 		signal: AbortSignal.timeout(SHELF_DEADLINE_MS),
 	});
-	if (!result.ok) return faultedDecoration(`shelf ${slug} unavailable: ${result.error.message}`);
-	const localized = resolveExactLocaleProducts(
-		result.data.products?.edges.map(({ node }) => node) ?? [],
-		locale,
-	).products.filter((product) => product.isAvailableForPurchase !== false);
-	return answered(pickAcrossBrands(localized, brandOf, (product) => product.name, FEATURED_PER_CATEGORY));
+	if (!result.ok) return { ok: false, message: `shelf ${slug} unavailable: ${result.error.message}` };
+	if (!result.data.products) return { ok: false, message: `shelf ${slug} unavailable: no product list` };
+
+	const nodes = result.data.products.edges.map(({ node }) => node);
+	const localized = resolveExactLocaleProducts(nodes, locale).products.filter(
+		(product) => product.isAvailableForPurchase !== false,
+	);
+	return answered({
+		products: pickAcrossBrands(localized, brandOf, (product) => product.name, FEATURED_PER_CATEGORY),
+		candidates: new Set(nodes.map((node) => node.slug)),
+		categories: new Set(nodes.flatMap((node) => (node.category ? [node.category.slug] : []))),
+	});
 }

@@ -19,6 +19,13 @@ const { prewarmBrandMakers } = vi.hoisted(() => ({
 }));
 vi.mock("./lib/brands/catalog", () => ({ createBrandWarmup: () => prewarmBrandMakers }));
 
+// The homepage's products: their own tests are in lib/homepage.
+const { prewarmFeaturedShelves, keepFeaturedShelves } = vi.hoisted(() => ({
+	prewarmFeaturedShelves: vi.fn(async (): Promise<void> => {}),
+	keepFeaturedShelves: vi.fn(),
+}));
+vi.mock("./lib/homepage/featured", () => ({ prewarmFeaturedShelves, keepFeaturedShelves }));
+
 // Full warm-up coverage with a fake Saleor lives in lib/boot-warmups.test.ts.
 // Register itself must never ask a real catalogue from this test process.
 vi.mock("./lib/listing/category-prewarm", () => ({ prewarmBigCategories: vi.fn() }));
@@ -102,6 +109,8 @@ afterEach(async () => {
 	prewarmLiveCategories.mockClear();
 	prewarmProductWalks.mockClear();
 	prewarmBrandMakers.mockClear();
+	prewarmFeaturedShelves.mockClear();
+	keepFeaturedShelves.mockClear();
 	__resetFitmentMemo();
 	__forgetRootContext();
 	stopMemoryLog();
@@ -330,6 +339,23 @@ describe("the sitemap's product lists at boot", () => {
  * 2026-11-03: `/znacky?_rsc=` answered 500 for a few seconds after a restart, because every market read its
  * brand counts at the same moment. The lists are built one market at a time at boot.
  */
+describe("the homepage's products at boot", () => {
+	it("are read on a production server and kept from running out", async () => {
+		await boot({ ...SECRETS, NODE_ENV: "production" });
+		expect(keepFeaturedShelves).toHaveBeenCalledOnce();
+		await vi.waitFor(() => expect(prewarmFeaturedShelves).toHaveBeenCalled());
+	});
+
+	it("are left alone during next build, in development and when switched off", async () => {
+		await boot({ ...SECRETS, NODE_ENV: "production", NEXT_PHASE: "phase-production-build" });
+		await boot({ ...SECRETS, NODE_ENV: "development" });
+		await boot({ ...SECRETS, NODE_ENV: "production", MAKY_HOME_PREWARM: "0" });
+		await __bootWarmupsSettled();
+		expect(keepFeaturedShelves).not.toHaveBeenCalled();
+		expect(prewarmFeaturedShelves).not.toHaveBeenCalled();
+	});
+});
+
 describe("the makers' lists at boot", () => {
 	it("starts building them on a production server, without holding the start", async () => {
 		let finish!: () => void;

@@ -177,6 +177,10 @@ export async function register(): Promise<void> {
 	// The roof-rack category's price bands and row of sub-categories, and the Slovak bike listing's
 	// price and maker filters, before the first visit. Off with MAKY_CATEGORIES_PREWARM=0.
 	//
+	// The products of the homepage, six short queries per market. The first market's go first of all: its
+	// homepage is where most visits start. Then they are kept from running out for as long as the process lives
+	// (src/lib/homepage/shelf-store.ts). Both off with MAKY_HOME_PREWARM=0.
+	//
 	// The search's own index of each market's shelf (`lib/search/shelf-source.ts`): under a thousand
 	// products per market, read one market after another, about a minute in all. Without it the first
 	// search of a market after a restart is answered by Saleor's search alone. Off with MAKY_SEARCH_PREWARM=0.
@@ -186,8 +190,11 @@ export async function register(): Promise<void> {
 	// request would have done anyway, only earlier. Only a production server: a dev session or a test
 	// has no use for it, and `next build` does not reach Saleor from here. Off with MAKY_SITEMAP_PREWARM=0.
 	if (!building && process.env.NODE_ENV === "production") {
+		const home = process.env.MAKY_HOME_PREWARM !== "0";
+		if (home) (await import("./lib/homepage/featured")).keepFeaturedShelves();
 		const { startBootWarmups } = await import("./lib/boot-warmups");
 		startBootWarmups({
+			home,
 			categories: process.env.MAKY_CATEGORIES_PREWARM !== "0",
 			brands: process.env.MAKY_BRANDS_PREWARM !== "0",
 			search: process.env.MAKY_SEARCH_PREWARM !== "0",

@@ -34,6 +34,14 @@ import { STATS_WINDOW_MS, __resetRevalidateStats, flushStats } from "@/lib/reval
 import { makeSaleorSigner } from "@/lib/saleor/webhook-jws.testkit";
 import { __forgetAllKept, createKeptRead } from "@/lib/cache/kept-read";
 import {
+	__forgetShelves,
+	fillShelves,
+	isShelfKept,
+	noteHomepageVisit,
+	startShelfKeeper,
+	type ShelfAnswer,
+} from "@/lib/homepage/shelf-store";
+import {
 	MIN_REFRESH_AFTER_EVENT_MS,
 	readSnapshot,
 	resetSitemapSnapshotsForTests,
@@ -509,6 +517,125 @@ describe("what the process keeps under the category entries (kept reads)", () =>
 		const again = await seed();
 		await GET(new NextRequest("https://maky.store/api/revalidate?all=1") as never);
 		await expect(again.read(KEY, "arg", 1_000)).resolves.toBe("new");
+	});
+});
+
+describe("the homepage's products, kept in the process (`@/lib/homepage/shelf-store`)", () => {
+	const SHELVES = ["stresne-boxy", "nosice-bicyklov", "autochladnicky"];
+	const answer = (slug: string): { ok: true; value: ShelfAnswer } => ({
+		ok: true,
+		value: { products: [], candidates: new Set([`${slug}-1`]), categories: new Set([slug]) },
+	});
+	const read = vi.fn(async (_channel: string, slug: string) => answer(slug));
+	/** The shelves that a visitor would have to wait for, as `market/shelf`. */
+	const expired = () =>
+		["sk-eur", "at-eur"].flatMap((channel) =>
+			SHELVES.filter((slug) => !isShelfKept(channel, slug)).map((slug) => `${channel}/${slug}`),
+		);
+	const productIn = (category: Record<string, unknown> | null, channel?: string, slug = "x") => ({
+		product: { slug, category, ...(channel ? { channel: { slug: channel } } : {}) },
+	});
+
+	beforeEach(async () => {
+		__forgetShelves();
+		for (const channel of ["sk-eur", "at-eur"]) await fillShelves(channel, SHELVES, read);
+		read.mockClear();
+		vi.spyOn(console, "log").mockImplementation(() => {});
+		vi.spyOn(console, "warn").mockImplementation(() => {});
+	});
+	afterEach(() => __forgetShelves());
+
+	it("a product event expires the shelf of its category in the market it names, and no other", async () => {
+		await post(productIn({ slug: "stresne-boxy" }, "at-eur"));
+		expect(expired()).toEqual(["at-eur/stresne-boxy"]);
+	});
+
+	it("finds the shelf by the category above, and by the category's own slug in the market's language", async () => {
+		await post(productIn({ slug: "nosice-na-tazne", parent: { slug: "nosice-bicyklov" } }, "at-eur"));
+		expect(expired()).toEqual(["at-eur/nosice-bicyklov"]);
+		await post(productIn({ slug: "kuehlboxen-fuers-auto" }, "at-eur"));
+		expect(expired()).toEqual(["at-eur/nosice-bicyklov", "at-eur/autochladnicky"]);
+	});
+
+	it("expires it in every market when the event names none", async () => {
+		await post(productIn({ slug: "autochladnicky" }));
+		expect(expired()).toEqual(["sk-eur/autochladnicky", "at-eur/autochladnicky"]);
+	});
+
+	it("leaves every shelf alone for a roof-rack set, most of the catalogue", async () => {
+		await post(productIn({ slug: "thule-nosice", parent: { slug: "stresne-nosice" } }));
+		await post(productIn({ slug: "stresne-nosice" }));
+		expect(expired()).toEqual([]);
+	});
+
+	it("expires all of the market's shelves for a product it cannot place, and for a category", async () => {
+		await post(productIn(null, "at-eur"));
+		expect(expired()).toEqual(SHELVES.map((slug) => `at-eur/${slug}`));
+		await post({ category: { slug: "stresne-nosice" }, channel: { slug: "sk-eur" } });
+		expect(expired()).toHaveLength(6);
+	});
+
+	it("does not let a second product of the same moment hide the first one's shelf", async () => {
+		vi.useFakeTimers({ now: Date.now() });
+		await post(productIn({ slug: "stresne-boxy" }, "at-eur", "a"));
+		await post(productIn({ slug: "autochladnicky" }, "at-eur", "b"));
+		await post(productIn({ slug: "nosice-bicyklov" }, "at-eur", "c"));
+		expect(expired()).toEqual(SHELVES.map((slug) => `at-eur/${slug}`));
+
+		// Within the window: held for its end, and it still knows both shelves.
+		await fillShelves("at-eur", SHELVES, read);
+		const before = afterCallbacks.length;
+		await post(productIn({ slug: "stresne-boxy" }, "at-eur", "d"));
+		await post(productIn({ slug: "autochladnicky" }, "at-eur", "e"));
+		expect(expired()).toEqual([]);
+		const flushes = afterCallbacks.slice(before).map((callback) => callback());
+		await vi.advanceTimersByTimeAsync(REVALIDATE_WINDOW_MS + 100);
+		await Promise.all(flushes);
+		expect(expired()).toEqual(["at-eur/stresne-boxy", "at-eur/autochladnicky"]);
+	});
+
+	it("asks Saleor once per window and shelf, however many events arrive, and only where somebody was", async () => {
+		vi.useFakeTimers({ now: Date.now() });
+		noteHomepageVisit("at-eur", SHELVES);
+		const stop = startShelfKeeper(read);
+		try {
+			for (let n = 0; n < 60; n++) await post(productIn({ slug: "stresne-boxy" }, undefined, `n${n}`));
+			const flushes = afterCallbacks.map((callback) => callback());
+			await vi.advanceTimersByTimeAsync(REVALIDATE_WINDOW_MS + 100);
+			await Promise.all(flushes);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(read.mock.calls).toEqual([
+				["at-eur", "stresne-boxy"],
+				["at-eur", "stresne-boxy"],
+			]);
+			expect(expired()).toEqual(["sk-eur/stresne-boxy"]);
+		} finally {
+			stop();
+		}
+	});
+
+	it("says nothing about them in the answer CFM checks", async () => {
+		const response = await post(productIn({ slug: "stresne-boxy" }, "at-eur"));
+		expect(JSON.stringify(await response.json())).not.toContain("shelf");
+	});
+
+	it("a menu, a collection and an attribute event leave them alone", async () => {
+		await post({ collection: { slug: "thule" }, channel: { slug: "at-eur" } });
+		expect(expired()).toEqual([]);
+	});
+
+	it("the purges by hand of everything, of a homepage and of a market's catalogue tag reach them", async () => {
+		const get = (query: string) =>
+			GET(new NextRequest(`https://maky.store/api/revalidate?${query}`) as never);
+		await get("path=/at-eur");
+		expect(expired()).toEqual(SHELVES.map((slug) => `at-eur/${slug}`));
+		await get("tag=sitemap:sk-eur");
+		expect(expired()).toHaveLength(6);
+		for (const channel of ["sk-eur", "at-eur"]) await fillShelves(channel, SHELVES, read);
+		await get("path=/at-eur/products");
+		expect(expired()).toEqual([]);
+		await get("all=1");
+		expect(expired()).toHaveLength(6);
 	});
 });
 
