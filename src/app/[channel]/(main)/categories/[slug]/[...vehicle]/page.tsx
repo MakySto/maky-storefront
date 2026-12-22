@@ -7,7 +7,6 @@ import { getTranslations } from "next-intl/server";
 import { categoryUrlFor } from "@/config/category-routes";
 import { getLocaleFromChannel } from "@/config/locale";
 import { REVERSE_MAP, marketHref } from "@/lib/channel-map";
-import { cn } from "@/lib/utils";
 import { buildCanonicalUrl, counterpartAlternates, type MarketCounterpart } from "@/lib/seo/hreflang";
 import { marketOpenGraph } from "@/lib/seo/metadata";
 import { liveMarkets } from "@/lib/market-state";
@@ -27,7 +26,14 @@ import {
 	resolveVehiclePath,
 } from "@/lib/catalog-content/resolve";
 import { retiredVehiclePageHref } from "@/lib/catalog-content/retired-page";
-import { splitContent } from "@/lib/catalog-content/text";
+import {
+	type GenerationChoice,
+	generationChoices,
+	generationTitle,
+	modelFacts,
+	neighboursOf,
+} from "@/lib/catalog-content/generation-choice";
+import { plainLead, splitContent } from "@/lib/catalog-content/text";
 import { type CatalogNode, type CatalogTree, ancestorsOf, nodeLabel } from "@/lib/catalog-content/tree";
 import {
 	vehiclePageAddress,
@@ -46,13 +52,16 @@ import {
 	type ViewSearch,
 } from "@/lib/fitment/vehicle-view";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
-import { vehiclePicture } from "@/lib/vehicle-media/released";
+import { vehiclePicture, type VehiclePicture } from "@/lib/vehicle-media/released";
 import { addressView, cardFits, pageSelection, settleView } from "@/lib/fitment/vehicle-page-fit";
-import { Breadcrumbs, type BreadcrumbItem } from "@/ui/components/breadcrumbs";
+import { type BreadcrumbItem } from "@/ui/components/breadcrumbs";
 import { ContentBlocks } from "@/ui/components/catalog/content-blocks";
+import { GenerationPicker, GenerationPickerView } from "@/ui/components/catalog/generation-picker";
+import { ModelTiles } from "@/ui/components/catalog/model-tiles";
 import { CatalogOfferList } from "@/ui/components/catalog/offer-list";
 import { VehiclePhoto } from "@/ui/components/catalog/vehicle-photo";
 import { MarketSwitchTargets } from "@/ui/components/header/market-switch-targets";
+import { CategoryHero } from "@/ui/components/plp/category-hero";
 import { RouteLoading } from "@/ui/components/route-loading";
 import { tyreRouteOf } from "@/lib/tyre-size/size-page-route";
 import { TyrePageView, tyrePageMetadata } from "./tyre-page";
@@ -207,55 +216,34 @@ function vehicleDisplayName(tree: CatalogTree, node: CatalogNode): string {
 }
 
 /**
- * The approved picture of a page's or a tile's own vehicle, by its id alone. Most have none, and stay text.
+ * The approved picture of a vehicle, by its id alone. Most have none, and the page is then the one without pictures.
  * Models and generations only: whether the shop shows makes' logos is not decided.
  */
-function pictureOf(channel: string, node: CatalogNode) {
+function pictureOf(channel: string, { vehicleId, kind }: Pick<CatalogNode, "vehicleId" | "kind">) {
 	const language = catalogLanguageForChannel(channel);
-	if (!language || node.kind === "make") return null;
-	const market = REVERSE_MAP[channel] ?? channel;
-	return vehiclePicture({ vehicleId: node.vehicleId, kind: node.kind, market, language });
+	if (!language || kind === "make") return null;
+	return vehiclePicture({ vehicleId, kind, market: REVERSE_MAP[channel] ?? channel, language });
 }
 
-function ChildTiles({ channel, nodes }: { channel: string; nodes: readonly CatalogNode[] }) {
-	if (nodes.length === 0) return null;
+type CoverLink = { href: string; text: string; nofollow?: boolean };
+
+/** The ways on from the cover: to the generation a model page lists, or across to the one the car may be instead. */
+function CoverLinks({ links }: { links: readonly CoverLink[] }) {
+	if (links.length === 0) return null;
 	return (
-		<ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-			{nodes.map((child) => {
-				const picture = pictureOf(channel, child);
-				const text = (
-					<>
-						<span className="text-text-primary font-medium break-words">{nodeLabel(child)}</span>
-						{child.kind === "generation" && child.productionYearFrom ? (
-							<span className="text-text-tertiary mt-1 text-sm">
-								{child.productionYearFrom}
-								{child.productionYearTo ? `–${child.productionYearTo}` : "+"}
-							</span>
-						) : null}
-					</>
-				);
-				return (
-					<li key={child.vehicleId}>
-						<Link
-							href={tileHref(channel, child)}
-							className={cn(
-								"border-border-default hover:border-action-primary bg-surface-primary flex h-full rounded-lg border p-4 transition-colors",
-								picture ? "items-start justify-between gap-4" : "flex-col",
-							)}
-						>
-							{/* The picture is on the right, so the names keep one left edge in a list where only some have one. */}
-							{picture ? (
-								<>
-									<span className="flex min-w-0 flex-col">{text}</span>
-									<VehiclePhoto picture={picture} sizes="120px" className="w-30 shrink-0" />
-								</>
-							) : (
-								text
-							)}
-						</Link>
-					</li>
-				);
-			})}
+		<ul className="mt-1 flex flex-col text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
+			{links.map(({ href, text, nofollow }) => (
+				<li key={href}>
+					<Link
+						href={href}
+						prefetch={false}
+						rel={nofollow ? "nofollow" : undefined}
+						className="text-brand focus-visible:ring-ring inline-flex min-h-11 items-center rounded-xs font-semibold underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden"
+					>
+						{text}
+					</Link>
+				</li>
+			))}
 		</ul>
 	);
 }
@@ -264,7 +252,12 @@ function OfferSkeleton({ title }: { title: string }) {
 	return (
 		<section className="mt-8">
 			<h2 className="text-text-primary text-lg font-semibold">{title}</h2>
-			<div className="bg-surface-muted mt-4 h-24 animate-pulse rounded-lg" />
+			{/* As tall as the first cards: a low box let the advice and the footer show and then pushed them away. */}
+			<div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+				{Array.from({ length: 4 }, (_, i) => (
+					<div key={i} className="bg-surface-muted h-[30rem] animate-pulse rounded-lg" />
+				))}
+			</div>
 		</section>
 	);
 }
@@ -403,14 +396,15 @@ async function VehiclePage({ params, searchParams }: Params) {
 	 */
 	const isLinkable = copyLinkable(view.tree, market);
 
-	// Tiles for children a visitor can actually open. A tile onto a not-found body is a
-	// worse experience than one fewer tile.
-	const children = (view.tree.childrenOf.get(node.vehicleId) ?? []).filter(
-		// Not a page that redirects either: its tile would be a hop to somewhere the next tile
-		// already points, and the page it names no longer renders.
-		(child) =>
-			(!child.page || isPubliclyVisible(child.page)) && !catalogRedirectTarget(market, child.urlPath),
-	);
+	// What stands below a vehicle in the tree, without a page held back and without one that redirects: a
+	// link to it would be a hop to somewhere the next one already points, and the page it names no longer
+	// renders. A node CFM has written no page for in this language is still here (see the two uses below).
+	const childrenOf = (parent: CatalogNode) =>
+		(view.tree.childrenOf.get(parent.vehicleId) ?? []).filter(
+			(child) =>
+				(!child.page || isPubliclyVisible(child.page)) && !catalogRedirectTarget(market, child.urlPath),
+		);
+	const children = childrenOf(node);
 
 	// The generation whose sets this page lists: the page's own when it IS a generation, and the
 	// model's only one when a model has just one. A model with a single generation used to show
@@ -436,6 +430,8 @@ async function VehiclePage({ params, searchParams }: Params) {
 	// (`lib/product-trail.server.ts`): the shopper who opens a set finds the way back to this page in it.
 	// An unpublished ancestor keeps its place in the trail and loses its link: dropping it would
 	// misdescribe where this page sits.
+	const years = (from: number, to: number | null) =>
+		to === null ? t("fitment.yearFromOnly", { from }) : t("fitment.yearRange", { from, to });
 	const crumbs: BreadcrumbItem[] = [
 		// The market's canonical root, not the segment the artifact spells the page with: a page the
 		// Czech catalogue publishes under the Slovak root (`/stresne-nosice/subaru/legacy-kombi/bh`)
@@ -444,61 +440,136 @@ async function VehiclePage({ params, searchParams }: Params) {
 		...vehicleTrailSteps(view.tree, node, {
 			hrefOf: (step) => vehiclePageAddress(channel, step),
 			linkable: (step) => vehiclePageLinkable(channel, step),
-			years: (from, to) =>
-				to === null ? t("fitment.yearFromOnly", { from }) : t("fitment.yearRange", { from, to }),
+			years,
 			linkLast: false,
 		}),
 	];
 
-	// A page with products takes the shop's own width from the crumbs down, so the heading, the
-	// cards and the advice share one left edge; the prose keeps its reading measure inside it.
-	const wide = Boolean(offersFor);
-	const picture = pictureOf(channel, node);
+	// A model with two or more generations asks which one, and a generation says which other one a car from
+	// its first or last year can also be. A generation without a page in this market (Mazda CX-5 KI abroad,
+	// 2026-12-22: a tile onto a 404) stays among them, without the link.
+	const { dataset } = await loadFitmentDataset();
+	// The clock is not read in the shell: the export's own year, and the next one, as the selector asks.
+	const lastYear = new Date(dataset?.generatedAt ?? 0).getUTCFullYear() + 1;
+	const model = node.kind === "generation" ? view.tree.byVehicleId.get(node.parentId ?? "") : node;
+	const picker =
+		dataset && model?.kind === "model"
+			? {
+					model: nodeLabel(model),
+					choices: generationChoices(
+						view.tree,
+						model === node ? children : childrenOf(model),
+						dataset,
+						lastYear,
+						(child) => (child.page ? tileHref(channel, child) : null),
+					),
+					lastYear,
+				}
+			: null;
+	const pictured = (picker?.choices ?? []).flatMap(({ id }): [string, VehiclePicture][] => {
+		const picture = pictureOf(channel, { vehicleId: id, kind: "generation" });
+		return picture ? [[id, picture]] : [];
+	});
+	const pictures = pictured.length > 0 ? Object.fromEntries(pictured) : undefined;
+	// The cover shows the one generation the page is about. Where it asks which one, the cards do.
+	const cover = pictureOf(channel, offersFor ?? node);
+	const links: CoverLink[] = [];
+	if (picker) {
+		const titles = picker.choices.map(({ name }) => generationTitle(picker.model, name));
+		const withYears = (choice: GenerationChoice) =>
+			`${generationTitle(picker.model, choice.name)} (${years(choice.from, choice.to)})`;
+		// The one generation whose sets a model page lists: said, and linked, so its own page is not an orphan.
+		const listed = node.kind === "model" && picker.choices.find(({ id }) => id === offersFor?.vehicleId);
+		if (listed && listed.href) links.push({ href: listed.href, text: withYears(listed) });
+		for (const { choice, year } of neighboursOf(picker.choices, node.vehicleId)) {
+			if (!choice.href) continue;
+			const own = generationTitle(picker.model, choice.name);
+			links.push({
+				href: `${choice.href}?year=${year}`,
+				nofollow: true,
+				text: t("fitment.generationPicker.neighbour", {
+					year: String(year),
+					// With its years where another generation is called the same (two of the SX4 S-Cross are JY).
+					generation: titles.filter((other) => other === own).length > 1 ? withYears(choice) : own,
+				}),
+			});
+		}
+	}
+
+	const title = page.h1 ?? vehicleDisplayName(view.tree, node);
+	// The short lead above the choice, as one line that opens; copy with links in it stays as it is written.
+	const lead = plainLead(top);
 
 	return (
 		<>
-			<div className={cn("mx-auto w-full px-4 pt-8 sm:px-6 lg:px-8", wide ? "max-w-page" : "max-w-5xl")}>
-				{/* Own boundary: other markets' artifacts must never hold up this page. */}
-				<Suspense fallback={null}>
-					<VehicleSwitchTargets vehicleId={node.vehicleId} />
-				</Suspense>
-				<Breadcrumbs items={crumbs} />
-
-				{!published ? (
+			{/* Own boundary: other markets' artifacts must never hold up this page. */}
+			<Suspense fallback={null}>
+				<VehicleSwitchTargets vehicleId={node.vehicleId} />
+			</Suspense>
+			<CategoryHero
+				compact
+				slim
+				title={title}
+				breadcrumbs={crumbs}
+				description={lead}
+				lead={
+					lead || top.length === 0 ? null : (
+						<ContentBlocks blocks={top} market={market} id="top" linkable={isLinkable} />
+					)
+				}
+				disclosure={{ more: t("common.showMore"), less: t("common.showLess") }}
+				note={<CoverLinks links={links} />}
+				picture={
+					cover ? (
+						<VehiclePhoto
+							picture={cover}
+							sizes="(min-width: 640px) 376px, 50vw"
+							loading="eager"
+							className="aspect-auto h-full rounded-none"
+						/>
+					) : null
+				}
+			/>
+			{/* The shop's own width from the crumbs down, so the heading, the cards and the advice share one left
+			    edge; the prose keeps its reading measure inside it. */}
+			<div className="max-w-page mx-auto w-full px-4 sm:px-6 lg:px-8">
+				{published ? null : (
 					<p className="bg-status-warning-bg text-status-warning border-status-warning-border mt-4 rounded-md border px-3 py-2 text-sm">
 						{t("catalog.previewNotice")}
 					</p>
+				)}
+				{node.kind === "make" ? (
+					<ModelTiles
+						channel={channel}
+						models={children.flatMap((child) =>
+							// Only a model a visitor can open: one without a page in this language answers 404.
+							child.page
+								? [
+										{
+											id: child.vehicleId,
+											href: tileHref(channel, child),
+											name: nodeLabel(child),
+											facts: modelFacts(
+												(dataset?.generations ?? []).filter(({ modelId }) => modelId === child.vehicleId),
+											),
+										},
+									]
+								: [],
+						)}
+					/>
 				) : null}
-
-				<div className={picture ? "flow-root" : undefined}>
-					{/* Beside the heading and small, so the sets below stay where they are on a phone. */}
-					{picture ? (
-						<VehiclePhoto
-							picture={picture}
-							sizes="(min-width: 640px) 192px, 112px"
-							loading="eager"
-							className="float-right mt-4 ml-4 w-28 sm:ml-8 sm:w-48"
-						/>
-					) : null}
-					<h1 className="text-text-primary mt-4 text-2xl font-bold break-words sm:text-3xl">
-						{page.h1 ?? vehicleDisplayName(view.tree, node)}
-					</h1>
-
-					{/* Above the listing: the short lead. */}
-					<div className={cn("mt-4", wide && "max-w-3xl")}>
-						<ContentBlocks blocks={top} market={market} id="top" linkable={isLinkable} />
-					</div>
-				</div>
-
-				<ChildTiles channel={channel} nodes={children} />
+				{node.kind === "model" && !offersFor && picker && picker.choices.length > 0 ? (
+					// The picker reads the year from the address, which the prerendered shell does not know: it
+					// holds the same cards without one.
+					<Suspense fallback={<GenerationPickerView {...picker} pictures={pictures} />}>
+						<GenerationPicker {...picker} pictures={pictures} />
+					</Suspense>
+				) : null}
 			</div>
 
 			{/* Products only where the page names ONE generation: the first level at which the fitment
 		    data makes a claim about a specific car. A make page, and a model with several
-		    generations, are still browsing — the tiles above are the way on.
-
-		    The listing is as wide as the shop's own listings (`max-w-page`), not as the article column
-		    above and below it: four cards to a row where the screen has the room. */}
+		    generations, are still browsing — the cards above are the way on. */}
 			{offersFor ? (
 				<div className="max-w-page mx-auto w-full px-4 sm:px-6 lg:px-8">
 					<Suspense fallback={<OfferSkeleton title={t("configurator.resultsTitle")} />}>
@@ -515,11 +586,11 @@ async function VehiclePage({ params, searchParams }: Params) {
 				</div>
 			) : null}
 
-			<div className={cn("mx-auto w-full px-4 pb-8 sm:px-6 lg:px-8", wide ? "max-w-page" : "max-w-5xl")}>
+			<div className="max-w-page mx-auto w-full px-4 pb-8 sm:px-6 lg:px-8">
 				{/* Below the listing: the advice. Server-rendered, no interaction required. */}
 				{body.length > 0 ? (
 					<section className="border-border-default mt-10 border-t pt-8">
-						<div className={cn(wide && "max-w-3xl")}>
+						<div className="max-w-3xl">
 							<ContentBlocks blocks={body} market={market} id="body" linkable={isLinkable} />
 						</div>
 					</section>

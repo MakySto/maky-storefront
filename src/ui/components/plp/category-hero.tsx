@@ -8,10 +8,18 @@ import { cn } from "@/lib/utils";
 interface CategoryHeroProps {
 	title: string;
 	description?: string | null;
+	/** The compact cover of a vehicle page: one line of title and a lower box, because the choice under it is the page. */
+	slim?: boolean;
+	/** Copy under the title that is more than plain text (links), in the description's place. */
+	lead?: ReactNode;
+	/** Said once under the copy, by the compact cover: a vehicle page's note about its neighbour generation. */
+	note?: ReactNode;
 	/** The small capitals over the title — the category's line, or its parent's name. */
 	eyebrow?: string | null;
 	/** The category's scenery photo (its own, or its parent's), or none. */
 	photo?: SceneryImage | null;
+	/** The picture of the one vehicle the page is about, in the slim cover, where the drawing is otherwise. */
+	picture?: ReactNode;
 	breadcrumbs: BreadcrumbItem[];
 	/** The shop's promises along the banner's foot, on a desktop (`HeroBenefits variant="banner"`). */
 	benefits?: ReactNode;
@@ -68,7 +76,11 @@ function Contours() {
 function CategoryCover({
 	title,
 	description,
+	slim,
+	lead,
+	note,
 	photo,
+	picture,
 	eyebrow,
 	breadcrumbs,
 	disclosure,
@@ -76,7 +88,12 @@ function CategoryCover({
 }: CategoryHeroProps) {
 	return (
 		<section className="max-w-page mx-auto px-4 pt-3 sm:px-6 sm:pt-5 lg:px-8">
-			<div className="border-border-default bg-surface-card relative isolate overflow-hidden rounded-lg border sm:grid sm:grid-cols-[53%_47%]">
+			<div
+				className={cn(
+					"border-border-default bg-surface-card relative isolate overflow-hidden rounded-lg border sm:grid",
+					slim ? "sm:grid-cols-[72%_28%]" : "sm:grid-cols-[53%_47%]",
+				)}
+			>
 				{photo ? (
 					<>
 						<Contours />
@@ -84,13 +101,26 @@ function CategoryCover({
 							<Scenery photo={photo} sizes="(min-width: 1408px) 632px, (min-width: 640px) 46vw, 100vw" />
 						</div>
 					</>
+				) : picture ? (
+					// Out of the flow on a wide screen: the copy alone sets how tall the cover is.
+					<div className="bg-surface-muted relative h-[clamp(6.5rem,29vw,10rem)] overflow-hidden sm:col-start-2 sm:row-start-1 sm:h-auto">
+						<div className="absolute inset-0">{picture}</div>
+					</div>
 				) : (
 					<div
 						aria-hidden
-						className="art-mountains bg-copper-500/45 absolute right-4 bottom-0 -z-10 hidden h-full w-[43%] sm:block"
+						className={cn(
+							"art-mountains bg-copper-500/45 absolute right-4 bottom-0 -z-10 hidden h-full sm:block",
+							slim ? "w-[26%]" : "w-[43%]",
+						)}
 					/>
 				)}
-				<div className="relative flex min-w-0 flex-col justify-center px-4 py-4 sm:col-start-1 sm:row-start-1 sm:min-h-48 sm:px-6 sm:py-5 lg:min-h-56 lg:px-9 lg:py-6 xl:px-10">
+				<div
+					className={cn(
+						"relative flex min-w-0 flex-col justify-center px-4 py-4 sm:col-start-1 sm:row-start-1 sm:px-6 sm:py-5 lg:px-9 lg:py-6 xl:px-10",
+						!slim && "sm:min-h-48 lg:min-h-56",
+					)}
+				>
 					{breadcrumbs.length > 0 ? (
 						<div className="mb-1.5 flex items-center gap-1">
 							{breadcrumbs.length === 2 && (
@@ -117,13 +147,21 @@ function CategoryCover({
 						</p>
 					) : null}
 					<h1
-						className="text-category-heading text-[clamp(1.75rem,8vw,2rem)] leading-[1.07] font-extrabold tracking-[-0.045em] text-balance wrap-anywhere sm:text-[clamp(2rem,3.8vw,3.25rem)]"
+						className={cn(
+							"text-category-heading text-[clamp(1.75rem,8vw,2rem)] leading-[1.07] font-extrabold tracking-[-0.045em] text-balance wrap-anywhere",
+							slim ? "sm:text-[clamp(1.75rem,3vw,2.5rem)]" : "sm:text-[clamp(2rem,3.8vw,3.25rem)]",
+						)}
 						data-catalogue="category"
 					>
-						{title}
+						{slim ? <WholeNames text={title} /> : title}
 					</h1>
 					{description && (
-						<div className="text-text-secondary mt-2 max-w-xl text-sm leading-relaxed wrap-anywhere lg:mt-3 lg:text-base">
+						<div
+							className={cn(
+								"text-text-secondary mt-2 text-sm leading-relaxed wrap-anywhere lg:mt-3 lg:text-base",
+								slim ? "max-w-2xl text-pretty" : "max-w-xl",
+							)}
+						>
 							{disclosure ? (
 								<CategoryLead description={description} disclosure={disclosure} />
 							) : (
@@ -131,6 +169,8 @@ function CategoryCover({
 							)}
 						</div>
 					)}
+					{lead && <div className="text-text-secondary mt-2 max-w-2xl lg:mt-3">{lead}</div>}
+					{note}
 					{benefits}
 				</div>
 			</div>
@@ -203,6 +243,19 @@ export function CategoryHero(props: CategoryHeroProps) {
 				{benefits}
 			</div>
 		</section>
+	);
+}
+
+/** A heading that does not break inside "Mercedes-Benz". A longer compound may: it has to fit a phone. */
+function WholeNames({ text }: { text: string }) {
+	return text.split(/(\S+-\S+)/).map((part, index) =>
+		index % 2 && part.length <= 14 ? (
+			<span key={index} className="whitespace-nowrap">
+				{part}
+			</span>
+		) : (
+			part
+		),
 	);
 }
 
