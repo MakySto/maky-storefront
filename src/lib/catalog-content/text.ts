@@ -1,4 +1,5 @@
 import { type BlockDocument, type CatalogContentPage, type ContentBlock } from "./contract";
+import { parseInline } from "./inline";
 
 /**
  * Which blocks go above the product listing, and which go below.
@@ -85,4 +86,16 @@ export function hasReadableText(page: CatalogContentPage): boolean {
 /** Tags removed for a length/emptiness test only — never for rendering. */
 export function stripTags(value: string): string {
 	return value.replace(/<[^>]*>/g, "");
+}
+
+/** The words above the listing as one plain string, or `null` when they carry markup, a list or a heading. */
+export function plainLead(top: readonly ContentBlock[]): string | null {
+	const texts: string[] = [];
+	for (const block of top) {
+		if (block.type !== "paragraph") return null;
+		const nodes = parseInline(block.data.text);
+		if (nodes.some((node) => node.kind !== "text")) return null;
+		texts.push(nodes.map((node) => (node.kind === "text" ? node.value : "")).join(""));
+	}
+	return texts.join(" ").trim() || null;
 }

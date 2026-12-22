@@ -388,7 +388,17 @@
 		"listingOtherShelfAction": "Vedi i kit nella categoria {category}",
 		"listingOtherShelfAll": "Tutti i kit per la tua auto ({count})",
 		"listingVanShelfBody": "Per {vehicle} abbiamo anche kit nella categoria {category}.",
-		"listingVanShelfAction": "Vedi i kit ({count})"
+		"listingVanShelfAction": "Vedi i kit ({count})",
+		"generationPicker": {
+			"yearNote": "Conta l'anno di produzione, non la prima immatricolazione.",
+			"allYears": "Tutti gli anni",
+			"show": "Mostra i portapacchi",
+			"noSet": "Qui non abbiamo un set per l'anno {year}.",
+			"unsure": "Non sai quale hai?",
+			"inYear": "{count, plural, one {Nel {year} era in produzione una generazione.} =2 {Nel {year} erano in produzione due generazioni.} other {Nel {year} erano in produzione # generazioni.}}",
+			"all": "{count, plural, one {# generazione} other {# generazioni}}",
+			"neighbour": "Un'auto del {year} può essere anche {generation}."
+		}
 	},
 	"cart": {
 		"yourCart": "Il tuo carrello",

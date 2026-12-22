@@ -113,8 +113,8 @@ describe.skipIf(!available)("what the new dataset does to the vehicle pages", ()
 			return counts;
 		};
 
-		// A tile `ChildTiles` renders for a child with NO page: it passes `!child.page || visible`, and the
-		// page it links to answers not-found (`resolve()` requires `node.page`).
+		// A child with NO page, which answers not-found (`resolve()` requires `node.page`): a make page leaves such
+		// a model out, a model page shows such a generation without a link to it.
 		const deadTiles = (tree: ReturnType<typeof buildCatalogTree>) => {
 			const rows: { parent: string; parentUrl: string; child: string; childUrl: string }[] = [];
 			for (const parent of tree.byVehicleId.values()) {
