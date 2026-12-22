@@ -324,23 +324,35 @@ type BrandReadOptions = {
 };
 
 /**
- * One sequential boot pass, which may be split around other work. BrandValues is
- * independent of market and locale. Only this pass shares it, never a later refresh.
- * Keep the pause and the stop on first failure even across batches.
+ * One sequential boot pass, split around other work. BrandValues is independent of market and
+ * locale. Only this pass shares it, never a later refresh. Keep the pause even across batches.
+ *
+ * A batch ends at the first market that cannot be counted: a Saleor that is struggling is not asked
+ * for the next one. What it did not get to comes first in the next batch, so call it again later, also
+ * with no market. It used to be left out for good, and it takes little: where a visitor's read has just
+ * failed the market is being left alone (`FAULT_PAUSE_MS`) and cannot be counted at once. Five starts of
+ * 20 to 22 December 2026 ended at the first market, without a list for any of the twelve.
  */
 export function createBrandWarmup(gapMs = WARMUP_GAP_MS) {
 	let values: ReturnType<typeof readBrandValues> | undefined;
-	const readValues = () => (values ??= readBrandValues());
-	let stopped = false;
+	const readValues = async () => {
+		const answer = await (values ??= readBrandValues());
+		if (!answer.ok) values = undefined;
+		return answer;
+	};
+	let left: string[] = [];
 	let nextAt = 0;
 	return async function prewarmBrandMakers(markets: readonly string[]): Promise<void> {
-		if (stopped) return;
 		const started = Date.now();
-		const channels = new Set(
-			markets
+		const channels = new Set([
+			...left,
+			...markets
 				.map((market) => CHANNEL_MAP[market]?.saleorSlug)
 				.filter((channel): channel is string => Boolean(channel)),
-		);
+		]);
+		if (channels.size === 0) return;
+		left = [];
+		let fault = "";
 		let built = 0;
 		for (const channel of channels) {
 			const delay = nextAt - Date.now();
@@ -350,7 +362,8 @@ export function createBrandWarmup(gapMs = WARMUP_GAP_MS) {
 			if (!existing || Date.now() - existing.at >= FRESH_MS) {
 				const loaded = await loadMakers(channel, readValues);
 				if (!loaded.ok) {
-					stopped = true;
+					left = [...channels].slice(built);
+					fault = ` (stopped at ${channel}: ${loaded.message})`;
 					break;
 				}
 			}
@@ -360,7 +373,7 @@ export function createBrandWarmup(gapMs = WARMUP_GAP_MS) {
 		console.log(
 			`[brands] warm-up: ${built} of ${channels.size} maker lists built in ${Math.round(
 				(Date.now() - started) / 1000,
-			)} s${built < channels.size ? " (stopped at the first market that could not be built)" : ""}`,
+			)} s${fault}`,
 		);
 	};
 }

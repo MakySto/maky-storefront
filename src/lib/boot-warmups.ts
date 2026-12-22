@@ -79,8 +79,11 @@ export function startBootWarmups({
 		if (categories && rest.length) await warmCategories(rest);
 		if (brands && rest.length) await warmBrands(rest);
 		if (search && rest.length) await warmSearch(rest);
+		// Whatever markets a slow Saleor kept from it, tried again: before the long walk, and once after it.
+		if (brands) await warmBrands([]);
 		if (sitemap)
 			await warm("sitemap", async () => (await import("./seo/product-walk")).prewarmProductWalks());
+		if (brands) await warmBrands([]);
 	})();
 	running.add(chain);
 	void chain.finally(() => running.delete(chain));
