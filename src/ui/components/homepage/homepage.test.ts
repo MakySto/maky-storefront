@@ -16,7 +16,7 @@ vi.mock("next/image", () => ({
 }));
 const getBrands = vi.fn();
 vi.mock("@/lib/brands/catalog", () => ({
-	getBrands: (channel: string) => getBrands(channel) as unknown,
+	getBrands: (...args: unknown[]) => getBrands(...args) as unknown,
 	HOMEPAGE_BRAND_SLUGS: ["thule", "yakima"],
 }));
 const { BrandsStrip } = await import("./brands-strip");
@@ -75,7 +75,8 @@ describe("homepage entrances", () => {
 			{ slug: "other", name: "Other", productCount: 25, logo: null },
 		]);
 		const html = renderToStaticMarkup(await BrandsStrip({ channel }));
-		expect(getBrands).toHaveBeenCalledWith(channel);
+		// The strip never holds the page for a market that has not been counted yet.
+		expect(getBrands).toHaveBeenCalledWith(channel, { waitBriefly: true });
 		expect(html).toContain('href="/sk/znacky/thule"');
 		expect(html).toContain("brands.productCount.13");
 		expect(html).not.toMatch(/znacky\/(other|yakima)/);

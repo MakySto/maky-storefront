@@ -281,6 +281,8 @@ describe("visibleNavLinks", () => {
 		const BRANDS = [{ key: "brands", href: "/znacky" }];
 		const { visibleNavLinks } = await subject();
 		expect(await visibleNavLinks("de-eur", BRANDS)).toHaveLength(1);
+		// These menus are in the shell of every page: a market still being counted must not hold it.
+		expect(stockedBrandSlugs).toHaveBeenCalledWith("de-eur", { waitBriefly: true });
 		stockedBrandSlugs.mockResolvedValue(new Set());
 		expect(await visibleNavLinks("de-eur", BRANDS)).toHaveLength(0);
 		stockedBrandSlugs.mockRejectedValue(new Error("timeout"));

@@ -20,7 +20,8 @@ import { HomeHeading } from "./home-heading";
  *
  * A brand shows its logo once the owner publishes it in Payload's `brands` collection; until
  * then the name is set as a wordmark. A fault reading the brands hides the strip: a row of
- * links that may lead nowhere is worse than none.
+ * links that may lead nowhere is worse than none. The same goes for a market nobody has counted
+ * yet: the page does not wait for the counts, the strip is there for the next visitor.
  */
 export async function BrandsStrip({ channel }: { channel: string }) {
 	const locale = getLocaleFromChannel(channel);
@@ -28,7 +29,7 @@ export async function BrandsStrip({ channel }: { channel: string }) {
 		getTranslations({ locale, namespace: "home" }),
 		getTranslations({ locale, namespace: "brands" }),
 	]);
-	const all = await getBrands(channel).catch((error: unknown) => {
+	const all = await getBrands(channel, { waitBriefly: true }).catch((error: unknown) => {
 		console.warn(
 			`[Homepage] brand strip left out for ${channel}:`,
 			error instanceof Error ? error.message : error,
