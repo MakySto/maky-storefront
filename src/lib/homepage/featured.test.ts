@@ -13,7 +13,13 @@ type Answer = { ok: true; data: unknown } | { ok: false; error: { type: string; 
 let collection: Answer;
 let categories: Answer;
 let shelves: Record<string, Answer> = {};
-const sent: { operation: string; variables: Record<string, unknown>; text: string }[] = [];
+const sent: {
+	operation: string;
+	variables: Record<string, unknown>;
+	text: string;
+	retry?: boolean;
+	signal?: AbortSignal;
+}[] = [];
 const tags: string[] = [];
 const lives: unknown[] = [];
 /** Shelf reads running at once, and the most there ever were. */
@@ -27,10 +33,11 @@ vi.mock("@/lib/graphql", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/lib/graphql")>()),
 	executePublicGraphQL: async (
 		document: { toString(): string },
-		options: { variables: Record<string, unknown> },
+		options: { variables: Record<string, unknown>; retry?: boolean; signal?: AbortSignal },
 	) => {
 		const operation = /query (\w+)/.exec(document.toString())?.[1] ?? "?";
-		sent.push({ operation, variables: options.variables, text: document.toString() });
+		const { variables, retry, signal } = options;
+		sent.push({ operation, variables, text: document.toString(), retry, signal });
 		if (operation === "ProductListByCollection") return collection;
 		if (operation === "CategoriesBySlug") return categories;
 		const filter = options.variables.filter as { categories: string[] };
@@ -49,7 +56,7 @@ vi.mock("next/cache", async (importOriginal) => ({
 	cacheTag: (...added: string[]) => tags.push(...added),
 }));
 
-const { getFeaturedSelection, FEATURED_PRODUCTS_LIMIT } = await import("./featured");
+const { getFeaturedSelection, featuredShelfSlugs, FEATURED_PRODUCTS_LIMIT } = await import("./featured");
 const { HOMEPAGE_BRAND_SLUGS } = await import("@/lib/brands/catalog");
 const { DECORATION_FAULT_CACHE_LIFE, FAULT_CACHE_LIFE } = await import("@/lib/cache-fault");
 
@@ -168,6 +175,13 @@ describe("the owner's collection", () => {
 		await getFeaturedSelection(SK, ALL_HOME);
 		expect(sent[0]?.variables).toMatchObject({ slug: "featured-products", first: FEATURED_PRODUCTS_LIMIT });
 	});
+
+	it("is asked once per lookup, both lookups within one deadline", async () => {
+		await getFeaturedSelection(DE, ["stresne-nosice"]);
+		expect(sent.map((s) => s.retry)).toEqual([false, false]);
+		expect(sent[0]?.signal).toBeInstanceOf(AbortSignal);
+		expect(sent[1]?.signal).toBe(sent[0]?.signal);
+	});
 });
 
 describe("the market's shelves, where the collection holds nothing the market sells", () => {
@@ -199,6 +213,14 @@ describe("the market's shelves, where the collection holds nothing the market se
 		expect(await getFeaturedSelection(DE, ["stresne-nosice"])).toBeNull();
 		// Abroad the collection is looked up twice (base slug, then translated slug); no shelf is asked.
 		expect(sent.every((s) => s.operation === "ProductListByCollection")).toBe(true);
+	});
+
+	it("says beforehand which shelves there are to draw from", () => {
+		expect(featuredShelfSlugs(["autochladnicky", "stresne-nosice", "stresne-boxy"])).toEqual([
+			"stresne-boxy",
+			"autochladnicky",
+		]);
+		expect(featuredShelfSlugs(["stresne-nosice"])).toEqual([]);
 	});
 
 	it("keeps the menu's order of shelves, up to five products each, and leaves empty shelves out", async () => {

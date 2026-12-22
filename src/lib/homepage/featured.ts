@@ -85,6 +85,13 @@ export type FeaturedSelection =
 	| { readonly source: "collection"; readonly products: readonly FeaturedProduct[] }
 	| { readonly source: "shelves"; readonly shelves: readonly FeaturedShelf[] };
 
+/** The shelves the fallback draws from in a market that offers these homepage categories, in the menu's order. */
+export function featuredShelfSlugs(offered: readonly string[]): string[] {
+	return categoriesFor("home")
+		.map((category) => category.slug)
+		.filter((slug) => offered.includes(slug) && !FEATURED_SKIPPED_CATEGORIES.has(slug));
+}
+
 /**
  * What the featured section shows in this market, or `null` for no section. Never throws: a fault
  * of the collection or of the category ids is logged and the section is left out for that render, a
@@ -100,9 +107,7 @@ export async function getFeaturedSelection(
 		if (collection.length > 0) {
 			return { source: "collection", products: collection.slice(0, FEATURED_PRODUCTS_LIMIT) };
 		}
-		const slugs = categoriesFor("home")
-			.map((category) => category.slug)
-			.filter((slug) => offered.includes(slug) && !FEATURED_SKIPPED_CATEGORIES.has(slug));
+		const slugs = featuredShelfSlugs(offered);
 		if (slugs.length === 0) return null;
 		const shelves = valueOrThrow(await readShelves(channel, slugs));
 		return shelves.length > 0 ? { source: "shelves", shelves } : null;
@@ -121,6 +126,9 @@ async function readCollectionProducts(channel: string): Promise<CachedRead<Featu
 	const lang = getLocaleConfigByLocale(locale).graphqlLanguageCode;
 	applyCacheProfile(CACHE_PROFILES.collections, { channel, locale, slug: FEATURED_COLLECTION_SLUG });
 
+	// One deadline for both lookups and no retry ladder: a collection that cannot be read used to hold the
+	// section back for 15 s per attempt, four attempts.
+	const signal = AbortSignal.timeout(SHELF_DEADLINE_MS);
 	const result = await lookupBySlug(
 		locale,
 		(data: ProductListByCollectionQuery) => data.collection,
@@ -135,6 +143,8 @@ async function readCollectionProducts(channel: string): Promise<CachedRead<Featu
 					sortBy: { field: ProductOrderField.Collection, direction: OrderDirection.Asc },
 				},
 				revalidate: 300,
+				retry: false,
+				signal,
 			}),
 	);
 	if (!result.ok) return faultedDecoration(`featured collection unavailable: ${result.error.message}`);
