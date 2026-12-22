@@ -43,7 +43,7 @@ export default async function Page({ params }: Params) {
 			<h1 className="text-category-heading mt-4 text-3xl leading-tight font-extrabold tracking-[-0.03em] sm:text-4xl">
 				{t("title")}
 			</h1>
-			<Suspense fallback={<div className="min-h-96" aria-hidden />}>
+			<Suspense fallback={<div className="min-h-screen" aria-hidden />}>
 				<Credits channel={channel} />
 			</Suspense>
 		</section>
