@@ -352,6 +352,27 @@ describe("reading ahead of the visitors", () => {
 		expect(reads()).toHaveLength(2);
 	});
 
+	it("leaves what boot could not read to the keeper, once Saleor is well", async () => {
+		vi.useFakeTimers();
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		shelves["cat-nosice-bicyklov"] = { ok: false, error: { type: "network", message: "timeout" } };
+		const stop = keepFeaturedShelves();
+		try {
+			const boot = expect(prewarmFeaturedShelves(["sk", "de"])).rejects.toThrow(/timeout/);
+			await vi.advanceTimersByTimeAsync(5);
+			await boot;
+			delete shelves["cat-nosice-bicyklov"];
+			await vi.advanceTimersByTimeAsync(60_000);
+			// Two reads at boot, the second failed; then the eleven that were missing, one after another.
+			expect(reads()).toHaveLength(2 + 11);
+			expect(mostInFlight).toBe(1);
+			expect(warn).not.toHaveBeenCalled();
+		} finally {
+			stop();
+			vi.useRealTimers();
+		}
+	});
+
 	it("keeps them from running out, with the prices of the moment", async () => {
 		vi.useFakeTimers();
 		shelves["cat-nosice-lyzi"] = shelf([product("old", "Nosič lyží", "Thule")]);

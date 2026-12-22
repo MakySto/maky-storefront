@@ -192,16 +192,19 @@ const ALL_SHELVES = () => featuredShelfSlugs(categoriesFor("home").map((category
 /**
  * Reads the shelves of these markets before their first visitor, one query after another; a market that does
  * not sell a category answers with an empty shelf. Stops at the first failure: a Saleor that is struggling
- * right after a restart is not asked sixty times.
+ * right after a restart is not asked sixty times. The keeper takes over then, as for homepages somebody has
+ * just opened: one read, and a pause after each that fails.
  */
 export async function prewarmFeaturedShelves(markets: readonly string[]): Promise<void> {
 	const started = Date.now();
 	let filled = 0;
-	for (const market of markets) {
-		const channel = CHANNEL_MAP[market]?.saleorSlug;
-		if (!channel) continue;
+	const channels = markets.flatMap((market) => CHANNEL_MAP[market]?.saleorSlug ?? []);
+	for (const [index, channel] of channels.entries()) {
 		const result = await fillShelves(channel, ALL_SHELVES(), readShelfFromSaleor);
-		if (!result.ok) throw new Error(`${channel}: ${result.message}`);
+		if (!result.ok) {
+			for (const left of channels.slice(index)) noteHomepageVisit(left, ALL_SHELVES());
+			throw new Error(`${channel}: ${result.message}`);
+		}
 		filled += result.value;
 	}
 	console.log(`[homepage-shelves] ${markets.join(",")}: ${filled} read in ${Date.now() - started} ms`);
