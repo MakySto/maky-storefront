@@ -328,10 +328,12 @@ type BrandReadOptions = {
  * locale. Only this pass shares it, never a later refresh. Keep the pause even across batches.
  *
  * A batch ends at the first market that cannot be counted: a Saleor that is struggling is not asked
- * for the next one. What it did not get to comes first in the next batch, so call it again later, also
- * with no market. It used to be left out for good, and it takes little: where a visitor's read has just
- * failed the market is being left alone (`FAULT_PAUSE_MS`) and cannot be counted at once. Five starts of
- * 20 to 22 December 2026 ended at the first market, without a list for any of the twelve.
+ * for the next one. What it did not get to comes first in the next batch. Called with no market it does
+ * only that, and waits until those may be asked again.
+ *
+ * They used to be left out for good, and it took little: where a visitor's read has just failed the
+ * market is being left alone (`FAULT_PAUSE_MS`) and cannot be counted at once. Six starts between 20 and
+ * 22 December 2026 ended at the first market, without a list for any of the twelve.
  */
 export function createBrandWarmup(gapMs = WARMUP_GAP_MS) {
 	let values: ReturnType<typeof readBrandValues> | undefined;
@@ -355,7 +357,8 @@ export function createBrandWarmup(gapMs = WARMUP_GAP_MS) {
 		let fault = "";
 		let built = 0;
 		for (const channel of channels) {
-			const delay = nextAt - Date.now();
+			const pause = markets.length === 0 ? paused.get(channel) : undefined;
+			const delay = Math.max(nextAt, pause?.until ?? 0) - Date.now();
 			if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
 			// A visitor may have already finished the work.
 			const existing = kept.get(channel);

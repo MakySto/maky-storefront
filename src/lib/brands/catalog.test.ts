@@ -389,8 +389,12 @@ describe("the makers a market sells, read from Saleor", () => {
 			expect(executePublicGraphQL).toHaveBeenCalledTimes(2);
 
 			saleorDown = false;
-			await vi.advanceTimersByTimeAsync(61_000);
-			await warm([]);
+			// With no market of its own it waits until those that failed may be asked again.
+			const last = warm([]);
+			await vi.advanceTimersByTimeAsync(59_000);
+			expect(executePublicGraphQL).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(2_000);
+			await last;
 			expect(counted).toEqual([SK, "de-eur", "at-eur"]);
 			expect(log).toHaveBeenLastCalledWith(expect.stringMatching(/3 of 3 maker lists built in \d+ s$/));
 
