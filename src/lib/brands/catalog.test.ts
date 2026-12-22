@@ -264,6 +264,26 @@ describe("the makers a market sells, read from Saleor", () => {
 		}
 	});
 
+	it("waits for the counts in a build, whose pages are served for hours", async () => {
+		vi.useFakeTimers();
+		vi.stubEnv("NEXT_PHASE", "phase-production-build");
+		try {
+			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(makers("thule") as never);
+			vi.mocked(executePublicGraphQL).mockReturnValueOnce(
+				new Promise((resolve) => setTimeout(resolve, 4_000, counts(7))) as never,
+			);
+			vi.mocked(cacheLife).mockClear();
+
+			const page = stockedBrandSlugs(SK, { waitBriefly: true });
+			await vi.advanceTimersByTimeAsync(4_000);
+			expect([...(await page)]).toEqual(["thule"]);
+			expect(vi.mocked(cacheLife).mock.calls).toEqual([["hours"]]);
+		} finally {
+			vi.unstubAllEnvs();
+			vi.useRealTimers();
+		}
+	});
+
 	it("gives the homepage a first count that arrives in time, and leaves no timer behind", async () => {
 		vi.useFakeTimers();
 		try {

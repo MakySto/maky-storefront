@@ -261,7 +261,10 @@ async function saleorBrands(
 	channel: string,
 	{ waitBriefly = false }: BrandReadOptions = {},
 ): Promise<Maker[]> {
-	return valueOrThrow(await (waitBriefly ? readBrandsBriefly(channel) : readSaleorBrands(channel)));
+	// Nobody is waiting for a build, and what it leaves behind is served for hours: a prerendered page that gave
+	// up on the counts would ship as a page with a fault, without its makers and stale within seconds.
+	const brief = waitBriefly && process.env.NEXT_PHASE !== "phase-production-build";
+	return valueOrThrow(await (brief ? readBrandsBriefly(channel) : readSaleorBrands(channel)));
 }
 
 async function readSaleorBrands(channel: string): Promise<CachedRead<Maker[]>> {
@@ -313,7 +316,10 @@ async function readBrandsBriefly(channel: string): Promise<CachedRead<Maker[]>> 
 }
 
 type BrandReadOptions = {
-	/** Do not hold the page for a market that has not been counted yet: throw after `BRIEF_WAIT_MS`. */
+	/**
+	 * Do not hold the page for a market that has not been counted yet: throw after `BRIEF_WAIT_MS`. A build
+	 * waits for the counts all the same.
+	 */
 	readonly waitBriefly?: boolean;
 };
 

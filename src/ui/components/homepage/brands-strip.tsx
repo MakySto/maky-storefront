@@ -21,7 +21,7 @@ import { HomeHeading } from "./home-heading";
  * A brand shows its logo once the owner publishes it in Payload's `brands` collection; until
  * then the name is set as a wordmark. A fault reading the brands hides the strip: a row of
  * links that may lead nowhere is worse than none. The same goes for a market nobody has counted
- * yet: the page does not wait for the counts, the strip is there for the next visitor.
+ * yet: the page does not wait for the counts, and the strip is there once they have arrived.
  */
 export async function BrandsStrip({ channel }: { channel: string }) {
 	const locale = getLocaleFromChannel(channel);

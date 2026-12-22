@@ -266,6 +266,37 @@ describe("the keeper", () => {
 		expect(asked).toEqual(["sk-eur/stresne-boxy", "de-eur/stresne-boxy"]);
 	});
 
+	it("reads a shelf that keeps expiring every five minutes, and for a visitor whenever he comes", async () => {
+		await fillShelves(SK, ["stresne-boxy"], quick);
+		asked = [];
+		stop = startShelfKeeper(quick);
+		// Products written one by one, too slowly to count as a catalogue write.
+		for (let minute = 0; minute < 60; minute++) {
+			noteHomepageVisit(SK, ["stresne-boxy"]);
+			expireShelf(SK, "stresne-boxy");
+			await vi.advanceTimersByTimeAsync(MINUTE);
+			// One saved product is often two expiries, and both are read at once.
+			if (minute < 2) expect(asked).toHaveLength(minute + 1);
+		}
+		// And then one every five minutes, the one of the full hour included.
+		expect(asked).toHaveLength(2 + 12);
+
+		expireShelf(SK, "stresne-boxy");
+		const reads = asked.length;
+		expect(await shown(SK, "stresne-boxy")).toEqual([`${price}`]);
+		expect(asked).toHaveLength(reads + 1);
+	});
+
+	it("tries a shelf again after the usual pause when the read after a change failed", async () => {
+		await fillShelves(SK, ["stresne-boxy"], quick);
+		const failing = vi.fn(async () => fault);
+		stop = startShelfKeeper(failing);
+		noteHomepageVisit(SK, ["stresne-boxy"]);
+		expireShelf(SK, "stresne-boxy");
+		await vi.advanceTimersByTimeAsync(3 * MINUTE);
+		expect(failing).toHaveBeenCalledTimes(2);
+	});
+
 	it("waits for the end of a catalogue write, which would expire every shelf over and over", async () => {
 		await fillShelves(SK, ["stresne-boxy"], quick);
 		asked = [];

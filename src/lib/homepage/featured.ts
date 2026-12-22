@@ -222,9 +222,9 @@ async function readCategoryIds(): Promise<CachedRead<CategoryIds>> {
 		signal: AbortSignal.timeout(SHELF_DEADLINE_MS),
 	});
 	if (!result.ok) return { ok: false, message: `homepage categories unavailable: ${result.error.message}` };
-	return answered(
-		Object.fromEntries((result.data.categories?.edges ?? []).map(({ node }) => [node.slug, node.id])),
-	);
+	// Shared by all markets for an hour: taken for "no categories", it would empty every homepage.
+	if (!result.data.categories) return { ok: false, message: "homepage categories unavailable: no list" };
+	return answered(Object.fromEntries(result.data.categories.edges.map(({ node }) => [node.slug, node.id])));
 }
 
 /** One shelf's products as Saleor holds them now. Never throws for a fault, and never calls one an empty shelf. */

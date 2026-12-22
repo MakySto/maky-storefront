@@ -23,8 +23,8 @@ import { inBatch } from "@/lib/revalidate-load";
  *
  * `/api/revalidate` names the product; `shelvesTouchedBy` says which shelves it can be on, and only those are
  * expired. An expired answer is gone at once: the next visitor reads a new one, unless the keeper was first,
- * which it is where somebody has been on the homepage lately. An answer that was still on its way when the
- * shelf expired is not kept, whenever it lands.
+ * which it is where somebody has been on the homepage lately, unless changes keep coming (`REREAD_EVERY_MS`).
+ * An answer that was still on its way when the shelf expired is not kept, whenever it lands.
  *
  * The state is on `globalThis`: the page, the webhook route and the boot code are separate module graphs of
  * one process (`@/lib/async/detached`). It is empty after a restart, and a page can always read for itself.
@@ -40,6 +40,12 @@ const FAULT_MS = 2 * 60_000;
 const KEEPER_PAUSE_MS = 2 * 60_000;
 /** An expired shelf is read again at once only where a homepage showed it this recently. */
 const ACTIVE_MS = 30 * 60_000;
+/**
+ * And in the long run only this often. Products written one by one expire a shelf again and again, each time for a
+ * new answer that nobody may see; in between it is read for a visitor who asks for it, and for him only. Two reads
+ * may follow each other: one saved product is often two expiries, at once and at the end of the webhook's window.
+ */
+const REREAD_EVERY_MS = 5 * 60_000;
 /**
  * A shelf no homepage has shown for this long is left to run out: of a category the market does not sell, or of a
  * market where the owner's collection has taken the shelves' place.
@@ -79,6 +85,8 @@ interface Shelf {
 	loading: Loading | null;
 	/** When a read was last started, whoever started it. 0 since it expired: it goes first. */
 	triedAt: number;
+	/** The time the keeper's reads after a change have used up, at `REREAD_EVERY_MS` each. */
+	rereadUntil: number;
 	/** When a homepage last showed it, and when somebody last wanted it: a homepage, or the boot code. */
 	shownAt: number;
 	wantedAt: number;
@@ -106,7 +114,17 @@ function shelfOf(channel: string, slug: string): Shelf {
 	const key = `${channel}/${slug}`;
 	let shelf = shelves.get(key);
 	if (!shelf) {
-		shelf = { channel, slug, kept: null, loading: null, triedAt: 0, shownAt: 0, wantedAt: 0, fault: null };
+		shelf = {
+			channel,
+			slug,
+			kept: null,
+			loading: null,
+			triedAt: 0,
+			rereadUntil: 0,
+			shownAt: 0,
+			wantedAt: 0,
+			fault: null,
+		};
 		shelves.set(key, shelf);
 	}
 	return shelf;
@@ -133,13 +151,20 @@ function load(shelf: Shelf, read: ShelfReader): Promise<CachedRead<ShelfAnswer>>
 			if (!result.ok) return result;
 			shelf.fault = null;
 			// A product that changed during the read turns out to be on this shelf.
-			const outdated = [...announced].some((slug) => result.value.candidates.has(slug));
-			shelf.kept = outdated ? null : { answer: result.value, readAt };
+			if ([...announced].some((slug) => result.value.candidates.has(slug))) expire(shelf);
+			else shelf.kept = { answer: result.value, readAt };
 			return result;
 		});
 	const loading: Loading = { answer, announced };
 	shelf.loading = loading;
 	return answer;
+}
+
+function expire(shelf: Shelf): void {
+	shelf.kept = null;
+	shelf.loading = null;
+	shelf.fault = null;
+	shelf.triedAt = 0;
 }
 
 /** Whether a visitor gets this shelf without waiting for Saleor. */
@@ -241,10 +266,7 @@ export function expireShelf(channel: string, slug: string): void {
 	const { shelves, wake } = state();
 	const shelf = shelves.get(`${channel}/${slug}`);
 	if (!shelf) return;
-	shelf.kept = null;
-	shelf.loading = null;
-	shelf.fault = null;
-	shelf.triedAt = 0;
+	expire(shelf);
 	wake?.();
 }
 
@@ -269,9 +291,9 @@ export async function fillShelves(
 /**
  * The shelf the keeper should read next, or null: of those that are due the one tried longest ago, so that
  * one shelf that keeps failing does not hold back the others. Due is a shelf of `REFRESH_AFTER_MS`, and one that
- * is missing (expired by an event, or not reached in time) where a homepage showed it lately. While a catalogue write
- * is running (`@/lib/revalidate-load`) the missing ones wait for its end, or for a visitor: every one of its
- * thousands of events would ask for them again.
+ * is missing (expired by an event, or not reached in time) where a homepage showed it lately. One that keeps
+ * expiring is due every `REREAD_EVERY_MS`, and none that is missing is while a catalogue write is running
+ * (`@/lib/revalidate-load`): every one of its thousands of events would ask for them again.
  */
 function nextDue(now: number): Shelf | null {
 	const batch = inBatch(now);
@@ -280,7 +302,9 @@ function nextDue(now: number): Shelf | null {
 		if (shelf.loading) continue;
 		const due = shelf.kept
 			? now - shelf.kept.readAt >= REFRESH_AFTER_MS && now - shelf.wantedAt < UNUSED_MS
-			: !batch && now - shelf.shownAt < ACTIVE_MS;
+			: !batch &&
+				now - shelf.shownAt < ACTIVE_MS &&
+				(shelf.triedAt > 0 || shelf.rereadUntil <= now + REREAD_EVERY_MS);
 		if (due && (!next || shelf.triedAt < next.triedAt)) next = shelf;
 	}
 	return next;
@@ -301,6 +325,7 @@ export function startShelfKeeper(read: ShelfReader): () => void {
 				const now = Date.now();
 				const shelf = now < quietUntil ? null : nextDue(now);
 				if (!shelf) return;
+				if (shelf.triedAt === 0) shelf.rereadUntil = Math.max(shelf.rereadUntil, now) + REREAD_EVERY_MS;
 				const result = await load(shelf, read);
 				if (!result.ok) {
 					quietUntil = Date.now() + KEEPER_PAUSE_MS;

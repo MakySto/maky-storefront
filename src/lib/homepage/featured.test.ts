@@ -319,6 +319,20 @@ describe("the market's shelves, where the collection holds nothing the market se
 		expect(warn).toHaveBeenCalledWith(expect.stringContaining("no product list"));
 	});
 
+	it("takes an answer without a category list for a fault, which is forgotten in minutes and not in an hour", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		shelves["cat-nosice-lyzi"] = shelf([product("lyze", "Nosič lyží", "Thule")]);
+		categories = { ok: true, data: { categories: null } };
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		expect(await getFeaturedSelection(SK, ["nosice-lyzi"])).toBeNull();
+		expect(warn).toHaveBeenCalledWith(expect.stringContaining("homepage categories unavailable: no list"));
+
+		categories = categoryIds(ALL_HOME);
+		vi.setSystemTime(Date.now() + 3 * 60_000);
+		expect(await getFeaturedSelection(SK, ["nosice-lyzi"])).not.toBeNull();
+		vi.useRealTimers();
+	});
+
 	it("leaves the section out when the collection cannot be read", async () => {
 		collection = { ok: false, error: { type: "network", message: "timeout" } };
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
