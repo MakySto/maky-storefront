@@ -92,11 +92,7 @@ fragment OrderFullDetails on Order {
 
 # With `where` one order by its number, so the customer's oldest is as near as the last one. Without it the
 # newest ones, as the withdrawal form lists them.
-query OrderByNumber(
-	$first: Int
-	$where: CustomerOrderWhereInput
-	$languageCode: LanguageCodeEnum! = SK
-) {
+query OrderByNumber($first: Int, $where: CustomerOrderWhereInput, $languageCode: LanguageCodeEnum = SK) {
 	me {
 		orders(first: $first, where: $where) {
 			edges {
