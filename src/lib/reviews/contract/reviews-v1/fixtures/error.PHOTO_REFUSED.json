@@ -1,0 +1,11 @@
+{
+  "response": {
+    "error": {
+      "code": "PHOTO_REFUSED",
+      "field": "data",
+      "reference": "cb43319020"
+    },
+    "ok": false,
+    "version": 1
+  }
+}

@@ -80,3 +80,8 @@ src/lib/photo-alt/data/
 # The vehicle-picture example (maky.vehicle-media/1) is CFM's own output, copied in verbatim; its SHA-256 is pinned by
 # src/lib/vehicle-media/contract.test.ts and by the producer's contract test. Reformatting changes the bytes.
 src/lib/vehicle-media/fixtures/
+
+# The reviews-v1 contract pack. Authored by MakySto/maky-cms (docs/contracts/reviews-v1) and copied in verbatim;
+# its manifest.json records a SHA-256 for every file, and src/lib/reviews/contract/contract.test.ts recomputes them.
+# Reformatting changes the bytes and breaks the digests.
+src/lib/reviews/contract/reviews-v1/

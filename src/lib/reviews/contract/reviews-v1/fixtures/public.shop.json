@@ -1,0 +1,27 @@
+{
+  "request": {
+    "market": "CZ"
+  },
+  "response": {
+    "market": "CZ",
+    "ok": true,
+    "version": 1,
+    "aspects": [
+      {
+        "aspect": "delivery",
+        "mean": 1.5,
+        "ratingCount": 2
+      }
+    ],
+    "enabled": true,
+    "expiresAt": "2026-12-23T12:00:00.000Z",
+    "from": "2025-12-23T01:25:08.635Z",
+    "summary": {
+      "mean": 1.5,
+      "ratingCount": 2,
+      "stars1to5": [1, 1, 0, 0, 0],
+      "textReviewCount": 0
+    },
+    "to": "2026-12-23T01:25:08.635Z"
+  }
+}

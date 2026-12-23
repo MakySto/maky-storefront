@@ -1,0 +1,127 @@
+{
+  "request": {
+    "version": 1,
+    "actor": {
+      "customerId": "VXNlcjox",
+      "email": "two-orders@example.test",
+      "instance": "saleor.example.test",
+      "orders": [
+        {
+          "channel": "sk-eur",
+          "customerId": "VXNlcjox",
+          "deliveries": [
+            {
+              "at": "2026-11-30T10:00:00Z",
+              "lineId": "T3JkZXJMaW5lOjYw1",
+              "source": "fake-carrier"
+            }
+          ],
+          "email": "two-orders@example.test",
+          "fulfillments": [
+            {
+              "lines": [
+                {
+                  "lineId": "T3JkZXJMaW5lOjYw1",
+                  "quantity": 1
+                }
+              ],
+              "status": "FULFILLED"
+            }
+          ],
+          "id": "T3JkZXI6NjBlN2Q5NWExMg==",
+          "instance": "saleor.example.test",
+          "invitation": null,
+          "lines": [
+            {
+              "category": "stresne-nosice",
+              "composition": "{\"version\":1,\"versions\":[{\"components\":[{\"id\":\"P-f00404b2\",\"lengthMm\":1200,\"maker\":\"DEMO\",\"quantity\":2,\"revision\":1,\"role\":\"bars\",\"label\":\"DEMO P-f00404b2\"},{\"id\":\"feet\",\"maker\":\"DEMO\",\"quantity\":4,\"revision\":1,\"role\":\"feet\"}],\"source\":\"test-1\",\"validFrom\":\"2020-01-01T00:00:00Z\",\"validTo\":null}]}",
+              "id": "T3JkZXJMaW5lOjYw1",
+              "imageUrl": null,
+              "name": "Skúšobná zostava pre Škoda Octavia",
+              "productId": "UHJvZHVjdDo2MGU3ZDk1YTEw",
+              "quantity": 1,
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8yTUdVM1pEazFZVEV3",
+              "variantName": null,
+              "vehicle": "Škoda Octavia"
+            }
+          ],
+          "number": "635080913",
+          "placedAt": "2026-11-25T10:00:00Z",
+          "replaces": null,
+          "status": "FULFILLED"
+        },
+        {
+          "channel": "sk-eur",
+          "customerId": "VXNlcjox",
+          "deliveries": [
+            {
+              "at": "2026-11-30T10:00:00Z",
+              "lineId": "T3JkZXJMaW5lOjYw2",
+              "source": "fake-carrier"
+            }
+          ],
+          "email": "two-orders@example.test",
+          "fulfillments": [
+            {
+              "lines": [
+                {
+                  "lineId": "T3JkZXJMaW5lOjYw2",
+                  "quantity": 1
+                }
+              ],
+              "status": "FULFILLED"
+            }
+          ],
+          "id": "T3JkZXI6NjBlN2Q5NWExNA==",
+          "instance": "saleor.example.test",
+          "invitation": null,
+          "lines": [
+            {
+              "category": "stresne-nosice",
+              "composition": "{\"version\":1,\"versions\":[{\"components\":[{\"id\":\"P-f00404b2\",\"lengthMm\":1200,\"maker\":\"DEMO\",\"quantity\":2,\"revision\":1,\"role\":\"bars\",\"label\":\"DEMO P-f00404b2\"},{\"id\":\"feet\",\"maker\":\"DEMO\",\"quantity\":4,\"revision\":1,\"role\":\"feet\"}],\"source\":\"test-1\",\"validFrom\":\"2020-01-01T00:00:00Z\",\"validTo\":null}]}",
+              "id": "T3JkZXJMaW5lOjYw2",
+              "imageUrl": null,
+              "name": "Skúšobná zostava pre Škoda Octavia",
+              "productId": "UHJvZHVjdDo2MGU3ZDk1YTEw",
+              "quantity": 1,
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8yTUdVM1pEazFZVEV3",
+              "variantName": null,
+              "vehicle": "Škoda Octavia"
+            }
+          ],
+          "number": "635080915",
+          "placedAt": "2026-11-25T10:00:00Z",
+          "replaces": null,
+          "status": "FULFILLED"
+        }
+      ],
+      "type": "account"
+    },
+    "entries": [
+      {
+        "choice": "sample0.00000000000000000000000000000001",
+        "stars": 3
+      }
+    ],
+    "language": "sk"
+  },
+  "response": {
+    "help": null,
+    "ok": true,
+    "replayed": false,
+    "results": [
+      {
+        "id": "01900000-0000-7000-8000-000000000001",
+        "kind": "product",
+        "photos": 0,
+        "rating": "counted",
+        "signature": "none",
+        "text": "none",
+        "vehicle": "none",
+        "version": 1
+      }
+    ],
+    "submission": "01900000-0000-7000-8000-000000000002",
+    "version": 1
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "request": {
+    "market": "SK"
+  },
+  "response": {
+    "capabilities": {
+      "reading": false,
+      "submissions": true,
+      "shop": true,
+      "questions": true,
+      "parts": true,
+      "photos": true,
+      "invitations": true,
+      "reminder": true,
+      "sorting": true,
+      "seo": true,
+      "export": true,
+      "translations": true,
+      "community": true
+    },
+    "market": "SK",
+    "ok": true,
+    "version": 1
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "response": {
+    "error": {
+      "code": "LINK_NOT_VALID",
+      "reference": "39244f5b56"
+    },
+    "ok": false,
+    "version": 1
+  }
+}
