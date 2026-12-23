@@ -3,7 +3,7 @@ import { formatOrderNumber } from "@/lib/order-number";
 
 const executeAuthenticatedGraphQL = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/graphql", () => ({ executeAuthenticatedGraphQL }));
-vi.mock("@/gql/graphql", () => ({ OrderByNumberDocument: {} }));
+vi.mock("@/gql/graphql", () => ({ OrderByNumberDocument: {}, LanguageCodeEnum: { Sk: "SK" } }));
 
 const { loadOwnedOrders, verifyOrderSelection } = await import("./account-orders");
 
@@ -60,6 +60,14 @@ describe("loadOwnedOrders", () => {
 		expect(orders).toHaveLength(2);
 		expect(orders[0]).toMatchObject({ id: "T3JkZXI6MQ==", number: "1042" });
 		expect(orders[0]?.lines.map((line) => line.productName)).toEqual(["Strešný box", "Nosič bicyklov"]);
+	});
+
+	it("sends the language the order document requires", async () => {
+		// Left out, Saleor answers HTTP 400 and the customer is offered no order to withdraw from.
+		executeAuthenticatedGraphQL.mockResolvedValue(meOrders());
+		await loadOwnedOrders();
+		const [, options] = executeAuthenticatedGraphQL.mock.calls[0]!;
+		expect(options.variables).toEqual({ first: 100, languageCode: "SK" });
 	});
 
 	it("returns nothing when there is no session, rather than throwing", async () => {

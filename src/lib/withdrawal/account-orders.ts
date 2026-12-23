@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { OrderByNumberDocument } from "@/gql/graphql";
+import { LanguageCodeEnum, OrderByNumberDocument } from "@/gql/graphql";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
 import { formatOrderNumber } from "@/lib/order-number";
 
@@ -40,7 +40,8 @@ const ORDER_PAGE_SIZE = 100;
 /** Memoised per request: the page and the action both want it. */
 export const loadOwnedOrders = cache(async (): Promise<OwnedOrder[]> => {
 	const result = await executeAuthenticatedGraphQL(OrderByNumberDocument, {
-		variables: { first: ORDER_PAGE_SIZE },
+		// Required by the shared document; nothing below reads a translated name.
+		variables: { first: ORDER_PAGE_SIZE, languageCode: LanguageCodeEnum.Sk },
 		cache: "no-cache",
 	});
 

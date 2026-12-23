@@ -90,7 +90,9 @@ fragment OrderFullDetails on Order {
 	}
 }
 
-query OrderByNumber($first: Int, $languageCode: LanguageCodeEnum! = SK) {
+# The language is required and has no default on purpose. Saleor 3.23.31 refuses `LanguageCodeEnum! = SK`
+# outright, and with `LanguageCodeEnum = SK` it refuses every request that leaves the variable out (HTTP 400).
+query OrderByNumber($first: Int, $languageCode: LanguageCodeEnum!) {
 	me {
 		orders(first: $first) {
 			edges {
