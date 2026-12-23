@@ -3,6 +3,7 @@ import { ReviewOrdersDocument, type ReviewOrdersQuery } from "@/gql/graphql";
 import { REVERSE_MAP } from "@/lib/channel-map";
 import { expectedSaleorInstance } from "@/lib/fitment/saleor-instance";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
+import { carriesInternalMarker } from "@/lib/product-code";
 import { type Actor, type InvitationChoice, type OrderFacts } from "./contract/types.generated";
 import { type ReviewsMarket } from "./markets";
 
@@ -31,6 +32,12 @@ function invitationOf(document: string | null | undefined): InvitationChoiceOnOr
 }
 type InvitationChoiceOnOrder = OrderFacts["invitation"];
 
+/** An unnamed variant is named after its SKU, and on a set that ends in an internal code. */
+function variantNameOf(line: Order["lines"][number]): string | null {
+	const name = (line.translatedVariantName || line.variantName || "").slice(0, 300);
+	return carriesInternalMarker(name) ? null : name || null;
+}
+
 export function orderFactsOf(order: Order, customerId: string, instance: string): OrderFacts | null {
 	if (!order.userEmail) return null;
 	return {
@@ -58,7 +65,7 @@ export function orderFactsOf(order: Order, customerId: string, instance: string)
 			productId: line.variant?.product.id ?? null,
 			quantity: line.quantity,
 			variantId: line.variant?.id ?? null,
-			variantName: (line.translatedVariantName || line.variantName || "").slice(0, 300) || null,
+			variantName: variantNameOf(line),
 			vehicle: line.vehicle?.trim().slice(0, 120) || null,
 		})),
 		number: order.number,

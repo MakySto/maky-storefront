@@ -169,10 +169,10 @@ describe("the request that leaves the server", () => {
 		]);
 	});
 
-	it("names a line of the account by its id and by what the order recorded", async () => {
+	it("names a line of the account by its id and its name, without the SKU of the order", async () => {
 		const body = await send(verified("selectedItems"), ACCOUNT);
 		expect(body.items).toEqual([
-			{ orderLineId: "line-205", productName: "Snehové reťaze · súprava", sku: "TEST-205", quantity: 1 },
+			{ orderLineId: "line-205", productName: "Snehové reťaze · súprava", sku: null, quantity: 1 },
 		]);
 		expect(body.customerOrderItems).toEqual([]);
 	});

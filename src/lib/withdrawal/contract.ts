@@ -52,8 +52,10 @@ export interface WithdrawalItem {
 	readonly orderLineId: string | null;
 	readonly productName: string;
 	/**
-	 * For an account line, the SKU the order recorded. For a manual row, whatever the customer
-	 * typed: a description, never a reference anything is looked up by.
+	 * For an account line, the code the customer knows (`lib/product-code.ts`) when the name does not already
+	 * say it. Never the SKU of the order: on a set it ends in an internal code, and this is printed in the
+	 * receipt and the e-mails. For a manual row, whatever the customer typed: a description, never a reference
+	 * anything is looked up by.
 	 */
 	readonly sku: string | null;
 	readonly quantity: number;

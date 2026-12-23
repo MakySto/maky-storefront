@@ -114,10 +114,31 @@ describe("loadOwnedOrder", () => {
 				productName: "Snehové reťaze · 205/55 R16 · súprava",
 				name: "Snehové reťaze",
 				detail: "205/55 R16 · súprava",
-				sku: "TEST-CHAIN",
+				sku: null,
 				quantity: 1,
 				image: null,
 			},
+		]);
+	});
+
+	it("shows the public code once and never the internal one", async () => {
+		const set = "N21048|N20003|CFMP-B-NOR-57acce2f8ef56b-000000";
+		lines = [
+			line("set", { productName: "Strešný nosič", variantName: "N21048|N20003", productSku: set }),
+			line("unnamed-set", { productName: "Strešný nosič", variantName: set, productSku: set }),
+			line("in-the-name", {
+				productName: "Snehové reťaze – N16105",
+				variantName: "N16105",
+				productSku: "N16105",
+			}),
+			line("same-as-sku", { productName: "Strešný box", variantName: "TH-6299", productSku: "TH-6299" }),
+		];
+		const result = await loadOwnedOrder(CHANNEL, "order-4821");
+		expect(result.status === "ok" && result.order.lines.map((item) => [item.productName, item.sku])).toEqual([
+			["Strešný nosič · N21048|N20003", null],
+			["Strešný nosič", null],
+			["Snehové reťaze – N16105", null],
+			["Strešný box", "TH-6299"],
 		]);
 	});
 
@@ -210,7 +231,7 @@ describe("verifyOrderSelection: exactly the confirmed scope, or nothing", () => 
 					{
 						id: "line-205",
 						productName: "Snehové reťaze · 205/55 R16 · súprava",
-						sku: "TEST-CHAIN",
+						sku: null,
 						quantity: 1,
 					},
 				],

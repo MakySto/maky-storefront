@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { executeAuthenticatedGraphQL } = vi.hoisted(() => ({ executeAuthenticatedGraphQL: vi.fn() }));
 vi.mock("@/lib/graphql", () => ({ executeAuthenticatedGraphQL }));
 vi.mock("@/lib/fitment/saleor-instance", () => ({ expectedSaleorInstance: () => "shop.test" }));
-const { isOrderNumber, readAccountOrders } = await import("./orders");
+const { isOrderNumber, orderFactsOf, readAccountOrders } = await import("./orders");
 
 const market = { slug: "sk" } as Parameters<typeof readAccountOrders>[0];
 const order = (over: object = {}) => ({
@@ -46,6 +46,14 @@ const answer = (nodes: object[], over: object = {}) => ({
 
 describe("purchases of a signed-in customer", () => {
 	beforeEach(() => vi.clearAllMocks());
+
+	it("keeps the internal code of an unnamed set out of what the CMS stores and mails", () => {
+		const named = (variantName: string) =>
+			orderFactsOf(order({ lines: [{ ...order().lines[0]!, variantName }] }) as never, "VTox", "shop")
+				?.lines[0]?.variantName;
+		expect(named("N21048|CFMP-B-NOR-57acce2f8ef56b-000000")).toBeNull();
+		expect(named("120 cm")).toBe("120 cm");
+	});
 
 	it("are read with their own token, for one market, and keep a line whose variant is gone", async () => {
 		executeAuthenticatedGraphQL.mockResolvedValue(

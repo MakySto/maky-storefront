@@ -7,6 +7,7 @@ import {
 } from "@/gql/graphql";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
 import { formatOrderNumber } from "@/lib/order-number";
+import { carriesInternalMarker, publicProductCode } from "@/lib/product-code";
 import { WITHDRAWAL_LIMITS } from "./contract";
 import { historicalOrderLineName } from "./order-line-name";
 import { parseQuantity, type QuantityProblem } from "./quantity";
@@ -67,13 +68,21 @@ export function toOwnedOrder(node: Pick<OrderNode, "id" | "number" | "created" |
 		lines: node.lines
 			.filter((line) => line.quantity > 0)
 			.map((line) => {
-				const name = historicalOrderLineName(line);
+				const variant = line.translatedVariantName || line.variantName;
+				const product = line.translatedProductName || line.productName;
+				// Saleor names an unnamed variant after its SKU, and on a set that ends in an internal code. A code
+				// that the product already carries in its name is not said twice.
+				const silent = carriesInternalMarker(variant) || product.split(/[\s,()]+/).includes(variant.trim());
+				const name = historicalOrderLineName(
+					silent ? { ...line, variantName: "", translatedVariantName: "" } : line,
+				);
+				const code = publicProductCode({ name: variant, id: line.productVariantId });
 				return {
 					id: line.id,
 					productName: name.fullName,
 					name: name.productName,
 					detail: name.detail,
-					sku: line.productSku?.trim() || null,
+					sku: silent || code === name.variantName ? null : code,
 					quantity: line.quantity,
 					image: line.thumbnail ? { url: line.thumbnail.url, alt: line.thumbnail.alt ?? "" } : null,
 				};

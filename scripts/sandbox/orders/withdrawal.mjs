@@ -119,6 +119,8 @@ try {
 	const mail = (await confirmations(plain))[0]?.text ?? "";
 	check("one letter to the customer", (await confirmations(plain)).length === 1);
 	check("the letter carries the same number and size", mail.includes(number) && mail.includes("205/55 R16"));
+	const told = [review.text, await jana.page.locator("body").innerText(), mail];
+	check("the internal code of the line is nowhere", !told.some((text) => text.includes("CFMP")));
 	writeFileSync(path.join(out, "1-email.txt"), mail);
 
 	// 2. The CMS stores the notice and nobody hears it. The customer closes the browser.
