@@ -10,6 +10,7 @@
  */
 import type { BodyType, FitmentDataset, RoofType, VehicleGeneration } from "@/lib/fitment/contract";
 import { ROOF_GROUP_ORDER } from "@/lib/fitment/offer-fit";
+import { fullVehicleName } from "@/lib/fitment/vehicle-name";
 import { yearsOnOffer } from "@/lib/fitment/vehicle-view";
 import { type CatalogNode, type CatalogTree, nodeLabel } from "./tree";
 
@@ -98,11 +99,7 @@ function withoutYears(name: string): string {
 
 /** "A6 Avant FN"; and "300 C (LX)", not "300 C 300 C (LX)", for a generation named after its model. */
 export function generationTitle(model: string, name: string): string {
-	if (!name) return model;
-	const repeats =
-		name.toLocaleLowerCase().startsWith(model.toLocaleLowerCase()) &&
-		!/^[\p{L}\p{N}]/u.test(name.slice(model.length));
-	return repeats ? name : `${model} ${name}`;
+	return fullVehicleName(null, model, name);
 }
 
 type Span = Pick<GenerationChoice, "from" | "to">;

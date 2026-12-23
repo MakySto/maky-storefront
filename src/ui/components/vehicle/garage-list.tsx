@@ -18,7 +18,7 @@ import { Button } from "@/ui/components/ui/button";
 import { cn } from "@/lib/utils";
 import { removeVehicle, setActiveVehicle } from "@/lib/garage/actions";
 import { ROOF_LABEL_KEY, variantLabelKey } from "@/ui/components/fitment/verdict-presentation";
-import { type VariantDetail } from "@/lib/garage/label";
+import { type VariantDetail, vehicleDisplayName } from "@/lib/garage/label";
 import { type RoofType } from "@/lib/fitment/contract";
 import { ChooseGeneration } from "./choose-generation";
 
@@ -61,9 +61,7 @@ export function GarageList({
 		<ul className="space-y-3">
 			{vehicles.map((vehicle, index) => {
 				const isActive = index === activeIndex;
-				const label = vehicle.unresolved
-					? null
-					: [vehicle.makeName, vehicle.modelName, vehicle.generationName].filter(Boolean).join(" ");
+				const label = vehicleDisplayName(vehicle);
 
 				return (
 					<li
