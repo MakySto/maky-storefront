@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type FitmentDataset } from "@/lib/fitment/contract";
 import { fitIn } from "./fit-basis";
+import versions from "./__fixtures__/fit-version.json";
 import fixture from "@/lib/fitment/fixtures/dataset-v1.json";
 
 const NOW = Date.parse("2026-12-23T00:00:00Z");
@@ -39,5 +40,14 @@ describe("what an answer about fit stands on", () => {
 		expect(fitIn(live({ datasetVersion: "3.2.0-full" }), product, NOW)).toEqual(before);
 		const changed = demo.applications.map((each) => (each === row ? { ...each, confidence: 0.1 } : each));
 		expect(fitIn(live({ applications: changed }), product, NOW)).not.toEqual(before);
+	});
+
+	// CFM has to come to the same version by itself, so the recipe is written down with examples both can check.
+	it.each(versions.cases)("has the version anybody can compute: $name", ({ rows, version }) => {
+		const data = live({ applications: rows as unknown as FitmentDataset["applications"] });
+		const { productId, variantId } = versions;
+		expect(fitIn(data, { productId, variantId }, NOW)).toEqual(
+			version ? { state: "rows", version } : { state: "none" },
+		);
 	});
 });
