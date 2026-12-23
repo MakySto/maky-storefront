@@ -3,180 +3,306 @@ import { formatOrderNumber } from "@/lib/order-number";
 
 const executeAuthenticatedGraphQL = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/graphql", () => ({ executeAuthenticatedGraphQL }));
-vi.mock("@/gql/graphql", () => ({ OrderByNumberDocument: {} }));
+vi.mock("@/gql/graphql", () => ({
+	WithdrawalOrderDocument: "order",
+	WithdrawalOrderChoicesDocument: "choices",
+}));
 
-const { loadOwnedOrders, verifyOrderSelection } = await import("./account-orders");
+const { loadOwnedOrder, loadOwnedOrderChoices, verifyOrderSelection } = await import("./account-orders");
 
-/** Two orders that belong to the session, shaped like Saleor's `me.orders`. */
-function meOrders() {
+const CHANNEL = "sk-eur";
+
+interface TestLine {
+	id: string;
+	quantity: number;
+	productName: string;
+	variantName: string;
+	productSku: string | null;
+	productVariantId: string | null;
+	translatedProductName: string;
+	translatedVariantName: string;
+	thumbnail: { url: string; alt: string | null } | null;
+	metadata: { key: string; value: string }[];
+}
+
+function line(id: string, overrides: Partial<TestLine> = {}): TestLine {
 	return {
-		ok: true,
-		data: {
-			me: {
-				orders: {
-					edges: [
-						{
-							node: {
-								id: "T3JkZXI6MQ==",
-								number: "1042",
-								created: "2026-07-01T10:00:00.000Z",
-								lines: [
-									{
-										id: "line-a",
-										quantity: 2,
-										variant: { name: "Čierny", product: { name: "Strešný box" } },
-									},
-									{ id: "line-b", quantity: 1, variant: { name: "", product: { name: "Nosič bicyklov" } } },
-								],
-							},
-						},
-						{
-							node: {
-								id: "T3JkZXI6Mg==",
-								number: "1099",
-								created: "2026-07-20T10:00:00.000Z",
-								lines: [
-									{ id: "line-c", quantity: 3, variant: { name: "", product: { name: "Snehové reťaze" } } },
-								],
-							},
-						},
-					],
-				},
-			},
-		},
+		id,
+		quantity: 1,
+		productName: "Snehové reťaze",
+		variantName: "súprava",
+		productSku: "TEST-CHAIN",
+		productVariantId: "variant-1",
+		translatedProductName: "",
+		translatedVariantName: "",
+		thumbnail: null,
+		metadata: [],
+		...overrides,
 	};
 }
 
+const tyre = (size: string) => [
+	{ key: "maky_tyre_mode", value: "size" },
+	{ key: "maky_tyre_size", value: size },
+];
+
+/** Two lines of ONE product with one SKU, told apart by the tyre size alone. */
+const LINES = [
+	line("line-205", { quantity: 2, metadata: tyre("205/55 R16") }),
+	line("line-225", { quantity: 1, metadata: tyre("225/45 R17") }),
+];
+
+let lines: TestLine[];
+let channel: string;
+
+/** Answers like Saleor's `me.orders(where: { ids })` for a session that owns `order-4821` only. */
+function answerOwnOrder(_document: string, options: { variables: { id: string } }) {
+	const edges =
+		options.variables.id === "order-4821"
+			? [
+					{
+						node: {
+							id: "order-4821",
+							number: "4821",
+							created: "2026-12-05T10:00:00.000Z",
+							channel: { slug: channel },
+							lines,
+						},
+					},
+				]
+			: [];
+	return Promise.resolve({ ok: true, data: { me: { id: "user-jana", orders: { edges } } } });
+}
+
+const verify = (
+	claimedLines: { orderLineId: string | null; quantity: unknown }[],
+	claimedOrderId = "order-4821",
+) => verifyOrderSelection({ channel: CHANNEL, claimedOrderId, claimedLines });
+
 beforeEach(() => {
+	lines = LINES;
+	channel = CHANNEL;
 	executeAuthenticatedGraphQL.mockReset();
-	// loadOwnedOrders is React-cached per request; each test needs its own module state.
-	vi.resetModules();
+	executeAuthenticatedGraphQL.mockImplementation(answerOwnOrder);
 });
 
-describe("loadOwnedOrders", () => {
-	it("maps the session's own orders", async () => {
-		executeAuthenticatedGraphQL.mockResolvedValue(meOrders());
-		const orders = await loadOwnedOrders();
-		expect(orders).toHaveLength(2);
-		expect(orders[0]).toMatchObject({ id: "T3JkZXI6MQ==", number: "1042" });
-		expect(orders[0]?.lines.map((line) => line.productName)).toEqual(["Strešný box", "Nosič bicyklov"]);
+describe("loadOwnedOrder", () => {
+	it("asks Saleor for that one order, not for a page to search", async () => {
+		await loadOwnedOrder(CHANNEL, "order-4821");
+		expect(executeAuthenticatedGraphQL).toHaveBeenCalledTimes(1);
+		expect(executeAuthenticatedGraphQL.mock.calls[0]?.[1]).toMatchObject({
+			variables: { id: "order-4821" },
+			cache: "no-cache",
+		});
 	});
 
-	it("returns nothing when there is no session, rather than throwing", async () => {
-		// The form must still render for a guest; an empty list is a normal outcome.
-		executeAuthenticatedGraphQL.mockResolvedValue({ ok: true, data: { me: null } });
-		expect(await loadOwnedOrders()).toEqual([]);
-
-		executeAuthenticatedGraphQL.mockResolvedValue({ ok: false, error: "unauthenticated" });
-		expect(await loadOwnedOrders()).toEqual([]);
+	it("names every line from the purchase, with the size that tells it apart", async () => {
+		const result = await loadOwnedOrder(CHANNEL, "order-4821");
+		expect(result.status === "ok" && result.order.lines.map((item) => item.productName)).toEqual([
+			"Snehové reťaze · 205/55 R16 · súprava",
+			"Snehové reťaze · 225/45 R17 · súprava",
+		]);
 	});
 
-	it("keeps a line whose variant was deleted, under a fallback name", async () => {
+	it("keeps a line whose variant was deleted and whose photo is gone", async () => {
 		// The customer may well be withdrawing from exactly that line.
+		lines = [line("line-gone", { productVariantId: null, thumbnail: null, metadata: tyre("205/55 R16") })];
+		const result = await loadOwnedOrder(CHANNEL, "order-4821");
+		expect(result.status === "ok" && result.order.lines).toEqual([
+			{
+				id: "line-gone",
+				productName: "Snehové reťaze · 205/55 R16 · súprava",
+				name: "Snehové reťaze",
+				detail: "205/55 R16 · súprava",
+				sku: "TEST-CHAIN",
+				quantity: 1,
+				image: null,
+			},
+		]);
+	});
+
+	it("gives another customer's order and an id that exists nowhere the same answer", async () => {
+		expect(await loadOwnedOrder(CHANNEL, "order-of-somebody-else")).toEqual({ status: "notFound" });
+	});
+
+	it("does not open an own order of another market", async () => {
+		channel = "cz-czk";
+		expect(await loadOwnedOrder(CHANNEL, "order-4821")).toEqual({ status: "notFound" });
+	});
+
+	it("reports a missing session or a Saleor error as unavailable, never as an empty order", async () => {
+		executeAuthenticatedGraphQL.mockResolvedValue({ ok: true, data: { me: null } });
+		expect(await loadOwnedOrder(CHANNEL, "order-4821")).toEqual({ status: "unavailable" });
+		executeAuthenticatedGraphQL.mockResolvedValue({ ok: false, error: { type: "network" } });
+		expect(await loadOwnedOrder(CHANNEL, "order-4821")).toEqual({ status: "unavailable" });
+	});
+});
+
+describe("loadOwnedOrderChoices", () => {
+	/** 101 orders in this market behind a cursor that is simply the index. */
+	function answerPages(_document: string, options: { variables: { first: number; after: string | null } }) {
+		const start = options.variables.after === null ? 0 : Number(options.variables.after);
+		const end = Math.min(start + options.variables.first, 101);
+		const edges = Array.from({ length: end - start }, (_, index) => ({
+			node: {
+				id: `order-${start + index + 1}`,
+				number: String(5000 - start - index),
+				created: "2026-12-01T10:00:00.000Z",
+				channel: { slug: CHANNEL },
+			},
+		}));
+		return Promise.resolve({
+			ok: true,
+			data: {
+				me: { id: "u", orders: { edges, pageInfo: { hasNextPage: end < 101, endCursor: String(end) } } },
+			},
+		});
+	}
+
+	it("reaches the 101st order by paging", async () => {
+		executeAuthenticatedGraphQL.mockImplementation(answerPages);
+		const seen: string[] = [];
+		let next: string | null = null;
+		do {
+			const page = await loadOwnedOrderChoices(CHANNEL, next);
+			seen.push(...page.orders.map((order) => order.id));
+			next = page.next;
+		} while (next !== null);
+		expect(seen).toHaveLength(101);
+		expect(new Set(seen).size).toBe(101);
+		expect(seen.at(-1)).toBe("order-101");
+	});
+
+	it("hands the browser a number and a date, and nothing about the goods or addresses", async () => {
+		executeAuthenticatedGraphQL.mockImplementation(answerPages);
+		const { orders } = await loadOwnedOrderChoices(CHANNEL);
+		expect(Object.keys(orders[0] ?? {}).sort()).toEqual(["createdAt", "id", "number"]);
+	});
+
+	it("leaves out orders of other markets and is empty for a guest", async () => {
 		executeAuthenticatedGraphQL.mockResolvedValue({
 			ok: true,
 			data: {
 				me: {
+					id: "u",
 					orders: {
-						edges: [
-							{
-								node: {
-									id: "o1",
-									number: "1",
-									created: "2026-07-01T00:00:00.000Z",
-									lines: [{ id: "l1", quantity: 1, variant: null }],
-								},
-							},
-						],
+						edges: [{ node: { id: "cz", number: "9", created: "x", channel: { slug: "cz-czk" } } }],
+						pageInfo: { hasNextPage: false, endCursor: null },
 					},
 				},
 			},
 		});
-		const orders = await loadOwnedOrders();
-		expect(orders[0]?.lines[0]?.productName).toBe("Položka objednávky");
+		expect(await loadOwnedOrderChoices(CHANNEL)).toEqual({ orders: [], next: null });
+		executeAuthenticatedGraphQL.mockResolvedValue({ ok: true, data: { me: null } });
+		expect(await loadOwnedOrderChoices(CHANNEL)).toEqual({ orders: [], next: null });
 	});
 });
 
-describe("verifyOrderSelection — the client's claim is worthless", () => {
-	beforeEach(() => {
-		executeAuthenticatedGraphQL.mockResolvedValue(meOrders());
+describe("verifyOrderSelection: exactly the confirmed scope, or nothing", () => {
+	it("accepts one of two sets and does not touch the other size", async () => {
+		expect(await verify([{ orderLineId: "line-205", quantity: "1" }])).toEqual({
+			ok: true,
+			value: {
+				userId: "user-jana",
+				saleorOrderId: "order-4821",
+				orderNumber: "ORD-4821",
+				lines: [
+					{
+						id: "line-205",
+						productName: "Snehové reťaze · 205/55 R16 · súprava",
+						sku: "TEST-CHAIN",
+						quantity: 1,
+					},
+				],
+				customerOrderItems: [
+					{ name: "Snehové reťaze · 205/55 R16 · súprava", quantity: 2 },
+					{ name: "Snehové reťaze · 225/45 R17 · súprava", quantity: 1 },
+				],
+			},
+		});
 	});
 
-	it("accepts an order that really belongs to the session", async () => {
-		const verified = await verifyOrderSelection({
-			claimedOrderId: "T3JkZXI6MQ==",
-			claimedLines: [{ orderLineId: "line-a", quantity: 1 }],
-		});
-		expect(verified).toEqual({
-			saleorOrderId: "T3JkZXI6MQ==",
-			orderNumber: "ORD-1042",
-			lines: [{ id: "line-a", productName: "Strešný box", quantity: 1 }],
-			customerOrderItems: [
-				{ name: "Strešný box", quantity: 2 },
-				{ name: "Nosič bicyklov", quantity: 1 },
-			],
-		});
+	it("identifies a line by its id, so a changed order of lines with one SKU changes nothing", async () => {
+		lines = [...LINES].reverse();
+		const result = await verify([{ orderLineId: "line-205", quantity: 1 }]);
+		expect(result.ok && result.value.lines.map((item) => item.productName)).toEqual([
+			"Snehové reťaze · 205/55 R16 · súprava",
+		]);
 	});
 
-	it("refuses another customer's order", async () => {
-		// Saleor's me.orders cannot return somebody else's order, so an id that is not
-		// in the list is by definition not theirs.
+	it.each([
+		["a line of another order", "line-box"],
+		["a line that exists nowhere", "line-does-not-exist"],
+		["a line without an id", null],
+	])("refuses the whole selection over %s, instead of dropping it", async (_label, orderLineId) => {
 		expect(
-			await verifyOrderSelection({
-				claimedOrderId: "T3JkZXI6OTk5OQ==",
-				claimedLines: [{ orderLineId: "line-a", quantity: 1 }],
-			}),
-		).toBeNull();
+			await verify([
+				{ orderLineId: "line-205", quantity: 1 },
+				{ orderLineId, quantity: 1 },
+			]),
+		).toEqual({ ok: false, problem: "lineNotVerified" });
 	});
 
-	it("drops a line that belongs to a different order of the same customer", async () => {
-		const verified = await verifyOrderSelection({
-			claimedOrderId: "T3JkZXI6MQ==",
-			claimedLines: [
-				{ orderLineId: "line-a", quantity: 1 },
-				{ orderLineId: "line-c", quantity: 1 },
-			],
+	it("refuses the same line twice, instead of adding or picking one", async () => {
+		expect(
+			await verify([
+				{ orderLineId: "line-205", quantity: 1 },
+				{ orderLineId: "line-205", quantity: 1 },
+			]),
+		).toEqual({ ok: false, problem: "lineNotVerified" });
+	});
+
+	it.each([
+		[3, "tooMany"],
+		[9_999, "tooMany"],
+		[0, "notWhole"],
+		[-5, "notWhole"],
+		[0.4, "notWhole"],
+		["1,5", "notWhole"],
+		["dva", "notWhole"],
+		["", "required"],
+		[null, "required"],
+	])("refuses the quantity %s, instead of moving it into range", async (quantity, quantityProblem) => {
+		expect(await verify([{ orderLineId: "line-205", quantity }])).toEqual({
+			ok: false,
+			problem: "quantity",
+			orderLineId: "line-205",
+			quantityProblem,
 		});
-		expect(verified?.lines.map((line) => line.id)).toEqual(["line-a"]);
 	});
 
-	it("drops a line id that exists nowhere, without saying which one it dropped", async () => {
-		const verified = await verifyOrderSelection({
-			claimedOrderId: "T3JkZXI6MQ==",
-			claimedLines: [{ orderLineId: "line-does-not-exist", quantity: 1 }],
+	it("refuses another customer's order without saying whether it exists", async () => {
+		expect(await verify([{ orderLineId: "line-205", quantity: 1 }], "order-of-somebody-else")).toEqual({
+			ok: false,
+			problem: "orderNotVerified",
 		});
-		expect(verified?.lines).toEqual([]);
 	});
 
-	it("clamps a quantity to what was actually bought", async () => {
-		const verified = await verifyOrderSelection({
-			claimedOrderId: "T3JkZXI6MQ==",
-			claimedLines: [{ orderLineId: "line-a", quantity: 9_999 }],
+	it("notices that the order changed between the review and the sending", async () => {
+		expect((await verify([{ orderLineId: "line-205", quantity: 2 }])).ok).toBe(true);
+		lines = [line("line-205", { quantity: 1, metadata: tyre("205/55 R16") })];
+		expect(await verify([{ orderLineId: "line-205", quantity: 2 }])).toMatchObject({
+			ok: false,
+			problem: "quantity",
 		});
-		expect(verified?.lines[0]?.quantity).toBe(2);
 	});
 
-	it("clamps a zero, a negative and a fractional quantity to at least one", async () => {
-		for (const quantity of [0, -5, 0.4]) {
-			const verified = await verifyOrderSelection({
-				claimedOrderId: "T3JkZXI6MQ==",
-				claimedLines: [{ orderLineId: "line-a", quantity }],
-			});
-			expect(verified?.lines[0]?.quantity, String(quantity)).toBe(1);
-		}
-	});
-
-	it("returns null when no order was claimed at all", async () => {
-		expect(await verifyOrderSelection({ claimedOrderId: null, claimedLines: [] })).toBeNull();
-		expect(executeAuthenticatedGraphQL).not.toHaveBeenCalled();
-	});
-
-	it("takes the order number from the server, not from the caller", async () => {
-		const verified = await verifyOrderSelection({
-			claimedOrderId: "T3JkZXI6Mg==",
-			claimedLines: [],
+	it("refuses a line whose name does not fit the contract, instead of shortening it", async () => {
+		lines = [line("line-long", { productName: "x".repeat(301), variantName: "" })];
+		expect(await verify([{ orderLineId: "line-long", quantity: 1 }])).toEqual({
+			ok: false,
+			problem: "nameTooLong",
+			orderLineId: "line-long",
 		});
-		expect(verified?.orderNumber).toBe("ORD-1099");
+	});
+
+	it("gives no overview rather than a part of it when the order is over the limit", async () => {
+		lines = Array.from({ length: 101 }, (_, index) => line(`line-${index}`));
+		const over = await verify([]);
+		expect(over.ok && over.value.customerOrderItems).toBeNull();
+		lines = lines.slice(0, 100);
+		const at = await verify([]);
+		expect(at.ok && at.value.customerOrderItems).toHaveLength(100);
 	});
 
 	it("returns the number in the form the customer was shown, not Saleor's bare integer", async () => {
@@ -184,12 +310,8 @@ describe("verifyOrderSelection — the client's claim is worthless", () => {
 		// the receipt and in both e-mails. It used to be "1099" — an identifier the
 		// customer had never seen, on the document the feature exists to produce. The
 		// machine handle travels separately as `saleorOrderId`.
-		const verified = await verifyOrderSelection({
-			claimedOrderId: "T3JkZXI6Mg==",
-			claimedLines: [],
-		});
-		expect(verified?.orderNumber).toBe(formatOrderNumber("1099"));
-		expect(verified?.orderNumber).not.toBe("1099");
-		expect(verified?.saleorOrderId).toBe("T3JkZXI6Mg==");
+		const result = await verify([]);
+		expect(result.ok && result.value.orderNumber).toBe(formatOrderNumber("4821"));
+		expect(result.ok && result.value.saleorOrderId).toBe("order-4821");
 	});
 });
