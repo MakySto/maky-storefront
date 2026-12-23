@@ -13,7 +13,6 @@ import {
 	checkoutShippingAddressUpdateAction,
 	userRegisterAction,
 	updateNewsletterConsentAction,
-	updateReviewInvitationAction,
 } from "@/checkout/lib/actions";
 import { saveB2bInputAction } from "@/checkout/lib/b2b/actions";
 import { validateB2bForm, type B2bFormErrors } from "@/checkout/lib/b2b/b2b-input";
@@ -52,7 +51,8 @@ import {
 } from "@/checkout/lib/address-errors";
 import { focusFirstInvalidField } from "@/checkout/lib/focus-invalid";
 import { newsletterConsentToRecord, recordedNewsletterConsent } from "@/checkout/lib/newsletter-consent";
-import { recordedReviewInvitation, type ReviewInvitationBox } from "@/checkout/lib/review-invitation";
+import { rememberInvitationChoice } from "@/checkout/lib/review-invitation-choice";
+import { useReviewInvitation } from "@/checkout/hooks/use-review-invitation";
 import { normalizePhoneInput } from "@/checkout/lib/phone";
 import { useUser } from "@/checkout/hooks/use-user";
 import { useCheckout } from "@/checkout/hooks/use-checkout";
@@ -75,7 +75,7 @@ type ContactView = "main" | "signIn" | "resetPassword";
 
 interface InformationStepProps {
 	checkout: CheckoutFragment;
-	reviewInvitation: ReviewInvitationBox | null;
+	invitationChannel: string | null;
 	onNext: () => void;
 	/** The payment step, for "pay the original order" when a started payment keeps the details from changing. */
 	onGoToPayment?: () => void;
@@ -93,7 +93,7 @@ function needsAttention(outcome: B2bUiOutcome): boolean {
 
 export const InformationStep: FC<InformationStepProps> = ({
 	checkout,
-	reviewInvitation,
+	invitationChannel,
 	onNext,
 	onGoToPayment,
 }) => {
@@ -131,8 +131,12 @@ export const InformationStep: FC<InformationStepProps> = ({
 	// The box shows what the checkout holds, and a change either way is written (`lib/newsletter-consent`).
 	const recordedConsent = recordedNewsletterConsent(checkout.newsletterConsent);
 	const [newsletterConsent, setNewsletterConsent] = useState(recordedConsent);
-	const recordedInvitation = recordedReviewInvitation(checkout.reviewInvitation);
-	const [invited, setInvited] = useState(recordedInvitation);
+	const formElement = useRef<HTMLFormElement>(null);
+	const {
+		box: invitationBox,
+		invited,
+		setInvited,
+	} = useReviewInvitation(invitationChannel, checkout.id, formElement);
 	const [accountPassword, setAccountPassword] = useState("");
 
 	// ----- Address form state (for guests/new address) -----
@@ -177,16 +181,41 @@ export const InformationStep: FC<InformationStepProps> = ({
 		return !matchingId && Boolean(shippingAddress.streetAddress1);
 	});
 
-	// Sync local state with checkout data when it updates (e.g. after auto-login)
-	useEffect(() => {
-		if (checkout.email) {
-			setEmail(checkout.email);
-		}
-	}, [checkout.email]);
-
-	// Sync form data with checkout's shipping address - but only when NOT entering a new address
-	useEffect(() => {
-		if (shippingAddress && !showNewAddressForm) {
+	// The form follows the checkout and the account when they change. Done while rendering, against what the last
+	// render saw, so the old values are never on the screen for a moment in between.
+	const [seen, setSeen] = useState({
+		email: checkout.email,
+		shippingAddress,
+		user,
+		selectedAddressId,
+		showNewAddressForm,
+		defaultCountry,
+	});
+	const changed = {
+		email: seen.email !== checkout.email,
+		address:
+			seen.shippingAddress !== shippingAddress ||
+			seen.showNewAddressForm !== showNewAddressForm ||
+			seen.defaultCountry !== defaultCountry,
+		choice:
+			seen.user !== user ||
+			seen.selectedAddressId !== selectedAddressId ||
+			seen.showNewAddressForm !== showNewAddressForm ||
+			seen.shippingAddress !== shippingAddress,
+	};
+	if (changed.email || changed.address || changed.choice) {
+		setSeen({
+			email: checkout.email,
+			shippingAddress,
+			user,
+			selectedAddressId,
+			showNewAddressForm,
+			defaultCountry,
+		});
+		// E.g. after auto-login
+		if (changed.email && checkout.email) setEmail(checkout.email);
+		// Only when NOT entering a new address
+		if (changed.address && shippingAddress && !showNewAddressForm) {
 			setCountryCode((shippingAddress.country?.code as CountryCode) || defaultCountry);
 			setFormData({
 				firstName: shippingAddress.firstName || "",
@@ -201,32 +230,17 @@ export const InformationStep: FC<InformationStepProps> = ({
 				phone: shippingAddress.phone || "",
 			});
 		}
-	}, [shippingAddress, showNewAddressForm, defaultCountry]);
-
-	// Update selected address when user data loads
-	useEffect(() => {
-		if (user && !selectedAddressId && !showNewAddressForm) {
-			// First check if checkout's address matches a saved address
-			if (shippingAddress && user.addresses?.length) {
-				const match = user.addresses.find((addr) => isMatchingAddressData(addr, shippingAddress));
-				if (match) {
-					setSelectedAddressId(match.id);
-					return;
-				}
-				// If shipping address exists but doesn't match, show form
-				if (shippingAddress.streetAddress1) {
-					setShowNewAddressForm(true);
-					return;
-				}
-			}
-			// Fall back to defaults
-			if (user.defaultShippingAddress?.id) {
-				setSelectedAddressId(user.defaultShippingAddress.id);
-			} else if (user.addresses?.[0]?.id) {
-				setSelectedAddressId(user.addresses[0].id);
-			}
+		// When the account loads: the saved address the checkout already has, a form for one it does not know,
+		// otherwise the default one.
+		if (changed.choice && user && !selectedAddressId && !showNewAddressForm) {
+			const known = user.addresses?.length ? shippingAddress : null;
+			const match = known && user.addresses.find((addr) => isMatchingAddressData(addr, known));
+			const fallback = user.defaultShippingAddress?.id ?? user.addresses?.[0]?.id;
+			if (match) setSelectedAddressId(match.id);
+			else if (known?.streetAddress1) setShowNewAddressForm(true);
+			else if (fallback) setSelectedAddressId(fallback);
 		}
-	}, [user, selectedAddressId, showNewAddressForm, shippingAddress]);
+	}
 
 	// ----- Validation & Errors -----
 	const [errors, setErrors] = useState<Record<string, string>>({});
@@ -765,13 +779,13 @@ export const InformationStep: FC<InformationStepProps> = ({
 					}
 				}
 
-				if (reviewInvitation && invited !== recordedInvitation) {
-					// Like the consent above: a failed save never holds up a purchase.
-					const saved = await updateReviewInvitationAction({
-						checkoutId: checkout.id,
-						notice: invited ? reviewInvitation.notice : null,
+				if (invitationBox) {
+					// Kept in this browser until the order is placed, which writes it. Nothing here can fail or wait.
+					rememberInvitationChoice(checkout.id, {
+						state: invited ? "yes" : "no",
+						notice: invitationBox.notice,
+						email: (authenticated && user?.email) || email,
 					});
-					if (!saved.ok) console.error("The review invitation choice could not be saved");
 				}
 
 				await refetch();
@@ -787,6 +801,7 @@ export const InformationStep: FC<InformationStepProps> = ({
 			accountPassword,
 			checkout,
 			user?.addresses,
+			user?.email,
 			showNewAddressForm,
 			selectedAddressId,
 			savedAddressNeedsPhone,
@@ -802,9 +817,8 @@ export const InformationStep: FC<InformationStepProps> = ({
 			locale,
 			newsletterConsent,
 			recordedConsent,
-			reviewInvitation,
+			invitationBox,
 			invited,
-			recordedInvitation,
 			b2b,
 			b2bValue,
 			validateCompany,
@@ -908,7 +922,13 @@ export const InformationStep: FC<InformationStepProps> = ({
 	const locked = formLocked;
 
 	return (
-		<form className="space-y-8" onSubmit={handleSubmit} noValidate aria-busy={locked || undefined}>
+		<form
+			ref={formElement}
+			className="space-y-8"
+			onSubmit={handleSubmit}
+			noValidate
+			aria-busy={locked || undefined}
+		>
 			<fieldset disabled={locked} className="m-0 min-w-0 space-y-5 border-0 p-0 sm:space-y-6">
 				<div className="space-y-3">
 					<ContactSection
@@ -942,7 +962,7 @@ export const InformationStep: FC<InformationStepProps> = ({
 							{t("info.newsletterLabel")}
 						</Label>
 					</div>
-					{reviewInvitation && (
+					{invitationBox && (
 						<div className="flex items-start gap-3">
 							<Checkbox
 								id="reviewInvitation"
@@ -956,10 +976,10 @@ export const InformationStep: FC<InformationStepProps> = ({
 									htmlFor="reviewInvitation"
 									className="text-foreground cursor-pointer text-sm leading-snug font-medium"
 								>
-									{reviewInvitation.label}
+									{invitationBox.label}
 								</Label>
 								<p id="reviewInvitationHint" className="text-muted-foreground mt-1 text-sm">
-									{reviewInvitation.hint}
+									{invitationBox.hint}
 								</p>
 							</div>
 						</div>

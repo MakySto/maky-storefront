@@ -22,9 +22,6 @@ import {
 	type CheckoutErrorFragment,
 	type CheckoutEmailUpdateMutation,
 	type CheckoutEmailUpdateMutationVariables,
-	CheckoutMetadataDeleteDocument,
-	type CheckoutMetadataDeleteMutation,
-	type CheckoutMetadataDeleteMutationVariables,
 	CheckoutMetadataUpdateDocument,
 	type CheckoutMetadataUpdateMutation,
 	type CheckoutMetadataUpdateMutationVariables,
@@ -84,7 +81,8 @@ import {
 } from "@/checkout/lib/payment/providers/stripe";
 import type { PromoCodeRemoval } from "@/checkout/lib/promo-code";
 import { NEWSLETTER_CONSENT_KEY } from "@/checkout/lib/newsletter-consent";
-import { REVIEW_INVITATION_KEY, reviewInvitationRecord } from "@/checkout/lib/review-invitation";
+import type { ReviewInvitationChoice } from "@/checkout/lib/review-invitation";
+import { invitationMetadata } from "@/checkout/lib/server/review-invitation-record";
 import { fetchCheckoutOnServer } from "@/checkout/lib/server/fetch-checkout";
 import {
 	addPromoCodeOnServer,
@@ -197,34 +195,6 @@ export async function updateNewsletterConsentAction(input: {
 	}
 
 	return { ok: true };
-}
-
-const metadataDeleteDoc = toTypedDocument<
-	CheckoutMetadataDeleteMutation,
-	CheckoutMetadataDeleteMutationVariables
->(CheckoutMetadataDeleteDocument);
-
-/** The box about an e-mail after the delivery (`lib/review-invitation`): the wording when ticked, `null` when not. */
-export async function updateReviewInvitationAction(input: {
-	checkoutId: string;
-	notice: string | null;
-}): Promise<{ ok: boolean }> {
-	const { checkoutId, notice } = input;
-	if (notice) {
-		const result = await executePublicGraphQL(metadataUpdateDoc, {
-			variables: {
-				checkoutId,
-				input: [{ key: REVIEW_INVITATION_KEY, value: reviewInvitationRecord(notice, new Date()) }],
-			},
-			cache: "no-cache",
-		});
-		return { ok: result.ok && !result.data.updateMetadata?.errors?.length };
-	}
-	const result = await executePublicGraphQL(metadataDeleteDoc, {
-		variables: { checkoutId, keys: [REVIEW_INVITATION_KEY] },
-		cache: "no-cache",
-	});
-	return { ok: result.ok && !result.data.deleteMetadata?.errors?.length };
 }
 
 /** Live checkout read bypassing the client context cache. */
@@ -691,6 +661,7 @@ export async function runCheckoutCompleteAction(
 	checkoutId: string,
 	localeSlug?: string,
 	freeOrder?: PaymentTerms,
+	invitation?: ReviewInvitationChoice | null,
 ): Promise<CheckoutCompleteActionResult> {
 	let live = await fetchCheckoutOnServer(checkoutId, localeSlug);
 
@@ -763,7 +734,7 @@ export async function runCheckoutCompleteAction(
 		return { ok: false, error: t("checkout.payment.completeBlockedNoNewPayment") };
 	}
 
-	return completeCheckoutOnSaleor(checkoutId, localeSlug);
+	return completeCheckoutOnSaleor(checkoutId, localeSlug, invitationMetadata(latest, invitation));
 }
 
 /**
@@ -777,6 +748,7 @@ export async function runCodCheckoutCompleteAction(
 	expectedAmount: number,
 	localeSlug?: string,
 	terms?: PaymentTerms,
+	invitation?: ReviewInvitationChoice | null,
 ): Promise<CheckoutCompleteActionResult> {
 	const preflight = await runPaymentPreflight(
 		{ checkoutId, expectedAmount },
@@ -820,16 +792,17 @@ export async function runCodCheckoutCompleteAction(
 		};
 	}
 
-	return completeCheckoutOnSaleor(checkoutId, localeSlug);
+	return completeCheckoutOnSaleor(checkoutId, localeSlug, invitationMetadata(preflight.checkout, invitation));
 }
 
 /** `checkoutComplete` itself and what follows it; the callers above decide whether it may run. */
 async function completeCheckoutOnSaleor(
 	checkoutId: string,
 	localeSlug?: string,
+	metadata?: ReturnType<typeof invitationMetadata>,
 ): Promise<CheckoutCompleteActionResult> {
 	const result = await executePublicGraphQL(completeDoc, {
-		variables: { checkoutId },
+		variables: { checkoutId, ...(metadata ? { metadata } : {}) },
 		cache: "no-cache",
 	});
 

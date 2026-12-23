@@ -44,8 +44,6 @@ fragment CheckoutFragment on Checkout {
 	b2bInput: metafield(key: "maky.b2b.input.v1")
 	# The newsletter consent recorded on this checkout (`lib/newsletter-consent`): the box in the first step shows it.
 	newsletterConsent: metafield(key: "newsletter_consent")
-	# The wish to be asked for a rating after the delivery (`lib/review-invitation`): the box in the first step shows it.
-	reviewInvitation: metafield(key: "maky_review_invitation")
 	# The last card payment this checkout started (`lib/payment/card-attempt`): asked about before another one starts.
 	cardAttempt: metafield(key: "maky.card.attempt.v1")
 	discount {
@@ -263,16 +261,6 @@ mutation checkoutMetadataUpdate($checkoutId: ID!, $input: [MetadataInput!]!) {
 	}
 }
 
-mutation checkoutMetadataDelete($checkoutId: ID!, $keys: [String!]!) {
-	deleteMetadata(id: $checkoutId, keys: $keys) {
-		errors {
-			field
-			code
-			message
-		}
-	}
-}
-
 mutation checkoutLanguageCodeUpdate($checkoutId: ID!, $languageCode: LanguageCodeEnum!) {
 	checkoutLanguageCodeUpdate(id: $checkoutId, languageCode: $languageCode) {
 		errors {
@@ -419,8 +407,10 @@ mutation checkoutRemovePromoCode(
 	}
 }
 
-mutation checkoutComplete($checkoutId: ID!) {
-	checkoutComplete(id: $checkoutId) {
+# `metadata` is what the order says about the invitation to rate it (`lib/review-invitation`): written by the same
+# request that places the order, so it can neither be lost on its own nor be older than the order.
+mutation checkoutComplete($checkoutId: ID!, $metadata: [MetadataInput!]) {
+	checkoutComplete(id: $checkoutId, metadata: $metadata) {
 		errors {
 			...CheckoutErrorFragment
 		}
