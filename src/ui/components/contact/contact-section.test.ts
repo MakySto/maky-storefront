@@ -52,6 +52,15 @@ describe("contact form switch", () => {
 		expect(connection).toHaveBeenCalledTimes(1);
 	});
 
+	it("lets nobody write into the form that only holds the place", async () => {
+		const { prerendered, current } = await answers("sk", "sk");
+		const inert = (section: ReactElement | null) =>
+			(section as ReactElement<{ children: ReactElement<{ inert?: boolean }>[] }>).props.children.at(-1)
+				?.props.inert;
+		expect(inert(prerendered)).toBe(true);
+		expect(inert(current)).toBe(false);
+	});
+
 	it("hides the form after a restart that turns it off, and says why", async () => {
 		const { prerendered, current } = await answers("sk", "");
 		expect(prerendered?.type).toBe("section");

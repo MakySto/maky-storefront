@@ -168,6 +168,23 @@ export function NoticeForm({
 	const [loading, setLoading] = useState(false);
 	const latestChoice = useRef(choice);
 	const [identification, setIdentification] = useState("");
+	// On a slow line a customer writes before this code has arrived. Those words are in the page and not in
+	// the draft, and the first change of anything else would wipe them out.
+	useEffect(() => {
+		const inputs = rootRef.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+			"input, textarea",
+		);
+		if (!inputs) return;
+		const inPage = new Map(Array.from(inputs, (input) => [input.id, input.value]));
+		const written = (field: string, now: string) => inPage.get(`${baseId}-${field}`) ?? now;
+		setContact((now) => ({
+			name: written("name", now.name),
+			email: written("email", now.email),
+			phone: written("phone", now.phone),
+			note: written("note", now.note),
+		}));
+		setIdentification((now) => written("orderNumber", now));
+	}, [baseId]);
 	const [scope, setScope] = useState<WithdrawalScope | "">("");
 	const [selection, setSelection] = useState<LineSelection>({});
 	const [rows, setRows] = useState<readonly ManualRow[]>(() => [emptyManualRow("m0")]);

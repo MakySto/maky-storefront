@@ -68,4 +68,6 @@ returns-v3 wording (`FORMS_CMS_URL` of `services.mjs`), `WITHDRAWAL_EXPERIENCE=r
 two orders, no silent choice, impossible numbers of pieces, somebody else's order, a sign-out and another sign-in
 half way, and a guest. It confirms nothing and takes half a minute.
 
+`../early-typing.mjs` holds the scripts back and writes into the contact form and the withdrawal form meanwhile.
+
 Letters leave once a minute, so the journey waits up to a minute for its first one.

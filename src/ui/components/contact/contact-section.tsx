@@ -30,11 +30,11 @@ import { QuoteRequestNotice } from "./quote-request";
  * switch leaves the old HTML under a new answer until the page is regenerated: React reports a
  * hydration mismatch and draws the whole document again in the browser. So the answer comes from
  * the request, and the prerendered one only holds the place, which keeps the approved copy below
- * from jumping when the section arrives.
+ * from jumping when the section arrives. Nobody can write into it: the words would go with it.
  */
 export function ContactSection({ channel }: { channel: string }) {
 	return (
-		<Suspense fallback={<FormSection channel={channel} />}>
+		<Suspense fallback={<FormSection channel={channel} placeholder />}>
 			<CurrentFormSection channel={channel} />
 		</Suspense>
 	);
@@ -48,7 +48,7 @@ async function CurrentFormSection({ channel }: { channel: string }) {
 	return <FormSection channel={channel} />;
 }
 
-async function FormSection({ channel }: { channel: string }) {
+async function FormSection({ channel, placeholder = false }: { channel: string; placeholder?: boolean }) {
 	// Without the form, the visitor who came for a quote is still told what to do.
 	if (!isContactFormServable(REVERSE_MAP[channel] ?? "")) return <QuoteRequestNotice />;
 
@@ -75,7 +75,7 @@ async function FormSection({ channel }: { channel: string }) {
 					</a>
 				</div>
 			</div>
-			<div className="p-5 sm:p-7">
+			<div className="p-5 sm:p-7" inert={placeholder}>
 				<ContactForm channel={channel} />
 			</div>
 		</section>

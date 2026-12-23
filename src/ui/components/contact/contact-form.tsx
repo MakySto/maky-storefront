@@ -110,6 +110,20 @@ function ContactFields({ channel, context, quote }: ContactProps & { quote?: Quo
 	};
 	const formRef = useRef<HTMLFormElement>(null);
 	const statusRef = useRef<HTMLDivElement>(null);
+	// On a slow line a visitor writes before this code has arrived. Those words are in the page and not in
+	// the draft, and the first change of anything else would wipe them out.
+	useEffect(() => {
+		const data = formRef.current && new FormData(formRef.current);
+		if (!data) return;
+		setDraft((now) => {
+			const written = Object.keys(now).filter(
+				(name) => data.has(name) && data.get(name) !== now[name as keyof typeof now],
+			);
+			return written.length
+				? { ...now, ...Object.fromEntries(written.map((name) => [name, data.get(name)])) }
+				: now;
+		});
+	}, []);
 	const baseId = useId();
 	const fieldId = (field: string) => `${baseId}-${field}`;
 	const errorId = (field: string) => `${fieldId(field)}-error`;
