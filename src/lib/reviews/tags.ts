@@ -21,12 +21,18 @@ export const isReviewSubject = (value: unknown): value is string =>
 export const reviewSubjectTag = (market: MarketCode, subject: string): string =>
 	`${REVIEW_NUMBERS_TAG}:${market}:${subject}`;
 
+/** The list a market's "best rated" order is made of. Any vote in the market can change it. */
+export const reviewOrderTag = (market: MarketCode): string => `${REVIEW_NUMBERS_TAG}:${market}:rated`;
+
 /** The tags one event of the CMS invalidates. An event that cannot be read invalidates every number. */
 export function reviewEventTags(scope: unknown): string[] {
 	const { market, subjects, questions } = (scope ?? {}) as Record<string, unknown>;
 	const named = [subjects, questions].flatMap((list) => (Array.isArray(list) ? list : [null]));
 	return isMarketCode(market) && named.length > 0 && named.every(isReviewSubject)
-		? [...new Set(named.map((subject) => reviewSubjectTag(market, subject)))]
+		? [
+				...new Set(named.map((subject) => reviewSubjectTag(market, subject))),
+				...(Array.isArray(subjects) && subjects.length > 0 ? [reviewOrderTag(market)] : []),
+			]
 		: [REVIEW_NUMBERS_TAG];
 }
 

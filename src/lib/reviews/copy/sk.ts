@@ -203,6 +203,16 @@ export const sk = {
 		next: "Ďalšia fotka",
 	},
 
+	/** The order and the filter of a category by the ratings. */
+	listing: {
+		bestRated: "Najlepšie hodnotené",
+		filter: "Hodnotenie",
+		fourUp: "4 hviezdičky a viac",
+		orderNote:
+			"Poradie zohľadňuje priemer aj počet hodnotení zákazníkov. Produkty bez hodnotenia nájdete na konci.",
+		filterNote: "Filter počíta s presným priemerom, nie so zaokrúhleným číslom na karte.",
+	},
+
 	report: {
 		title: "Čo je na príspevku zlé?",
 		reasons: {
