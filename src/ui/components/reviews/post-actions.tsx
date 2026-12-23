@@ -6,7 +6,7 @@ import { markHelpful, reportPost, type Post } from "@/lib/reviews/actions/signal
 import { filled, type ReviewsCopy } from "@/lib/reviews/copy";
 import { cn } from "@/lib/utils";
 import { Dialog } from "./dialog";
-import { buttonLook, FIELD, noteLook, TEXT_BUTTON } from "./kit";
+import { buttonLook, FIELD, noteLook, TEXT_BUTTON, TICK } from "./kit";
 
 type Reason = keyof ReviewsCopy["report"]["reasons"];
 
@@ -117,7 +117,7 @@ function ReportDialog({
 									name={`${id}-reason`}
 									checked={reason === key}
 									onChange={() => setReason(key as Reason)}
-									className="accent-primary size-5"
+									className={cn(TICK, "rounded-full")}
 								/>
 								{name}
 							</label>

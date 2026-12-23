@@ -8,7 +8,7 @@ import { filled, type ReviewsCopy } from "@/lib/reviews/copy";
 import { LIMITS, type DraftPhoto } from "@/lib/reviews/draft";
 import { failureText } from "@/lib/reviews/failure-text";
 import { type Result } from "@/lib/reviews/result";
-import { buttonLook } from "./kit";
+import { buttonLook, TICK } from "./kit";
 import { LARGEST_PHOTO, shrunk } from "./shrink-photo";
 
 /**
@@ -91,7 +91,7 @@ export function PhotoPicker({
 					type="checkbox"
 					checked={rights}
 					onChange={(event) => setRights(event.target.checked)}
-					className="accent-primary size-5 shrink-0"
+					className={TICK}
 				/>
 				{form.photoRights}
 			</label>

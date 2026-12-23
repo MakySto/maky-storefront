@@ -9,8 +9,9 @@ import { contentOf, EMPTY_DRAFT, hasMore, LIMITS, type Byline, type RatingDraft 
 import { failureText } from "@/lib/reviews/failure-text";
 import { type Failure, type Result } from "@/lib/reviews/result";
 import { Stars } from "@/ui/components/product/star-rating";
+import { cn } from "@/lib/utils";
 import { Field } from "./field";
-import { buttonLook, FIELD, noteLook, TEXT_BUTTON } from "./kit";
+import { buttonLook, FIELD, noteLook, TEXT_BUTTON, TICK } from "./kit";
 import { PhotoPicker } from "./photo-picker";
 import { BylineFields, ReviewText, ShopAspects, ShortQuestions, type FormCopy } from "./rating-fields";
 import { StarInput } from "./star-input";
@@ -162,7 +163,9 @@ export function RatingForm({
 		[open.product, open.part, open.shop, state],
 	);
 	const visible = entries.filter(({ kind }) => hasMore(state.drafts[kind]));
-	const askReceived = line !== null && !line.deliveredAt && Boolean(open.product || open.part);
+	/** The product has its rating already and nothing else is being rated: the page has no main action now. */
+	const idle = !open.product && entries.length === 0;
+	const askReceived = line !== null && !line.deliveredAt && !idle && Boolean(open.product || open.part);
 
 	function check(): Record<string, string> {
 		const problems: Record<string, string> = {};
@@ -421,7 +424,7 @@ export function RatingForm({
 						type="checkbox"
 						checked={state.help.wanted}
 						onChange={(event) => patch({ help: { ...state.help, wanted: event.target.checked } })}
-						className="accent-primary mt-0.5 size-5 shrink-0"
+						className={cn(TICK, "mt-0.5")}
 					/>
 					<span className="text-sm">
 						<span className="text-text-primary block font-semibold">{form.help}</span>
@@ -493,7 +496,7 @@ export function RatingForm({
 								patch({ received: event.target.checked });
 								setWrong({});
 							}}
-							className="accent-primary mt-0.5 size-5 shrink-0"
+							className={cn(TICK, "mt-0.5")}
 						/>
 						<span className="text-sm">
 							<span className="text-text-primary block font-semibold">{form.received}</span>
@@ -527,7 +530,7 @@ export function RatingForm({
 				<button
 					type="submit"
 					disabled={pending}
-					className={buttonLook("main", "min-h-12 w-full text-base sm:w-auto sm:px-8")}
+					className={buttonLook(idle ? "plain" : "main", "min-h-12 w-full text-base sm:w-auto sm:px-8")}
 				>
 					{pending ? form.sending : entries.length > 1 ? form.sendMany : form.send}
 				</button>

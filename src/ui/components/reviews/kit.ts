@@ -10,6 +10,9 @@ export const HEADING = "text-text-primary text-xl font-bold tracking-[-0.02em] t
 export const FIELD =
 	"border-border-default bg-surface-card text-text-primary placeholder:text-text-tertiary focus-visible:ring-ring aria-[invalid]:border-status-danger min-h-11 w-full rounded-xs border px-3 py-2 text-base focus-visible:ring-2 focus-visible:outline-hidden";
 
+/** `@tailwindcss/forms` paints a ticked box with the text colour, so the green has to be a text colour. */
+export const TICK = "text-primary focus:ring-ring rounded-2xs size-5 shrink-0";
+
 export const LINK =
 	"text-text-link hover:text-text-link-hover focus-visible:ring-ring rounded-xs underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden";
 

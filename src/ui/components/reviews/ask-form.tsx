@@ -9,8 +9,9 @@ import { failureText } from "@/lib/reviews/failure-text";
 import { personalDetails } from "@/lib/reviews/personal";
 import { closest, isAboutFit, isAboutOrder } from "@/lib/reviews/similar";
 import { type ProductFact } from "./facts";
+import { cn } from "@/lib/utils";
 import { Field } from "./field";
-import { buttonLook, FIELD, LINK, noteLook, TEXT_BUTTON } from "./kit";
+import { buttonLook, FIELD, LINK, noteLook, TEXT_BUTTON, TICK } from "./kit";
 import { useAttempt } from "./use-attempt";
 
 export type AskCopy = Pick<ReviewsCopy, "ask" | "errors" | "counts" | "locale">;
@@ -310,13 +311,13 @@ export function AskForm({
 			)}
 
 			<div>
-				<label className="flex cursor-pointer items-start gap-3 py-1.5 text-sm">
+				<label className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5 text-sm">
 					<input
 						type="checkbox"
 						name="mayPublish"
 						checked={mayPublish}
 						onChange={(event) => setMayPublish(event.target.checked)}
-						className="accent-primary mt-0.5 size-5 shrink-0"
+						className={cn(TICK, "mt-0.5")}
 					/>
 					<span>
 						<span className="text-text-primary block">{ask.publish}</span>

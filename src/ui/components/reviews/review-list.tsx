@@ -151,7 +151,7 @@ export function ReviewList({
 										)}`}
 										onClick={() => choose({ stars: view.stars === stars ? null : stars })}
 										className={cn(
-											"focus-visible:ring-ring grid min-h-11 w-full grid-cols-[2.25rem_minmax(0,1fr)_2.5rem] items-center gap-3 rounded-xs px-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden sm:min-h-8",
+											"focus-visible:ring-ring grid min-h-11 w-full grid-cols-[2.25rem_minmax(0,1fr)_2.5rem] items-center gap-3 rounded-xs px-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden sm:pointer-fine:min-h-8",
 											count > 0 && "hover:bg-surface-muted",
 											view.stars === stars && "bg-surface-muted ring-border-strong ring-1",
 										)}

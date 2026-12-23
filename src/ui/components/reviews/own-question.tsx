@@ -14,7 +14,7 @@ import { failureText } from "@/lib/reviews/failure-text";
 import { type Failure, type Result } from "@/lib/reviews/result";
 import { cn } from "@/lib/utils";
 import { Field } from "./field";
-import { buttonLook, FIELD, noteLook, TEXT_BUTTON } from "./kit";
+import { buttonLook, FIELD, noteLook, TEXT_BUTTON, TICK } from "./kit";
 
 export type OwnQuestionCopy = Pick<ReviewsCopy, "question" | "errors" | "locale">;
 
@@ -174,7 +174,7 @@ export function OwnQuestionCard({
 				</button>
 			</form>
 
-			<label className="mt-4 flex cursor-pointer items-start gap-3 py-1.5 text-sm">
+			<label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3 py-1.5 text-sm">
 				<input
 					type="checkbox"
 					checked={question.mayPublish}
@@ -186,7 +186,7 @@ export function OwnQuestionCard({
 							() => setNote({ good: true, text: words.permissionSaved }),
 						);
 					}}
-					className="accent-primary mt-0.5 size-5 shrink-0"
+					className={cn(TICK, "mt-0.5")}
 				/>
 				<span className="text-text-primary">{words.permission}</span>
 			</label>
