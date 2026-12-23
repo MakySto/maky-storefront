@@ -1,12 +1,12 @@
 {
   "request": {
     "market": "SK",
-    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG96WmpKbFkySmtaREk9"
+    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9"
   },
   "response": {
     "market": "SK",
     "ok": true,
-    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG96WmpKbFkySmtaREk9",
+    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9",
     "version": 1,
     "answers": [],
     "enabled": true,
@@ -23,15 +23,16 @@
         "language": "sk",
         "photos": [],
         "product": {
-          "id": "UHJvZHVjdDozZjJlY2JkZDI=",
+          "id": "UHJvZHVjdDowOTkwNGZmNTI=",
           "name": "Skúšobný strešný nosič pre Škoda Octavia",
-          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG96WmpKbFkySmtaREk9",
+          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9",
           "variantName": null
         },
-        "publishedAt": "2026-12-23T01:25:03.569Z",
+        "publishedAt": "2026-12-23T02:37:40.026Z",
         "reply": null,
         "stars": 3,
         "text": null,
+        "translation": null,
         "vehicle": null,
         "verifiedPurchase": true
       },
@@ -46,15 +47,16 @@
         "language": "sk",
         "photos": [],
         "product": {
-          "id": "UHJvZHVjdDozZjJlY2JkZDI=",
+          "id": "UHJvZHVjdDowOTkwNGZmNTI=",
           "name": "Skúšobný strešný nosič pre Škoda Octavia",
-          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG96WmpKbFkySmtaREk9",
+          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9",
           "variantName": null
         },
-        "publishedAt": "2026-12-23T01:25:03.222Z",
+        "publishedAt": "2026-12-23T02:37:39.364Z",
         "reply": null,
         "stars": 4,
         "text": "Druhý text.",
+        "translation": null,
         "vehicle": null,
         "verifiedPurchase": true
       },
@@ -69,15 +71,16 @@
         "language": "sk",
         "photos": [],
         "product": {
-          "id": "UHJvZHVjdDozZjJlY2JkZDI=",
+          "id": "UHJvZHVjdDowOTkwNGZmNTI=",
           "name": "Skúšobný strešný nosič pre Škoda Octavia",
-          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG96WmpKbFkySmtaREk9",
+          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9",
           "variantName": null
         },
-        "publishedAt": "2026-12-23T01:25:02.975Z",
+        "publishedAt": "2026-12-23T02:37:38.919Z",
         "reply": null,
         "stars": 5,
         "text": null,
+        "translation": null,
         "vehicle": null,
         "verifiedPurchase": true
       },
@@ -92,15 +95,16 @@
         "language": "sk",
         "photos": [],
         "product": {
-          "id": "UHJvZHVjdDozZjJlY2JkZDI=",
+          "id": "UHJvZHVjdDowOTkwNGZmNTI=",
           "name": "Skúšobný strešný nosič pre Škoda Octavia",
-          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG96WmpKbFkySmtaREk9",
+          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9",
           "variantName": null
         },
-        "publishedAt": "2026-12-23T01:25:02.503Z",
+        "publishedAt": "2026-12-23T02:37:38.200Z",
         "reply": null,
         "stars": 5,
         "text": "Prvý text.",
+        "translation": null,
         "vehicle": "Škoda Octavia",
         "verifiedPurchase": true
       }
@@ -108,7 +112,13 @@
     "summary": {
       "mean": 4.25,
       "ratingCount": 4,
-      "stars1to5": [0, 0, 1, 1, 2],
+      "stars1to5": [
+        0,
+        0,
+        1,
+        1,
+        2
+      ],
       "textReviewCount": 2
     },
     "total": 4,

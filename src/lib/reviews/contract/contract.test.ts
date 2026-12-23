@@ -15,7 +15,6 @@ import { contractViolations } from "./schema";
  */
 
 const PACK = join(__dirname, "reviews-v1");
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- samples are plain JSON
 type Json = Record<string, any>;
 
 const read = <T = Json>(file: string): T => JSON.parse(readFileSync(join(PACK, file), "utf8")) as T;

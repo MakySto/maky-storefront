@@ -36,6 +36,8 @@ export function ReviewEntry({
 	sameVariant: boolean;
 }) {
 	const [open, setOpen] = useState<number | null>(null);
+	const [original, setOriginal] = useState(false);
+	const translated = Boolean(review.translation) && !original;
 	const author = review.author ?? copy.list.anonymous;
 	const about =
 		context === "part"
@@ -70,12 +72,26 @@ export function ReviewEntry({
 			)}
 
 			{review.text ? (
-				<p
-					lang={review.language}
-					className="text-text-primary mt-3 max-w-[72ch] leading-relaxed break-words whitespace-pre-line"
-				>
-					{review.text}
-				</p>
+				<>
+					<p
+						lang={translated ? copy.locale : review.language}
+						className="text-text-primary mt-3 max-w-[72ch] leading-relaxed break-words whitespace-pre-line"
+					>
+						{translated ? review.translation : review.text}
+					</p>
+					{review.translation && (
+						<p className="text-text-secondary mt-1 flex flex-wrap items-center gap-x-3 text-sm">
+							{translated && <span>{copy.list.translated}</span>}
+							<button
+								type="button"
+								onClick={() => setOriginal(translated)}
+								className="focus-visible:ring-ring inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden"
+							>
+								{translated ? copy.list.showOriginal : copy.list.showTranslation}
+							</button>
+						</p>
+					)}
+				</>
 			) : (
 				<p className="text-text-tertiary mt-3 text-sm">{copy.list.noText}</p>
 			)}

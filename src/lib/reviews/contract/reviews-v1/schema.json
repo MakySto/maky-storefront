@@ -1593,6 +1593,7 @@
     },
     "publicReview": {
       "type": "object",
+      "description": "`translation` is `text` by a machine in the language of the market, or null. It never stands without the original.",
       "additionalProperties": false,
       "required": [
         "answers",
@@ -1609,6 +1610,7 @@
         "reply",
         "stars",
         "text",
+        "translation",
         "vehicle",
         "verifiedPurchase"
       ],
@@ -1775,6 +1777,16 @@
           "$ref": "#/$defs/stars"
         },
         "text": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "translation": {
           "oneOf": [
             {
               "type": "null"

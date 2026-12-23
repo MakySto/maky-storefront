@@ -309,6 +309,7 @@ export type OwnQuestion = {
 /** Set for an answer about fit. The web hides the answer when the CFM version it serves differs. */
 export type Basis = { readonly variantId: string; readonly vehicle: null | string; readonly version: string };
 
+/** `translation` is `text` by a machine in the language of the market, or null. It never stands without the original. */
 export type PublicReview = {
 	readonly answers: ReadonlyArray<{
 		readonly dictionary: string;
@@ -338,6 +339,7 @@ export type PublicReview = {
 	readonly reply: null | { readonly at: Instant; readonly text: string };
 	readonly stars: Stars;
 	readonly text: null | string;
+	readonly translation: null | string;
 	readonly vehicle: null | string;
 	readonly verifiedPurchase: true;
 };
