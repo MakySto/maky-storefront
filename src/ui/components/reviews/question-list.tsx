@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { type PublicQuestion } from "@/lib/reviews/contract/types.generated";
 import { type ReviewsCopy } from "@/lib/reviews/copy";
 import { cn } from "@/lib/utils";
+import { BuyerAnswer } from "./buyer-answer";
 import { AskForm, type AskCopy, type AskContext } from "./ask-form";
 import { buttonLook, TEXT_BUTTON } from "./kit";
 import { PostActions } from "./post-actions";
@@ -17,12 +18,17 @@ const idOf = (question: PublicQuestion) => `otazka-${question.id}`;
 export function QuestionList({
 	questions,
 	state,
+	community,
+	signInHref,
 	copy,
 	...context
 }: AskContext & {
 	questions: readonly PublicQuestion[];
 	/** "unavailable": the answers could not be read. Asking still works. */
 	state: "ok" | "unavailable";
+	/** Whether people who bought this may add their own experience under our answer. */
+	community: boolean;
+	signInHref: string;
 	copy: QuestionsCopy;
 }) {
 	const [asking, setAsking] = useState(false);
@@ -83,6 +89,15 @@ export function QuestionList({
 									/>
 								</div>
 							))}
+							{community && (
+								<BuyerAnswer
+									channel={context.channel}
+									questionId={question.id}
+									variantId={context.product.variantId}
+									signInHref={signInHref}
+									copy={copy}
+								/>
+							)}
 							{opened === idOf(question) && asking && (
 								<button type="button" onClick={backToForm} className={TEXT_BUTTON}>
 									{copy.ask.back}

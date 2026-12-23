@@ -238,6 +238,12 @@ export const sk = {
 		buyer: "Skúsenosť kupujúceho",
 		more: "Zobraziť ďalšie otázky",
 		buyerAnswer: "Máte tento produkt? Odpovedzte",
+		buyerTitle: "Vaša skúsenosť s produktom",
+		buyerHint: "Zverejníme ju po kontrole, bez vášho mena a e-mailu.",
+		buyerSend: "Odoslať",
+		buyerDone: "Ďakujeme. Vašu odpoveď zverejníme po kontrole.",
+		buyerSignIn: "Prihláste sa, prosím, do účtu, v ktorom ste produkt kúpili.",
+		buyerOnly: "Odpovedať môžu iba zákazníci, ktorí si tento produkt u nás kúpili.",
 	},
 
 	ask: {

@@ -1,15 +1,17 @@
 "use server";
 
 import { getProductOutcome } from "@/lib/saleor/product-outcome";
-import { accountAlone, actorFor } from "../actor";
+import { accountAlone } from "../actor";
 import { reviewsCommand } from "../client";
 import { limited, resultOf } from "../command";
 import { type Actor, type OwnQuestion } from "../contract/types.generated";
 import { fitVersionOf } from "../fit-basis";
 import { readGuestSession, visitorId } from "../guest";
 import { reviewsMarket } from "../markets";
+import { readAccountOrders } from "../orders";
 import { questionsOf } from "../own";
 import { done, failure, type Result } from "../result";
+import { marketWith } from "../settings";
 
 /**
  * Questions about a product. What somebody is typing stays in their browser, where the answers already
@@ -142,19 +144,39 @@ export async function withdrawQuestion(channel: string, door: QuestionDoor, id: 
 	return result.ok ? done(result.value.questions) : result;
 }
 
-/** A buyer's own experience under our answer. Off with the community switch, and always checked first. */
+/** So far back a purchase is looked for, twenty orders at a time. */
+const PAGES_AT_MOST = 10;
+
+/**
+ * A buyer's own experience under our answer. Off with the community switch, and always checked first. The
+ * browser says what is answered and nothing about a purchase: it is found among the orders of the account,
+ * and the CMS compares it with the question once more.
+ */
 export async function answerAsBuyer(
 	channel: string,
-	{ id, order, text }: { id: string; order: string; text: string },
+	{ id, variantId, text }: { id: string; variantId: string; text: string },
 ): Promise<Result<null>> {
-	const market = reviewsMarket(channel);
+	const market = await marketWith(channel, "community");
 	if (!market) return failure("CAPABILITY_OFF");
 	const held = await limited("write");
 	if (held) return held;
-	const actor = await actorFor(market, { as: "account", order });
-	if (!actor.ok) return actor;
-	const result = resultOf(
-		await reviewsCommand("questions/buyer-answer", { actor: actor.value, id, text: text.trim() }),
-	);
-	return result.ok ? done(null) : result;
+	let after: string | undefined;
+	for (let page = 0; page < PAGES_AT_MOST; page += 1) {
+		const read = await readAccountOrders(market, { after });
+		if (read.status !== "ok")
+			return failure(read.status === "signed-out" ? "SIGNED_OUT" : "ORDERS_UNAVAILABLE");
+		const orders = read.actor.orders.filter(({ lines }) =>
+			lines.some((line) => line.variantId === variantId),
+		);
+		if (orders.length > 0) {
+			const actor = { ...read.actor, orders };
+			const result = resultOf(
+				await reviewsCommand("questions/buyer-answer", { actor, id, text: text.trim() }),
+			);
+			return result.ok ? done(null) : result;
+		}
+		if (!read.next) break;
+		after = read.next;
+	}
+	return failure("CHOICE_NOT_ALLOWED");
 }

@@ -142,6 +142,7 @@ export async function ProductReviews({
 					product={{ ...product, variantId }}
 					expected={numbers?.questionCount ?? null}
 					facts={facts}
+					community={capabilities.community}
 				/>
 			)}
 
@@ -164,6 +165,7 @@ async function Questions({
 	product,
 	expected,
 	facts,
+	community,
 }: {
 	channel: string;
 	market: ReviewsMarket;
@@ -171,6 +173,7 @@ async function Questions({
 	/** How many answers the CMS has; `null` when it did not say. */
 	expected: number | null;
 	facts: readonly ProductFact[];
+	community: boolean;
 }) {
 	const { copy } = market;
 	const [read, cars] = await Promise.all([
@@ -193,6 +196,8 @@ async function Questions({
 				cars={cars}
 				vehicleHref={marketHref(market.slug, "/konfigurator")}
 				contactHref={marketHref(market.slug, "/kontakt")}
+				community={community}
+				signInHref={marketHref(market.slug, "/login")}
 				copy={{
 					questions: copy.questions,
 					ask: copy.ask,
