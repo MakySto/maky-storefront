@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
+import { type RefObject, startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { type QuoteRequest } from "@/lib/contact/quote-request";
 import { useQuoteRequest } from "./quote-request";
@@ -59,13 +59,35 @@ export function ContactForm(props: ContactProps) {
 	return <ContactPageForm channel={props.channel} />;
 }
 
+/** What stands in the fields a visitor can see. */
+function wordsIn(form: HTMLFormElement): Record<string, string> {
+	const words: Record<string, string> = {};
+	for (const field of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+		"textarea, input:not([type=hidden], [type=radio]), input:checked",
+	))
+		if (field.name && field.value) words[field.name] = field.value;
+	return words;
+}
+
 function ContactPageForm({ channel }: { channel: string }) {
 	// The quote arrives in the fragment after hydration. Reinitialise only for a new quote.
 	const quote = useQuoteRequest();
-	return <ContactFields key={quote?.reference ?? ""} channel={channel} quote={quote} />;
+	const replacedRef = useRef<Record<string, string>>({});
+	return (
+		<ContactFields key={quote?.reference ?? ""} channel={channel} quote={quote} replacedRef={replacedRef} />
+	);
 }
 
-function ContactFields({ channel, context, quote }: ContactProps & { quote?: QuoteRequest | null }) {
+function ContactFields({
+	channel,
+	context,
+	quote,
+	replacedRef,
+}: ContactProps & {
+	quote?: QuoteRequest | null;
+	/** What the visitor wrote into the form that this one took over from when the quote arrived. */
+	replacedRef?: RefObject<Record<string, string>>;
+}) {
 	const product = context?.kind === "product" ? context : undefined;
 	// A quote is about one product, already named. Whoever wants something else gets the topics back.
 	const [elsewhere, setElsewhere] = useState(false);
@@ -112,18 +134,20 @@ function ContactFields({ channel, context, quote }: ContactProps & { quote?: Quo
 	const statusRef = useRef<HTMLDivElement>(null);
 	// On a slow line a visitor writes before this code has arrived. Those words are in the page and not in
 	// the draft, and the first change of anything else would wipe them out.
+	const quotes = Boolean(quote);
 	useEffect(() => {
-		const data = formRef.current && new FormData(formRef.current);
-		if (!data) return;
-		setDraft((now) => {
-			const written = Object.keys(now).filter(
-				(name) => data.has(name) && data.get(name) !== now[name as keyof typeof now],
-			);
-			return written.length
-				? { ...now, ...Object.fromEntries(written.map((name) => [name, data.get(name)])) }
-				: now;
-		});
-	}, []);
+		const form = formRef.current;
+		if (!form) return;
+		const written = wordsIn(form);
+		const replaced = replacedRef?.current;
+		if (replacedRef) replacedRef.current = {};
+		setDraft((now) => ({ ...now, ...written, ...replaced }));
+		return () => {
+			if (!replacedRef || quotes) return;
+			const { topic: _given, ...words } = wordsIn(form);
+			replacedRef.current = words;
+		};
+	}, [replacedRef, quotes]);
 	const baseId = useId();
 	const fieldId = (field: string) => `${baseId}-${field}`;
 	const errorId = (field: string) => `${fieldId(field)}-error`;

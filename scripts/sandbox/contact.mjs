@@ -111,11 +111,12 @@ async function open(address, viewport = { width: 1440, height: 900 }) {
 const picture = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
 const overflow = (page) =>
 	page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-const about = (page) => ({
-	name: page.getByLabel("Meno a priezvisko"),
-	email: page.getByLabel("E-mail", { exact: true }),
-	message: page.locator('textarea[name="message"]'),
-	send: page.getByRole("button", { name: "Odoslať správu" }),
+// The page first shows a copy of the form that nobody can write into. A script could, a visitor cannot.
+const about = (page, form = page.locator("form:has(textarea):not([inert] *)")) => ({
+	name: form.getByLabel("Meno a priezvisko"),
+	email: form.getByLabel("E-mail", { exact: true }),
+	message: form.locator('textarea[name="message"]'),
+	send: form.getByRole("button", { name: "Odoslať správu" }),
 });
 
 let stop = await web({ MAKY_CONTACT_FORM_MARKETS: "sk" });

@@ -12,13 +12,10 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? import.meta.url)("playwright");
 const WEB = process.env.WEB_URL ?? "http://localhost:3100";
 // The contact page first shows a copy of its form that is replaced by the answer to the request.
+const live = (name) => `form:not([inert] *) [name="${name}"]`;
 const FORMS = [
-	[
-		"contact",
-		"/sk/kontakt",
-		'div:not([inert]) > form [name="message"]',
-		'div:not([inert]) > form [name="email"]',
-	],
+	["contact", "/sk/kontakt", live("message"), live("email")],
+	["a quote", "/sk/kontakt#quote=CoolZ%20(TK20410)", live("name"), live("email")],
 	[
 		"withdrawal",
 		"/sk/odstupenie-od-zmluvy",
