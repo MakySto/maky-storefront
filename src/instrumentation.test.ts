@@ -68,6 +68,12 @@ const SECRETS: Record<(typeof FORMS_VARS)[number], string> = {
 	MAKY_FORMS_HMAC_SECRET: "canary-hmac-9a0c0305e82c3301",
 };
 
+/** What the offered form needs besides the transport. */
+const NOTICE = {
+	WITHDRAWAL_EXPERIENCE: "returns-v3",
+	WITHDRAWAL_ATTEMPTS_DIR: mkdtempSync(join(tmpdir(), "withdrawal-boot-")),
+};
+
 interface Captured {
 	readonly log: string[];
 	readonly warn: string[];
@@ -121,7 +127,7 @@ afterEach(async () => {
 
 describe("the withdrawal configuration read-back", () => {
 	it("reports a fully configured transport by readiness, never by value", async () => {
-		const captured = await boot({ ...SECRETS, WITHDRAWAL_BACKEND_LIVE: "true" });
+		const captured = await boot({ ...SECRETS, ...NOTICE, WITHDRAWAL_BACKEND_LIVE: "true" });
 
 		expect(withdrawalLine(captured)).toBe("[withdrawal] form=on transport=configured missing=");
 
@@ -151,6 +157,7 @@ describe("the withdrawal configuration read-back", () => {
 		// notice would come back as "not recorded".
 		const captured = await boot({
 			...SECRETS,
+			...NOTICE,
 			NODE_ENV: "production",
 			WITHDRAWAL_BACKEND_LIVE: "true",
 			PAYLOAD_CF_ACCESS_CLIENT_SECRET: undefined,
@@ -169,8 +176,9 @@ describe("the withdrawal configuration read-back", () => {
 		["returns-v3", undefined, "off", "returns-v3", "unusable"],
 		["returns-v3", "/dev/null/attempts", "off", "returns-v3", "unusable"],
 		["returns-v9", "usable", "off", "unknown", "ready"],
-		// The previous form keeps nothing on the disk, so it does not wait for the directory.
-		[undefined, undefined, "on", "returns-v2", "unusable"],
+		// The previous form is not offered any more, whatever else is ready.
+		[undefined, "usable", "off", "returns-v2", "ready"],
+		["returns-v2", "usable", "off", "returns-v2", "ready"],
 	])("reads back %s with the directory %s as form=%s", async (wanted, directory, form, served, attempts) => {
 		const captured = await boot({
 			...SECRETS,
@@ -195,6 +203,7 @@ describe("the withdrawal configuration read-back", () => {
 		// exercised, so it is exempt there and this has to be pinned in both modes.
 		const captured = await boot({
 			...SECRETS,
+			...NOTICE,
 			NODE_ENV: "production",
 			WITHDRAWAL_BACKEND_LIVE: undefined,
 		});
@@ -205,13 +214,18 @@ describe("the withdrawal configuration read-back", () => {
 	});
 
 	it("keeps the interlock a per-process reading, not a build-time constant", async () => {
-		const off = await boot({ ...SECRETS, NODE_ENV: "production", WITHDRAWAL_BACKEND_LIVE: "TRUE" });
+		const off = await boot({
+			...SECRETS,
+			...NOTICE,
+			NODE_ENV: "production",
+			WITHDRAWAL_BACKEND_LIVE: "TRUE",
+		});
 		expect(withdrawalLine(off)).toContain("form=off");
 
 		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
 
-		const on = await boot({ ...SECRETS, NODE_ENV: "production", WITHDRAWAL_BACKEND_LIVE: "true" });
+		const on = await boot({ ...SECRETS, ...NOTICE, NODE_ENV: "production", WITHDRAWAL_BACKEND_LIVE: "true" });
 		expect(withdrawalLine(on)).toContain("form=on");
 	});
 

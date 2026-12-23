@@ -133,6 +133,8 @@ describe("the Polish and Hungarian form stays unwired while the contract rejects
 
 		for (const backendLive of ["true", "false"]) {
 			vi.stubEnv("NODE_ENV", "production");
+			vi.stubEnv("WITHDRAWAL_EXPERIENCE", "returns-v3");
+			vi.stubEnv("WITHDRAWAL_ATTEMPTS_DIR", "/tmp");
 			vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", backendLive);
 			expect(isWithdrawalFormServable(), `interlock with the flag ${backendLive}`).toBe(
 				backendLive === "true",

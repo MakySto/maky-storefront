@@ -64,8 +64,10 @@ export async function register(): Promise<void> {
 	// Names only, never values. `missingFormsSettings()` exists precisely so that
 	// nothing here is ever tempted to print the Cloudflare Access pair or the HMAC
 	// secret, and `transport=` reports readiness rather than what it read.
-	const { withdrawalCasesOn, withdrawalExperience } = await import("./lib/withdrawal/contract");
-	const { attemptStoreReady, startAttemptSweep } = await import("./lib/withdrawal/notice/attempt-store");
+	const { withdrawalAttemptsDir, withdrawalCasesOn, withdrawalExperience } = await import(
+		"./lib/withdrawal/contract"
+	);
+	const { attemptStoreReady } = await import("./lib/withdrawal/notice/attempt-store");
 	const { onlineFunctionProblem } = await import("./lib/withdrawal/servable");
 	const { missingFormsSettings } = await import("./lib/forms/env");
 
@@ -74,7 +76,12 @@ export async function register(): Promise<void> {
 	// back still end here.
 	const experience = withdrawalExperience();
 	const attemptsReady = await attemptStoreReady();
-	if (attemptsReady) startAttemptSweep();
+	// Not during a build, which reads the same settings and must not send anybody's notice. And started
+	// even when the directory cannot be used now: it may come back, and until then the reports say so.
+	if (!building && withdrawalAttemptsDir()) {
+		const { startAttemptRecovery } = await import("./lib/withdrawal/notice/recovery");
+		startAttemptRecovery();
+	}
 
 	const problem = onlineFunctionProblem();
 	const missing = missingFormsSettings();

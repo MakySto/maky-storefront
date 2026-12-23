@@ -287,6 +287,7 @@ export default async function OrderDetailPage({ params }: Props) {
 								entryOrder={toOwnedOrder(order)}
 							/>
 						) : (
+							// Not offered any more; see the public page.
 							<WithdrawalForm
 								submissionId={newSubmissionId()}
 								action={submitWithdrawalAction.bind(null, channel)}

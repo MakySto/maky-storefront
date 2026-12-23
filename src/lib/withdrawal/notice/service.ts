@@ -40,8 +40,9 @@ import {
 import { seal, unseal } from "./sealed";
 
 /**
- * The three things that can happen to a withdrawal notice: it is composed for review, it is
- * confirmed, and its result is looked up again. Only the second one can create it.
+ * What a customer can do with a withdrawal notice: have it composed for review, confirm it, and look
+ * its result up again. Only the second one can create it. What was confirmed and not answered is also
+ * finished without the customer (`recovery.ts`).
  */
 
 /** Who is asking. Taken from the request by the server actions, never from the form. */
@@ -262,7 +263,7 @@ export function reviewedAddress(token: string): string | null {
 async function resultOf(attempt: Attempt, outcome: NoticeOutcome): Promise<AttemptResult> {
 	switch (outcome.status) {
 		case "accepted":
-			if (attempt.rawBody !== null) {
+			if (attempt.rawBody !== null || attempt.unseen) {
 				await settleAttempt(attempt).catch(() => console.error("[withdrawal] attempt-not-settled"));
 			}
 			return { status: "received", receipt: outcome.receipt };
@@ -273,7 +274,7 @@ async function resultOf(attempt: Attempt, outcome: NoticeOutcome): Promise<Attem
 		// A refusal of this request does not say what happened to the one before it.
 		case "refused":
 		case "uncertain":
-			return { status: "uncertain" };
+			return attempt.rawBody === null ? { status: "uncertain" } : { status: "uncertain", kept: true };
 	}
 }
 
@@ -326,15 +327,14 @@ export async function confirmNotice(token: string, session: NoticeSession): Prom
 		requestSha256: noticeSha256(rawBody),
 		rawBody,
 	};
-	let created: boolean;
-	try {
-		created = await createAttempt(attempt);
-	} catch {
-		// Nothing has left this server, so "not stored" is a fact.
+	const created = await createAttempt(attempt).catch(() => "unknown" as const);
+	if (created === "failed" || created === "unknown") {
 		console.error("[withdrawal] attempt-not-written");
-		return { status: "notStored" };
+		// Nothing has left this server. "Not stored" is a fact only when nothing was left behind either:
+		// what stays in the store is sent later.
+		return { status: created === "failed" ? "notStored" : "uncertain" };
 	}
-	if (!created) {
+	if (created === "exists") {
 		const other = await readAttempt(review.browser, review.submissionId);
 		return other ? alreadyConfirmed(other, session) : { status: "uncertain" };
 	}
@@ -342,7 +342,13 @@ export async function confirmNotice(token: string, session: NoticeSession): Prom
 	const outcome = await sendNotice(attempt.submissionId, rawBody);
 	if (outcome.status === "refused") {
 		// The first and only request of a new identity, refused before any write.
-		await dropAttempt(attempt).catch(() => console.error("[withdrawal] attempt-not-dropped"));
+		try {
+			await dropAttempt(attempt);
+		} catch {
+			// The server would send it later, so the customer must not write another one now.
+			console.error("[withdrawal] attempt-not-dropped");
+			return { status: "uncertain", kept: true };
+		}
 		return { status: "notStored" };
 	}
 	return resultOf(attempt, outcome);
@@ -352,7 +358,7 @@ export async function confirmNotice(token: string, session: NoticeSession): Prom
 async function alreadyConfirmed(attempt: Attempt, session: NoticeSession): Promise<ConfirmResult> {
 	if (attempt.user !== session.user) return { status: "identityChanged" };
 	const result = await resultOf(attempt, await checkNotice(attempt.submissionId, attempt.requestSha256));
-	return result.status === "missing" ? { status: "uncertain" } : result;
+	return result.status === "missing" ? { status: "uncertain", kept: true } : result;
 }
 
 /**

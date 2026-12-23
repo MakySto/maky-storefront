@@ -353,6 +353,9 @@ async function WithdrawalPage(props: { params: Promise<{ channel: string }> }) {
 		);
 	}
 
+	// Not reached while `returns-v2` is not offered (`withdrawalBlockReason`). It keeps the action of the
+	// previous form in this page, so that a tab opened before can still repeat a notice whose result it
+	// does not know. It goes once no such tab can exist any more.
 	const form = formServable ? (
 		<section aria-labelledby="online-withdrawal" className="not-prose my-10">
 			<h2 id="online-withdrawal" className="text-text-primary text-xl font-semibold">

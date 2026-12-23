@@ -14,14 +14,12 @@ vi.mock("./attempt-store", async (importOriginal) => {
 	return {
 		...original,
 		createAttempt: (...args: Parameters<typeof original.createAttempt>) =>
-			brokenDisk.current ? Promise.reject(new Error("ENOSPC")) : original.createAttempt(...args),
+			brokenDisk.current ? Promise.resolve("failed" as const) : original.createAttempt(...args),
 	};
 });
 
 const { confirmNotice, prepareNotice, recoverNotice } = await import("./service");
-const { findUnsettledAttempt, SETTLED_KEPT_MS, sweepAttempts, UNSETTLED_KEPT_MS } = await import(
-	"./attempt-store"
-);
+const { findUnsettledAttempt } = await import("./attempt-store");
 
 const PACK = join(
 	fileURLToPath(new URL("../../forms/", import.meta.url)),
@@ -188,7 +186,7 @@ describe("confirmation", () => {
 		const first = confirmNotice(token, GUEST);
 		await vi.waitFor(() => expect(calls).toHaveLength(1));
 		// The CMS does not have it YET, so "missing" must not be said.
-		expect(await confirmNotice(token, GUEST)).toEqual({ status: "uncertain" });
+		expect(await confirmNotice(token, GUEST)).toEqual({ status: "uncertain", kept: true });
 		finish(answer("created.201.json")());
 		expect((await first).status).toBe("received");
 
@@ -207,7 +205,9 @@ describe("confirmation", () => {
 
 	it("lets only one of two simultaneous confirmations send", async () => {
 		const { token } = await review(MANUAL, GUEST);
-		respond.push(answer("created.201.json"), answer("duplicate.200.json"));
+		const byPath = () =>
+			answer(calls.at(-1)!.path.endsWith("/status") ? "not-found.404.json" : "created.201.json")();
+		respond.push(byPath, byPath);
 		await Promise.all([confirmNotice(token, GUEST), confirmNotice(token, GUEST)]);
 		expect(calls.filter((call) => call.path === "/api/forms/withdrawal")).toHaveLength(1);
 	});
@@ -318,7 +318,7 @@ describe("confirmation", () => {
 	])("claims neither success nor failure after %s", async (_name, response) => {
 		const { token, reference } = await review(MANUAL, GUEST);
 		respond.push(response);
-		expect(await confirmNotice(token, GUEST)).toEqual({ status: "uncertain" });
+		expect(await confirmNotice(token, GUEST)).toEqual({ status: "uncertain", kept: true });
 		expect(readdirSync(dir)).toEqual([`${GUEST.browser}.${reference}.open`]);
 	});
 });
@@ -369,7 +369,7 @@ describe("finding out what happened", () => {
 	it("keeps the earlier uncertainty when a later request is refused", async () => {
 		const reference = await lost();
 		respond.push(answer("not-ready.503.json"));
-		expect(await recoverNotice(reference, "complete", GUEST)).toEqual({ status: "uncertain" });
+		expect(await recoverNotice(reference, "complete", GUEST)).toEqual({ status: "uncertain", kept: true });
 		expect(readdirSync(dir)).toEqual([`${GUEST.browser}.${reference}.open`]);
 	});
 
@@ -422,21 +422,5 @@ describe("finding out what happened", () => {
 		expect((await findUnsettledAttempt(GUEST.browser, null, "sk-eur"))?.submissionId).toBe(reference);
 		expect(await findUnsettledAttempt(GUEST.browser, "ivan", "sk-eur")).toBeNull();
 		expect(await findUnsettledAttempt(OTHER_BROWSER.browser, null, "sk-eur")).toBeNull();
-	});
-
-	it("deletes attempts past their time and counts the ones nobody knows the result of", async () => {
-		const start = Date.now();
-		await lost();
-		const { token } = await review(MANUAL, GUEST);
-		respond.push(answer("created.201.json"));
-		await confirmNotice(token, GUEST);
-		expect(readdirSync(dir)).toHaveLength(2);
-
-		expect(await sweepAttempts(start + 90 * 60_000)).toEqual({ unsettled: 1, oldestMinutes: 90 });
-		expect(logs).toContain('[withdrawal] unsettled-attempts {"unsettled":1,"oldestMinutes":90}');
-		await sweepAttempts(start + SETTLED_KEPT_MS + 1);
-		expect(readdirSync(dir).map((name) => name.split(".")[2])).toEqual(["open"]);
-		await sweepAttempts(start + UNSETTLED_KEPT_MS + 1);
-		expect(readdirSync(dir)).toEqual([]);
 	});
 });

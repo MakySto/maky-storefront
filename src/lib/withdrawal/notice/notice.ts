@@ -213,8 +213,11 @@ export type AttemptResult =
 	| { readonly status: "received"; readonly receipt: NoticeReceipt }
 	/** Stored, its confirmation is not ready yet. */
 	| { readonly status: "stored" }
-	/** Nobody knows whether it was stored. */
-	| { readonly status: "uncertain" }
+	/**
+	 * Nobody knows whether it was stored. `kept` says that this server has the confirmed notice and goes
+	 * on finishing it; without it nothing of the kind may be promised.
+	 */
+	| { readonly status: "uncertain"; readonly kept?: true }
 	/** The CMS says it has no such notice. The original can still be sent. */
 	| { readonly status: "missing" }
 	/** This identity already holds a different notice. */

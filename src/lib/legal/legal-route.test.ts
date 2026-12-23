@@ -236,6 +236,8 @@ describe("the online withdrawal function is locked to the market its contract na
 		const { servesOnlineFunction } = await import("@/lib/withdrawal/servable");
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", "true");
+		vi.stubEnv("WITHDRAWAL_EXPERIENCE", "returns-v3");
+		vi.stubEnv("WITHDRAWAL_ATTEMPTS_DIR", "/tmp");
 		vi.stubEnv("PAYLOAD_CMS_URL", "https://cms.example.test");
 		vi.stubEnv("PAYLOAD_CF_ACCESS_CLIENT_ID", "id");
 		vi.stubEnv("PAYLOAD_CF_ACCESS_CLIENT_SECRET", "secret");
@@ -245,6 +247,10 @@ describe("the online withdrawal function is locked to the market its contract na
 			expect(servesOnlineFunction(channel)).toBe(false);
 		}
 		vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", "1");
+		expect(servesOnlineFunction("sk-eur")).toBe(false);
+		// The contract before `returns-v3` states a collection nobody chose. It is not a way in any more.
+		vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", "true");
+		vi.stubEnv("WITHDRAWAL_EXPERIENCE", "returns-v2");
 		expect(servesOnlineFunction("sk-eur")).toBe(false);
 		vi.unstubAllEnvs();
 

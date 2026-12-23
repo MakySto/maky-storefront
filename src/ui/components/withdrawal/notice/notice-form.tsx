@@ -557,8 +557,8 @@ export function NoticeForm({
 	}
 
 	const unsettledNotice = unsettled ? (
-		<Notice title="Máte podanie, ktorého výsledok sa nepodarilo overiť">
-			<p>Overenie nič nové neodošle.</p>
+		<Notice title="Máte potvrdené podanie, ktorého výsledok ste tu ešte nevideli">
+			<p>Nevypĺňajte ho znova. Overenie nič nové neodošle.</p>
 			<button
 				type="button"
 				disabled={busy}

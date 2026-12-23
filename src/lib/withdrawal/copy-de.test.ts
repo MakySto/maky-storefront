@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { legalLocaleFor } from "@/lib/legal/locale";
 import { WITHDRAWAL_LOCALE, WITHDRAWAL_MARKET } from "./contract";
@@ -71,12 +71,19 @@ describe("the German form stays unwired while the contract rejects its markets",
 		// The gate is `legalLocaleFor(channel) === "sk"`, so adding German legal copy —
 		// which this thread did — must not have opened the form to it.
 		expect(page).toContain("const formServable = servesOnlineFunction(channel);");
+		vi.stubEnv("WITHDRAWAL_EXPERIENCE", "returns-v3");
+		vi.stubEnv("WITHDRAWAL_ATTEMPTS_DIR", "/tmp");
+		vi.stubEnv("PAYLOAD_CMS_URL", "https://cms.example.test");
+		vi.stubEnv("PAYLOAD_CF_ACCESS_CLIENT_ID", "id");
+		vi.stubEnv("PAYLOAD_CF_ACCESS_CLIENT_SECRET", "secret");
+		vi.stubEnv("MAKY_FORMS_HMAC_SECRET", "secret");
 		for (const channel of ["de-eur", "at-eur"]) {
 			expect(legalLocaleFor(channel)).not.toBe("sk");
 			// Outside production the interlock is open, so this is the market check alone.
 			expect(servesOnlineFunction(channel), channel).toBe(false);
 		}
 		expect(servesOnlineFunction("sk-eur")).toBe(true);
+		vi.unstubAllEnvs();
 	});
 
 	it("is not imported by any component yet", () => {

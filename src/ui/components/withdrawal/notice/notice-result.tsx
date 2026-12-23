@@ -200,8 +200,8 @@ function attemptText(result: Exclude<RecoverResult, { status: "received" | "bloc
 			};
 		case "missing":
 			return {
-				title: "Pôvodné podanie sa k nám nedostalo",
-				body: "Overili sme, že ho v evidencii nemáme. Tlačidlom nižšie ho dokončíte: odošleme presne to, čo ste potvrdili, s pôvodným časom potvrdenia.",
+				title: "Vaše podanie ešte dokončujeme",
+				body: "V evidencii ho zatiaľ nemáme, ale máme ho uložené a dokončíme ho sami. Môžete ho odoslať aj hneď: pošleme presne to, čo ste potvrdili, s pôvodným časom potvrdenia.",
 				action: { label: "Dokončiť pôvodné podanie", mode: "complete" },
 			};
 		case "conflict":
@@ -230,7 +230,9 @@ function attemptText(result: Exclude<RecoverResult, { status: "received" | "bloc
 		case "uncertain":
 			return {
 				title: "Stav podania sa zatiaľ nepodarilo overiť",
-				body: "Zatiaľ nevieme, či sa oznámenie zaevidovalo. Nevypĺňajte ho znova. Najprv overte výsledok tlačidlom nižšie, ak nejde hneď, tak o chvíľu.",
+				body: result.kept
+					? "Oznámenie máme uložené a dokončíme ho sami, aj keď stránku zavriete. Potvrdenie vám príde e-mailom. Nevypĺňajte ho znova, stav môžete kedykoľvek overiť tlačidlom nižšie."
+					: "Zatiaľ nevieme, či sa oznámenie zaevidovalo. Nevypĺňajte ho znova. Najprv overte výsledok tlačidlom nižšie, ak nejde hneď, tak o chvíľu.",
 				action: { label: "Overiť stav podania", mode: "check" },
 			};
 	}

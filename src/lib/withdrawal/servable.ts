@@ -2,7 +2,7 @@ import "server-only";
 import { accessSync, constants } from "node:fs";
 import { missingFormsSettings } from "@/lib/forms/env";
 import { legalLocaleFor } from "@/lib/legal/locale";
-import { withdrawalAttemptsDir, withdrawalBlockReason, withdrawalExperience } from "./contract";
+import { withdrawalAttemptsDir, withdrawalBlockReason } from "./contract";
 
 /**
  * Why the online function is not offered by this process, `null` when it is. For the log, so it names
@@ -15,13 +15,9 @@ import { withdrawalAttemptsDir, withdrawalBlockReason, withdrawalExperience } fr
 export function onlineFunctionProblem(): string | null {
 	const blocked = withdrawalBlockReason();
 	if (blocked) return blocked;
-	const notice = withdrawalExperience() === "returns-v3";
-	// The previous form is worked on without a backend. The new one needs the key even for its review.
-	if (notice || process.env.NODE_ENV === "production") {
-		const missing = missingFormsSettings();
-		if (missing.length > 0) return `the forms transport is not configured: ${missing.join(", ")}`;
-	}
-	if (notice && !isWritable(withdrawalAttemptsDir())) return "WITHDRAWAL_ATTEMPTS_DIR is not writable";
+	const missing = missingFormsSettings();
+	if (missing.length > 0) return `the forms transport is not configured: ${missing.join(", ")}`;
+	if (!isWritable(withdrawalAttemptsDir())) return "WITHDRAWAL_ATTEMPTS_DIR is not writable";
 	return null;
 }
 

@@ -7,8 +7,9 @@
 //
 // It only reads. It opens the page the way a stranger would, looks for the first step, and never sends
 // a notice, not even an empty one. With the settings of the forms transport in the environment it also
-// asks the CMS whether it is ready, which tells "switched off here" from "broken there". Other markets
-// have no online form on purpose and are not looked at.
+// asks the CMS whether it is ready, which tells "switched off here" from "broken there", and with
+// REVALIDATE_SECRET it asks the shop itself for confirmed notices the CMS does not have yet. Other
+// markets have no online form on purpose and are not looked at.
 //
 // One line per finding, names and counts only. Exit 0: a customer can start. Exit 1: they cannot, or
 // what the CMS says does not match the page. Exit 2: the check itself could not run.
@@ -62,7 +63,21 @@ if (PAYLOAD_CMS_URL && PAYLOAD_CF_ACCESS_CLIENT_ID && PAYLOAD_CF_ACCESS_CLIENT_S
 	else if (!form) problems.push("cms-ready-but-form-missing");
 }
 
+let attempts = "not-asked";
+if (process.env.REVALIDATE_SECRET) {
+	const answer = await get(`${origin}/api/internal/withdrawal-attempts`, {
+		headers: { ...headers, authorization: `Bearer ${process.env.REVALIDATE_SECRET}` },
+	});
+	const report = await answer?.json().catch(() => null);
+	// No answer and an unreadable store are not zero.
+	attempts = report?.store === "off" ? "off" : report?.counts?.open ?? "unknown";
+	if (attempts === "unknown") problems.push("attempts-unknown");
+	for (const { problem } of report?.attention ?? []) problems.push(`attempts-${problem}`);
+}
+
 console.log(
-	`[withdrawal-check] form=${form ?? "missing"} cms=${cms} problems=${problems.join(",") || "none"}`,
+	`[withdrawal-check] form=${form ?? "missing"} cms=${cms} attempts=${attempts} problems=${
+		problems.join(",") || "none"
+	}`,
 );
 process.exitCode = problems.length === 0 ? 0 : 1;

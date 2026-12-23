@@ -268,8 +268,9 @@ export function ReviewStep({
 			</section>
 
 			<p className="text-text-secondary text-sm">
-				Potvrdenie s dátumom a časom odoslania pošleme na {review.customer.email}. Ako pracujeme s vašimi
-				údajmi, nájdete v{" "}
+				Potvrdenie s dátumom a časom odoslania pošleme na {review.customer.email}. Keby po potvrdení vypadlo
+				spojenie, dokončíme toto isté oznámenie sami, aj keď stránku zavriete. Ako pracujeme s vašimi údajmi,
+				nájdete v{" "}
 				<a className={textLink} href={privacyHref} target="_blank" rel="noopener">
 					ochrane osobných údajov
 				</a>

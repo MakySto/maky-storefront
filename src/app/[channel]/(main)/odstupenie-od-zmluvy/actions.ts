@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { checkRateLimit } from "@/lib/auth/auth-rate-limit";
 import { hasAuthSession } from "@/lib/auth/has-auth-session";
 import { REVERSE_MAP } from "@/lib/channel-map";
+import { missingFormsSettings } from "@/lib/forms/env";
 import { submitWithdrawalToPayload, type FormsErrorCode } from "@/lib/forms/payload-forms-client";
 import {
 	loadOwnedOrder,
@@ -15,7 +16,6 @@ import {
 	type VerifyOrderSelectionResult,
 } from "@/lib/withdrawal/account-orders";
 import { WITHDRAWAL_LIMITS, WITHDRAWAL_LOCALE, WITHDRAWAL_MARKET } from "@/lib/withdrawal/contract";
-import { onlineFunctionProblem } from "@/lib/withdrawal/servable";
 import { submitWithdrawal } from "@/lib/withdrawal/submit";
 import { type WithdrawalField } from "@/lib/withdrawal/validate";
 
@@ -218,10 +218,14 @@ export async function submitWithdrawalAction(
 ): Promise<WithdrawalFormState> {
 	if (REVERSE_MAP[channel] !== "sk") return { status: "failed", kind: "unavailable" };
 
-	// The page stops rendering the form while the online function is off, but a form
-	// already open in a tab would still post here. The gate has to sit on both, or it is
-	// only a suggestion.
-	if (onlineFunctionProblem() !== null) return { status: "failed", kind: "unavailable" };
+	// No page offers this form any more: its contract states a collection the customer did not choose
+	// (`withdrawalExperience`). A tab opened before that may still post here. A first notice from it is
+	// refused before anything is sent. A repeat of one whose result was never known goes through, because
+	// the same bytes under the same identity can only find or finish that one, and "not recorded" would
+	// be a guess about it.
+	if (previous?.status !== "confirmationPending" || missingFormsSettings().length > 0) {
+		return { status: "failed", kind: "unavailable" };
+	}
 
 	// A field no human sees and no assistive technology announces. A filled one is a
 	// bot, and it is dropped rather than answered — but as a *blocked* state, never as

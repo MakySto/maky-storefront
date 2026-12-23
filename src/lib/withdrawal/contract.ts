@@ -210,7 +210,9 @@ export function isWithdrawalBackendLive(): boolean {
  * Which experience this process serves. The switch is separate from the readiness flag above, so
  * that a release changes nothing by itself and either direction is one environment value.
  *
- *  - unset: `returns-v2`, exactly what the previous release did;
+ *  - unset or `returns-v2`: no form. The body of that contract has to say that the shop collects the
+ *    goods, which the customer never chose, so no new notice is started with it. The page, the
+ *    instructions, e-mail, post and the printable form stay;
  *  - `returns-v3`: the three-step notice without a forced pickup. Set it only after
  *    `GET /api/health/ready` of the CMS reports `forms.withdrawalNotice.status: "ready"`;
  *  - anything else: neither. A typo must not decide which legal text a customer confirms.
@@ -244,7 +246,10 @@ export const withdrawalCasesOn = (): boolean => process.env.WITHDRAWAL_CASES ===
 export function withdrawalBlockReason(): string | null {
 	const experience = withdrawalExperience();
 	if (!experience) return "WITHDRAWAL_EXPERIENCE is not a known experience";
-	if (experience === "returns-v3" && !withdrawalAttemptsDir()) {
+	if (experience === "returns-v2") {
+		return "returns-v2 states a collection the customer did not choose; set WITHDRAWAL_EXPERIENCE=returns-v3";
+	}
+	if (!withdrawalAttemptsDir()) {
 		return "WITHDRAWAL_ATTEMPTS_DIR is not an absolute path";
 	}
 	// Development is exempt from the two release gates, because that is where the form is exercised.
