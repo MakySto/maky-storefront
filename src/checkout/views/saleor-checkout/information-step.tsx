@@ -13,6 +13,7 @@ import {
 	checkoutShippingAddressUpdateAction,
 	userRegisterAction,
 	updateNewsletterConsentAction,
+	updateReviewInvitationAction,
 } from "@/checkout/lib/actions";
 import { saveB2bInputAction } from "@/checkout/lib/b2b/actions";
 import { validateB2bForm, type B2bFormErrors } from "@/checkout/lib/b2b/b2b-input";
@@ -51,6 +52,7 @@ import {
 } from "@/checkout/lib/address-errors";
 import { focusFirstInvalidField } from "@/checkout/lib/focus-invalid";
 import { newsletterConsentToRecord, recordedNewsletterConsent } from "@/checkout/lib/newsletter-consent";
+import { recordedReviewInvitation, type ReviewInvitationBox } from "@/checkout/lib/review-invitation";
 import { normalizePhoneInput } from "@/checkout/lib/phone";
 import { useUser } from "@/checkout/hooks/use-user";
 import { useCheckout } from "@/checkout/hooks/use-checkout";
@@ -73,6 +75,7 @@ type ContactView = "main" | "signIn" | "resetPassword";
 
 interface InformationStepProps {
 	checkout: CheckoutFragment;
+	reviewInvitation: ReviewInvitationBox | null;
 	onNext: () => void;
 	/** The payment step, for "pay the original order" when a started payment keeps the details from changing. */
 	onGoToPayment?: () => void;
@@ -88,7 +91,12 @@ function needsAttention(outcome: B2bUiOutcome): boolean {
 // Main Component
 // =============================================================================
 
-export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, onGoToPayment }) => {
+export const InformationStep: FC<InformationStepProps> = ({
+	checkout,
+	reviewInvitation,
+	onNext,
+	onGoToPayment,
+}) => {
 	const t = useTranslations("checkout");
 	const { locale } = useLocale();
 	const router = useRouter();
@@ -123,6 +131,8 @@ export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, on
 	// The box shows what the checkout holds, and a change either way is written (`lib/newsletter-consent`).
 	const recordedConsent = recordedNewsletterConsent(checkout.newsletterConsent);
 	const [newsletterConsent, setNewsletterConsent] = useState(recordedConsent);
+	const recordedInvitation = recordedReviewInvitation(checkout.reviewInvitation);
+	const [invited, setInvited] = useState(recordedInvitation);
 	const [accountPassword, setAccountPassword] = useState("");
 
 	// ----- Address form state (for guests/new address) -----
@@ -755,6 +765,15 @@ export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, on
 					}
 				}
 
+				if (reviewInvitation && invited !== recordedInvitation) {
+					// Like the consent above: a failed save never holds up a purchase.
+					const saved = await updateReviewInvitationAction({
+						checkoutId: checkout.id,
+						notice: invited ? reviewInvitation.notice : null,
+					});
+					if (!saved.ok) console.error("The review invitation choice could not be saved");
+				}
+
 				await refetch();
 				onNext();
 			} finally {
@@ -783,6 +802,9 @@ export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, on
 			locale,
 			newsletterConsent,
 			recordedConsent,
+			reviewInvitation,
+			invited,
+			recordedInvitation,
 			b2b,
 			b2bValue,
 			validateCompany,
@@ -920,6 +942,28 @@ export const InformationStep: FC<InformationStepProps> = ({ checkout, onNext, on
 							{t("info.newsletterLabel")}
 						</Label>
 					</div>
+					{reviewInvitation && (
+						<div className="flex items-start gap-3">
+							<Checkbox
+								id="reviewInvitation"
+								className="mt-0.5 shrink-0"
+								checked={invited}
+								onCheckedChange={(checked) => setInvited(checked === true)}
+								aria-describedby="reviewInvitationHint"
+							/>
+							<div>
+								<Label
+									htmlFor="reviewInvitation"
+									className="text-foreground cursor-pointer text-sm leading-snug font-medium"
+								>
+									{reviewInvitation.label}
+								</Label>
+								<p id="reviewInvitationHint" className="text-muted-foreground mt-1 text-sm">
+									{reviewInvitation.hint}
+								</p>
+							</div>
+						</div>
+					)}
 				</div>
 
 				{checkout.isShippingRequired && (

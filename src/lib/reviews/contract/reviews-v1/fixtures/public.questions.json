@@ -1,0 +1,46 @@
+{
+  "request": {
+    "market": "SK",
+    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6YmM3YjQwNjg="
+  },
+  "response": {
+    "market": "SK",
+    "ok": true,
+    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6YmM3YjQwNjg=",
+    "version": 1,
+    "enabled": true,
+    "questions": [
+      {
+        "answeredAt": "2026-12-23T01:13:12.427Z",
+        "answers": [
+          {
+            "basis": null,
+            "by": "maky",
+            "helpful": 0,
+            "id": "01900000-0000-7000-8000-000000000001",
+            "text": "Unesie 75 kg."
+          }
+        ],
+        "id": "01900000-0000-7000-8000-000000000002",
+        "language": "sk",
+        "question": "Dá sa box otvoriť z oboch strán?"
+      },
+      {
+        "answeredAt": "2026-12-23T01:13:12.079Z",
+        "answers": [
+          {
+            "basis": null,
+            "by": "maky",
+            "helpful": 0,
+            "id": "01900000-0000-7000-8000-000000000003",
+            "text": "Unesie 75 kg."
+          }
+        ],
+        "id": "01900000-0000-7000-8000-000000000004",
+        "language": "sk",
+        "question": "Akú má box nosnosť?"
+      }
+    ],
+    "total": 2
+  }
+}

@@ -81,8 +81,8 @@ export interface ProductCardData {
 	quantityAvailable?: number | null;
 	trackInventory?: boolean | null;
 	availabilityMode?: string | null;
-	/** Saleor Product.rating — null across the catalogue today. */
-	rating?: number | null;
+	/** What buyers of exactly this variant gave it (`lib/reviews/cards`). Absent without a vote. */
+	rating?: { mean: string; count: number; label: string } | null;
 	price: number;
 	compareAtPrice?: number | null;
 	currency: string;
@@ -186,8 +186,7 @@ function ProductLinkProgress() {
  * - Long names and vehicle details wrap so the shopper can check the version and roof type.
  * - The heart keeps the product in this browser's favourites (`lib/wishlist`) — a real list, on
  *   `/{market}/oblubene`, not a decoration.
- * - Stars only when Saleor carries a rating (`StarRating` renders nothing for null — the whole
- *   catalogue today). No badge the data does not back.
+ * - Stars only for votes on exactly this variant (`lib/reviews/cards`). No badge the data does not back.
  * - The facts block grows (`flex-1`), so the hairline, the prices and the buttons of a row of
  *   cards line up whatever their names. The availability never breaks inside its words: when it
  *   does not fit beside the price it takes the next line whole.
@@ -494,8 +493,7 @@ export function ProductCard({ product, priority = false, purchase = "stepper" }:
 					</p>
 				)}
 
-				{/* Renders nothing until something actually populates Product.rating */}
-				<StarRating rating={product.rating} className="mt-1.5" />
+				{product.rating && <StarRating {...product.rating} className="mt-1.5" />}
 			</div>
 
 			{/* A hairline inset to the text, then the price and what the catalogue says about

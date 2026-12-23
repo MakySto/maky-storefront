@@ -53,6 +53,10 @@ import {
 } from "@/lib/product-templates";
 import { isSourceLocale } from "@/lib/saleor/exact-locale";
 import { productJsonLdOptions } from "@/lib/seo/product-jsonld-options";
+import { reviewedProduct } from "@/lib/reviews/subject";
+import { productFacts } from "@/ui/components/reviews/facts";
+import { ProductJsonLd } from "@/ui/components/reviews/product-json-ld";
+import { ProductReviews } from "@/ui/components/reviews/product-reviews";
 import { MarketSwitchTargets } from "@/ui/components/header/market-switch-targets";
 import { withUnits } from "@/lib/text/with-units";
 import { KeepTogether } from "@/ui/components/ui/keep-together";
@@ -253,7 +257,8 @@ export default async function ProductPage({
 
 	// What the structured data says about the product: one function, because the feed for Google Merchant
 	// has to say the same (`lib/seo/product-jsonld-options.ts`).
-	const productJsonLd = buildProductJsonLd(productJsonLdOptions(product, params.channel, images));
+	const jsonLdOptions = productJsonLdOptions(product, params.channel, images);
+	const productJsonLd = buildProductJsonLd(jsonLdOptions);
 
 	// No manual LCP preload here. The gallery's first <Image> carries `priority`,
 	// and next/image already emits a preload with the correct `imagesrcset` for the
@@ -269,9 +274,12 @@ export default async function ProductPage({
 				<ProductSwitchTargets product={product} channel={params.channel} />
 			</Suspense>
 			{productJsonLd && (
-				<script
-					type="application/ld+json"
-					dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+				<ProductJsonLd
+					channel={params.channel}
+					jsonLd={productJsonLd}
+					variants={jsonLdOptions.variants ?? []}
+					variantId={selectedVariant?.id}
+					position={variants.findIndex(({ id }) => id === selectedVariant?.id)}
 				/>
 			)}
 
@@ -401,6 +409,17 @@ export default async function ProductPage({
 						<PdpVehicleApplications saleorProductId={product.id} />
 					</Suspense>
 				</div>
+
+				{/* What customers say and ask about this exact variant. Its own boundary, keyed by the variant:
+				    another choice never shows the posts of the one before while it loads. */}
+				<Suspense key={selectedVariantId ?? ""} fallback={null}>
+					<ProductReviews
+						channel={params.channel}
+						product={reviewedProduct(product, params.channel, selectedVariantId)}
+						facts={productFacts(productAttributes, sheetFacts(sections, template), locale)}
+						className="mt-6"
+					/>
+				</Suspense>
 			</div>
 		</div>
 	);

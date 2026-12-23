@@ -1,0 +1,20 @@
+{
+  "request": {
+    "version": 1,
+    "actor": {
+      "type": "session",
+      "session": "0000000000000000000000000000000000000000000000000000000000000001"
+    },
+    "choice": "sample0.00000000000000000000000000000001",
+    "data": "/9j/4AAQSkZJRgABAQ==",
+    "rights": true
+  },
+  "response": {
+    "version": 1,
+    "ok": true,
+    "photo": {
+      "id": "01900000-0000-7000-8000-000000000001",
+      "preview": "data:image/webp;base64,UklGRg=="
+    }
+  }
+}

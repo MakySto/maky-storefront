@@ -35,6 +35,7 @@ import { BrandsUnavailable } from "@/ui/components/brands/brands-unavailable";
 import { CategoryHero, SubcategoryNav, transformToProductCard } from "@/ui/components/plp";
 import { buildSortVariables } from "@/ui/components/plp/filter-utils";
 import { baseNamesById } from "@/lib/analytics/base-names";
+import { withRatings } from "@/lib/reviews/cards";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -208,8 +209,11 @@ async function BrandContent({ params: paramsPromise, searchParams: searchParamsP
 				</div>
 			) : null}
 			<BrandProducts
-				products={localized.products.map((product) =>
-					transformToProductCard(product, channel, locale, baseNames.get(product.id)),
+				products={await withRatings(
+					channel,
+					localized.products.map((product) =>
+						transformToProductCard(product, channel, locale, baseNames.get(product.id)),
+					),
 				)}
 				totalCount={products.totalCount ?? 0}
 				localeDropped={localized.dropped}

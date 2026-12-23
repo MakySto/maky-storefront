@@ -1,0 +1,28 @@
+{
+  "request": {
+    "version": 1,
+    "email": "zakaznik1@example.test",
+    "language": "sk",
+    "market": "SK",
+    "mayPublish": true,
+    "product": {
+      "name": "Skúšobný strešný box",
+      "productId": "UHJvZHVjdDo1MzhjYWYzMA==",
+      "slug": "skusobny-box-538caf30",
+      "variantId": "UHJvZHVjdFZhcmlhbnQ6NTM4Y2FmMzA="
+    },
+    "question": "Sedí to na moju Škodu Octavia?",
+    "visitor": "visitor-sample-00000001",
+    "vehicle": "Škoda Octavia 2021"
+  },
+  "response": {
+    "emailConfirmed": false,
+    "ok": true,
+    "question": {
+      "id": "01900000-0000-7000-8000-000000000001",
+      "state": "waiting"
+    },
+    "replayed": false,
+    "version": 1
+  }
+}

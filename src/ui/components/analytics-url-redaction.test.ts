@@ -131,6 +131,24 @@ describe("analytics URL redaction (inline, before the tag manager)", () => {
 		for (const set of sets()) expect(JSON.stringify(set)).not.toContain("CHK2");
 	});
 
+	it("keeps the key of an e-mail link out of the address, the fragment and the change of both", () => {
+		const key = "0123456789abcdef".repeat(4);
+		const page = `${ORIGIN}/sk/hodnotenie`;
+		const { sandbox, dataLayer, sets, history } = boot(`${page}#${key}.T3JkZXJMaW5lOjE.4`);
+		expect(sets()).toEqual([{ page_location: `${page}#${REDACTED_VALUE}` }]);
+		history.replaceState(null, "", "/sk/hodnotenie");
+		expect(sets().at(-1)).toEqual({ page_location: page, page_referrer: `${page}#${REDACTED_VALUE}` });
+		(sandbox.dataLayer as { push: (entry: unknown) => void }).push({
+			event: "gtm.historyChange-v2",
+			"gtm.newUrl": page,
+			"gtm.newUrlFragment": "",
+			"gtm.oldUrl": `${page}#${key}`,
+			"gtm.oldUrlFragment": key,
+		});
+		expect(JSON.stringify(dataLayer.map((entry) => ({ ...(entry as object) })))).not.toContain(key);
+		expect(boot(`${ORIGIN}/sk/demo#otazky`).sets()).toEqual([]);
+	});
+
 	it("is inlined into the consent script, ahead of the tag manager", () => {
 		const shell = fs.readFileSync(path.join(process.cwd(), "src/ui/components/document-shell.tsx"), "utf8");
 		const consent = shell.indexOf("maky-consent-default");

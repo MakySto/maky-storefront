@@ -1,4 +1,5 @@
 import { marketsWithLegalCopy } from "./legal/locale";
+import { reviewMarketSlugs, WRITTEN_MARKETS } from "./reviews/market-list";
 import { MARKET_ROOT_SEGMENTS } from "./routing.generated";
 
 /**
@@ -69,6 +70,30 @@ export const ROUTE_POLICY: readonly MarketRoutePolicy[] = [
 	// --- Slovak-only CMS pages ---------------------------------------------------
 	{ segment: "o-nas", kind: "cms", markets: SK_ONLY, indexable: true },
 	{ segment: "poradna", kind: "cms", markets: SK_ONLY, indexable: true },
+
+	// --- Ratings and questions (`lib/reviews`) ------------------------------------
+	// The two public pages exist where the feature is switched on, so they follow its setting on every look.
+	{
+		segment: "hodnotenie-obchodu",
+		kind: "static",
+		get markets() {
+			return reviewMarketSlugs();
+		},
+		indexable: true,
+	},
+	{
+		segment: "ako-overujeme-hodnotenia",
+		kind: "static",
+		get markets() {
+			return reviewMarketSlugs();
+		},
+		indexable: true,
+	},
+	// Opened from e-mails, for one order or one question. They answer in every market with written texts even
+	// while the feature is off: a link in an e-mail that was already sent, the unsubscribe page above all, must
+	// not lead nowhere.
+	{ segment: "hodnotenie", kind: "private", markets: WRITTEN_MARKETS, indexable: false },
+	{ segment: "otazka", kind: "private", markets: WRITTEN_MARKETS, indexable: false },
 
 	// --- Catalogue ----------------------------------------------------------------
 	{ segment: "products", kind: "catalogue", markets: "all", indexable: true },

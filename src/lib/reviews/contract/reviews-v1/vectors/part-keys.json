@@ -1,0 +1,267 @@
+{
+  "version": 1,
+  "note": "Key of the whole documented pair of bars: first 32 hex of SHA-256 of \"maky-part/1\\n\" + sorted lines \"role|maker|id|revision|lengthMm|pieces\" joined with \"\\n\". Equal key = the same bars. null = nothing may be shared.",
+  "cases": [
+    {
+      "name": "pair",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": "dcf27c292cf84aaf206bd0f14714a574"
+    },
+    {
+      "name": "same pair, other feet and order of entries",
+      "components": [
+        {
+          "id": "F-2",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        },
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars"
+        }
+      ],
+      "key": "dcf27c292cf84aaf206bd0f14714a574"
+    },
+    {
+      "name": "two entries of one piece",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": "dcf27c292cf84aaf206bd0f14714a574"
+    },
+    {
+      "name": "revision written as text",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 2,
+          "revision": "1",
+          "role": "bars"
+        }
+      ],
+      "key": "dcf27c292cf84aaf206bd0f14714a574"
+    },
+    {
+      "name": "other length",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1270,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": "02cb93e03cc512a1e72c9b5b9770eb4c"
+    },
+    {
+      "name": "other revision",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 2,
+          "revision": 2,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": "a09e9c16e978217c37e95da7fcd34456"
+    },
+    {
+      "name": "other maker",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO2",
+          "lengthMm": 1350,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": "c8ebb3f0bb4e04a30ec0c0216cd4a72b"
+    },
+    {
+      "name": "one bar only",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": "7db7772a60b749bd11fe648baa19dbbe"
+    },
+    {
+      "name": "front and rear of different length",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars-front"
+        },
+        {
+          "id": "P-127",
+          "maker": "DEMO",
+          "lengthMm": 1270,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars-rear"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": "4a5fed04f92c8d4d3e24af9205af1006"
+    },
+    {
+      "name": "front and rear of the same length are not a plain pair",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars-front"
+        },
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars-rear"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": "610787e24c0290da748a253977f1da43"
+    },
+    {
+      "name": "length not documented",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": null,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": null
+    },
+    {
+      "name": "no bars",
+      "components": [
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": null
+    }
+  ]
+}

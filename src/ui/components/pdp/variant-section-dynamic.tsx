@@ -25,9 +25,9 @@ import { addVariantToCart } from "@/ui/components/plp/actions";
 import type { AddToCartResult } from "@/ui/components/plp/add-to-cart-result";
 import { CartForm } from "@/ui/components/plp/cart-form";
 import { AvailabilityBadge } from "@/ui/components/product/availability-badge";
-import { StarRating } from "@/ui/components/product/star-rating";
 import { WishlistButton } from "@/ui/components/wishlist/wishlist-button";
-import { reviewSummaryFor } from "@/lib/reviews/summary";
+import { reviewedProduct } from "@/lib/reviews/subject";
+import { RatingLine } from "@/ui/components/reviews/rating-line";
 import { PdpCompatibility } from "@/ui/components/fitment/pdp-compatibility";
 import { saleorSlugFor } from "@/config/category-routes";
 import { getShelfCodes } from "@/lib/listing/shelf-codes";
@@ -270,8 +270,6 @@ export async function VariantSectionDynamic({
 		categorySlug: baseSlugOfCategory(channel, product.category),
 	});
 
-	const reviewSummary = reviewSummaryFor(product);
-
 	// Server action for adding to cart. `useActionState` shape, so <CartForm> can
 	// render what actually happened instead of the outcome reaching a log only.
 	async function addToCart(_previous: AddToCartResult | null, formData: FormData): Promise<AddToCartResult> {
@@ -418,15 +416,13 @@ export async function VariantSectionDynamic({
 				/>
 			</div>
 
-			{/* Stars only when the catalogue carries a rating — Saleor's own `Product.rating`, null
-			    across the whole catalogue today (`lib/reviews`). Nothing is drawn for no rating. */}
-			{reviewSummary && (
-				<StarRating
-					rating={reviewSummary.average}
-					count={reviewSummary.count}
-					className="order-3 mt-3 [&_svg]:h-4 [&_svg]:w-4"
-				/>
-			)}
+			{/* What buyers of this exact variant gave it. In a boundary of its own (`RatingLine`), so the price
+			    and the button never wait for it; nothing at all in a market without ratings. */}
+			<RatingLine
+				channel={channel}
+				product={reviewedProduct(product, channel, selectedVariantID)}
+				className="order-3 mt-3"
+			/>
 
 			{/* Codes and documents follow the summary. On phones the buy controls come first. */}
 			<div className="order-7 mt-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 empty:hidden lg:order-3 lg:mt-4">

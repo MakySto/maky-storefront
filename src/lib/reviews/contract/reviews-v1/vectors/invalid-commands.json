@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "note": "Each case takes the sample request of the operation, sets the values and must be refused by both projects. Nothing is stored.",
+  "cases": [
+    { "name": "zero stars", "operation": "submissions", "change": [["entries.0.stars", 0]] },
+    { "name": "six stars", "operation": "submissions", "change": [["entries.0.stars", 6]] },
+    { "name": "half stars", "operation": "submissions", "change": [["entries.0.stars", 2.5]] },
+    { "name": "stars as text", "operation": "submissions", "change": [["entries.0.stars", "5"]] },
+    { "name": "no stars", "operation": "submissions", "change": [["entries.0.stars", null]] },
+    { "name": "no entry", "operation": "submissions", "change": [["entries", []]] },
+    {
+      "name": "made-up choice",
+      "operation": "submissions",
+      "change": [["entries.0.choice", "L01"]]
+    },
+    {
+      "name": "order line instead of a choice",
+      "operation": "submissions",
+      "change": [["entries.0.lineId", "L01"]]
+    },
+    {
+      "name": "average stars from the browser",
+      "operation": "submissions",
+      "change": [["entries.0.mean", 5]]
+    },
+    {
+      "name": "verified by the browser",
+      "operation": "submissions",
+      "change": [["entries.0.verifiedPurchase", true]]
+    },
+    {
+      "name": "help without yes or no",
+      "operation": "submissions",
+      "change": [["privateHelp", { "message": "Prosím, ozvite sa." }]]
+    },
+    { "name": "unknown language", "operation": "submissions", "change": [["language", "xx"]] },
+    {
+      "name": "six photos",
+      "operation": "mine/update",
+      "change": [
+        [
+          "content.photos",
+          [
+            "01900000-0000-7000-8000-000000000001",
+            "01900000-0000-7000-8000-000000000002",
+            "01900000-0000-7000-8000-000000000003",
+            "01900000-0000-7000-8000-000000000004",
+            "01900000-0000-7000-8000-000000000005",
+            "01900000-0000-7000-8000-000000000006"
+          ]
+        ]
+      ]
+    },
+    {
+      "name": "no version of the rating",
+      "operation": "mine/update",
+      "change": [["expectedVersion", null]]
+    },
+    { "name": "unknown market", "operation": "access/request", "change": [["market", "GB"]] },
+    {
+      "name": "number that is not an order number",
+      "operation": "access/request",
+      "change": [["orderNumber", "7201; 7202"]]
+    },
+    {
+      "name": "link for something else",
+      "operation": "access/exchange",
+      "change": [["expects", "unsubscribe"]]
+    },
+    { "name": "question without words", "operation": "questions", "change": [["question", "   "]] },
+    {
+      "name": "question without a variant",
+      "operation": "questions",
+      "change": [["product.variantId", null]]
+    },
+    { "name": "permission as text", "operation": "questions", "change": [["mayPublish", "yes"]] },
+    {
+      "name": "unknown reason of a report",
+      "operation": "reports",
+      "change": [["reason", "low-rating"]]
+    },
+    {
+      "name": "photo without the right to it",
+      "operation": "media",
+      "change": [["rights", false]]
+    },
+    {
+      "name": "person without a session",
+      "operation": "eligibility",
+      "change": [["actor", { "type": "session" }]]
+    },
+    {
+      "name": "person by an e-mail alone",
+      "operation": "eligibility",
+      "change": [["actor", { "type": "guest", "email": "a@example.test" }]]
+    }
+  ]
+}

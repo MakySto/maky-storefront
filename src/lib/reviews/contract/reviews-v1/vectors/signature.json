@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "note": "The secret is a sample. key = HMAC-SHA256(secret, \"maky/reviews/v1\"); signature = hex HMAC-SHA256(key, \"<timestamp>.<operation>.<idempotencyKey>.\" + raw body bytes).",
+  "secret": "contract-sample-secret-not-a-real-one-0001",
+  "cases": [
+    {
+      "timestamp": "1798005600",
+      "operation": "access/request",
+      "idempotencyKey": "0193f0a0-0000-7000-8000-000000000001",
+      "body": "{\"version\":1,\"market\":\"SK\",\"orderNumber\":\"ORD-7201\",\"email\":\"kupujuci@example.test\"}",
+      "signature": "1c9fbefd7b4c0fb67dbdd81deff081a0ec10fe618b564f22f0ac143588fb03cd"
+    },
+    {
+      "timestamp": "1798005600",
+      "operation": "questions/follow-up",
+      "idempotencyKey": "0193f0a0-0000-7000-8000-000000000001",
+      "body": "{\"version\":1,\"text\":\"Žltá ľalia 🌼\"}",
+      "signature": "732508a29dc5917074c7408e8c9deaf03cdb18269f49da5ac5be2b45b4721837"
+    }
+  ]
+}

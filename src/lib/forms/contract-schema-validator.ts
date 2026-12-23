@@ -169,7 +169,8 @@ export class ContractSchemaValidator {
 		const defs = this.root.$defs;
 		const target = isObject(defs) ? defs[ref.slice("#/$defs/".length)] : undefined;
 		if (!isObject(target)) throw new Error(`unresolvable $ref: ${ref}`);
-		return target;
+		// A definition may be another name for a second one.
+		return this.resolve(target);
 	}
 
 	private matches(value: Json, schema: Schema): boolean {
@@ -233,6 +234,13 @@ export class ContractSchemaValidator {
 							message: `unknown property "${key}" is not on the allowlist`,
 						});
 					}
+				}
+			}
+
+			// A map: every key outside `properties` holds a value of this one shape.
+			if (isObject(schema.additionalProperties)) {
+				for (const key of Object.keys(value)) {
+					if (!(key in properties)) this.walk(value[key], schema.additionalProperties, `${path}/${key}`, out);
 				}
 			}
 

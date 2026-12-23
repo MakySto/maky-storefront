@@ -710,3 +710,9 @@ export function collectApplicationsForProduct(
 			?.filter((a) => !a.negative) ?? []
 	);
 }
+
+/** Every row that names a product, the ones that say it does not fit included. */
+export const documentedRowsForProduct = (
+	dataset: FitmentDataset,
+	saleorProductId: string,
+): readonly FitmentApplication[] => productApplications(dataset).get(saleorProductId) ?? [];

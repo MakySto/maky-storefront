@@ -1,0 +1,24 @@
+{
+  "request": {
+    "version": 1,
+    "actor": {
+      "session": "0000000000000000000000000000000000000000000000000000000000000001",
+      "type": "session"
+    },
+    "id": "01900000-0000-7000-8000-000000000001"
+  },
+  "response": {
+    "ok": true,
+    "result": {
+      "id": "01900000-0000-7000-8000-000000000001",
+      "kind": "product",
+      "photos": 0,
+      "rating": "withdrawn",
+      "signature": "none",
+      "text": "none",
+      "vehicle": "none",
+      "version": 4
+    },
+    "version": 1
+  }
+}

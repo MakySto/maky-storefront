@@ -29,14 +29,15 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
 					ref={ref}
 					checked={checked}
 					onChange={handleChange}
-					className="peer sr-only"
+					// Lies over the drawn square, so a click on the square counts too.
+					className="peer absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
 					{...props}
 				/>
 				<div
 					className={cn(
 						"flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 transition-colors",
 						"border-input ring-offset-background",
-						"peer-focus-visible:outline-hidden peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2",
+						"peer-focus-visible:ring-ring peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2 peer-focus-visible:outline-hidden",
 						"peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
 						checked
 							? "border-foreground bg-foreground text-background"

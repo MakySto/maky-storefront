@@ -58,6 +58,7 @@ export const METADATA_ROUTE_PATHS: ReadonlySet<string> = new Set([
  */
 export const MARKET_ROOT_SEGMENTS: ReadonlySet<string> = new Set([
 	"account",
+	"ako-overujeme-hodnotenia",
 	"autori-fotiek",
 	"cart",
 	"categories",
@@ -65,6 +66,8 @@ export const MARKET_ROOT_SEGMENTS: ReadonlySet<string> = new Set([
 	"cookies",
 	"doprava-a-platba",
 	"garage",
+	"hodnotenie",
+	"hodnotenie-obchodu",
 	"konfigurator",
 	"kontakt",
 	"login",
@@ -74,6 +77,7 @@ export const MARKET_ROOT_SEGMENTS: ReadonlySet<string> = new Set([
 	"ochrana-osobnych-udajov",
 	"odstupenie-od-zmluvy",
 	"orders",
+	"otazka",
 	"pages",
 	"poradna",
 	"products",
