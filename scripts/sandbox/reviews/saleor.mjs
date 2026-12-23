@@ -11,6 +11,7 @@
  * set is made of. POST /place {checkout, number} turns a checkout into an order the way Saleor does, its public
  * metadata with it. There is no payment, only cash on delivery. It listens on loopback only and takes any password.
  */
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -131,9 +132,14 @@ const taxed = (amount) => ({
 	tax: money(amount - amount / 1.23),
 	currency: "EUR",
 });
-const connection = (nodes, { first, after } = {}) => {
-	const start = after ? nodes.findIndex((node) => node.id === after) + 1 : 0;
-	const page = nodes.slice(start, first ? start + first : undefined);
+const connection = (nodes, { first, after, last, before } = {}) => {
+	const until = before ? nodes.findIndex((node) => node.id === before) : nodes.length;
+	const start = last
+		? Math.max(0, until - last)
+		: after
+			? nodes.findIndex((node) => node.id === after) + 1
+			: 0;
+	const page = nodes.slice(start, last ? until : first ? start + first : undefined);
 	return {
 		edges: page.map((node) => ({ node, cursor: node.id })),
 		totalCount: nodes.length,
@@ -158,6 +164,17 @@ const channel = {
 	stockSettings: { allocationStrategy: "PRIORITIZE_HIGH_STOCK" },
 };
 const pairs = (values) => Object.entries(values).map(([key, value]) => ({ key, value }));
+/** What the web writes with a completed checkout, for an order the test only describes. */
+const proofOf = ({ invitation, email, channel = "sk-eur" }) =>
+	JSON.stringify({
+		version: 1,
+		purpose: "review-invitation",
+		completion: "01a2a39d-cf2b-453d-b416-d48d05fb7614",
+		market: channel.slice(0, 2).toUpperCase(),
+		state: "yes",
+		recipient: `sha256:${createHash("sha256").update(email.replace(/\s+/g, "").toLowerCase()).digest("hex")}`,
+		...invitation,
+	});
 const metafieldOf =
 	(values) =>
 	({ key }) =>
@@ -234,6 +251,24 @@ function product(row) {
 	};
 }
 
+/** What the CMS reads to work out a refund. Everything was paid once, by one payment. */
+const sums = (row, lines) => {
+	const goods =
+		Math.round(lines.reduce((all, { totalPrice }) => all + totalPrice.gross.amount, 0) * 100) / 100;
+	const total = Math.round((goods + 6) * 100) / 100;
+	return {
+		subtotal: taxed(goods),
+		shippingPrice: taxed(6),
+		total: taxed(total),
+		totalCharged: money(row.paid === false ? 0 : total - (row.refunded ?? 0)),
+		totalRefunded: money(row.refunded ?? 0),
+		totalRefundPending: money(0),
+		giftCards: [],
+		payments: [{ capturedAmount: money(row.paid === false ? 0 : total) }],
+		transactions: [],
+	};
+};
+
 function order(row) {
 	const user = state.users.find(({ number }) => number === row.customer);
 	const lines = row.lines.map((line) => {
@@ -277,8 +312,8 @@ function order(row) {
 		created: row.created ?? "2026-11-28T10:00:00Z",
 		status: row.status ?? "FULFILLED",
 		statusDisplay: "Fulfilled",
-		paymentStatus: "FULLY_CHARGED",
-		isPaid: true,
+		paymentStatus: row.paid === false ? "NOT_CHARGED" : "FULLY_CHARGED",
+		isPaid: row.paid !== false,
 		userEmail: row.email,
 		user: user ? { id: id("User", user.number), email: user.email } : null,
 		origin: row.replaces ? "REISSUE" : "CHECKOUT",
@@ -286,6 +321,7 @@ function order(row) {
 		channel: { ...channel, slug: row.channel ?? "sk-eur" },
 		metafield: metafieldOf({
 			maky_review_invitation: row.invitation && JSON.stringify({ version: 1, ...row.invitation }),
+			maky_review_invitation_proof: row.invitation && proofOf(row),
 			...row.metadata,
 		}),
 		privateMetafield: metafieldOf({
@@ -296,9 +332,7 @@ function order(row) {
 			...(shipped.length ? [fulfilled("FULFILLED", shipped)] : []),
 			...(returned.length ? [fulfilled("RETURNED", returned)] : []),
 		],
-		subtotal: taxed(199),
-		shippingPrice: taxed(6),
-		total: taxed(205),
+		...sums(row, lines),
 		shippingAddress: null,
 		billingAddress: null,
 	};

@@ -129,8 +129,16 @@ for (const person of people) {
 		{ wish, proof },
 	);
 	check(`${person.name}: without the address`, !`${wish}${proof}`.includes(person.email));
+	// The proof belongs to the moment of the order, so both move twenty days back together.
+	const at = ago(20);
+	const moved = (raw) => raw && JSON.stringify({ ...JSON.parse(raw), at });
 	Object.assign(person.order, {
-		created: ago(20),
+		created: at,
+		metadata: {
+			...person.order.metadata,
+			maky_review_invitation: moved(wish),
+			maky_review_invitation_proof: moved(proof),
+		},
 		status: "FULFILLED",
 		delivery: [{ lineId: gid("OrderLine", person.line), at: ago(16), source: "sandbox" }],
 	});
@@ -164,6 +172,7 @@ await page
 	.click({ timeout: 3_000 })
 	.catch(() => {});
 const go = page.getByRole("button", { name: "Pokračovať" });
+await go.waitFor({ timeout: 8_000 }).catch(() => {});
 if (await go.isVisible().catch(() => false)) await go.click();
 const chosen = page.locator("input[type=radio]:checked");
 await chosen.first().waitFor({ state: "attached" });

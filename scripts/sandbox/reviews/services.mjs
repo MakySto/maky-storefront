@@ -22,6 +22,7 @@ const letters = [];
 let failing = null;
 let delay = 0;
 let lose = null;
+let reply = null;
 let asked = {};
 
 const decoded = (raw) =>
@@ -63,7 +64,12 @@ createServer(async (incoming, outgoing) => {
 	if (incoming.url === "/sandbox/cms" && incoming.method === "POST") {
 		const chunks = [];
 		for await (const chunk of incoming) chunks.push(chunk);
-		({ status: failing = null, delay = 0, lose = null } = JSON.parse(Buffer.concat(chunks).toString()));
+		({
+			status: failing = null,
+			delay = 0,
+			lose = null,
+			reply = null,
+		} = JSON.parse(Buffer.concat(chunks).toString()));
 		return json({ status: failing, delay, lose });
 	}
 	if (incoming.url === "/sandbox/asked") {
@@ -74,6 +80,7 @@ createServer(async (incoming, outgoing) => {
 	const path = incoming.url.split("?")[0];
 	asked[path] = (asked[path] ?? 0) + 1;
 	if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+	if (reply) return incoming.resume(), outgoing.writeHead(reply.status, reply.headers).end(reply.body);
 	if (failing) return json({ errors: [{ message: "The sandbox told the CMS to fail." }] }, failing);
 	if (lose === "request") return incoming.socket.destroy();
 	const lost = lose === "answer";

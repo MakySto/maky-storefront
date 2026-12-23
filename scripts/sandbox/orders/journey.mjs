@@ -87,9 +87,10 @@ try {
 	);
 	const chains = squash(await line(page, 9002).innerText());
 	check(
-		"4821 prints the bought name, size, code, count and price",
-		["Snehové reťaze", "205/55 R16", "TEST-205", "99,80"].every((part) => chains.includes(part)) &&
-			/2/.test(chains),
+		"4821 prints the bought name, size, count and price, and not the SKU",
+		["Snehové reťaze", "205/55 R16", "99,80"].every((part) => chains.includes(part)) &&
+			/2/.test(chains) &&
+			!/TEST-205|CFMP/.test(chains),
 		chains,
 	);
 	const second = squash(await line(page, 9003).innerText());
@@ -139,8 +140,8 @@ try {
 
 	const gone = await open(page, 4810);
 	check(
-		"a product no longer sold keeps its name, code and price",
-		["Snehové reťaze staré", "195/65 R15", "SKU-ZMAZANA", "59,90"].every((part) => gone.text.includes(part)),
+		"a product no longer sold keeps its name, size and price",
+		["Snehové reťaze staré", "195/65 R15", "59,90"].every((part) => gone.text.includes(part)),
 		gone.text,
 	);
 	check(

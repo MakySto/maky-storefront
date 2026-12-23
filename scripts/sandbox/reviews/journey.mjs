@@ -24,6 +24,8 @@ const inputOf = (id) => scenarios.find((scenario) => scenario.id === id).input;
 
 const WEB = process.env.WEB_URL ?? "http://localhost:3100";
 const CMS = process.env.CMS_URL ?? "http://localhost:3190";
+/** The origin the CMS trusts for its own people; a CMS with the address of production trusts only that. */
+const CMS_ORIGIN = process.env.CMS_ORIGIN ?? CMS;
 const SALEOR = "http://127.0.0.1:3191";
 const SERVICES = "http://127.0.0.1:3193";
 const REVALIDATE_SECRET = process.env.REVALIDATE_SECRET;
@@ -106,7 +108,7 @@ async function setBars(product, slug, component) {
 const signIn = async (email) => {
 	const answer = await post(`${CMS}/api/users/login`, { email, password: PASSWORD });
 	const cookie = answer.headers.get("set-cookie")?.split(";")[0] ?? fail(`${email} cannot sign in.`);
-	const headers = { cookie, origin: CMS, "sec-fetch-site": "same-origin" };
+	const headers = { cookie, origin: CMS_ORIGIN, "sec-fetch-site": "same-origin" };
 	return {
 		get: async (url) => {
 			const response = await fetch(`${CMS}/api/${url}`, { headers });

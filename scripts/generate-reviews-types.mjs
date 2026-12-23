@@ -63,7 +63,9 @@ export function generateReviewsTypes(schema, operations) {
 	});
 	const signed = Object.entries(operations.signed).map(
 		([name, { request, response }]) =>
-			`readonly ${property(name)}: { readonly request: ${typeName(request)}; readonly response: ${typeName(response)} };`,
+			`readonly ${property(name)}: { readonly request: ${typeName(request)}; readonly response: ${typeName(
+				response,
+			)} };`,
 	);
 	const codes = Object.keys(operations.errors).map((code) => JSON.stringify(code));
 	return [

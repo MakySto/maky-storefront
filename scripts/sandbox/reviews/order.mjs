@@ -12,6 +12,8 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM ?? import.meta.url)("playwright");
 const WEB = process.env.WEB_URL ?? "http://localhost:3100";
 const CMS = process.env.CMS_URL ?? "http://localhost:3190";
+/** The origin the CMS trusts for its own people; a CMS with the address of production trusts only that. */
+const CMS_ORIGIN = process.env.CMS_ORIGIN ?? CMS;
 const SALEOR = "http://127.0.0.1:3191";
 const PASSWORD = process.env.CMS_PASSWORD ?? "sandbox-password-only";
 const { MAKY_FORMS_HMAC_SECRET: SECRET, REVALIDATE_SECRET } = process.env;
@@ -133,7 +135,7 @@ const cookie = (
 ).headers
 	.get("set-cookie")
 	.split(";")[0];
-const staff = { cookie, origin: CMS, "sec-fetch-site": "same-origin" };
+const staff = { cookie, origin: CMS_ORIGIN, "sec-fetch-site": "same-origin" };
 const switchOrder = (markets) => post(`${CMS}/api/globals/review-settings`, { sorting: markets }, staff);
 /** Until the CMS has told the web about every change; it sends a few at a time, and forty votes are many. */
 async function webIsTold() {
@@ -203,6 +205,16 @@ try {
 		await nextPage();
 		walked.push(...(await cards()));
 	}
+	const back = [await cards()];
+	for (let step = 0; step < 2; step++) {
+		const address = await page
+			.locator('a[href*="cursor="][href*="direction=prev"]')
+			.first()
+			.getAttribute("href");
+		await open(new URL(address, WEB).search);
+		back.unshift(await cards());
+	}
+	same("and the same three pages on the way back", back.flat(), walked);
 	same("three pages hold every product once", walked, [...ranked, ...rest]);
 
 	await open("?rating=4");
