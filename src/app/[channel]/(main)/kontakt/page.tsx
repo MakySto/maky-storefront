@@ -1,17 +1,10 @@
 import { legalRoute } from "@/lib/legal/legal-route";
 import { ContactSection } from "@/ui/components/contact/contact-section";
-import { QuoteRequestNotice } from "@/ui/components/contact/quote-request";
 import { Ca, Cs, De, DeAt, Es, Fr, Hu, It, Pl, Ro, Sk, Us } from "@/ui/content/legal/kontakt";
 
 const route = legalRoute({
 	path: "/kontakt",
-	// Preserve the quote notice even in markets where the contact form is off.
-	Before: ({ channel }) => (
-		<>
-			<QuoteRequestNotice />
-			<ContactSection channel={channel} />
-		</>
-	),
+	Before: ({ channel }) => <ContactSection channel={channel} />,
 	copy: {
 		sk: {
 			title: "Kontakt",

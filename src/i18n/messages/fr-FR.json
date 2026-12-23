@@ -1357,6 +1357,7 @@
 		"quoteFor": "Devis pour : {product}",
 		"quoteHelp": "Écrivez-nous ou appelez-nous en indiquant ce produit.",
 		"quoteMessage": "Bonjour, je souhaiterais recevoir un devis pour : {product}.",
+		"somethingElse": "Je souhaite écrire à un autre sujet",
 		"name": "Nom et prénom",
 		"email": "E-mail",
 		"phone": "Téléphone (facultatif)",

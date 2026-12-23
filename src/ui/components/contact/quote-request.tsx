@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
-import { quoteReferenceFromFragment } from "@/lib/contact/quote-request";
+import { quoteRequestFromFragment, type QuoteRequest } from "@/lib/contact/quote-request";
 
 /**
  * The product a visitor asked a quote for, read from the URL fragment (`/kontakt#quote=…`,
@@ -21,21 +21,21 @@ const subscribe = (onChange: () => void): (() => void) => {
 const fragmentNow = (): string => window.location.hash;
 const noFragment = (): string => "";
 
-export function useQuoteReference(): string | null {
-	return quoteReferenceFromFragment(useSyncExternalStore(subscribe, fragmentNow, noFragment));
+export function useQuoteRequest(): QuoteRequest | null {
+	return quoteRequestFromFragment(useSyncExternalStore(subscribe, fragmentNow, noFragment));
 }
 
 /**
  * What stands above the approved contact copy when a visitor arrives from a product's "request a quote"
  * button: which product, and what to do. Nothing for any other visit.
  *
- * It does not depend on the contact form, which is offered in some markets only (`MAKY_CONTACT_FORM_MARKETS`):
- * the e-mail address and the phone number the visitor needs are on the page whether the form is or not, and
- * the sentence asks for neither a form nor a field.
+ * Only where the contact form is not offered (`MAKY_CONTACT_FORM_MARKETS`): the form names the product itself,
+ * and the same thing asked twice on one page reads as two things to do. The e-mail address and the phone number
+ * the visitor needs are on the page either way.
  */
 export function QuoteRequestNotice() {
 	const t = useTranslations("contact");
-	const reference = useQuoteReference();
+	const reference = useQuoteRequest()?.reference;
 	if (!reference) return null;
 
 	return (

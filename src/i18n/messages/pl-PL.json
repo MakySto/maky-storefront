@@ -1357,6 +1357,7 @@
 		"quoteFor": "Oferta dla: {product}",
 		"quoteHelp": "Napisz do nas lub zadzwoń i podaj ten produkt.",
 		"quoteMessage": "Dzień dobry, proszę o ofertę na produkt: {product}.",
+		"somethingElse": "Chcę napisać w innej sprawie",
 		"name": "Imię i nazwisko",
 		"email": "E-mail",
 		"phone": "Telefon (opcjonalnie)",

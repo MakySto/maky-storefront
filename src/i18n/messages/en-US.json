@@ -1357,6 +1357,7 @@
 		"quoteFor": "Quote for: {product}",
 		"quoteHelp": "Write to us or call us and mention this product.",
 		"quoteMessage": "Hello, I would like a quote for: {product}.",
+		"somethingElse": "I want to ask about something else",
 		"name": "Full name",
 		"email": "Email",
 		"phone": "Phone (optional)",

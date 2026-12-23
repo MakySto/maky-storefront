@@ -2,7 +2,8 @@
 
 import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useQuoteReference } from "./quote-request";
+import { type QuoteRequest } from "@/lib/contact/quote-request";
+import { useQuoteRequest } from "./quote-request";
 import {
 	ArrowUpRight,
 	BriefcaseBusiness,
@@ -48,7 +49,7 @@ const inputClass =
 	"border-border-default bg-surface-card text-text-primary focus-visible:ring-ring mt-1.5 min-h-11 w-full rounded-lg border px-3 py-2 text-base focus-visible:ring-2 focus-visible:outline-none aria-[invalid]:border-red-600";
 
 type Context =
-	| { kind: "product"; name: string; slug: string; variant: string | null }
+	| { kind: "product"; name: string; slug: string; variant: string | null; car: boolean }
 	| { kind: "order"; order: string; email: string; name: string };
 
 type ContactProps = { channel: string; context?: Context };
@@ -60,22 +61,27 @@ export function ContactForm(props: ContactProps) {
 
 function ContactPageForm({ channel }: { channel: string }) {
 	// The quote arrives in the fragment after hydration. Reinitialise only for a new quote.
-	const quote = useQuoteReference();
-	return <ContactFields key={quote ?? ""} channel={channel} quote={quote} />;
+	const quote = useQuoteRequest();
+	return <ContactFields key={quote?.reference ?? ""} channel={channel} quote={quote} />;
 }
 
-function ContactFields({ channel, context, quote }: ContactProps & { quote?: string | null }) {
+function ContactFields({ channel, context, quote }: ContactProps & { quote?: QuoteRequest | null }) {
 	const product = context?.kind === "product" ? context : undefined;
+	// A quote is about one product, already named. Whoever wants something else gets the topics back.
+	const [elsewhere, setElsewhere] = useState(false);
+	const quoted = !elsewhere && quote ? quote : undefined;
 	const account = context?.kind === "order" ? context : undefined;
 	const t = useTranslations("contact");
 	const footer = useTranslations("footer");
 	const common = useTranslations("common");
 
 	// Keep the draft and the idempotency key above the drawer. Neither closing
-	// the drawer nor React's automatic form reset may change a retry.
+	// the drawer nor React's automatic form reset may change a retry. React puts
+	// the text fields back from the draft but leaves the topic radios unchecked,
+	// so the form below refuses the reset instead.
 	const initial = {
 		topic: (product || quote ? "productAdvice" : account ? "orderStatus" : "") as ContactTopic | "",
-		message: quote ? t("quoteMessage", { product: quote }) : "",
+		message: quote ? t("quoteMessage", { product: quote.reference }) : "",
 		name: account?.name ?? "",
 		email: account?.email ?? "",
 		phone: "",
@@ -97,6 +103,11 @@ function ContactFields({ channel, context, quote }: ContactProps & { quote?: str
 		},
 		INITIAL,
 	);
+	const askElsewhere = () => {
+		setElsewhere(true);
+		// The visitor's own words stay; only the sentence we wrote for them goes.
+		setDraft({ ...draft, topic: "", message: draft.message === initial.message ? "" : draft.message });
+	};
 	const formRef = useRef<HTMLFormElement>(null);
 	const statusRef = useRef<HTMLDivElement>(null);
 	const baseId = useId();
@@ -191,7 +202,13 @@ function ContactFields({ channel, context, quote }: ContactProps & { quote?: str
 				</button>
 			</div>
 		) : (
-			<form ref={formRef} action={action} aria-busy={pending} noValidate>
+			<form
+				ref={formRef}
+				action={action}
+				onReset={(event) => event.preventDefault()}
+				aria-busy={pending}
+				noValidate
+			>
 				<input type="hidden" name="channel" value={channel} />
 				{problem && (
 					<div
@@ -212,6 +229,23 @@ function ContactFields({ channel, context, quote }: ContactProps & { quote?: str
 							<input type="hidden" name="topic" value="productAdvice" />
 							<input type="hidden" name="product" value={product.slug} />
 							<input type="hidden" name="variant" value={product.variant ?? ""} />
+							{error("product")}
+						</div>
+					) : quoted ? (
+						<div className="bg-surface-muted rounded-xl p-4 text-sm [overflow-wrap:anywhere]">
+							<p className="text-text-primary font-semibold">
+								{t("quoteFor", { product: quoted.reference })}
+							</p>
+							<button
+								type="button"
+								onClick={askElsewhere}
+								className="text-brand mt-1 min-h-11 text-left font-medium underline underline-offset-4"
+							>
+								{t("somethingElse")}
+							</button>
+							<input type="hidden" name="topic" value="productAdvice" />
+							<input type="hidden" name="product" value={quoted.slug ?? ""} />
+							<input type="hidden" name="variant" value={quoted.code ?? ""} />
 							{error("product")}
 						</div>
 					) : (
@@ -243,7 +277,7 @@ function ContactFields({ channel, context, quote }: ContactProps & { quote?: str
 							{error("topic")}
 						</fieldset>
 					)}
-					{draft.topic === "productAdvice" && !product && field("product")}
+					{draft.topic === "productAdvice" && !product && !quoted && field("product")}
 					{showsOrder(draft.topic) && field("order")}
 					{(draft.topic === "returns" ||
 						draft.topic === "shipping" ||
@@ -279,7 +313,7 @@ function ContactFields({ channel, context, quote }: ContactProps & { quote?: str
 								{draft.message.length} / {CONTACT_FIELD_LIMITS.message}
 							</span>
 						</div>
-						{draft.topic === "productAdvice" && (
+						{draft.topic === "productAdvice" && (product ?? quoted ?? { car: true }).car && (
 							<p className="text-text-secondary mt-1 text-sm">{t("vehicleHint")}</p>
 						)}
 						<textarea

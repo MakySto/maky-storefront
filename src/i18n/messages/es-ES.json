@@ -1357,6 +1357,7 @@
 		"quoteFor": "Presupuesto para: {product}",
 		"quoteHelp": "Escríbenos o llámanos e indica este producto.",
 		"quoteMessage": "Hola, me gustaría recibir un presupuesto para: {product}.",
+		"somethingElse": "Quiero escribir sobre otra cosa",
 		"name": "Nombre y apellidos",
 		"email": "Correo electrónico",
 		"phone": "Teléfono (opcional)",

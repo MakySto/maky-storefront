@@ -1357,6 +1357,7 @@
 		"quoteFor": "Ajánlatkérés a következő termékre: {product}",
 		"quoteHelp": "Írjon nekünk vagy hívjon minket, és adja meg ezt a terméket.",
 		"quoteMessage": "Jó napot kívánok! Kérem, küldjenek ajánlatot a következő termékre: {product}.",
+		"somethingElse": "Másról szeretnék írni",
 		"name": "Név",
 		"email": "E-mail",
 		"phone": "Telefon (nem kötelező)",

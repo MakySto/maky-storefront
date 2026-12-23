@@ -13,6 +13,7 @@ import { Download } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
 import { baseSlugOfCategory, categoryUrlFor } from "@/config/category-routes";
+import { shelfFitmentKind } from "@/config/fitment-shelves";
 import { TYRE_SHELF_SLUG } from "@/config/tyre-shelves";
 import { marketHref, REVERSE_MAP } from "@/lib/channel-map";
 import { isContactFormServable } from "@/lib/contact/servable";
@@ -262,9 +263,14 @@ export async function VariantSectionDynamic({
 
 	// A product the shop shows but cannot sell in this market offers a quote instead of a buy button: the link
 	// opens the contact page with the product (its name and public code) in the URL's fragment.
+	const quoted = {
+		slug: product.slug,
+		code: productCode,
+		car: shelfFitmentKind(baseSlugOfCategory(channel, product.category) ?? "") !== null,
+	};
 	const quoteHref = isPurchasable
 		? undefined
-		: quoteRequestHref(channel, quoteReferenceFor(product.name, productCode));
+		: quoteRequestHref(channel, quoteReferenceFor(product.name, productCode), quoted);
 
 	// A category that asks for a quote instead of a price, where this market does not sell the product
 	// (`config/quote-only.ts`): the page shows no price, and the link above stands alone.
@@ -518,7 +524,7 @@ export async function VariantSectionDynamic({
 									"size" in tyreView ? tyreView.size : null,
 								),
 							),
-							contact: quoteRequestHref(channel, quoteReferenceFor(product.name, productCode)),
+							contact: quoteRequestHref(channel, quoteReferenceFor(product.name, productCode), quoted),
 						}}
 					>
 						{purchase}
@@ -528,19 +534,23 @@ export async function VariantSectionDynamic({
 				)}
 			</CartForm>
 
-			{isContactFormServable(REVERSE_MAP[channel]) && productSlug(product.slug, REVERSE_MAP[channel]) && (
-				<div className="order-6 mt-4">
-					<ContactForm
-						channel={channel}
-						context={{
-							kind: "product",
-							name: product.name,
-							slug: product.slug,
-							variant: publicProductCode(selectedVariant),
-						}}
-					/>
-				</div>
-			)}
+			{/* A product without a buy button already asks for a quote above: one way to write to us is enough. */}
+			{isPurchasable &&
+				isContactFormServable(REVERSE_MAP[channel]) &&
+				productSlug(product.slug, REVERSE_MAP[channel]) && (
+					<div className="order-6 mt-4">
+						<ContactForm
+							channel={channel}
+							context={{
+								kind: "product",
+								name: product.name,
+								slug: product.slug,
+								variant: publicProductCode(selectedVariant),
+								car: quoted.car,
+							}}
+						/>
+					</div>
+				)}
 
 			{/* Purchase terms stay outside the form. */}
 			{isPurchasable ? (

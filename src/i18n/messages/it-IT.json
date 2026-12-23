@@ -1357,6 +1357,7 @@
 		"quoteFor": "Preventivo per: {product}",
 		"quoteHelp": "Scrivici o chiamaci e indica questo prodotto.",
 		"quoteMessage": "Buongiorno, vorrei ricevere un preventivo per: {product}.",
+		"somethingElse": "Voglio scrivervi per un altro motivo",
 		"name": "Nome e cognome",
 		"email": "E-mail",
 		"phone": "Telefono (facoltativo)",

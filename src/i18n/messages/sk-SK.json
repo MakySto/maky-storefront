@@ -1357,6 +1357,7 @@
 		"quoteFor": "Ponuka pre: {product}",
 		"quoteHelp": "Napíšte nám alebo zavolajte a uveďte tento produkt.",
 		"quoteMessage": "Dobrý deň, prosím o ponuku na produkt: {product}.",
+		"somethingElse": "Chcem napísať o niečom inom",
 		"name": "Meno a priezvisko",
 		"email": "E-mail",
 		"phone": "Telefón (nepovinné)",

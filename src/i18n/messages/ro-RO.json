@@ -1357,6 +1357,7 @@
 		"quoteFor": "Ofertă pentru: {product}",
 		"quoteHelp": "Scrieți-ne sau sunați-ne și indicați acest produs.",
 		"quoteMessage": "Bună ziua, aș dori o ofertă pentru produsul: {product}.",
+		"somethingElse": "Vreau să scriu despre altceva",
 		"name": "Nume și prenume",
 		"email": "E-mail",
 		"phone": "Telefon (opțional)",

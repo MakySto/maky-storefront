@@ -1,4 +1,6 @@
 import { marketHref } from "@/lib/channel-map";
+import { publicProductCode } from "@/lib/product-code";
+import { productSlug } from "./validate";
 
 /**
  * A request for a quote, from a product page to `/kontakt`.
@@ -75,11 +77,49 @@ export function quoteReferenceFor(name: string, code?: string | null): string | 
 	return `${fitted}${suffix}`;
 }
 
+/** What the shop itself needs to find the product again. The visitor is never asked for its address. */
+export interface QuotedProduct {
+	readonly slug: string;
+	readonly code?: string | null;
+	/** Whether it is made for a particular car, so that the car is worth asking about. */
+	readonly car: boolean;
+}
+
 /** The link a product page puts on its "request a quote" button. Without a reference, the plain contact page. */
-export function quoteRequestHref(channel: string, reference: string | null | undefined): string {
+export function quoteRequestHref(
+	channel: string,
+	reference: string | null | undefined,
+	product?: QuotedProduct,
+): string {
 	const base = marketHref(channel, "/kontakt");
 	const cleaned = reference ? cleanQuoteReference(reference) : null;
-	return cleaned ? `${base}#${QUOTE_FRAGMENT_KEY}=${encodeURIComponent(cleaned)}` : base;
+	if (!cleaned) return base;
+	const details = [
+		product && productSlug(product.slug, "") ? `&slug=${product.slug}` : "",
+		product?.code ? `&code=${encodeURIComponent(product.code)}` : "",
+		product?.car ? "&car=1" : "",
+	].join("");
+	return `${base}#${QUOTE_FRAGMENT_KEY}=${encodeURIComponent(cleaned)}${details}`;
+}
+
+export interface QuoteRequest {
+	readonly reference: string;
+	readonly slug: string | null;
+	readonly code: string | null;
+	readonly car: boolean;
+}
+
+/** The whole request in a URL fragment. The parts that are not what they should be are left out. */
+export function quoteRequestFromFragment(fragment: string): QuoteRequest | null {
+	const reference = quoteReferenceFromFragment(fragment);
+	if (!reference) return null;
+	const params = new URLSearchParams(fragment.replace(/^#/, ""));
+	return {
+		reference,
+		slug: productSlug(params.get("slug") ?? "", ""),
+		code: publicProductCode({ name: params.get("code") ?? "" }),
+		car: params.get("car") === "1",
+	};
 }
 
 /** The reference in a URL fragment (`#quote=…`, leading `#` optional), cleaned, or null when there is none. */

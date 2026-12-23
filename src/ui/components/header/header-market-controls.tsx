@@ -22,13 +22,13 @@ const MARKETS = [
 	{ slug: "ca", code: "ca", label: "Canada", lang: "EN", currency: "CAD", symbol: "C$" },
 ] as const;
 
-function FlagImg({ code, size = 20 }: { code: string; size?: number }) {
+/** Our own files (`public/flags`, from country-flag-icons, MIT): no other company has to be up, or told, to show one. */
+function FlagImg({ code }: { code: string }) {
 	return (
 		<img
-			src={`https://flagcdn.com/w${size}/${code}.png`}
-			srcSet={`https://flagcdn.com/w${size * 2}/${code}.png 2x`}
-			width={size}
-			height={Math.round(size * 0.75)}
+			src={`/flags/${code}.svg`}
+			width={21}
+			height={14}
 			alt=""
 			className="inline-block rounded-[2px]"
 			loading="lazy"
@@ -139,7 +139,7 @@ export function HeaderMarketControls({
 			>
 				{dark ? (
 					<>
-						<FlagImg code={currentMarket.code} size={20} />
+						<FlagImg code={currentMarket.code} />
 						<span>{currentMarket.label}</span>
 						<span aria-hidden className="text-text-inverse/35">
 							|
@@ -183,7 +183,7 @@ export function HeaderMarketControls({
 									: "text-text-secondary"
 							}`}
 						>
-							<FlagImg code={market.code} size={20} />
+							<FlagImg code={market.code} />
 							<span className="flex-1 text-left">{market.label}</span>
 							<span className="text-text-tertiary w-10 text-right text-xs">{market.currency}</span>
 							<span className="text-text-secondary w-6 text-right text-xs font-medium">{market.symbol}</span>

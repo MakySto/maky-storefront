@@ -1357,6 +1357,7 @@
 		"quoteFor": "Angebot für: {product}",
 		"quoteHelp": "Schreiben Sie uns oder rufen Sie uns an und nennen Sie dieses Produkt.",
 		"quoteMessage": "Guten Tag, bitte senden Sie mir ein Angebot für: {product}.",
+		"somethingElse": "Ich habe ein anderes Anliegen",
 		"name": "Vor- und Nachname",
 		"email": "E-Mail",
 		"phone": "Telefon (optional)",
