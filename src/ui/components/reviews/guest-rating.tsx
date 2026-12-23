@@ -17,10 +17,9 @@ export type GuestCopy = OwnCopy & Pick<ReviewsCopy, "access">;
 
 const GUEST = { as: "guest" } as const;
 
-/** `#<token>`, `#<token>.<line>` or `#<token>.<line>.<stars>`, as the e-mails carry it. */
-function startOf(rest: readonly string[]): DeskStart {
-	const stars = Number(rest[1]);
-	return { line: rest[0] || null, stars: Number.isInteger(stars) && stars >= 1 && stars <= 5 ? stars : null };
+/** The line and the stars the link was written for; the line is already decoded (`lib/reviews/link-fragment`). */
+function startOf(link: { line: string | null; stars: number | null }): DeskStart {
+	return { line: link.line, stars: link.stars };
 }
 
 /**
@@ -52,9 +51,12 @@ export function GuestRating({
 	copy: GuestCopy;
 }) {
 	const { access, errors } = copy;
-	const [link, forget] = useLinkToken();
+	const [taken, forget] = useLinkToken("review");
+	// A link that cannot be read is a new wrong link: it is told so, and it does not fall back to what is open here.
+	const link = taken?.status === "ok" ? taken : null;
 	const [opened, setOpened] = useState<{ purchase: Purchase; start: DeskStart } | null>(null);
-	const [state, setState] = useState<"idle" | "invalid" | "left">("idle");
+	const [chosen, setState] = useState<"idle" | "invalid" | "left">("idle");
+	const state = taken?.status === "invalid" ? "invalid" : chosen;
 	const [failed, setFailed] = useState(false);
 
 	if (link && !opened && state !== "invalid") {
@@ -62,7 +64,7 @@ export function GuestRating({
 			<OpenLink
 				channel={channel}
 				purpose="review"
-				token={link[0]!}
+				token={link.token}
 				words={{
 					title: access.openTitle,
 					text: access.openHint,
@@ -74,7 +76,7 @@ export function GuestRating({
 				onOpened={async () => {
 					const read = await currentPurchase(channel, GUEST).catch(() => null);
 					if (!read?.ok) return setFailed(true);
-					setOpened({ purchase: read.value, start: startOf(link.slice(1)) });
+					setOpened({ purchase: read.value, start: startOf(link) });
 				}}
 				onInvalid={() => {
 					forget();

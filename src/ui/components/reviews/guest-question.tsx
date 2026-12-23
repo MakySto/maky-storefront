@@ -30,10 +30,12 @@ export function GuestQuestion({
 	copy: OwnQuestionCopy & { access: ReviewsCopy["access"]; home: string };
 }) {
 	const { question: words, access } = copy;
-	const [link, forget] = useLinkToken();
+	const [taken, forget] = useLinkToken("question");
+	const link = taken?.status === "ok" ? taken : null;
 	const [questions, setQuestions] = useState(known);
 	const [opened, setOpened] = useState(false);
-	const [invalid, setInvalid] = useState(false);
+	const [refused, setInvalid] = useState(false);
+	const invalid = refused || taken?.status === "invalid";
 	const [failed, setFailed] = useState(false);
 
 	if (link && !opened && !invalid) {
@@ -41,7 +43,7 @@ export function GuestQuestion({
 			<OpenLink
 				channel={channel}
 				purpose="question"
-				token={link[0]!}
+				token={link.token}
 				words={{
 					title: words.openTitle,
 					text: words.openText,
@@ -70,7 +72,7 @@ export function GuestQuestion({
 			<h1 className="text-text-primary text-2xl font-extrabold tracking-[-0.03em] sm:text-3xl">
 				{words.title}
 			</h1>
-			{question ? (
+			{question && !invalid ? (
 				<>
 					{opened && (
 						<p role="status" className={noteLook("good")}>

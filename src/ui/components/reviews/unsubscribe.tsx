@@ -17,7 +17,7 @@ export function Unsubscribe({
 	home: string;
 	copy: ReviewsCopy["unsubscribe"];
 }) {
-	const [link] = useLinkToken();
+	const [link] = useLinkToken("unsubscribe");
 	const [state, setState] = useState<"idle" | "done" | "invalid" | "failed">("idle");
 	const [pending, start] = useTransition();
 	const doneRef = useRef<HTMLHeadingElement>(null);
@@ -55,9 +55,8 @@ export function Unsubscribe({
 				disabled={pending}
 				onClick={() =>
 					start(async () => {
-						if (!link) return setState("invalid");
-						// The token of an invitation has a dot of its own.
-						const result = await unsubscribe(link.join(".")).catch(() => null);
+						if (link?.status !== "ok") return setState("invalid");
+						const result = await unsubscribe(link.token).catch(() => null);
 						setState(
 							result?.ok
 								? "done"
