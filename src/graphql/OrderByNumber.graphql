@@ -4,8 +4,30 @@ fragment OrderFullDetails on Order {
 	created
 	status
 	statusDisplay
+	# How the order was and is being paid, read by the same rule as the confirmation page (`receiptPayment`).
 	paymentStatus
 	isPaid
+	chargeStatus
+	authorizeStatus
+	totalBalance {
+		amount
+		currency
+	}
+	origin
+	# The name the delivery was bought under; the live method only adds its translation and, in its metadata,
+	# whether the order is paid on delivery (`checkout/lib/cod.ts`).
+	shippingMethodName
+	deliveryMethod {
+		... on ShippingMethod {
+			translation(languageCode: $languageCode) {
+				name
+			}
+			metadata {
+				key
+				value
+			}
+		}
+	}
 	shippingAddress {
 		...AddressDetails
 	}
@@ -37,15 +59,29 @@ fragment OrderFullDetails on Order {
 	lines {
 		id
 		quantity
+		# The purchase as it was recorded. These survive a deleted variant and a later price change, so they
+		# are what the detail and a withdrawal read; `variant` below only adds a link and a translation.
+		productName
+		variantName
+		productSku
+		productVariantId
+		translatedProductName
+		translatedVariantName
+		thumbnail(size: 128, format: WEBP) {
+			url
+			alt
+		}
+		totalPrice {
+			gross {
+				amount
+				currency
+			}
+		}
 		# The tyre size the customer chose on a snow chain or sock, copied from the cart line (`lib/tyre-size`).
 		metadata {
 			key
 			value
 		}
-		# What the order was placed under, in the order's language; the fallback when the product
-		# has no translation (any more) in the language of the market the page is read in.
-		translatedProductName
-		translatedVariantName
 		variant {
 			id
 			name
@@ -59,18 +95,6 @@ fragment OrderFullDetails on Order {
 				translation(languageCode: $languageCode) {
 					name
 					slug
-				}
-				thumbnail {
-					url
-					alt
-				}
-			}
-			pricing {
-				price {
-					gross {
-						amount
-						currency
-					}
 				}
 			}
 		}

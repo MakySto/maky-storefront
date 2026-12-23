@@ -1270,6 +1270,7 @@
 			"placedOn": "Rendelés dátuma: {date}",
 			"items": "Tételek ({count})",
 			"quantity": "Mennyiség: {quantity}",
+			"sku": "Cikkszám: {sku}",
 			"subtotal": "Részösszeg",
 			"shipping": "Szállítás",
 			"total": "Összesen",
@@ -1280,7 +1281,17 @@
 			"paid": "Kifizetve",
 			"refunded": "Visszatérítve",
 			"partiallyRefunded": "Részben visszatérítve",
-			"help": "Segítségre van szüksége?"
+			"help": "Segítségre van szüksége?",
+			"backToOrders": "Vissza a rendelésekhez",
+			"sameAddress": "Szállítási és számlázási cím",
+			"paidOnline": "Online kifizetve",
+			"notPaid": "Fizetés még nem érkezett."
+		},
+		"statusNote": {
+			"unconfirmed": "Rendelését megkaptuk. Amint elkezdjük előkészíteni, itt látni fogja.",
+			"unfulfilled": "Rendelését feladásra készítjük elő.",
+			"partiallyFulfilled": "A rendelés egy része már úton van, a többit még előkészítjük.",
+			"fulfilled": "Rendelését átadtuk a szállítónak."
 		},
 		"status": {
 			"unfulfilled": "Feldolgozás alatt",
@@ -1303,7 +1314,8 @@
 			"replaced": "Kicserélve",
 			"returned": "Visszaküldve",
 			"awaitingApproval": "Jóváhagyásra vár",
-			"tracking": "Csomagszám: {number}"
+			"tracking": "Csomagszám: {number}",
+			"track": "Csomag követése"
 		},
 		"address": {
 			"add": "Cím hozzáadása",
