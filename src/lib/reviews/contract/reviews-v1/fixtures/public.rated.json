@@ -1,0 +1,46 @@
+{
+  "request": {
+    "market": "SK"
+  },
+  "response": {
+    "market": "SK",
+    "ok": true,
+    "version": 1,
+    "enabled": true,
+    "items": [
+      {
+        "product": "UHJvZHVjdDplMmJhMzZkZTI=",
+        "stars1to5": [
+          0,
+          0,
+          0,
+          1,
+          5
+        ],
+        "variant": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBsTW1KaE16WmtaVEk9"
+      },
+      {
+        "product": "UHJvZHVjdDplMmJhMzZkZTM=",
+        "stars1to5": [
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "variant": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBsTW1KaE16WmtaVE09"
+      },
+      {
+        "product": "UHJvZHVjdDplMmJhMzZkZTQ=",
+        "stars1to5": [
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "variant": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBsTW1KaE16WmtaVFE9"
+      }
+    ]
+  }
+}

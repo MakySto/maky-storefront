@@ -649,6 +649,19 @@ export type PublicReviews = {
 	readonly vehicles: ReadonlyArray<{ readonly name: string; readonly votes: number }>;
 };
 
+/** Every rated product of the market, the best rated first, by vectors/rating-maths.json. Without `enabled` the order and the filter must not be offered. */
+export type PublicRated = {
+	readonly version: 1;
+	readonly ok: true;
+	readonly enabled: boolean;
+	readonly market: Market;
+	readonly items: ReadonlyArray<{
+		readonly product: SaleorId;
+		readonly stars1to5: Stars1to5;
+		readonly variant: SaleorId;
+	}>;
+};
+
 export type PublicShop =
 	| { readonly version: 1; readonly ok: true; readonly enabled: false; readonly market: Market }
 	| {

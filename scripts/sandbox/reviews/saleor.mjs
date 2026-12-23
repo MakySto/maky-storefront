@@ -176,7 +176,10 @@ const category = (number) => {
 			ancestors: () => connection([]),
 			children: () => connection([]),
 			products: (args) =>
-				connection(state.products.filter((product) => product.category === number).map(product), args),
+				connection(
+					listed(args).filter((each) => each.category().id === id("Category", number)),
+					args,
+				),
 		}
 	);
 };

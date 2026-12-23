@@ -157,6 +157,12 @@
       ],
       "response": "public.reviews"
     },
+    "rated": {
+      "method": "GET",
+      "path": "/api/reviews/v1/public/rated",
+      "query": ["market"],
+      "response": "public.rated"
+    },
     "shop": {
       "method": "GET",
       "path": "/api/reviews/v1/public/shop",

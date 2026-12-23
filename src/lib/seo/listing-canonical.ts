@@ -32,6 +32,7 @@ const NARROWING_PARAMS = [
 	"tyreSize",
 	"brand",
 	"volume",
+	"rating",
 ] as const;
 
 export type ListingSearchParams = Readonly<Record<string, string | string[] | undefined>>;

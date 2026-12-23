@@ -321,6 +321,7 @@ const OTHER_NARROWING_PARAMS = [
 	"price",
 	"brand",
 	"volume",
+	"rating",
 	"colors",
 	"sizes",
 	// The parameter filters over the car's own sets (`vehicle-spec-filters.ts`).
