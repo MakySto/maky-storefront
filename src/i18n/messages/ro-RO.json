@@ -1270,6 +1270,7 @@
 			"placedOn": "Data comenzii: {date}",
 			"items": "Produse ({count})",
 			"quantity": "Cantitate: {quantity}",
+			"sku": "Cod produs: {sku}",
 			"subtotal": "Subtotal",
 			"shipping": "Livrare",
 			"total": "Total",

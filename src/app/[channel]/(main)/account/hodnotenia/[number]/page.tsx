@@ -33,7 +33,6 @@ export default async function AccountRatingPage({ params, searchParams }: Props)
 	const [purchase] = purchases.value;
 	if (!purchase) notFound();
 	const { copy } = market;
-	const wanted = Number(stars);
 	return (
 		<RatingDesk
 			channel={channel}
@@ -41,7 +40,7 @@ export default async function AccountRatingPage({ params, searchParams }: Props)
 			initial={purchase}
 			start={{
 				line: typeof line === "string" ? line : null,
-				stars: Number.isInteger(wanted) && wanted >= 1 && wanted <= 5 ? wanted : null,
+				stars: typeof stars === "string" && /^[1-5]$/.test(stars) ? Number(stars) : null,
 			}}
 			hrefs={{
 				upload: marketHref(market.slug, REVIEW_ROUTES.photo),

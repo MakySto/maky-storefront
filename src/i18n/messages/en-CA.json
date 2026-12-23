@@ -1270,6 +1270,7 @@
 			"placedOn": "Placed on {date}",
 			"items": "Items ({count})",
 			"quantity": "Qty: {quantity}",
+			"sku": "SKU: {sku}",
 			"subtotal": "Subtotal",
 			"shipping": "Shipping",
 			"total": "Total",

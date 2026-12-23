@@ -1270,6 +1270,7 @@
 			"placedOn": "Data zamówienia: {date}",
 			"items": "Produkty ({count})",
 			"quantity": "Ilość: {quantity}",
+			"sku": "SKU: {sku}",
 			"subtotal": "Suma częściowa",
 			"shipping": "Dostawa",
 			"total": "Razem",

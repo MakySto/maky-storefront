@@ -1270,6 +1270,7 @@
 			"placedOn": "Data dell'ordine: {date}",
 			"items": "Articoli ({count})",
 			"quantity": "Quantità: {quantity}",
+			"sku": "Codice articolo: {sku}",
 			"subtotal": "Subtotale",
 			"shipping": "Spedizione",
 			"total": "Totale",

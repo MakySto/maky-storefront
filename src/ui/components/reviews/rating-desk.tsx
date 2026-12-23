@@ -57,8 +57,9 @@ export function RatingDesk({
 	const { form, errors, sent: thanks } = copy;
 	const [purchase, setPurchase] = useState(initial);
 	const [picked, setPicked] = useState<string | null>(() => {
-		if (start.line && initial.lines.some(({ id }) => id === start.line)) return start.line;
 		if (start.line === SHOP && (initial.shop.choice || initial.shop.existing)) return SHOP;
+		// A line this purchase does not have is a wrong link. The customer picks; the only line left is a guess too.
+		if (start.line) return initial.lines.some(({ id }) => id === start.line) ? start.line : null;
 		return initial.lines.length === 1 ? initial.lines[0]!.id : null;
 	});
 	const [sent, setSent] = useState<{ answer: ResponseSubmissions; help: boolean } | null>(null);

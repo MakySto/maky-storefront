@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { ReloadAccount } from "@/ui/components/account/reload-account";
 import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { TyreChoiceLine } from "@/ui/components/cart/tyre-choice-line";
@@ -33,8 +34,7 @@ import { OrderStatusBadge } from "@/ui/components/account/order-status-badge";
 import { type AddressDetailsFragment } from "@/gql/graphql";
 import { cityLine } from "@/lib/address-city-line";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
-import { REVIEW_ROUTES } from "@/lib/reviews/routes";
-import { marketWith } from "@/lib/reviews/settings";
+import { OrderLineRating } from "@/ui/components/reviews/order-line-rating";
 import { accountReadOptions } from "../../account-read";
 import { getCurrentUser } from "../../get-current-user";
 import {
@@ -89,13 +89,6 @@ export default async function OrderDetailPage({ params }: Props) {
 
 	const contactUser = isContactFormServable(REVERSE_MAP[channel]) ? await getCurrentUser() : null;
 	const itemCount = order.lines.reduce((sum, l) => sum + l.quantity, 0);
-	const reviews = await marketWith(channel, "submissions");
-	// Only goods that left the shop. Whether they may be rated is decided on the page the link opens.
-	const shipped = new Set(
-		order.fulfillments
-			.filter(({ status }) => status === "FULFILLED")
-			.flatMap(({ lines }) => (lines ?? []).map(({ orderLine }) => orderLine?.id)),
-	);
 
 	const header = (
 		<div className="flex flex-wrap items-start justify-between gap-4">
@@ -124,12 +117,11 @@ export default async function OrderDetailPage({ params }: Props) {
 					</div>
 					<div className="divide-y">
 						{order.lines.map((line) => {
-							// The purchase, not today's catalogue: a deleted variant stays on the order it was
-							// bought in, and the amount is what the order charged for the line.
-							const display = line.variant ? accountOrderLineDisplay(line, line.variant) : null;
-							const recorded = historicalOrderLineName(line);
-							const productName = display?.productName ?? recorded.productName;
-							const variantName = display ? display.variantName : recorded.variantName;
+							// The purchase as the order recorded it, not today's catalogue: a renamed product, a deleted
+							// variant or a new price does not change what the customer bought. The live variant only
+							// gives the line a link.
+							const { productName, variantName } = historicalOrderLineName(line);
+							const slug = line.variant ? accountOrderLineDisplay(line, line.variant).productSlug : null;
 							const lineTotal = line.totalPrice?.gross;
 							return (
 								<div key={line.id} className="flex items-center gap-4 px-5 py-4" data-line={line.id}>
@@ -145,9 +137,9 @@ export default async function OrderDetailPage({ params }: Props) {
 										</div>
 									)}
 									<div className="min-w-0 flex-1">
-										{display ? (
+										{slug ? (
 											<LinkWithChannel
-												href={productPath(display.productSlug)}
+												href={productPath(slug)}
 												className="text-sm font-medium hover:underline"
 											>
 												{productName}
@@ -157,20 +149,22 @@ export default async function OrderDetailPage({ params }: Props) {
 										)}
 										{variantName && <p className="text-muted-foreground text-[13px]">{variantName}</p>}
 										<TyreChoiceLine metadata={line.metadata} className="mt-0.5 text-[13px]" />
+										{line.productSku && (
+											<p className="text-muted-foreground text-[13px] break-words">
+												{t("order.sku", { sku: line.productSku })}
+											</p>
+										)}
 										<p className="text-muted-foreground text-[13px]">
 											{t("order.quantity", { quantity: line.quantity })}
 										</p>
-										{reviews && shipped.has(line.id) && (
-											<LinkWithChannel
-												href={`${REVIEW_ROUTES.accountOrder(order.number)}?line=${encodeURIComponent(
-													line.id,
-												)}`}
-												className="text-text-link hover:text-text-link-hover focus-visible:ring-ring inline-flex min-h-11 items-center rounded-xs text-sm font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden"
-											>
-												{reviews.copy.account.orderButton}
-												<span className="sr-only">: {productName}</span>
-											</LinkWithChannel>
-										)}
+										<Suspense fallback={null}>
+											<OrderLineRating
+												channel={channel}
+												orderNumber={order.number}
+												lineId={line.id}
+												name={[productName, variantName].filter(Boolean).join(" · ")}
+											/>
+										</Suspense>
 									</div>
 									{lineTotal && (
 										<span className="text-sm font-medium tabular-nums">

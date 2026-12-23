@@ -1270,6 +1270,7 @@
 			"placedOn": "Rendelés dátuma: {date}",
 			"items": "Tételek ({count})",
 			"quantity": "Mennyiség: {quantity}",
+			"sku": "Cikkszám: {sku}",
 			"subtotal": "Részösszeg",
 			"shipping": "Szállítás",
 			"total": "Összesen",

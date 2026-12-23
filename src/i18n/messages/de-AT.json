@@ -1270,6 +1270,7 @@
 			"placedOn": "Bestelldatum: {date}",
 			"items": "Artikel ({count})",
 			"quantity": "Menge: {quantity}",
+			"sku": "Artikelnummer: {sku}",
 			"subtotal": "Zwischensumme",
 			"shipping": "Versand",
 			"total": "Gesamt",

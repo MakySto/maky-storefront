@@ -31,12 +31,12 @@ function onHash(notify: () => void): () => void {
 	return () => window.removeEventListener("hashchange", notify);
 }
 
-/** The link in the address of this page, read for what the page is for. `null` on the server and without a link. */
 /** For tests: forgets what an earlier page left. */
 export function forgetTakenLinks(): void {
 	taken = null;
 }
 
+/** The link in the address of this page, read for what the page is for. `null` on the server and without a link. */
 export function useLinkToken(purpose: LinkPurpose): readonly [TakenLink | null, () => void] {
 	const [dropped, setDropped] = useState<TakenLink | null>(null);
 	const link = useSyncExternalStore(

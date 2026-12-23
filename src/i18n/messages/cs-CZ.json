@@ -1270,6 +1270,7 @@
 			"placedOn": "Datum objednávky: {date}",
 			"items": "Položky ({count})",
 			"quantity": "Množství: {quantity}",
+			"sku": "SKU: {sku}",
 			"subtotal": "Mezisoučet",
 			"shipping": "Doprava",
 			"total": "Celkem",
