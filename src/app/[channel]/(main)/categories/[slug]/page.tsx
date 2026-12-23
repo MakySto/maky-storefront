@@ -77,6 +77,7 @@ import { catalogLanguageForChannel } from "@/lib/catalog-content/language";
 import { VehicleListingFilter } from "@/ui/components/fitment/vehicle-listing-filter";
 import { TyreListingFilter } from "@/ui/components/fitment/tyre-listing-filter";
 import { attachSetFacts } from "@/lib/fitment/card-facts";
+import { isRatedCursor, loadRatedPage } from "@/lib/listing/rated-listing";
 import { attachTyreFit } from "@/lib/tyre-size/card-fit";
 import { tyreFilterRequestOf, tyreSizeParamOf } from "@/lib/tyre-size/listing-param";
 import { tyreListingCanonicalPath } from "@/lib/tyre-size/size-page-route";
@@ -116,6 +117,7 @@ import { getProductTypeGroups } from "@/lib/listing/product-groups";
 import { isGroupCursor, loadGroupedPage, parseGroupPosition } from "@/lib/listing/grouped-listing";
 import { baseNamesById } from "@/lib/analytics/base-names";
 import { withRatings } from "@/lib/reviews/cards";
+import { atLeast, matchRated, ratedOrder, type RatedMatches } from "@/lib/reviews/rated";
 
 /** A main category's line over its banner title — the homepage tile's, from the `home` messages. */
 const CATEGORY_TAGLINES: Readonly<Record<string, string>> = {
@@ -209,6 +211,7 @@ type PageProps = {
 		tyreSize?: string;
 		brand?: string;
 		volume?: string;
+		rating?: string;
 	}>;
 };
 
@@ -781,6 +784,8 @@ async function CategoryProducts({
 		return null;
 	});
 	const groupsRead = sortBy || order ? null : getProductTypeGroups().catch(() => null);
+	// Answers `null` at once while ordering by ratings is off for this market.
+	const ratedRead = ratedOrder(params.channel);
 
 	// Two questions about what fits the shopper, each asked only of the shelf it belongs to: the car on a roof-rack
 	// shelf, the tyre size on the snow-chain shelf. A shelf is never both, so at most one of them narrows the list.
@@ -800,7 +805,7 @@ async function CategoryProducts({
 			: null;
 	const volume = volumeBand(searchParams.volume);
 	const brandSlugs = parseBrandParam(searchParams.brand);
-	const filter = buildFilterVariables({
+	let filter = buildFilterVariables({
 		priceRange: searchParams.price,
 		vehicleProductIds:
 			specs?.active === true
@@ -825,10 +830,88 @@ async function CategoryProducts({
 		throw new Error(`category product list failed for ${baseSlug}: ${result.error.message}`);
 	};
 
+	// The buyers' ratings order or narrow the whole result, before it is cut into pages. When the CMS or Saleor
+	// cannot say which products are rated, the listing is the one without that order and filter, never an empty one.
+	const rated = await ratedRead;
+	const byRating = searchParams.sort === "rating";
+	const fourUp = searchParams.rating === "4";
+	let ratings: RatedMatches | null = null;
+	const parts =
+		order || groups
+			? [
+					listingGroupFilter(filter, groups?.main ?? [], order?.groups.main),
+					listingGroupFilter(filter, groups?.accessories ?? [], order?.groups.accessories),
+				]
+			: [];
+	if (rated && (byRating || fourUp)) {
+		ratings = await matchRated(
+			{ slug: saleorSlug, channel: params.channel },
+			fourUp ? atLeast(4, rated.items) : rated.items,
+			{ all: filter, main: parts[0], accessories: parts[1] },
+		);
+	}
+	const ratingWords = rated && (ratings || !(byRating || fourUp)) ? rated.copy : null;
+	if (fourUp && ratings) {
+		filter = { ...filter, ids: ratings.ranked.length ? [...ratings.ranked] : [NO_PRODUCTS_SENTINEL_ID] };
+	}
+
 	let listing: CategoryListing | null = null;
 	let openingMainPage = false;
 
-	if (!sortBy && (order || groups)) {
+	if (byRating && ratings && ratings.ranked.length > 0) {
+		const { ranked, totals } = ratings;
+		// The unrated products keep the listing's own order: main products first, where the two groups are whole.
+		const segments = parts.length && totals.main + totals.accessories === totals.all ? parts : [filter];
+		const pages = async (
+			narrowed: ReturnType<typeof buildFilterVariables>,
+			window: { first?: number; after?: string | null; last?: number; before?: string | null },
+		) => {
+			const result = await lookupBySlug(
+				locale,
+				(data: ProductListByCategoryQuery) => data.category,
+				(slugLang) =>
+					executePublicGraphQL(ProductListByCategoryDocument, {
+						variables: {
+							slug: saleorSlug,
+							channel: params.channel,
+							lang,
+							slugLang,
+							skipTranslations: isSourceLocale(locale),
+							...window,
+							filter: narrowed,
+						},
+						revalidate: 300,
+					}),
+			);
+			if (!result.ok) return failed(result, "category-products");
+			ratedCategory ??= result.data.category;
+			return result.data.category?.products ?? notFound();
+		};
+		let ratedCategory: ProductListByCategoryQuery["category"];
+		const page = await loadRatedPage<ListingProduct>(
+			{
+				ranked,
+				total: fourUp ? ranked.length : totals.all,
+				segments: fourUp ? 0 : segments.length,
+				readProducts: async (ids) =>
+					(await pages({ ...filter, ids: [...ids] }, { first: ids.length })).edges.map(({ node }) => node),
+				readSegment: (segment, window) => pages(segments[segment], window),
+			},
+			ProductsPerPage,
+			searchParams,
+		);
+		if (ratedCategory) {
+			listing = {
+				category: ratedCategory,
+				products: [...page.items],
+				totalCount: page.totalCount,
+				pageInfo: page.pageInfo,
+				accessoryIds: [],
+			};
+		}
+	}
+
+	if (!listing && !sortBy && (order || groups)) {
 		// Split the whole filtered result before cursor pagination. An incomplete or
 		// large shelf keeps the original type-based groups and their count guard.
 		const ids = order?.groups ?? (await facetsRead)?.productGroups;
@@ -852,7 +935,7 @@ async function CategoryProducts({
 				? Math.min(hint.accessories, ProductsPerPage - hint.main)
 				: undefined;
 		const outcome = await loadGroupedPage(
-			parseGroupPosition(searchParams),
+			parseGroupPosition(isRatedCursor(searchParams.cursor) ? {} : searchParams),
 			ProductsPerPage,
 			async (request) => {
 				const ranked = carrierWindow(slots, request.main);
@@ -927,9 +1010,9 @@ async function CategoryProducts({
 	}
 
 	if (!listing) {
-		// A cursor from the grouped order means nothing to Saleor's own: start from the top.
+		// A cursor from the grouped or the rated order means nothing to Saleor's own: start from the top.
 		const paginationVariables = getPaginatedListVariables({
-			params: isGroupCursor(searchParams.cursor) ? {} : searchParams,
+			params: isGroupCursor(searchParams.cursor) || isRatedCursor(searchParams.cursor) ? {} : searchParams,
 		});
 		const result = await lookupBySlug(
 			locale,
@@ -1131,13 +1214,36 @@ async function CategoryProducts({
 				specFilters={specPanel}
 				brandFacets={brands}
 				volumeFacets={volumes}
+				ratings={
+					ratingWords
+						? {
+								sort: ratingWords.bestRated,
+								filter: ratingWords.filter,
+								fourUp: ratingWords.fourUp,
+								note:
+									[byRating && ratingWords.orderNote, fourUp && ratingWords.filterNote]
+										.filter(Boolean)
+										.join(" ") || null,
+							}
+						: null
+				}
 			/>
 		</>
 	);
 }
 
 /** The listing exactly as it opens: the shopper has not paged, ordered or filtered it. */
-const LISTING_STATE_PARAMS = ["cursor", "direction", "sort", "price", "brand", "volume", "colors", "sizes"];
+const LISTING_STATE_PARAMS = [
+	"cursor",
+	"direction",
+	"sort",
+	"price",
+	"brand",
+	"volume",
+	"rating",
+	"colors",
+	"sizes",
+];
 function isUntouchedListing(searchParams: Record<string, string | string[] | undefined>): boolean {
 	return LISTING_STATE_PARAMS.every((name) => searchParams[name] === undefined);
 }

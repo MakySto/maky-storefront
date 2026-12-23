@@ -38,4 +38,13 @@ The CMS runs the other ten: `RUN_DB_TESTS=1 REVIEWS_RESULTS=/tmp/cms.json pnpm v
 Join the two lists of `results` into one file and give it to `tests/acceptance/reviews/04-overit-vysledky.mjs`
 in the CMS. Neither script looks at the expected values before it has written its own.
 
+## The best rated first
+
+`order.mjs` adds thirty products to one category, rates five of them and walks through „Najlepšie hodnotené“ and
+„4 a viac“ the way a visitor does, with the switch on and off. At the end it takes the ratings back:
+
+```bash
+MAKY_FORMS_HMAC_SECRET=… REVALIDATE_SECRET=… node scripts/sandbox/reviews/order.mjs
+```
+
 Letters leave once a minute, so the journey waits up to a minute for its first one.

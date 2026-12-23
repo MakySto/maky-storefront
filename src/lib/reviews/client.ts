@@ -5,6 +5,7 @@ import { formsTimestampSeconds } from "@/lib/withdrawal/contract";
 import { contractViolations, signedOperation, type ReviewsOperation } from "./contract/schema";
 import {
 	type PublicQuestions,
+	type PublicRated,
 	type PublicReviews,
 	type PublicSettings,
 	type PublicShop,
@@ -240,6 +241,10 @@ export interface ReviewsQuery {
 
 export const readPublicReviews = (query: ReviewsQuery): Promise<ReviewsOutcome<PublicReviews>> =>
 	read("reviews", reads.reviews.response, `${reads.reviews.path}?${queryOf({ ...query })}`);
+
+/** Every rated product of the market, the best first: what a listing is ordered and narrowed by. */
+export const readPublicRated = (market: string): Promise<ReviewsOutcome<PublicRated>> =>
+	read("rated", reads.rated.response, `${reads.rated.path}?${queryOf({ market })}`);
 
 export const readPublicShop = (market: string): Promise<ReviewsOutcome<PublicShop>> =>
 	read("shop", reads.shop.response, `${reads.shop.path}?${queryOf({ market })}`);

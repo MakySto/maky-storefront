@@ -34,6 +34,8 @@ export interface ListingFilterPanelProps {
 	brands?: readonly { slug: string; name: string; count: number }[];
 	volumes?: readonly { value: string; label: string; count: number }[];
 	specFilters?: readonly SpecFilterGroup[];
+	/** "4 stars and more", where the server can narrow the whole listing by it. */
+	rating?: { readonly title: string; readonly label: string } | null;
 	query: string;
 	onChange: (query: string) => void;
 	activeCount: number;
@@ -54,6 +56,7 @@ export function ListingFilterPanel({
 	brands = [],
 	volumes = [],
 	specFilters = [],
+	rating = null,
 	query,
 	onChange,
 	activeCount,
@@ -174,6 +177,20 @@ export function ListingFilterPanel({
 					</ul>
 				</FilterSection>
 			))}
+
+			{rating && (
+				<FilterSection title={rating.title}>
+					<ul>
+						<FilterOption
+							label={rating.label}
+							checked={params.get("rating") === "4"}
+							onToggle={() =>
+								edit({ type: "set", key: "rating", value: params.get("rating") === "4" ? null : "4" })
+							}
+						/>
+					</ul>
+				</FilterSection>
+			)}
 
 			{brands.length > 0 && (
 				<FilterSection title={t("brand")}>

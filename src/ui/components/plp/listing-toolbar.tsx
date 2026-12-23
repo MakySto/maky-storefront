@@ -26,6 +26,17 @@ const SORTS: readonly {
 	{ value: "price_desc", key: "priceHighToLow" },
 ];
 
+/** What the server says about ordering and narrowing by the buyers' ratings, where it can do both. */
+export interface ListingRatings {
+	/** The name of the order in the select. */
+	readonly sort: string;
+	/** The heading of the filter and its one option. */
+	readonly filter: string;
+	readonly fourUp: string;
+	/** How the order in force, or the filter in force, counts. */
+	readonly note: string | null;
+}
+
 /** Mounted with the dialog. Dismissal discards its draft, applying navigates at most once. */
 function MobileFilters({ panel, close }: { panel: ListingFilterPanelProps; close: () => void }) {
 	const t = useTranslations("plp");
@@ -86,6 +97,7 @@ export function ListingToolbar({
 	activeFilters,
 	onRemoveFilter,
 	panel,
+	ratings = null,
 }: {
 	resultCount: number;
 	pending?: boolean;
@@ -94,11 +106,16 @@ export function ListingToolbar({
 	activeFilters: readonly ActiveFilter[];
 	onRemoveFilter: (key: string, value: string) => void;
 	panel: ListingFilterPanelProps | null;
+	ratings?: ListingRatings | null;
 }) {
 	const t = useTranslations("plp");
 	const tCommon = useTranslations("common");
 	const [open, setOpen] = useState(false);
-	const activeSort = sortValue !== "featured" && SORTS.find((sort) => sort.value === sortValue);
+	const sorts = [
+		...SORTS.map((sort) => ({ value: sort.value, label: t(sort.key) })),
+		...(ratings ? [{ value: "rating" as const, label: ratings.sort }] : []),
+	];
+	const activeSort = sortValue !== "featured" && sorts.find((sort) => sort.value === sortValue);
 
 	return (
 		<div className="mb-4">
@@ -153,9 +170,9 @@ export function ListingToolbar({
 								aria-label={tCommon("sortBy")}
 								className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-sm border-0 bg-transparent py-0 text-base opacity-0 focus:outline-hidden sm:static sm:h-[2.625rem] sm:w-auto sm:max-w-full sm:pr-9 sm:pl-3.5 sm:text-sm sm:opacity-100"
 							>
-								{SORTS.map((sort) => (
+								{sorts.map((sort) => (
 									<option key={sort.value} value={sort.value}>
-										{t(sort.key)}
+										{sort.label}
 									</option>
 								))}
 							</select>
@@ -179,10 +196,10 @@ export function ListingToolbar({
 								type="button"
 								className={chipClass}
 								onClick={() => onSortChange("featured")}
-								aria-label={t("removeFilter", { value: t(activeSort.key) })}
+								aria-label={t("removeFilter", { value: activeSort.label })}
 							>
 								<ArrowDownUpIcon className="size-3.5 shrink-0" aria-hidden />
-								{t(activeSort.key)}
+								{activeSort.label}
 								<XIcon className="size-3.5 shrink-0" aria-hidden />
 							</button>
 						</li>
@@ -216,6 +233,7 @@ export function ListingToolbar({
 					)}
 				</ul>
 			)}
+			{ratings?.note && <p className="text-text-secondary mt-3 text-[0.8125rem]">{ratings.note}</p>}
 		</div>
 	);
 }

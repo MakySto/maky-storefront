@@ -3120,6 +3120,47 @@
         }
       }
     },
+    "public.rated": {
+      "type": "object",
+      "description": "Every rated product of the market, the best rated first, by vectors/rating-maths.json. Without `enabled` the order and the filter must not be offered.",
+      "additionalProperties": false,
+      "required": ["version", "ok", "enabled", "market", "items"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["product", "stars1to5", "variant"],
+            "properties": {
+              "product": {
+                "$ref": "#/$defs/saleorId"
+              },
+              "stars1to5": {
+                "$ref": "#/$defs/stars1to5"
+              },
+              "variant": {
+                "$ref": "#/$defs/saleorId"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 2000
+        }
+      }
+    },
     "public.shop": {
       "oneOf": [
         {
