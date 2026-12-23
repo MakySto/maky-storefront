@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://cms.maky.store/contracts/reviews-v1/schema.json",
-  "title": "MAKY.STORE reviews and questions, version 1",
+  "title": "MAKY.STORE reviews and questions, version 1, revision 1.2",
   "$defs": {
     "uuid": {
       "type": "string",
@@ -96,9 +96,13 @@
       "additionalProperties": false,
       "required": [
         "reading",
+        "cards",
         "submissions",
+        "guests",
+        "editing",
         "shop",
         "questions",
+        "fit",
         "parts",
         "photos",
         "invitations",
@@ -113,13 +117,25 @@
         "reading": {
           "type": "boolean"
         },
+        "cards": {
+          "type": "boolean"
+        },
         "submissions": {
+          "type": "boolean"
+        },
+        "guests": {
+          "type": "boolean"
+        },
+        "editing": {
           "type": "boolean"
         },
         "shop": {
           "type": "boolean"
         },
         "questions": {
+          "type": "boolean"
+        },
+        "fit": {
           "type": "boolean"
         },
         "parts": {
@@ -149,7 +165,8 @@
         "community": {
           "type": "boolean"
         }
-      }
+      },
+      "description": "What is on in one market. Taking back, unsubscribing and the author's own list are never switched off."
     },
     "aspects": {
       "type": "object",
@@ -443,6 +460,23 @@
               "source": {
                 "type": "string",
                 "pattern": "^[\\s\\S]{1,80}$"
+              },
+              "parcel": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]{1,120}$"
+                  }
+                ]
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000,
+                "description": "Proven pieces. Missing: one."
               }
             }
           },
@@ -504,7 +538,7 @@
             },
             {
               "type": "object",
-              "description": "Only when the customer ticked the box in the checkout.",
+              "description": "Only when a proof of this very purchase says yes (`invitationProof`).",
               "additionalProperties": false,
               "required": ["at", "notice"],
               "properties": {
@@ -553,7 +587,7 @@
     },
     "composition": {
       "type": "object",
-      "description": "Saleor variant metafield `maky_composition`, written by CFM.",
+      "description": "Saleor variant metafield `maky_composition`, written by CFM. The intervals must not overlap.",
       "additionalProperties": false,
       "required": ["version", "versions"],
       "properties": {
@@ -567,6 +601,19 @@
             "additionalProperties": false,
             "required": ["components", "source", "validFrom", "validTo"],
             "properties": {
+              "barsPerSet": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "Only when the maker packs the bars otherwise than as one usual pair."
+                  }
+                ]
+              },
               "components": {
                 "type": "array",
                 "items": {
@@ -618,7 +665,7 @@
                     "role": {
                       "type": "string",
                       "pattern": "^[^|\\u0000-\\u001f\\u007f]{1,80}$",
-                      "description": "`bars`, `bars-front`, `bars-rear`, `feet`, `kit`, …"
+                      "description": "`bars` or `bars-front` and `bars-rear`; besides them `accessory`, `endcap`, `feet`, `kit`, `lock`, `tool`. Any other role: no key at all."
                     }
                   }
                 },
@@ -649,40 +696,106 @@
       }
     },
     "delivery": {
-      "type": "object",
-      "description": "Saleor order private metafield `maky_delivery`, written by the carrier integration.",
-      "additionalProperties": false,
-      "required": ["version", "lines"],
-      "properties": {
-        "version": {
-          "const": 1
-        },
-        "lines": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["at", "lineId", "source"],
-            "properties": {
-              "at": {
-                "$ref": "#/$defs/instant"
+      "description": "Saleor order private metafield `maky_delivery`, written by the carrier integration. Version 1 proves one piece of a line, version 2 any number.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "lines"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["at", "lineId", "source"],
+                "properties": {
+                  "at": {
+                    "$ref": "#/$defs/instant"
+                  },
+                  "lineId": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]{1,80}$"
+                  }
+                }
               },
-              "lineId": {
-                "type": "string"
-              },
-              "source": {
-                "type": "string",
-                "pattern": "^[\\s\\S]{1,80}$"
-              }
+              "minItems": 1
             }
-          },
-          "minItems": 1
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "events"],
+          "properties": {
+            "version": {
+              "const": 2
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "event",
+                  "parcel",
+                  "lineId",
+                  "quantity",
+                  "state",
+                  "at",
+                  "recordedAt",
+                  "source"
+                ],
+                "properties": {
+                  "event": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]{1,120}$",
+                    "description": "Id of the event. The same one may come more than once."
+                  },
+                  "parcel": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]{1,120}$"
+                  },
+                  "lineId": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": ["delivered", "corrected", "cancelled"]
+                  },
+                  "at": {
+                    "$ref": "#/$defs/instant"
+                  },
+                  "recordedAt": {
+                    "$ref": "#/$defs/instant"
+                  },
+                  "source": {
+                    "type": "string",
+                    "pattern": "^[\\s\\S]{1,80}$"
+                  }
+                }
+              },
+              "minItems": 1,
+              "maxItems": 1000
+            }
+          }
         }
-      }
+      ]
     },
     "invitationChoice": {
       "type": "object",
-      "description": "Saleor order metafield `maky_review_invitation`, written by the checkout only for a ticked box.",
+      "description": "Saleor order metafield `maky_review_invitation`: written for a ticked box, otherwise an empty text. It counts only together with `invitationProof`.",
       "additionalProperties": false,
       "required": ["version", "at", "notice"],
       "properties": {
@@ -696,6 +809,66 @@
           "type": "string",
           "pattern": "^[\\s\\S]{1,40}$",
           "description": "Version of the wording next to the box."
+        }
+      }
+    },
+    "invitationProof": {
+      "type": "object",
+      "description": "Saleor order metafield `maky_review_invitation_proof`, written only in `checkoutComplete(metadata:)`, for every choice.",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "purpose",
+        "state",
+        "at",
+        "completion",
+        "notice",
+        "market",
+        "recipient"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "purpose": {
+          "const": "review-invitation"
+        },
+        "state": {
+          "type": "string",
+          "enum": ["yes", "no", "unknown"]
+        },
+        "at": {
+          "$ref": "#/$defs/instant"
+        },
+        "completion": {
+          "$ref": "#/$defs/uuid"
+        },
+        "notice": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{1,40}$",
+              "description": "The same version of the wording as in `invitationChoice`."
+            }
+          ]
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "recipient": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "description": "SHA-256 of the address of the checkout, without spaces, in lower case."
+            }
+          ]
         }
       }
     },
@@ -1439,6 +1612,7 @@
         "messages",
         "product",
         "proposal",
+        "proposalRevision",
         "publicAnswer",
         "publicQuestion",
         "question",
@@ -1525,6 +1699,18 @@
             }
           ]
         },
+        "proposalRevision": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Of exactly this `proposal`. An agreement sends it back."
+            }
+          ]
+        },
         "publicAnswer": {
           "oneOf": [
             {
@@ -1569,10 +1755,20 @@
     },
     "basis": {
       "type": "object",
-      "description": "Set for an answer about fit. The web hides the answer when the CFM version it serves differs.",
+      "description": "The verdict of CFM an answer about fit stands on. The web hides the answer when the version it serves differs.",
       "additionalProperties": false,
-      "required": ["variantId", "vehicle", "version"],
+      "required": ["checkedAt", "result", "source", "variantId", "vehicle", "version"],
       "properties": {
+        "checkedAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "result": {
+          "type": "string",
+          "enum": ["fits", "does-not-fit"]
+        },
+        "source": {
+          "type": "string"
+        },
         "variantId": {
           "type": "string"
         },
@@ -1825,7 +2021,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["basis", "by", "helpful", "id", "text"],
+            "required": ["basis", "by", "class", "helpful", "id", "text"],
             "properties": {
               "basis": {
                 "oneOf": [
@@ -1840,6 +2036,11 @@
               "by": {
                 "type": "string",
                 "enum": ["maky", "buyer"]
+              },
+              "class": {
+                "type": "string",
+                "enum": ["general", "fit", "experience"],
+                "description": "`fit` always has a `basis`. `experience` is what a buyer writes, never our verdict about a car."
               },
               "helpful": {
                 "type": "integer",
@@ -2166,13 +2367,38 @@
         },
         "actor": {
           "$ref": "#/$defs/actor"
+        },
+        "cursor": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,400}$",
+              "description": "`next` of the page before."
+            }
+          ]
+        },
+        "limit": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "20 when not said."
+            }
+          ]
         }
       }
     },
     "response.mine": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "ok", "reviews"],
+      "required": ["version", "ok", "reviews", "next"],
       "properties": {
         "version": {
           "const": 1
@@ -2185,6 +2411,18 @@
           "items": {
             "$ref": "#/$defs/ownReview"
           }
+        },
+        "next": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,400}$",
+              "description": "`next` of the page before."
+            }
+          ]
         }
       }
     },
@@ -2552,13 +2790,38 @@
         },
         "actor": {
           "$ref": "#/$defs/actor"
+        },
+        "cursor": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,400}$",
+              "description": "`next` of the page before."
+            }
+          ]
+        },
+        "limit": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "20 when not said."
+            }
+          ]
         }
       }
     },
     "response.questions.mine": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "ok", "questions"],
+      "required": ["version", "ok", "questions", "next"],
       "properties": {
         "version": {
           "const": 1
@@ -2571,6 +2834,18 @@
           "items": {
             "$ref": "#/$defs/ownQuestion"
           }
+        },
+        "next": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,400}$",
+              "description": "`next` of the page before."
+            }
+          ]
         }
       }
     },
@@ -2634,7 +2909,7 @@
     "request.questions.accept-proposal": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "actor", "id"],
+      "required": ["version", "actor", "id", "proposalRevision"],
       "properties": {
         "version": {
           "const": 1
@@ -2644,6 +2919,22 @@
         },
         "id": {
           "$ref": "#/$defs/uuid"
+        },
+        "proposalRevision": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Of the wording the author was reading. Any other: VERSION_CONFLICT, nothing is stored."
+        },
+        "mayPublish": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "const": true,
+              "description": "The permission given together with the agreement. It is never taken back here."
+            }
+          ]
         }
       }
     },
@@ -2737,6 +3028,88 @@
         }
       }
     },
+    "request.questions.bases": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "cursor": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,400}$",
+              "description": "`next` of the page before."
+            }
+          ]
+        },
+        "limit": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "description": "500 when not said."
+            }
+          ]
+        }
+      }
+    },
+    "response.questions.bases": {
+      "type": "object",
+      "description": "What the answers about fit that are on the web now stand on, one entry per variant and version.",
+      "additionalProperties": false,
+      "required": ["version", "ok", "items", "next"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["basisVersion", "productId", "variantId"],
+            "properties": {
+              "basisVersion": {
+                "type": "string"
+              },
+              "productId": {
+                "$ref": "#/$defs/saleorId"
+              },
+              "variantId": {
+                "$ref": "#/$defs/saleorId"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 500
+        },
+        "next": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,400}$",
+              "description": "`next` of the page before."
+            }
+          ]
+        }
+      }
+    },
     "request.questions.basis-changed": {
       "type": "object",
       "additionalProperties": false,
@@ -2746,13 +3119,21 @@
           "const": 1
         },
         "basisVersion": {
-          "type": "string",
-          "pattern": "^[^\\n]{1,80}$"
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[^\\n]{1,80}$"
+            }
+          ]
         },
         "variantId": {
           "$ref": "#/$defs/saleorId"
         }
-      }
+      },
+      "description": "null: nothing is documented about the variant any more."
     },
     "response.questions.basis-changed": {
       "type": "object",
@@ -2907,6 +3288,18 @@
           },
           "minItems": 1,
           "maxItems": 60
+        },
+        "surface": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "enum": ["card", "detail"],
+              "description": "Where the stars are shown. Not said: `card`, which has a switch of its own."
+            }
+          ]
         }
       }
     },
@@ -3122,9 +3515,19 @@
     },
     "public.rated": {
       "type": "object",
-      "description": "Every rated product of the market, the best rated first, by vectors/rating-maths.json. Without `enabled` the order and the filter must not be offered.",
+      "description": "One page of every rated product of the market, the best rated first, by vectors/rating-maths.json. Pages belong together only with the same `revision`. Only `state: complete` and all its pages may order or filter a listing.",
       "additionalProperties": false,
-      "required": ["version", "ok", "enabled", "market", "items"],
+      "required": [
+        "version",
+        "ok",
+        "enabled",
+        "market",
+        "items",
+        "next",
+        "revision",
+        "state",
+        "total"
+      ],
       "properties": {
         "version": {
           "const": 1
@@ -3157,7 +3560,37 @@
             }
           },
           "minItems": 0,
-          "maxItems": 2000
+          "maxItems": 500
+        },
+        "next": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}\\.\\d{1,5}$"
+            }
+          ]
+        },
+        "revision": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            }
+          ]
+        },
+        "state": {
+          "type": "string",
+          "enum": ["complete", "off", "too-many"]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     },
@@ -3311,6 +3744,54 @@
         }
       }
     },
+    "public.changes": {
+      "type": "object",
+      "description": "What has changed since `after`. `reset`: the changes do not follow, everything kept so far has to be read again.",
+      "additionalProperties": false,
+      "required": ["version", "ok", "cursor", "market", "more", "questions", "state", "subjects"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "cursor": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}\\.\\d{1,12}$",
+              "description": "`after` of the next question; null while nothing has ever changed."
+            }
+          ]
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "more": {
+          "type": "boolean"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subject"
+          }
+        },
+        "state": {
+          "type": "string",
+          "enum": ["ok", "reset"]
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subject"
+          }
+        }
+      }
+    },
     "error": {
       "type": "object",
       "additionalProperties": false,
@@ -3365,6 +3846,114 @@
         },
         "urgent": {
           "type": "boolean"
+        }
+      }
+    },
+    "fitVehicle": {
+      "type": "object",
+      "description": "The exact car. A person at the desk names it, nobody chooses the verdict.",
+      "additionalProperties": false,
+      "required": ["body", "generation", "make", "model", "other", "roof", "year"],
+      "properties": {
+        "body": {
+          "type": "string",
+          "pattern": "^[^\\n]{1,80}$"
+        },
+        "generation": {
+          "type": "string",
+          "pattern": "^[^\\n]{1,80}$"
+        },
+        "make": {
+          "type": "string",
+          "pattern": "^[^\\n]{1,80}$"
+        },
+        "model": {
+          "type": "string",
+          "pattern": "^[^\\n]{1,80}$"
+        },
+        "other": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[^\\n]{1,200}$"
+            }
+          ]
+        },
+        "roof": {
+          "type": "string",
+          "pattern": "^[^\\n]{1,80}$"
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 1950,
+          "maximum": 2100
+        }
+      }
+    },
+    "fitCheck.request": {
+      "type": "object",
+      "description": "Payload asks CFM (`CFM_FIT_URL`) before an answer about fit goes on the web, and every hour after that.",
+      "additionalProperties": false,
+      "required": ["version", "variantId", "vehicle"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "variantId": {
+          "$ref": "#/$defs/saleorId"
+        },
+        "vehicle": {
+          "$ref": "#/$defs/fitVehicle"
+        }
+      }
+    },
+    "fitCheck.response": {
+      "type": "object",
+      "description": "It repeats the question. A verdict older than 48 hours, or about anything else than asked, is refused.",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "variantId",
+        "vehicle",
+        "result",
+        "basisVersion",
+        "evidence",
+        "source",
+        "checkedAt"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "variantId": {
+          "$ref": "#/$defs/saleorId"
+        },
+        "vehicle": {
+          "$ref": "#/$defs/fitVehicle"
+        },
+        "result": {
+          "type": "string",
+          "enum": ["fits", "does-not-fit", "unknown"]
+        },
+        "basisVersion": {
+          "type": "string",
+          "pattern": "^[\\w.-]{4,80}$",
+          "description": "The same digest as the web computes from the rows of this variant."
+        },
+        "evidence": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many rows decide. 0 is never a verdict."
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[\\s\\S]{1,200}$"
+        },
+        "checkedAt": {
+          "$ref": "#/$defs/instant"
         }
       }
     }

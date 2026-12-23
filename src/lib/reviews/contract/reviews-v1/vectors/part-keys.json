@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Key of the whole documented pair of bars: first 32 hex of SHA-256 of \"maky-part/1\\n\" + sorted lines \"role|maker|id|revision|lengthMm|pieces\" joined with \"\\n\". Equal key = the same bars. null = nothing may be shared.",
+  "note": "Key of the whole documented set of bars: first 32 hex of SHA-256 of \"maky-part/1\\n\" + sorted lines \"role|maker|id|revision|lengthMm|pieces\" joined with \"\\n\". Equal key = the same bars. null = nothing may be shared: a whole set is two pieces of one bar, or one front with one rear, unless `barsPerSet` says otherwise.",
   "cases": [
     {
       "name": "pair",
@@ -151,57 +151,7 @@
       "key": "c8ebb3f0bb4e04a30ec0c0216cd4a72b"
     },
     {
-      "name": "one bar only",
-      "components": [
-        {
-          "id": "P-135",
-          "maker": "DEMO",
-          "lengthMm": 1350,
-          "quantity": 1,
-          "revision": 1,
-          "role": "bars"
-        },
-        {
-          "id": "F-1",
-          "maker": "DEMO",
-          "quantity": 4,
-          "revision": 1,
-          "role": "feet"
-        }
-      ],
-      "key": "7db7772a60b749bd11fe648baa19dbbe"
-    },
-    {
-      "name": "front and rear of different length",
-      "components": [
-        {
-          "id": "P-135",
-          "maker": "DEMO",
-          "lengthMm": 1350,
-          "quantity": 2,
-          "revision": 1,
-          "role": "bars-front"
-        },
-        {
-          "id": "P-127",
-          "maker": "DEMO",
-          "lengthMm": 1270,
-          "quantity": 2,
-          "revision": 1,
-          "role": "bars-rear"
-        },
-        {
-          "id": "F-1",
-          "maker": "DEMO",
-          "quantity": 4,
-          "revision": 1,
-          "role": "feet"
-        }
-      ],
-      "key": "4a5fed04f92c8d4d3e24af9205af1006"
-    },
-    {
-      "name": "front and rear of the same length are not a plain pair",
+      "name": "one front and one rear of the same length are not a plain pair",
       "components": [
         {
           "id": "P-135",
@@ -228,6 +178,328 @@
         }
       ],
       "key": "610787e24c0290da748a253977f1da43"
+    },
+    {
+      "name": "one front and one rear of different length",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars-front"
+        },
+        {
+          "id": "P-127",
+          "maker": "DEMO",
+          "lengthMm": 1270,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars-rear"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": "43e4e62d8950b60c138e39b6ddbcbd46"
+    },
+    {
+      "name": "known accessories do not matter",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        },
+        {
+          "id": "E-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "endcap"
+        },
+        {
+          "id": "L-1",
+          "maker": "DEMO",
+          "quantity": 1,
+          "revision": 1,
+          "role": "lock"
+        }
+      ],
+      "key": "dcf27c292cf84aaf206bd0f14714a574"
+    },
+    {
+      "name": "one bar only",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": null
+    },
+    {
+      "name": "front bar only",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars-front"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": null
+    },
+    {
+      "name": "two front bars",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars-front"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": null
+    },
+    {
+      "name": "two front and two rear bars",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars-front"
+        },
+        {
+          "id": "P-127",
+          "maker": "DEMO",
+          "lengthMm": 1270,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars-rear"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": null
+    },
+    {
+      "name": "two different bars under one role",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "P-127",
+          "maker": "DEMO",
+          "lengthMm": 1270,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": null
+    },
+    {
+      "name": "a plain bar next to a front one",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars-front"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": null
+    },
+    {
+      "name": "three bars",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 3,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": null
+    },
+    {
+      "name": "three bars, the maker packs three",
+      "barsPerSet": 3,
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 3,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": "f9bfe7afb474ca217b8619c72844d58b"
+    },
+    {
+      "name": "one bar, the maker packs one",
+      "barsPerSet": 1,
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 1,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": "7db7772a60b749bd11fe648baa19dbbe"
+    },
+    {
+      "name": "two bars, the maker packs three",
+      "barsPerSet": 3,
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "F-1",
+          "maker": "DEMO",
+          "quantity": 4,
+          "revision": 1,
+          "role": "feet"
+        }
+      ],
+      "key": null
+    },
+    {
+      "name": "a role nobody knows",
+      "components": [
+        {
+          "id": "P-135",
+          "maker": "DEMO",
+          "lengthMm": 1350,
+          "quantity": 2,
+          "revision": 1,
+          "role": "bars"
+        },
+        {
+          "id": "X-1",
+          "maker": "DEMO",
+          "quantity": 1,
+          "revision": 1,
+          "role": "crossbar"
+        }
+      ],
+      "key": null
     },
     {
       "name": "length not documented",

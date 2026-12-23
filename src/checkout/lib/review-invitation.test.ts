@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import vectors from "@/lib/reviews/contract/reviews-v1/vectors/invitation-proof.json";
 import schema from "@/lib/reviews/contract/reviews-v1/schema.json";
 import { reviewsCopy } from "@/lib/reviews/copy";
 import { REVIEW_INVITATION_KEY, REVIEW_INVITATION_PROOF_KEY } from "./review-invitation";
@@ -40,6 +41,22 @@ describe("what the order says about the invitation", () => {
 			recipient: recipientDigest(EMAIL),
 		});
 		expect(JSON.stringify(proof)).not.toContain(EMAIL);
+	});
+
+	it("is what the CMS checks: the same recipient and the same proof", () => {
+		expect(recipientDigest(vectors.recipient.email)).toBe(vectors.recipient.value);
+		const [accepted] = vectors.cases;
+		const [choice, proof] = [accepted!.choice, accepted!.proof].map(
+			(text) => JSON.parse(text as string) as Record<string, unknown>,
+		);
+		const ours = written({ state: "yes", notice, email: EMAIL });
+		expect(Object.keys(JSON.parse(ours.record!) as object).sort()).toEqual(Object.keys(choice!).sort());
+		expect(Object.keys(ours.proof!).sort()).toEqual(Object.keys(proof!).sort());
+		expect(ours.proof).toMatchObject({
+			version: proof!.version,
+			purpose: proof!.purpose,
+			state: proof!.state,
+		});
 	});
 
 	it("overwrites an earlier yes with an empty value when the customer took it back", () => {

@@ -127,16 +127,64 @@ describe("the order and the filter of a category by ratings", () => {
 		expect(await matchRated(category, items, unfiltered)).toBeNull();
 	});
 
+	const page = (items: readonly RatedProduct[], over: object = {}) => ({
+		status: "ok",
+		value: { items, next: null, revision: "a", state: "complete", total: items.length, ...over },
+	});
+	const conflict = { status: "rejected", code: "VERSION_CONFLICT" };
+
+	it("puts together every page of one order", async () => {
+		const [a, b, c] = ["a", "b", "c"].map((name) => rated(name, 0, 0, 0, 0, 1));
+		readPublicRated
+			.mockResolvedValueOnce(page([a!, b!], { next: "a.2", total: 3 }))
+			.mockResolvedValueOnce(page([c!], { total: 3 }));
+		expect((await ratedOrder("sk"))?.items).toEqual([a, b, c]);
+		expect(readPublicRated.mock.calls).toEqual([
+			["SK", null],
+			["SK", "a.2"],
+		]);
+	});
+
+	it.each([
+		["the cursor is of an older order", conflict],
+		[
+			"the next page is of another order",
+			{ ...page([rated("x", 1, 0, 0, 0, 0)], { revision: "b", total: 2 }) },
+		],
+	])("starts once more from the first page when %s", async (_name, second) => {
+		const [a, b] = ["a", "b"].map((name) => rated(name, 0, 0, 0, 0, 1));
+		const first = page([a!], { next: "a.1", total: 2 });
+		readPublicRated
+			.mockResolvedValueOnce(first)
+			.mockResolvedValueOnce(second)
+			.mockResolvedValueOnce(page([b!, a!], { revision: "b" }));
+		expect((await ratedOrder("sk"))?.items).toEqual([b, a]);
+		// And not for ever: an order that keeps changing is no order this time.
+		readPublicRated.mockReset();
+		readPublicRated.mockImplementation(async (_market, cursor) => (cursor ? second : first));
+		expect((await ratedOrder("sk"))?.items).toBeNull();
+		expect(readPublicRated).toHaveBeenCalledTimes(4);
+	});
+
+	it("is not offered from a part of the pages", async () => {
+		readPublicRated
+			.mockResolvedValueOnce(page([rated("a", 0, 0, 0, 0, 1)], { next: "a.1", total: 2 }))
+			.mockResolvedValueOnce({ status: "unavailable" });
+		expect((await ratedOrder("sk"))?.items).toBeNull();
+		expect(readPublicRated).toHaveBeenCalledTimes(2);
+	});
+
 	it("is offered with its texts only where it is switched on and something is rated", async () => {
 		const items = [rated("a", 0, 0, 0, 0, 1)];
-		const answer = (value: object) => ({ status: "ok", value: { enabled: true, items, ...value } });
-		readPublicRated.mockResolvedValue(answer({}));
+		readPublicRated.mockResolvedValue(page(items));
 		expect(await ratedOrder("sk")).toEqual({ copy: reviewsCopy("sk-SK")!.listing, items });
 
-		readPublicRated.mockResolvedValue(answer({ items: [] }));
+		readPublicRated.mockResolvedValue(page([]));
 		expect((await ratedOrder("sk"))?.items).toEqual([]);
-		// More than 2 000 rated products, or no answer: no order, and the listing can say so.
-		readPublicRated.mockResolvedValue(answer({ enabled: false, items: [] }));
+		// Switched off in the CMS: nothing hints at it. More of them than it can order: the listing can say so.
+		readPublicRated.mockResolvedValue(page([], { state: "off" }));
+		expect(await ratedOrder("sk")).toBeNull();
+		readPublicRated.mockResolvedValue(page([], { state: "too-many", total: 2_001 }));
 		expect((await ratedOrder("sk"))?.items).toBeNull();
 		readPublicRated.mockResolvedValue({ status: "unavailable" });
 		expect((await ratedOrder("sk"))?.items).toBeNull();

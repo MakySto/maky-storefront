@@ -5,28 +5,31 @@
       "session": "0000000000000000000000000000000000000000000000000000000000000001",
       "type": "session"
     },
-    "id": "01900000-0000-7000-8000-000000000001"
+    "id": "01900000-0000-7000-8000-000000000001",
+    "mayPublish": true,
+    "proposalRevision": 1
   },
   "response": {
     "ok": true,
     "questions": [
       {
-        "askedAt": "2026-12-23T01:13:09.739Z",
+        "askedAt": "2026-12-23T10:27:28.934Z",
         "emailConfirmed": true,
         "id": "01900000-0000-7000-8000-000000000001",
         "mayPublish": true,
         "messages": [],
         "product": {
-          "id": "UHJvZHVjdDpmMDU5Y2YwYg==",
+          "id": "UHJvZHVjdDo5YWE2ZTUzZA==",
           "name": "Skúšobný strešný box",
-          "slug": "skusobny-box-f059cf0b",
-          "variantId": "UHJvZHVjdFZhcmlhbnQ6ZjA1OWNmMGI=",
+          "slug": "skusobny-box-9aa6e53d",
+          "variantId": "UHJvZHVjdFZhcmlhbnQ6OWFhNmU1M2Q=",
           "variantName": null
         },
         "proposal": null,
+        "proposalRevision": null,
         "publicAnswer": null,
         "publicQuestion": null,
-        "question": "da sa to otvorit z oboch stran??",
+        "question": "Dá sa box otvoriť z oboch strán?",
         "state": "waiting",
         "vehicle": null,
         "version": 3

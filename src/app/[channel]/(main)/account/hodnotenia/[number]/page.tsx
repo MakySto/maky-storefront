@@ -5,7 +5,7 @@ import { actorFor } from "@/lib/reviews/actor";
 import { writtenMarket } from "@/lib/reviews/markets";
 import { purchasesOf } from "@/lib/reviews/own";
 import { REVIEW_ROUTES } from "@/lib/reviews/routes";
-import { reviewsState } from "@/lib/reviews/settings";
+import { ownMay, reviewsState } from "@/lib/reviews/settings";
 import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { ReloadAccount } from "@/ui/components/account/reload-account";
 import { ownCopy } from "@/ui/components/reviews/client-copy";
@@ -34,7 +34,7 @@ export default async function AccountRatingPage({ params, searchParams }: Props)
 	const [purchase] = purchases.value;
 	if (!purchase) notFound();
 	const { copy } = market;
-	const state = await reviewsState(channel);
+	const may = ownMay(await reviewsState(channel));
 	return (
 		<RatingDesk
 			channel={channel}
@@ -44,7 +44,7 @@ export default async function AccountRatingPage({ params, searchParams }: Props)
 				line: typeof line === "string" ? line : null,
 				stars: typeof stars === "string" && /^[1-5]$/.test(stars) ? Number(stars) : null,
 			}}
-			editable={state.state === "on" ? state.capabilities.submissions : state.state === "unavailable"}
+			editable={may.edit}
 			hrefs={{
 				upload: marketHref(market.slug, REVIEW_ROUTES.photo),
 				home: marketHref(market.slug),

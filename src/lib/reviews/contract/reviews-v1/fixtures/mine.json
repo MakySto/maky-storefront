@@ -2,61 +2,315 @@
   "request": {
     "version": 1,
     "actor": {
-      "customerId": "VXNlcjoz",
-      "email": "moved@example.test",
+      "customerId": "VXNlcjo5YjU2YzVhNw==",
+      "email": "zakaznik1@example.test",
       "instance": "saleor.example.test",
       "orders": [
         {
           "channel": "sk-eur",
-          "customerId": "VXNlcjoz",
+          "customerId": "VXNlcjo5YjU2YzVhNw==",
           "deliveries": [
             {
               "at": "2026-11-30T10:00:00Z",
-              "lineId": "T3JkZXJMaW5lOmRlMTUyODZhMjM=",
+              "lineId": "T3JkZXJMaW5lOjdkOWExNDg2NDE=",
+              "parcel": "P-1",
+              "quantity": 1,
               "source": "fake-carrier"
             }
           ],
-          "email": "moved@example.test",
+          "email": "zakaznik1@example.test",
           "fulfillments": [
             {
               "lines": [
                 {
-                  "lineId": "T3JkZXJMaW5lOmRlMTUyODZhMjM=",
+                  "lineId": "T3JkZXJMaW5lOjdkOWExNDg2NDE=",
                   "quantity": 1
                 }
               ],
               "status": "FULFILLED"
             }
           ],
-          "id": "T3JkZXI6ZGUxNTI4NmEyMg==",
+          "id": "T3JkZXI6N2Q5YTE0ODY0MA==",
           "instance": "saleor.example.test",
           "invitation": null,
           "lines": [
             {
               "category": "stresne-nosice",
               "composition": null,
-              "id": "T3JkZXJMaW5lOmRlMTUyODZhMjM=",
+              "id": "T3JkZXJMaW5lOjdkOWExNDg2NDE=",
               "imageUrl": null,
               "name": "Skúšobný strešný nosič pre Škoda Octavia",
-              "productId": "UHJvZHVjdDpkZTE1Mjg2YTIz",
+              "productId": "UHJvZHVjdDo3ZDlhMTQ4NjQx",
               "quantity": 1,
-              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRFMU1qZzJZVEl6",
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWkRsaE1UUTROalF4",
               "variantName": null,
               "vehicle": null
             }
           ],
-          "number": "1455440823",
+          "number": "823144441",
+          "placedAt": "2026-11-25T10:00:00Z",
+          "replaces": null,
+          "status": "FULFILLED"
+        },
+        {
+          "channel": "sk-eur",
+          "customerId": "VXNlcjo5YjU2YzVhNw==",
+          "deliveries": [
+            {
+              "at": "2026-11-30T10:00:00Z",
+              "lineId": "T3JkZXJMaW5lOjdkOWExNDg2NDM=",
+              "parcel": "P-1",
+              "quantity": 1,
+              "source": "fake-carrier"
+            }
+          ],
+          "email": "zakaznik2@example.test",
+          "fulfillments": [
+            {
+              "lines": [
+                {
+                  "lineId": "T3JkZXJMaW5lOjdkOWExNDg2NDM=",
+                  "quantity": 1
+                }
+              ],
+              "status": "FULFILLED"
+            }
+          ],
+          "id": "T3JkZXI6N2Q5YTE0ODY0Mg==",
+          "instance": "saleor.example.test",
+          "invitation": null,
+          "lines": [
+            {
+              "category": "stresne-nosice",
+              "composition": null,
+              "id": "T3JkZXJMaW5lOjdkOWExNDg2NDM=",
+              "imageUrl": null,
+              "name": "Skúšobný strešný nosič pre Škoda Octavia",
+              "productId": "UHJvZHVjdDo3ZDlhMTQ4NjQz",
+              "quantity": 1,
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWkRsaE1UUTROalF6",
+              "variantName": null,
+              "vehicle": null
+            }
+          ],
+          "number": "823144443",
+          "placedAt": "2026-11-25T10:00:00Z",
+          "replaces": null,
+          "status": "FULFILLED"
+        },
+        {
+          "channel": "sk-eur",
+          "customerId": "VXNlcjo5YjU2YzVhNw==",
+          "deliveries": [
+            {
+              "at": "2026-11-30T10:00:00Z",
+              "lineId": "T3JkZXJMaW5lOjdkOWExNDg2NDU=",
+              "parcel": "P-1",
+              "quantity": 1,
+              "source": "fake-carrier"
+            }
+          ],
+          "email": "zakaznik3@example.test",
+          "fulfillments": [
+            {
+              "lines": [
+                {
+                  "lineId": "T3JkZXJMaW5lOjdkOWExNDg2NDU=",
+                  "quantity": 1
+                }
+              ],
+              "status": "FULFILLED"
+            }
+          ],
+          "id": "T3JkZXI6N2Q5YTE0ODY0NA==",
+          "instance": "saleor.example.test",
+          "invitation": null,
+          "lines": [
+            {
+              "category": "stresne-nosice",
+              "composition": null,
+              "id": "T3JkZXJMaW5lOjdkOWExNDg2NDU=",
+              "imageUrl": null,
+              "name": "Skúšobný strešný nosič pre Škoda Octavia",
+              "productId": "UHJvZHVjdDo3ZDlhMTQ4NjQ1",
+              "quantity": 1,
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWkRsaE1UUTROalEx",
+              "variantName": null,
+              "vehicle": null
+            }
+          ],
+          "number": "823144445",
+          "placedAt": "2026-11-25T10:00:00Z",
+          "replaces": null,
+          "status": "FULFILLED"
+        },
+        {
+          "channel": "sk-eur",
+          "customerId": "VXNlcjo5YjU2YzVhNw==",
+          "deliveries": [
+            {
+              "at": "2026-11-30T10:00:00Z",
+              "lineId": "T3JkZXJMaW5lOjdkOWExNDg2NDc=",
+              "parcel": "P-1",
+              "quantity": 1,
+              "source": "fake-carrier"
+            }
+          ],
+          "email": "zakaznik4@example.test",
+          "fulfillments": [
+            {
+              "lines": [
+                {
+                  "lineId": "T3JkZXJMaW5lOjdkOWExNDg2NDc=",
+                  "quantity": 1
+                }
+              ],
+              "status": "FULFILLED"
+            }
+          ],
+          "id": "T3JkZXI6N2Q5YTE0ODY0Ng==",
+          "instance": "saleor.example.test",
+          "invitation": null,
+          "lines": [
+            {
+              "category": "stresne-nosice",
+              "composition": null,
+              "id": "T3JkZXJMaW5lOjdkOWExNDg2NDc=",
+              "imageUrl": null,
+              "name": "Skúšobný strešný nosič pre Škoda Octavia",
+              "productId": "UHJvZHVjdDo3ZDlhMTQ4NjQ3",
+              "quantity": 1,
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWkRsaE1UUTROalEz",
+              "variantName": null,
+              "vehicle": null
+            }
+          ],
+          "number": "823144447",
+          "placedAt": "2026-11-25T10:00:00Z",
+          "replaces": null,
+          "status": "FULFILLED"
+        },
+        {
+          "channel": "sk-eur",
+          "customerId": "VXNlcjo5YjU2YzVhNw==",
+          "deliveries": [
+            {
+              "at": "2026-11-30T10:00:00Z",
+              "lineId": "T3JkZXJMaW5lOjdkOWExNDg2NDk=",
+              "parcel": "P-1",
+              "quantity": 1,
+              "source": "fake-carrier"
+            }
+          ],
+          "email": "zakaznik5@example.test",
+          "fulfillments": [
+            {
+              "lines": [
+                {
+                  "lineId": "T3JkZXJMaW5lOjdkOWExNDg2NDk=",
+                  "quantity": 1
+                }
+              ],
+              "status": "FULFILLED"
+            }
+          ],
+          "id": "T3JkZXI6N2Q5YTE0ODY0OA==",
+          "instance": "saleor.example.test",
+          "invitation": null,
+          "lines": [
+            {
+              "category": "stresne-nosice",
+              "composition": null,
+              "id": "T3JkZXJMaW5lOjdkOWExNDg2NDk=",
+              "imageUrl": null,
+              "name": "Skúšobný strešný nosič pre Škoda Octavia",
+              "productId": "UHJvZHVjdDo3ZDlhMTQ4NjQ5",
+              "quantity": 1,
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWkRsaE1UUTROalE1",
+              "variantName": null,
+              "vehicle": null
+            }
+          ],
+          "number": "823144449",
           "placedAt": "2026-11-25T10:00:00Z",
           "replaces": null,
           "status": "FULFILLED"
         }
       ],
       "type": "account"
-    }
+    },
+    "cursor": "WyIyMDI2LTEyLTIzVDEwOjI3OjM1LjY1NjAwMFoiLCIwMWEyYTI3MS0yYzgzLTc2MGQtOWY2NS1mM2IzNmRhY2JlYjYiXQ",
+    "limit": 2
   },
   "response": {
+    "next": "WyIyMDI2LTEyLTIzVDEwOjI3OjM1LjU0NjAwMFoiLCIwMWEyYTI3MS0yYzEwLTcxNDEtODFkOS1mYjJjZWUxMzE4NTQiXQ",
     "ok": true,
-    "reviews": [],
+    "reviews": [
+      {
+        "answers": {},
+        "aspects": {},
+        "decisions": {},
+        "editedAt": null,
+        "id": "01900000-0000-7000-8000-000000000001",
+        "kind": "product",
+        "partLabel": null,
+        "photos": [],
+        "product": {
+          "id": "UHJvZHVjdDo3ZDlhMTQ4NjQ1",
+          "imageUrl": null,
+          "name": "Skúšobný strešný nosič pre Škoda Octavia",
+          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWkRsaE1UUTROalEx",
+          "variantName": null
+        },
+        "proposal": null,
+        "publicText": null,
+        "rating": "counted",
+        "reply": null,
+        "signature": null,
+        "stars": 5,
+        "states": {
+          "signature": "none",
+          "text": "none",
+          "vehicle": "none"
+        },
+        "submittedAt": "2026-12-23T10:27:35.597Z",
+        "text": null,
+        "vehicle": null,
+        "version": 1
+      },
+      {
+        "answers": {},
+        "aspects": {},
+        "decisions": {},
+        "editedAt": null,
+        "id": "01900000-0000-7000-8000-000000000002",
+        "kind": "product",
+        "partLabel": null,
+        "photos": [],
+        "product": {
+          "id": "UHJvZHVjdDo3ZDlhMTQ4NjQz",
+          "imageUrl": null,
+          "name": "Skúšobný strešný nosič pre Škoda Octavia",
+          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWkRsaE1UUTROalF6",
+          "variantName": null
+        },
+        "proposal": null,
+        "publicText": null,
+        "rating": "counted",
+        "reply": null,
+        "signature": null,
+        "stars": 5,
+        "states": {
+          "signature": "none",
+          "text": "none",
+          "vehicle": "none"
+        },
+        "submittedAt": "2026-12-23T10:27:35.546Z",
+        "text": null,
+        "vehicle": null,
+        "version": 1
+      }
+    ],
     "version": 1
   }
 }

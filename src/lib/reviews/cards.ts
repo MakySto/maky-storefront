@@ -32,6 +32,6 @@ export async function withRatings<Card extends ProductCardData>(
 
 async function numbersFor(channel: string, cards: readonly ProductCardData[]) {
 	const subjects = cards.flatMap(({ variantId }) => (variantId ? [variantSubject(variantId)] : []));
-	const market = subjects.length > 0 ? await marketWith(channel, "sorting") : null;
+	const market = subjects.length > 0 ? await marketWith(channel, "cards") : null;
 	return market ? { copy: market.copy, numbers: await cardNumbersOf(market.code, subjects) } : undefined;
 }

@@ -121,7 +121,8 @@ export function OwnQuestions({
 					copy={copy}
 					onQuestions={(next) => {
 						setEnded(null);
-						setQuestions(next);
+						// An answer to one command need not hold the whole list.
+						setQuestions((before) => before.map((each) => next.find(({ id }) => id === each.id) ?? each));
 					}}
 					onSession={setEnded}
 				/>

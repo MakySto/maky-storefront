@@ -6,10 +6,10 @@
       "type": "session"
     },
     "content": {
-      "stars": 5,
-      "text": "Drží výborne, po zime skontrolujem."
+      "stars": 4,
+      "text": "Új szöveg."
     },
-    "expectedVersion": 3,
+    "expectedVersion": 2,
     "id": "01900000-0000-7000-8000-000000000001"
   },
   "response": {
@@ -23,7 +23,7 @@
       "signature": "none",
       "text": "waiting",
       "vehicle": "none",
-      "version": 4
+      "version": 3
     },
     "version": 1
   }

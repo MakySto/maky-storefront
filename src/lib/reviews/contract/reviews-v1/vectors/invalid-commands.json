@@ -80,6 +80,31 @@
       "change": [["reason", "low-rating"]]
     },
     {
+      "name": "agreement with the wording number zero",
+      "operation": "questions/accept-proposal",
+      "change": [["proposalRevision", 0]]
+    },
+    {
+      "name": "agreement with a wording given as text",
+      "operation": "questions/accept-proposal",
+      "change": [["proposalRevision", "2"]]
+    },
+    {
+      "name": "permission taken back by an agreement",
+      "operation": "questions/accept-proposal",
+      "change": [["mayPublish", "no"]]
+    },
+    {
+      "name": "too many bases at once",
+      "operation": "questions/bases",
+      "change": [["limit", 501]]
+    },
+    {
+      "name": "made-up place in a list",
+      "operation": "questions/mine",
+      "change": [["cursor", "a b"]]
+    },
+    {
       "name": "photo without the right to it",
       "operation": "media",
       "change": [["rights", false]]

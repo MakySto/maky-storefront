@@ -11,7 +11,7 @@ const { accountAlone, allowed, limited, readAccountOrders, readGuestSession, rev
 		reviewsCommand: vi.fn(),
 	}),
 );
-vi.mock("../client", () => ({ reviewsCommand }));
+vi.mock("../client", () => ({ cmsRevision: async () => "1.2", reviewsCommand }));
 vi.mock("../settings", () => ({ allowed }));
 vi.mock("../actor", () => ({ accountAlone }));
 vi.mock("../guest", () => ({ readGuestSession, visitorId: vi.fn() }));
@@ -126,19 +126,21 @@ describe("the author's own question", () => {
 		expect(reviewsCommand).not.toHaveBeenCalled();
 	});
 
-	it("can be read and taken back with everything switched off, but not added to", async () => {
+	it("can be read, added to and taken back with everything switched off, but not given to the public", async () => {
 		allowed.mockResolvedValue(failure("CAPABILITY_OFF"));
 		expect(await currentQuestions("sk", "guest")).toMatchObject({ ok: true });
 		expect(await withdrawQuestion("sk", "guest", "q")).toMatchObject({ ok: true });
 		expect(await followUpQuestion("sk", "guest", { id: "q", mayPublish: false })).toMatchObject({ ok: true });
-		expect(reviewsCommand).toHaveBeenCalledTimes(3);
-		for (const more of [{ text: "Ešte niečo" }, { mayPublish: true }])
-			expect(await followUpQuestion("sk", "guest", { id: "q", ...more })).toMatchObject({
-				code: "CAPABILITY_OFF",
-			});
+		expect(await followUpQuestion("sk", "guest", { id: "q", text: "Ešte niečo" })).toMatchObject({
+			ok: true,
+		});
+		expect(reviewsCommand).toHaveBeenCalledTimes(4);
+		expect(await followUpQuestion("sk", "guest", { id: "q", mayPublish: true })).toMatchObject({
+			code: "CAPABILITY_OFF",
+		});
 		expect(await acceptQuestionWording("sk", "guest", { id: "q", proposalRevision: 1 })).toMatchObject({
 			code: "CAPABILITY_OFF",
 		});
-		expect(reviewsCommand).toHaveBeenCalledTimes(3);
+		expect(reviewsCommand).toHaveBeenCalledTimes(4);
 	});
 });

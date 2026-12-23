@@ -20,9 +20,6 @@ export type Fit =
 	/** No data, test data, or data past their own date. Nothing follows from that. */
 	| { readonly state: "unavailable" };
 
-/** What the CMS is told when the rows an answer stood on are gone. */
-export const NO_ROWS = "fit-none";
-
 export function fitIn(
 	dataset: FitmentDataset,
 	{ productId, variantId }: { productId: string; variantId: string },

@@ -11,7 +11,7 @@ import {
 	type Purchase,
 	type ResponseSubmissions,
 } from "../contract/types.generated";
-import { heldOffHere, writtenMarket, type ReviewsMarket } from "../markets";
+import { heldOffHere, writtenMarket, type Capability, type ReviewsMarket } from "../markets";
 import { purchasesOf } from "../own";
 import { done, failure, type Failure, type Result } from "../result";
 import { allowed } from "../settings";
@@ -30,11 +30,11 @@ async function ready(
 	door: Door,
 	/** What the command needs proved: the purchase, or only who is asking. */
 	proof: "purchase" | "author",
-	/** New words need the switch. Reading and taking back one's own never does. */
-	writes = false,
+	/** What has to be on. Reading and taking back one's own needs nothing. */
+	...needs: readonly Capability[]
 ): Promise<Ready | Failure> {
-	if (writes) {
-		const on = await allowed(channel, "submissions");
+	if (needs.length > 0) {
+		const on = await allowed(channel, ...needs);
 		if (!on.ok) return on;
 	}
 	const market = writtenMarket(channel);
@@ -86,7 +86,13 @@ export async function submitRatings(
 	{ attempt, entries: sent, help, line: lineId, received }: Submission,
 ): Promise<Result<ResponseSubmissions>> {
 	if (!UUID.test(attempt) || !Array.isArray(sent)) return failure("INVALID_REQUEST");
-	const start = await ready(channel, door, "purchase", true);
+	const start = await ready(
+		channel,
+		door,
+		"purchase",
+		"submissions",
+		...(door.as === "guest" ? (["guests"] as const) : []),
+	);
 	if (!start.ok) return start;
 	let entries: readonly Entry[] = sent;
 	if (entries.some(({ photos }) => photos?.length)) {
@@ -145,7 +151,7 @@ export async function updateRating(
 	input: { attempt: string; id: string; expectedVersion: number; content: Content },
 ): Promise<Result<PartResult>> {
 	if (!UUID.test(input.attempt)) return failure("INVALID_REQUEST");
-	const start = await ready(channel, door, "author", true);
+	const start = await ready(channel, door, "author", "editing");
 	if (!start.ok) return start;
 	const result = resultOf(
 		await reviewsCommand(
@@ -174,7 +180,7 @@ export async function acceptWording(
 	door: Door,
 	input: { id: string; expectedVersion: number },
 ): Promise<Result<PartResult>> {
-	const start = await ready(channel, door, "author", true);
+	const start = await ready(channel, door, "author", "editing");
 	if (!start.ok) return start;
 	const result = resultOf(
 		await reviewsCommand("mine/accept-proposal", {

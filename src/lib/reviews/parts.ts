@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
  * The identity of the bars inside a set, by the rules of the contract (`vectors/part-keys.json`, shared with the
  * CMS). CFM documents what a set is made of on the variant (`maky_composition`), version by version. Two sets
  * share the ratings of their bars only when the whole documented pair is the same: maker, model, revision,
- * length, role and number of pieces. A name, an EAN, a car or a price says nothing about that, and a document
+ * length, role and number of pieces. Anything less than a whole pair has no key. A name, an EAN, a car or a price says nothing about that, and a document
  * that cannot be trusted in full, or two versions that claim the same moment, gives no key at all.
  */
 
@@ -50,6 +50,8 @@ interface Version {
 	/** `null` while the version is the current one. */
 	readonly to: number | null;
 	readonly components: readonly Component[];
+	/** How many bars the maker packs, documented only where it is not the usual pair. */
+	readonly barsPerSet: number | null;
 }
 
 function componentOf(raw: unknown): Component | null {
@@ -73,7 +75,9 @@ function versionOf(raw: unknown): Version | null {
 	const [from, to] = [instant(raw.validFrom), raw.validTo === null ? null : instant(raw.validTo)];
 	const components = raw.components.map(componentOf);
 	if (from === null || (raw.validTo !== null && to === null) || components.includes(null)) return null;
-	return { from, to, components: components as Component[] };
+	const barsPerSet = whole(raw.barsPerSet, 8);
+	if (raw.barsPerSet != null && barsPerSet === null) return null;
+	return { from, to, components: components as Component[], barsPerSet };
 }
 
 function versionsOf(document: string | null | undefined): readonly Version[] {
@@ -93,32 +97,32 @@ export interface Bars {
 	readonly label: string;
 }
 
-const validAt = (document: string | null | undefined, at: number): readonly Component[] => {
+const validAt = (document: string | null | undefined, at: number): Version | null => {
 	const valid = versionsOf(document).filter(({ from, to }) => from <= at && (to === null || at < to));
-	return valid.length === 1 ? valid[0].components : [];
+	return valid.length === 1 ? valid[0] : null;
 };
 
 /**
- * Two bars that make one pair: two pieces of the same bar, or one documented front and one documented rear. One
- * bar, two fronts, two different bars nobody assigned to a place and a set with an unknown part are not one.
+ * The bars of one whole set: two pieces of the same bar, or one documented front and one documented rear. One
+ * bar, two fronts, two different bars nobody assigned to a place and a set with a part of an unknown role are not.
+ * Where CFM documents how many the maker packs, exactly that many have to be there instead.
  */
-export function isWholePair(components: ReadonlyArray<Omit<Component, "label">>): boolean {
+function isWholeSet({ components, barsPerSet }: Version): boolean {
 	if (!components.every(({ role }) => ROLES.has(role))) return false;
 	const of = (wanted: string) => components.filter(({ role }) => role === wanted);
 	const pieces = (wanted: string) => of(wanted).reduce((sum, { quantity }) => sum + quantity, 0);
 	const [plain, front, rear] = [pieces("bars"), pieces("bars-front"), pieces("bars-rear")];
+	if (barsPerSet !== null) return plain + front + rear === barsPerSet;
 	return plain
 		? plain === 2 && !front && !rear && new Set(of("bars").map(({ identity }) => identity)).size === 1
 		: front === 1 && rear === 1;
 }
 
-/** The bars whose ratings a page may show beside a set: a whole documented pair and nothing less. */
-export const sharedBarsAt = (document: string | null | undefined, at: number): Bars | null =>
-	isWholePair(validAt(document, at)) ? barsAt(document, at) : null;
-
 /** The key of the documented bars of a set at one moment, by the contract; `null` when there is none. */
 export function barsAt(document: string | null | undefined, at: number): Bars | null {
-	const bars = validAt(document, at).filter(({ role }) => BAR_ROLES.has(role));
+	const version = validAt(document, at);
+	if (!version || !isWholeSet(version)) return null;
+	const bars = version.components.filter(({ role }) => BAR_ROLES.has(role));
 	if (!bars.length) return null;
 	const pieces = new Map<string, number>();
 	for (const { identity, quantity } of bars) {

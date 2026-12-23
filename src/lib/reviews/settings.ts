@@ -59,5 +59,19 @@ export async function allowed(
 		: failure("CAPABILITY_OFF");
 }
 
+/**
+ * What a page of one's own may offer. Only a certain "no" closes it: when the CMS did not answer, the command
+ * itself asks again. Taking a rating back is always possible and is not here.
+ */
+export function ownMay(state: ReviewsState): {
+	readonly write: boolean;
+	readonly guests: boolean;
+	readonly edit: boolean;
+} {
+	if (state.state === "unavailable") return { write: true, guests: true, edit: true };
+	const { submissions, guests, editing } = capabilitiesOf(state);
+	return { write: submissions, guests: submissions && guests, edit: editing };
+}
+
 export const capabilitiesOf = (state: ReviewsState): Capabilities =>
 	state.state === "on" ? state.capabilities : NOTHING_ON;

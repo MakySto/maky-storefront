@@ -8,7 +8,7 @@ import { writtenMarket } from "@/lib/reviews/markets";
 import { readAccountOrders } from "@/lib/reviews/orders";
 import { purchasesOf, questionsOf, reviewsOf } from "@/lib/reviews/own";
 import { REVIEW_ANCHORS, REVIEW_ROUTES } from "@/lib/reviews/routes";
-import { reviewsState } from "@/lib/reviews/settings";
+import { ownMay, reviewsState } from "@/lib/reviews/settings";
 import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { ReloadAccount } from "@/ui/components/account/reload-account";
 import { ownCopy, questionCopy } from "@/ui/components/reviews/client-copy";
@@ -31,8 +31,7 @@ export default async function AccountReviewsPage({ params, searchParams }: Props
 	const market = writtenMarket(channel);
 	if (!market) notFound();
 	const { copy } = market;
-	const state = await reviewsState(channel);
-	const writable = state.state === "on" ? state.capabilities.submissions : state.state === "unavailable";
+	const may = ownMay(await reviewsState(channel));
 	const orders = await readAccountOrders(market, { after });
 	if (orders.status === "signed-out") return <ReloadAccount />;
 	if (orders.status === "unavailable") return <AccountUnavailable reason="orders" />;
@@ -70,7 +69,7 @@ export default async function AccountReviewsPage({ params, searchParams }: Props
 						))}
 					</div>
 				) : (
-					<p className="text-text-secondary">{writable ? copy.account.canRateNone : copy.access.off}</p>
+					<p className="text-text-secondary">{may.write ? copy.account.canRateNone : copy.access.off}</p>
 				)}
 				{(next || after) && (
 					<nav className="mt-3 flex flex-wrap gap-x-6">
@@ -103,7 +102,7 @@ export default async function AccountReviewsPage({ params, searchParams }: Props
 							channel={channel}
 							reviews={reviews.value}
 							photosOn={purchases?.ok ? purchases.value.some(({ photos }) => photos) : false}
-							editable={writable}
+							editable={may.edit}
 							uploadHref={href(REVIEW_ROUTES.photo)}
 							signInHref={href("/login")}
 							copy={ownCopy(copy)}

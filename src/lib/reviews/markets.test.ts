@@ -43,4 +43,15 @@ describe("where ratings may exist", () => {
 		});
 		expect(narrowed(NOTHING_ON)).toEqual(NOTHING_ON);
 	});
+
+	it("takes down with a switch what cannot stand without it", () => {
+		const all = Object.fromEntries(Object.keys(NOTHING_ON).map((name) => [name, true])) as typeof NOTHING_ON;
+		expect(narrowed(all)).toEqual(all);
+		expect(narrowed({ ...all, reading: false })).toMatchObject({
+			...{ cards: false, parts: false, seo: false, shop: false, sorting: false },
+			...{ submissions: true, editing: true, questions: true },
+		});
+		for (const off of ["submissions", "guests"])
+			expect(narrowed({ ...all, [off]: false })).toMatchObject({ invitations: false, editing: true });
+	});
 });

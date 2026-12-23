@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barsAt, sharedBarsAt } from "./parts";
+import { barsAt } from "./parts";
 
 const at = Date.parse("2026-12-23T00:00:00Z");
 const part = (role: string, quantity: number, id = "P-135", more: object = {}) => ({
@@ -25,8 +25,7 @@ describe("bars that may lend their ratings to another set", () => {
 		["one front and one rear", [part("bars-front", 1), part("bars-rear", 1, "P-127"), feet]],
 		["with a lock and a tool", [part("bars", 2), feet, { ...feet, role: "lock" }, { ...feet, role: "tool" }]],
 	])("%s", (_name, components) => {
-		expect(sharedBarsAt(set(...components), at)).toEqual(barsAt(set(...components), at));
-		expect(sharedBarsAt(set(...components), at)).not.toBeNull();
+		expect(barsAt(set(...components), at)).not.toBeNull();
 	});
 
 	it.each([
@@ -40,11 +39,11 @@ describe("bars that may lend their ratings to another set", () => {
 		["a bar without a length", [part("bars", 2, "P-135", { lengthMm: null }), feet]],
 		["no bars", [feet]],
 	])("not %s", (_name, components) => {
-		expect(sharedBarsAt(set(...components), at)).toBeNull();
+		expect(barsAt(set(...components), at)).toBeNull();
 	});
 
 	it("a changed rear bar is another pair", () => {
-		const pair = (rear: string) => sharedBarsAt(set(part("bars-front", 1), part("bars-rear", 1, rear)), at);
+		const pair = (rear: string) => barsAt(set(part("bars-front", 1), part("bars-rear", 1, rear)), at);
 		expect(pair("P-127")?.subject).not.toBe(pair("P-128")?.subject);
 	});
 });

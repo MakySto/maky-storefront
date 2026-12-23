@@ -101,19 +101,20 @@ describe("the shared vectors", () => {
 	});
 
 	it("shares bars only when the whole documented pair is the same", () => {
-		const { cases } = read<{ cases: { components: unknown[]; key: string | null; name: string }[] }>(
-			"vectors/part-keys.json",
-		);
+		const { cases } = read<{
+			cases: { barsPerSet?: number; components: unknown[]; key: string | null; name: string }[];
+		}>("vectors/part-keys.json");
 		const at = Date.parse("2026-12-23T00:00:00Z");
 		const documentOf = (...versions: object[]) => JSON.stringify({ version: 1, versions });
-		const version = (components: unknown[], validFrom: string, validTo: string | null) => ({
+		const version = (components: unknown[], validFrom: string, validTo: string | null, more = {}) => ({
+			...more,
 			components,
 			source: "test",
 			validFrom,
 			validTo,
 		});
-		for (const { components, key, name } of cases) {
-			const bars = barsAt(documentOf(version(components, "2026-01-01T00:00:00Z", null)), at);
+		for (const { components, key, name, ...more } of cases) {
+			const bars = barsAt(documentOf(version(components, "2026-01-01T00:00:00Z", null, more)), at);
 			expect(bars?.subject ?? null, name).toBe(key && `part:${key}`);
 		}
 		const { components } = cases[0];

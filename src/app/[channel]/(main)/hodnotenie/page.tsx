@@ -9,7 +9,7 @@ import { readGuestSession } from "@/lib/reviews/guest";
 import { writtenMarket } from "@/lib/reviews/markets";
 import { purchasesOf } from "@/lib/reviews/own";
 import { REVIEW_ROUTES } from "@/lib/reviews/routes";
-import { reviewsState } from "@/lib/reviews/settings";
+import { ownMay, reviewsState } from "@/lib/reviews/settings";
 import { ownCopy } from "@/ui/components/reviews/client-copy";
 import { GuestRating } from "@/ui/components/reviews/guest-rating";
 import { copyFor, PageFrame, privatePage, Waiting } from "@/ui/components/reviews/page-frame";
@@ -51,8 +51,7 @@ async function Guest({ channel, copy }: { channel: string; copy: ReviewsCopy }) 
 		<GuestRating
 			channel={channel}
 			purchase={open.purchase}
-			// Only a certain "no" closes the form. A CMS that did not answer is asked again by the command itself.
-			writable={state.state === "on" ? state.capabilities.submissions : state.state === "unavailable"}
+			may={ownMay(state)}
 			unavailable={open.unavailable}
 			signedIn={signedIn}
 			hrefs={{

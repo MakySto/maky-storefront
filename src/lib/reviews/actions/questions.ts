@@ -97,9 +97,12 @@ export async function askQuestion(channel: string, input: AskedQuestion): Promis
 /** The page of one question is opened by a link, the list of all of them by the account. */
 export type QuestionDoor = "guest" | "account";
 
-/** Something new needs the switch. Reading one's own question, taking it or a permission back never does. */
-async function questioner(channel: string, door: QuestionDoor, writes = false): Promise<Result<Actor>> {
-	if (writes) {
+/**
+ * A new permission to publish needs the switch. Reading one's own question, adding to it, taking it or a
+ * permission back never does: with questions switched off the conversation still belongs to the two who have it.
+ */
+async function questioner(channel: string, door: QuestionDoor, publishes = false): Promise<Result<Actor>> {
+	if (publishes) {
 		const on = await allowed(channel, "questions");
 		if (!on.ok) return on;
 	}
@@ -123,7 +126,7 @@ export async function followUpQuestion(
 	door: QuestionDoor,
 	{ id, text, mayPublish }: { id: string; text?: string; mayPublish?: boolean },
 ): Own {
-	const actor = await questioner(channel, door, Boolean(text?.trim()) || mayPublish === true);
+	const actor = await questioner(channel, door, mayPublish === true);
 	if (!actor.ok) return actor;
 	const result = resultOf(
 		await reviewsCommand("questions/follow-up", {
@@ -148,7 +151,7 @@ export async function acceptQuestionWording(
 	if (!Number.isInteger(proposalRevision) || proposalRevision < 1) return failure("INVALID_REQUEST");
 	const actor = await questioner(channel, door, true);
 	if (!actor.ok) return actor;
-	const command = { actor: actor.value, id, mayPublish: true, proposalRevision };
+	const command = { actor: actor.value, id, mayPublish: true, proposalRevision } as const;
 	const result = resultOf(await reviewsCommand("questions/accept-proposal", command));
 	return result.ok ? done(result.value.questions) : result;
 }

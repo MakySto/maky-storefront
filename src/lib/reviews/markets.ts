@@ -55,9 +55,13 @@ export function reviewsMarket(channel: string): ReviewsMarket | null {
 
 export const NOTHING_ON: Capabilities = {
 	reading: false,
+	cards: false,
 	submissions: false,
+	guests: false,
+	editing: false,
 	shop: false,
 	questions: false,
+	fit: false,
 	parts: false,
 	photos: false,
 	invitations: false,
@@ -72,9 +76,21 @@ export const NOTHING_ON: Capabilities = {
 /** Held off in this process, whatever the CMS says. */
 export const heldOffHere = (name: Capability): boolean => listed(OFF).has(name);
 
-/** What the CMS switched on, less what this process holds off. */
+/** What means nothing without another part: no numbers without reading, no invitation to a form nobody may use. */
+const NEEDS: Partial<Record<Capability, readonly Capability[]>> = {
+	cards: ["reading"],
+	invitations: ["submissions", "guests"],
+	parts: ["reading"],
+	seo: ["reading"],
+	shop: ["reading"],
+	sorting: ["reading"],
+};
+
+/** What the CMS switched on, less what this process holds off and what stands on a part that is off. */
 export function narrowed(capabilities: Capabilities): Capabilities {
+	const on = (name: Capability): boolean =>
+		capabilities[name] && !heldOffHere(name) && (NEEDS[name] ?? []).every(on);
 	return Object.fromEntries(
-		Object.entries(capabilities).map(([name, on]) => [name, on && !heldOffHere(name as Capability)]),
+		(Object.keys(NOTHING_ON) as Capability[]).map((name) => [name, on(name)]),
 	) as Capabilities;
 }

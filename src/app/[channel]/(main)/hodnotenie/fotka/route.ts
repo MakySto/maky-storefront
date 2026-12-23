@@ -23,7 +23,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ cha
 	// What Next checks for its actions, a route has to check itself.
 	if (!sameOrigin(request.headers)) return new Response(null, { status: 403 });
 	// Asked before a byte of the photo is read: a page may have been open since before photos were switched off.
-	const on = await allowed((await params).channel, "submissions", "photos");
+	const { channel } = await params;
+	const on = await allowed(channel, "photos");
 	if (!on.ok) return answer(on);
 	const held = await limited("upload");
 	if (held) return answer(held);
@@ -44,6 +45,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ cha
 	const [choice, id, order] = [text("choice"), text("id"), text("order")];
 	if (Boolean(choice) === Boolean(id) || (id && !UUID.test(id))) return answer(failure("INVALID_REQUEST"));
 	const door: Door = form.has("order") ? { as: "account", order: order ?? undefined } : { as: "guest" };
+	// The same switches as for the words of the rating it belongs to.
+	const writing = await (id
+		? allowed(channel, "editing")
+		: allowed(channel, "submissions", ...(door.as === "guest" ? (["guests"] as const) : [])));
+	if (!writing.ok) return answer(writing);
 	// A photo of a new rating needs the purchase proved again; one of a rating already given only its author.
 	const actor = await (choice ? actorFor(on.value, door) : authorFor(door));
 	if (!actor.ok) return answer(actor);

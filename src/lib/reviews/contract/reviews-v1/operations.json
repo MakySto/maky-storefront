@@ -1,5 +1,11 @@
 {
   "version": 1,
+  "revision": {
+    "header": "X-Maky-Reviews-Revision",
+    "request": "The newest revision the web reads. Without it the CMS answers in 1.1 (compat/schema-1.1.0.json).",
+    "response": "The revision of this answer. Without it the CMS is older than 1.2.",
+    "values": ["1.1", "1.2"]
+  },
   "signed": {
     "access/request": {
       "path": "/api/reviews/v1/access/request",
@@ -115,6 +121,12 @@
       "response": "response.questions.buyer-answer",
       "status": 201
     },
+    "questions/bases": {
+      "path": "/api/reviews/v1/questions/bases",
+      "request": "request.questions.bases",
+      "response": "response.questions.bases",
+      "status": 200
+    },
     "questions/basis-changed": {
       "path": "/api/reviews/v1/questions/basis-changed",
       "request": "request.questions.basis-changed",
@@ -160,7 +172,7 @@
     "rated": {
       "method": "GET",
       "path": "/api/reviews/v1/public/rated",
-      "query": ["market"],
+      "query": ["market", "cursor", "limit"],
       "response": "public.rated"
     },
     "shop": {
@@ -180,6 +192,12 @@
       "path": "/api/reviews/v1/public/settings",
       "query": ["market"],
       "response": "public.settings"
+    },
+    "changes": {
+      "method": "GET",
+      "path": "/api/reviews/v1/public/changes",
+      "query": ["market", "after", "limit"],
+      "response": "public.changes"
     },
     "media": {
       "method": "GET",
@@ -216,7 +234,7 @@
   },
   "webPaths": {
     "note": "Paths the CMS writes into e-mails. The storefront must serve them. The secret stands after # so no server log sees it.",
-    "review": "https://maky.store/sk/hodnotenie#<token>[.<lineId>[.<stars>]]",
+    "review": "https://maky.store/sk/hodnotenie#<token>[.<encodeURIComponent(lineId)>[.<stars 1 to 5>]]",
     "question": "https://maky.store/sk/otazka#<token>",
     "unsubscribe": "https://maky.store/sk/hodnotenie/odhlasenie#<token>",
     "unsubscribeOneClick": "https://maky.store/api/reviews/unsubscribe/<token>",

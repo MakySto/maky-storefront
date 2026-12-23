@@ -47,11 +47,16 @@ export type DecisionReason =
 	| "duplicate"
 	| "off-topic";
 
+/** What is on in one market. Taking back, unsubscribing and the author's own list are never switched off. */
 export type Capabilities = {
 	readonly reading: boolean;
+	readonly cards: boolean;
 	readonly submissions: boolean;
+	readonly guests: boolean;
+	readonly editing: boolean;
 	readonly shop: boolean;
 	readonly questions: boolean;
+	readonly fit: boolean;
 	readonly parts: boolean;
 	readonly photos: boolean;
 	readonly invitations: boolean;
@@ -112,6 +117,8 @@ export type OrderFacts = {
 		readonly at: Instant;
 		readonly lineId: string;
 		readonly source: string;
+		readonly parcel?: null | string;
+		readonly quantity?: number;
 	}>;
 	readonly email: Email;
 	readonly fulfillments: ReadonlyArray<{
@@ -128,10 +135,11 @@ export type OrderFacts = {
 	readonly status: string;
 };
 
-/** Saleor variant metafield `maky_composition`, written by CFM. */
+/** Saleor variant metafield `maky_composition`, written by CFM. The intervals must not overlap. */
 export type Composition = {
 	readonly version: 1;
 	readonly versions: ReadonlyArray<{
+		readonly barsPerSet?: null | number;
 		readonly components: ReadonlyArray<{
 			readonly id: string;
 			readonly label?: string;
@@ -147,14 +155,44 @@ export type Composition = {
 	}>;
 };
 
-/** Saleor order private metafield `maky_delivery`, written by the carrier integration. */
-export type Delivery = {
-	readonly version: 1;
-	readonly lines: ReadonlyArray<{ readonly at: Instant; readonly lineId: string; readonly source: string }>;
-};
+/** Saleor order private metafield `maky_delivery`, written by the carrier integration. Version 1 proves one piece of a line, version 2 any number. */
+export type Delivery =
+	| {
+			readonly version: 1;
+			readonly lines: ReadonlyArray<{
+				readonly at: Instant;
+				readonly lineId: string;
+				readonly source: string;
+			}>;
+	  }
+	| {
+			readonly version: 2;
+			readonly events: ReadonlyArray<{
+				readonly event: string;
+				readonly parcel: string;
+				readonly lineId: string;
+				readonly quantity: number;
+				readonly state: "delivered" | "corrected" | "cancelled";
+				readonly at: Instant;
+				readonly recordedAt: Instant;
+				readonly source: string;
+			}>;
+	  };
 
-/** Saleor order metafield `maky_review_invitation`, written by the checkout only for a ticked box. */
+/** Saleor order metafield `maky_review_invitation`: written for a ticked box, otherwise an empty text. It counts only together with `invitationProof`. */
 export type InvitationChoice = { readonly version: 1; readonly at: Instant; readonly notice: string };
+
+/** Saleor order metafield `maky_review_invitation_proof`, written only in `checkoutComplete(metadata:)`, for every choice. */
+export type InvitationProof = {
+	readonly version: 1;
+	readonly purpose: "review-invitation";
+	readonly state: "yes" | "no" | "unknown";
+	readonly at: Instant;
+	readonly completion: Uuid;
+	readonly notice: null | string;
+	readonly market: Market;
+	readonly recipient: null | string;
+};
 
 export type Actor =
 	| { readonly type: "session"; readonly session: Secret }
@@ -298,6 +336,7 @@ export type OwnQuestion = {
 		readonly variantName: null | string;
 	};
 	readonly proposal: null | string;
+	readonly proposalRevision: null | number;
 	readonly publicAnswer: null | string;
 	readonly publicQuestion: null | string;
 	readonly question: string;
@@ -306,8 +345,15 @@ export type OwnQuestion = {
 	readonly version: number;
 };
 
-/** Set for an answer about fit. The web hides the answer when the CFM version it serves differs. */
-export type Basis = { readonly variantId: string; readonly vehicle: null | string; readonly version: string };
+/** The verdict of CFM an answer about fit stands on. The web hides the answer when the version it serves differs. */
+export type Basis = {
+	readonly checkedAt: Instant;
+	readonly result: "fits" | "does-not-fit";
+	readonly source: string;
+	readonly variantId: string;
+	readonly vehicle: null | string;
+	readonly version: string;
+};
 
 /** `translation` is `text` by a machine in the language of the market, or null. It never stands without the original. */
 export type PublicReview = {
@@ -350,6 +396,7 @@ export type PublicQuestion = {
 	readonly answers: ReadonlyArray<{
 		readonly basis: null | Basis;
 		readonly by: "maky" | "buyer";
+		readonly class: "general" | "fit" | "experience";
 		readonly helpful: number;
 		readonly id: Uuid;
 		readonly text: string;
@@ -424,12 +471,18 @@ export type RequestSubmissionsStatus = {
 
 export type ResponseSubmissionsStatus = ResponseSubmissions;
 
-export type RequestMine = { readonly version: 1; readonly actor: Actor };
+export type RequestMine = {
+	readonly version: 1;
+	readonly actor: Actor;
+	readonly cursor?: null | string;
+	readonly limit?: null | number;
+};
 
 export type ResponseMine = {
 	readonly version: 1;
 	readonly ok: true;
 	readonly reviews: ReadonlyArray<OwnReview>;
+	readonly next: null | string;
 };
 
 export type RequestMineUpdate = {
@@ -512,12 +565,18 @@ export type ResponseQuestions = {
 	readonly replayed: boolean;
 };
 
-export type RequestQuestionsMine = { readonly version: 1; readonly actor: Actor };
+export type RequestQuestionsMine = {
+	readonly version: 1;
+	readonly actor: Actor;
+	readonly cursor?: null | string;
+	readonly limit?: null | number;
+};
 
 export type ResponseQuestionsMine = {
 	readonly version: 1;
 	readonly ok: true;
 	readonly questions: ReadonlyArray<OwnQuestion>;
+	readonly next: null | string;
 };
 
 /** At least one of `text` and `mayPublish`. */
@@ -539,6 +598,8 @@ export type RequestQuestionsAcceptProposal = {
 	readonly version: 1;
 	readonly actor: Actor;
 	readonly id: Uuid;
+	readonly proposalRevision: number;
+	readonly mayPublish?: null | true;
 };
 
 export type ResponseQuestionsAcceptProposal = {
@@ -568,9 +629,28 @@ export type ResponseQuestionsBuyerAnswer = {
 	readonly state: "waiting";
 };
 
+export type RequestQuestionsBases = {
+	readonly version: 1;
+	readonly cursor?: null | string;
+	readonly limit?: null | number;
+};
+
+/** What the answers about fit that are on the web now stand on, one entry per variant and version. */
+export type ResponseQuestionsBases = {
+	readonly version: 1;
+	readonly ok: true;
+	readonly items: ReadonlyArray<{
+		readonly basisVersion: string;
+		readonly productId: SaleorId;
+		readonly variantId: SaleorId;
+	}>;
+	readonly next: null | string;
+};
+
+/** null: nothing is documented about the variant any more. */
 export type RequestQuestionsBasisChanged = {
 	readonly version: 1;
-	readonly basisVersion: string;
+	readonly basisVersion: null | string;
 	readonly variantId: SaleorId;
 };
 
@@ -606,6 +686,7 @@ export type PublicSummariesRequest = {
 	readonly version: 1;
 	readonly market: Market;
 	readonly items: ReadonlyArray<{ readonly subject: Subject; readonly component?: null | Subject }>;
+	readonly surface?: null | "card" | "detail";
 };
 
 /** In the order asked for. An unrated subject has zeros and a null mean. `enabled` is about ratings; `questionCount` follows the questions switch. */
@@ -649,7 +730,7 @@ export type PublicReviews = {
 	readonly vehicles: ReadonlyArray<{ readonly name: string; readonly votes: number }>;
 };
 
-/** Every rated product of the market, the best rated first, by vectors/rating-maths.json. Without `enabled` the order and the filter must not be offered. */
+/** One page of every rated product of the market, the best rated first, by vectors/rating-maths.json. Pages belong together only with the same `revision`. Only `state: complete` and all its pages may order or filter a listing. */
 export type PublicRated = {
 	readonly version: 1;
 	readonly ok: true;
@@ -660,6 +741,10 @@ export type PublicRated = {
 		readonly stars1to5: Stars1to5;
 		readonly variant: SaleorId;
 	}>;
+	readonly next: null | string;
+	readonly revision: null | string;
+	readonly state: "complete" | "off" | "too-many";
+	readonly total: number;
 };
 
 export type PublicShop =
@@ -697,6 +782,18 @@ export type PublicSettings = {
 	readonly market: Market;
 };
 
+/** What has changed since `after`. `reset`: the changes do not follow, everything kept so far has to be read again. */
+export type PublicChanges = {
+	readonly version: 1;
+	readonly ok: true;
+	readonly cursor: null | string;
+	readonly market: Market;
+	readonly more: boolean;
+	readonly questions: ReadonlyArray<Subject>;
+	readonly state: "ok" | "reset";
+	readonly subjects: ReadonlyArray<Subject>;
+};
+
 export type Error = {
 	readonly version: 1;
 	readonly ok: false;
@@ -709,6 +806,36 @@ export type EventScope = {
 	readonly questions: ReadonlyArray<Subject>;
 	readonly subjects: ReadonlyArray<Subject>;
 	readonly urgent: boolean;
+};
+
+/** The exact car. A person at the desk names it, nobody chooses the verdict. */
+export type FitVehicle = {
+	readonly body: string;
+	readonly generation: string;
+	readonly make: string;
+	readonly model: string;
+	readonly other: null | string;
+	readonly roof: string;
+	readonly year: number;
+};
+
+/** Payload asks CFM (`CFM_FIT_URL`) before an answer about fit goes on the web, and every hour after that. */
+export type FitCheckRequest = {
+	readonly version: 1;
+	readonly variantId: SaleorId;
+	readonly vehicle: FitVehicle;
+};
+
+/** It repeats the question. A verdict older than 48 hours, or about anything else than asked, is refused. */
+export type FitCheckResponse = {
+	readonly version: 1;
+	readonly variantId: SaleorId;
+	readonly vehicle: FitVehicle;
+	readonly result: "fits" | "does-not-fit" | "unknown";
+	readonly basisVersion: string;
+	readonly evidence: number;
+	readonly source: string;
+	readonly checkedAt: Instant;
 };
 
 /** The signed operations. The key is the path after `/api/reviews/v1/`. */
@@ -764,6 +891,10 @@ export type ReviewsOperations = {
 	readonly "questions/buyer-answer": {
 		readonly request: RequestQuestionsBuyerAnswer;
 		readonly response: ResponseQuestionsBuyerAnswer;
+	};
+	readonly "questions/bases": {
+		readonly request: RequestQuestionsBases;
+		readonly response: ResponseQuestionsBases;
 	};
 	readonly "questions/basis-changed": {
 		readonly request: RequestQuestionsBasisChanged;

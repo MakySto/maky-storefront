@@ -2,8 +2,8 @@
   "response": {
     "error": {
       "code": "INVALID_REQUEST",
-      "field": "entries[0].unknown",
-      "reference": "d22dd9468d"
+      "field": "rights",
+      "reference": "3472ea3f71"
     },
     "ok": false,
     "version": 1

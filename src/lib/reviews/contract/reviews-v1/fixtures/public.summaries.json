@@ -1,13 +1,14 @@
 {
   "request": {
+    "market": "SK",
+    "version": 1,
     "items": [
       {
-        "component": "part:bb99865a79dc5d4e7eafa75c4a74fc40",
-        "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRFMU1qZzJZVFU1"
+        "component": "part:96d6d2881fcecc890e492bd3b5f10a78",
+        "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRBMFpqSTNZakk9"
       }
     ],
-    "market": "SK",
-    "version": 1
+    "surface": "detail"
   },
   "response": {
     "enabled": true,
@@ -17,33 +18,21 @@
     "items": [
       {
         "component": {
-          "subject": "part:bb99865a79dc5d4e7eafa75c4a74fc40",
-          "mean": null,
-          "ratingCount": 0,
-          "stars1to5": [
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
+          "subject": "part:96d6d2881fcecc890e492bd3b5f10a78",
+          "mean": 5,
+          "ratingCount": 1,
+          "stars1to5": [0, 0, 0, 0, 1],
           "textReviewCount": 0
         },
         "own": {
-          "mean": null,
-          "ratingCount": 0,
-          "stars1to5": [
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
+          "mean": 2,
+          "ratingCount": 1,
+          "stars1to5": [0, 1, 0, 0, 0],
           "textReviewCount": 0
         },
         "questionCount": 0,
-        "revision": 3,
-        "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRFMU1qZzJZVFU1"
+        "revision": 2,
+        "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRBMFpqSTNZakk9"
       }
     ]
   }

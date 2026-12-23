@@ -13,6 +13,8 @@
             {
               "at": "2026-11-30T10:00:00Z",
               "lineId": "T3JkZXJMaW5lOmRl1",
+              "parcel": "P-1",
+              "quantity": 1,
               "source": "fake-carrier"
             }
           ],
@@ -28,24 +30,24 @@
               "status": "FULFILLED"
             }
           ],
-          "id": "T3JkZXI6ZGUxNTI4NmExMg==",
+          "id": "T3JkZXI6ZGUwNGYyN2IxMg==",
           "instance": "saleor.example.test",
           "invitation": null,
           "lines": [
             {
               "category": "stresne-nosice",
-              "composition": "{\"version\":1,\"versions\":[{\"components\":[{\"id\":\"P-0aad9700\",\"lengthMm\":1200,\"maker\":\"DEMO\",\"quantity\":2,\"revision\":1,\"role\":\"bars\",\"label\":\"DEMO P-0aad9700\"},{\"id\":\"feet\",\"maker\":\"DEMO\",\"quantity\":4,\"revision\":1,\"role\":\"feet\"}],\"source\":\"test-1\",\"validFrom\":\"2020-01-01T00:00:00Z\",\"validTo\":null}]}",
+              "composition": "{\"version\":1,\"versions\":[{\"components\":[{\"id\":\"P-8dbe9147\",\"lengthMm\":1200,\"maker\":\"DEMO\",\"quantity\":2,\"revision\":1,\"role\":\"bars\",\"label\":\"DEMO P-8dbe9147\"},{\"id\":\"feet\",\"maker\":\"DEMO\",\"quantity\":4,\"revision\":1,\"role\":\"feet\"}],\"source\":\"test-1\",\"validFrom\":\"2020-01-01T00:00:00Z\",\"validTo\":null}]}",
               "id": "T3JkZXJMaW5lOmRl1",
               "imageUrl": null,
               "name": "Skúšobná zostava pre Škoda Octavia",
-              "productId": "UHJvZHVjdDpkZTE1Mjg2YTEw",
+              "productId": "UHJvZHVjdDpkZTA0ZjI3YjEw",
               "quantity": 1,
-              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRFMU1qZzJZVEV3",
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRBMFpqSTNZakV3",
               "variantName": null,
               "vehicle": "Škoda Octavia"
             }
           ],
-          "number": "1455440813",
+          "number": "1455025813",
           "placedAt": "2026-11-25T10:00:00Z",
           "replaces": null,
           "status": "FULFILLED"
@@ -57,6 +59,8 @@
             {
               "at": "2026-11-30T10:00:00Z",
               "lineId": "T3JkZXJMaW5lOmRl2",
+              "parcel": "P-1",
+              "quantity": 1,
               "source": "fake-carrier"
             }
           ],
@@ -72,24 +76,24 @@
               "status": "FULFILLED"
             }
           ],
-          "id": "T3JkZXI6ZGUxNTI4NmExNA==",
+          "id": "T3JkZXI6ZGUwNGYyN2IxNA==",
           "instance": "saleor.example.test",
           "invitation": null,
           "lines": [
             {
               "category": "stresne-nosice",
-              "composition": "{\"version\":1,\"versions\":[{\"components\":[{\"id\":\"P-0aad9700\",\"lengthMm\":1200,\"maker\":\"DEMO\",\"quantity\":2,\"revision\":1,\"role\":\"bars\",\"label\":\"DEMO P-0aad9700\"},{\"id\":\"feet\",\"maker\":\"DEMO\",\"quantity\":4,\"revision\":1,\"role\":\"feet\"}],\"source\":\"test-1\",\"validFrom\":\"2020-01-01T00:00:00Z\",\"validTo\":null}]}",
+              "composition": "{\"version\":1,\"versions\":[{\"components\":[{\"id\":\"P-8dbe9147\",\"lengthMm\":1200,\"maker\":\"DEMO\",\"quantity\":2,\"revision\":1,\"role\":\"bars\",\"label\":\"DEMO P-8dbe9147\"},{\"id\":\"feet\",\"maker\":\"DEMO\",\"quantity\":4,\"revision\":1,\"role\":\"feet\"}],\"source\":\"test-1\",\"validFrom\":\"2020-01-01T00:00:00Z\",\"validTo\":null}]}",
               "id": "T3JkZXJMaW5lOmRl2",
               "imageUrl": null,
               "name": "Skúšobná zostava pre Škoda Octavia",
-              "productId": "UHJvZHVjdDpkZTE1Mjg2YTEw",
+              "productId": "UHJvZHVjdDpkZTA0ZjI3YjEw",
               "quantity": 1,
-              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRFMU1qZzJZVEV3",
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRBMFpqSTNZakV3",
               "variantName": null,
               "vehicle": "Škoda Octavia"
             }
           ],
-          "number": "1455440815",
+          "number": "1455025815",
           "placedAt": "2026-11-25T10:00:00Z",
           "replaces": null,
           "status": "FULFILLED"

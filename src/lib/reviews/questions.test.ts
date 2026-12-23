@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { after, fitOf, readPublicQuestions, reviewsCommand } = vi.hoisted(() => ({
+const { after, fitOf, readPublicQuestions, reviewsCommand, reviewsState } = vi.hoisted(() => ({
 	after: vi.fn(),
 	fitOf: vi.fn(),
 	readPublicQuestions: vi.fn(),
 	reviewsCommand: vi.fn(),
+	reviewsState: vi.fn(),
 }));
 vi.mock("next/server", () => ({ after }));
 vi.mock("./client", () => ({ readPublicQuestions, reviewsCommand }));
-vi.mock("./settings", () => ({ marketWith: vi.fn() }));
-vi.mock("./fit-basis", () => ({ fitOf, NO_ROWS: "fit-none" }));
+vi.mock("./settings", () => ({
+	capabilitiesOf: (state: object) => state,
+	marketWith: vi.fn(),
+	reviewsState,
+}));
+vi.mock("./fit-basis", () => ({ fitOf }));
 const { validQuestions } = await import("./public");
 const { sameCar, shownTo } = await import("./fit-answers");
 
@@ -18,7 +23,16 @@ const basis = { variantId: "A", vehicle: "Škoda Octavia Combi NX", version: "fi
 const pair = (id: string, at: object | null = null) => ({
 	id,
 	question: `Otázka ${id}`,
-	answers: [{ id: `a-${id}`, by: "maky", text: `Odpoveď ${id}`, helpful: 0, basis: at }],
+	answers: [
+		{
+			id: `a-${id}`,
+			by: "maky",
+			text: `Odpoveď ${id}`,
+			helpful: 0,
+			basis: at,
+			class: at ? "fit" : "general",
+		},
+	],
 });
 const serve = (all: readonly object[]) =>
 	readPublicQuestions.mockImplementation(async ({ limit, offset }: { limit: number; offset: number }) => ({
@@ -35,6 +49,7 @@ beforeEach(() => {
 	after.mockImplementation((task: () => unknown) => task());
 	reviewsCommand.mockResolvedValue({ status: "ok" });
 	fitOf.mockResolvedValue({ state: "rows", version: "fit-1" });
+	reviewsState.mockResolvedValue({ community: true, fit: true });
 });
 
 describe("the answered questions of a product", () => {
@@ -77,7 +92,7 @@ describe("an answer about fit", () => {
 		fitOf.mockResolvedValue({ state: "none" });
 		expect(await idsOf("gone")).toEqual(["general"]);
 		expect(reviewsCommand).toHaveBeenLastCalledWith("questions/basis-changed", {
-			basisVersion: "fit-none",
+			basisVersion: null,
 			variantId: "gone",
 		});
 	});
@@ -86,6 +101,25 @@ describe("an answer about fit", () => {
 		fitOf.mockResolvedValue({ state: "unavailable" });
 		expect(await idsOf("down")).toEqual(["general"]);
 		expect(reviewsCommand).not.toHaveBeenCalled();
+	});
+
+	it("goes with its own switch, and so does the experience of a buyer", async () => {
+		const buyer = { id: "b", by: "buyer", text: "Sedí.", helpful: 0, basis: null, class: "experience" };
+		const [general, fit] = [pair("general"), pair("fit", basis)];
+		serve([{ ...general, answers: [...general.answers, buyer] }, fit]);
+		const answers = async () => {
+			const read = await validQuestions(market, "P", "switches");
+			return read.status === "ok" && read.value.map((each) => each.answers.length);
+		};
+		expect(await answers()).toEqual([2, 1]);
+		reviewsState.mockResolvedValue({ community: false, fit: false });
+		expect(await answers()).toEqual([1]);
+	});
+
+	it("does not stand without its proof", async () => {
+		const [unproven] = [pair("fit")];
+		serve([{ ...unproven, answers: [{ ...unproven.answers[0], class: "fit" }] }]);
+		expect(await idsOf("unproven")).toEqual([]);
 	});
 
 	it("does not stand without the car it is about", async () => {

@@ -2,8 +2,17 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { readFormsConnection, type FormsConnection } from "@/lib/forms/env";
 import { formsTimestampSeconds } from "@/lib/withdrawal/contract";
-import { contractViolations, signedOperation, type ReviewsOperation } from "./contract/schema";
+import { raisedFromOlder } from "./contract/older";
 import {
+	contractViolations,
+	REVISION,
+	REVISION_HEADER,
+	signedOperation,
+	type ReviewsOperation,
+	type Revision,
+} from "./contract/schema";
+import {
+	type PublicChanges,
 	type PublicQuestions,
 	type PublicRated,
 	type PublicReviews,
@@ -14,7 +23,6 @@ import {
 	type ReviewsErrorCode,
 	type ReviewsOperations,
 } from "./contract/types.generated";
-import manifest from "./contract/reviews-v1/manifest.json";
 import registry from "./contract/reviews-v1/operations.json";
 import { signReviewsRequest } from "./signature";
 
@@ -59,22 +67,50 @@ function log(event: string, detail: Record<string, unknown>): void {
 	console.error(`[reviews] ${event}`, JSON.stringify(detail));
 }
 
-/** The revision of the contract this build was written for. The CMS adds fields only for one that knows them. */
-const REVISION = manifest.revision.split(".").slice(0, 2).join(".");
+/**
+ * Which revision the CMS answers in. Every request says that this web reads 1.2, and a CMS that knows it says so
+ * in every answer. One that says nothing is older: its answers are read by its own schema and it is never sent a
+ * field it would refuse. What is remembered here only decides what to SEND; every answer is read by its own header,
+ * so a CMS replaced in either direction is understood from its next answer on. On `globalThis`, because pages,
+ * routes and the worker are separate module graphs in one process.
+ */
+const KNOWN = Symbol.for("maky.reviews.cms-revision");
+const memory = globalThis as typeof globalThis & { [KNOWN]?: Revision };
+
+/** A market every CMS answers about; the settings are only asked for their header. */
+const ANY_MARKET = "SK";
+
+export async function cmsRevision(): Promise<Revision | null> {
+	if (!memory[KNOWN]) await readPublicSettings(ANY_MARKET);
+	return memory[KNOWN] ?? null;
+}
+
+/** For tests only. */
+export const forgetCmsRevision = (): void => void delete memory[KNOWN];
+
+/** `fields` for a CMS that knows them, nothing for one that would refuse the whole request because of them. */
+const newer = async <T extends object>(fields: T): Promise<Partial<T>> =>
+	(await cmsRevision()) === REVISION ? fields : {};
 
 const headersOf = (connection: FormsConnection): Record<string, string> => ({
-	"X-Maky-Reviews-Revision": REVISION,
+	[REVISION_HEADER]: REVISION,
 	"CF-Access-Client-Id": connection.accessClientId,
 	"CF-Access-Client-Secret": connection.accessClientSecret,
 	accept: "application/json",
 });
 
-async function send(
-	name: string,
-	url: string,
-	init: RequestInit,
-	timeoutMs: number,
-): Promise<{ status: number; body: unknown; retryAfter: string | null } | null> {
+interface Answer {
+	readonly status: number;
+	readonly body: unknown;
+	readonly retryAfter: string | null;
+	readonly revision: Revision;
+}
+
+/** Whether these are the words of the CMS and not of something that stands in front of it. */
+const isFromCms = (body: unknown): boolean =>
+	typeof body === "object" && body !== null && (body as { version?: unknown }).version === 1;
+
+async function send(name: string, url: string, init: RequestInit, timeoutMs: number): Promise<Answer | null> {
 	try {
 		const response = await fetch(url, {
 			...init,
@@ -90,7 +126,9 @@ async function send(
 		} catch {
 			// An HTML page of a proxy. The status below decides.
 		}
-		return { status: response.status, body, retryAfter: response.headers.get("retry-after") };
+		const revision = response.headers.get(REVISION_HEADER) === REVISION ? REVISION : "1.1";
+		if (isFromCms(body)) memory[KNOWN] = revision;
+		return { status: response.status, body, retryAfter: response.headers.get("retry-after"), revision };
 	} catch (error) {
 		log("no-answer", { name, reason: error instanceof Error ? error.name : "unknown" });
 		return null;
@@ -102,8 +140,8 @@ const seconds = (value: string | null): number | null => {
 	return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 };
 
-function refusal(name: string, answer: { status: number; body: unknown; retryAfter: string | null }) {
-	if (contractViolations("error", answer.body).length > 0) {
+function refusal(name: string, answer: Answer) {
+	if (contractViolations("error", answer.body, answer.revision).length > 0) {
 		log("unreadable-refusal", { name, httpStatus: answer.status });
 		return UNAVAILABLE;
 	}
@@ -119,13 +157,13 @@ function refusal(name: string, answer: { status: number; body: unknown; retryAft
 	} as const;
 }
 
-function accepted<T>(name: string, definition: string, body: unknown): ReviewsOutcome<T> {
-	const [violation] = contractViolations(definition, body);
+function accepted<T>(name: string, definition: string, { body, revision }: Answer): ReviewsOutcome<T> {
+	const [violation] = contractViolations(definition, body, revision);
 	if (violation) {
 		log("contract-violation", { name, path: violation.path, keyword: violation.keyword });
 		return UNAVAILABLE;
 	}
-	return { status: "ok", value: body as T };
+	return { status: "ok", value: (revision === "1.1" ? raisedFromOlder(definition, body) : body) as T };
 }
 
 /**
@@ -169,7 +207,7 @@ export async function reviewsCommand<Operation extends ReviewsOperation>(
 	);
 	if (!answer) return UNAVAILABLE;
 	if (answer.status !== status) return refusal(operation, answer);
-	return accepted(operation, response, answer.body);
+	return accepted(operation, response, answer);
 }
 
 /**
@@ -206,7 +244,7 @@ async function read<T>(name: string, definition: string, path: string, init: Req
 		return UNAVAILABLE;
 	}
 	resetReviewsReads();
-	return answer.status === 200 ? accepted<T>(name, definition, answer.body) : refusal(name, answer);
+	return answer.status === 200 ? accepted<T>(name, definition, answer) : refusal(name, answer);
 }
 
 const queryOf = (values: Readonly<Record<string, string | number | null | undefined>>): string => {
@@ -222,14 +260,21 @@ const { public: reads } = registry;
 export const readPublicSettings = (market: string): Promise<ReviewsOutcome<PublicSettings>> =>
 	read("settings", reads.settings.response, `${reads.settings.path}?${queryOf({ market })}`);
 
-export const readPublicSummaries = (
+export const readPublicSummaries = async (
 	market: PublicSummariesRequest["market"],
 	items: PublicSummariesRequest["items"],
+	/** Where the stars will stand. The cards of a listing have a switch of their own. */
+	surface: "card" | "detail",
 ): Promise<ReviewsOutcome<PublicSummaries>> =>
 	read("summaries", reads.summaries.response, reads.summaries.path, {
 		method: "POST",
 		headers: { "content-type": "application/json" },
-		body: JSON.stringify({ version: 1, market, items } satisfies PublicSummariesRequest),
+		body: JSON.stringify({
+			version: 1,
+			market,
+			items,
+			...(await newer({ surface })),
+		} satisfies PublicSummariesRequest),
 	});
 
 export interface ReviewsQuery {
@@ -247,9 +292,25 @@ export interface ReviewsQuery {
 export const readPublicReviews = (query: ReviewsQuery): Promise<ReviewsOutcome<PublicReviews>> =>
 	read("reviews", reads.reviews.response, `${reads.reviews.path}?${queryOf({ ...query })}`);
 
-/** Every rated product of the market, the best first: what a listing is ordered and narrowed by. */
-export const readPublicRated = (market: string): Promise<ReviewsOutcome<PublicRated>> =>
-	read("rated", reads.rated.response, `${reads.rated.path}?${queryOf({ market })}`);
+const RATED_ON_PAGE = 500;
+
+/** One page of the rated products of the market, the best first: what a listing is ordered and narrowed by. */
+export const readPublicRated = async (
+	market: string,
+	cursor: string | null = null,
+): Promise<ReviewsOutcome<PublicRated>> =>
+	read(
+		"rated",
+		reads.rated.response,
+		`${reads.rated.path}?${queryOf({ market, ...(await newer({ cursor, limit: RATED_ON_PAGE })) })}`,
+	);
+
+/** What has changed since `after`. Only a CMS that knows 1.2 keeps such a list. */
+export const readPublicChanges = (
+	market: string,
+	after: string | null,
+): Promise<ReviewsOutcome<PublicChanges>> =>
+	read("changes", reads.changes.response, `${reads.changes.path}?${queryOf({ market, after })}`);
 
 export const readPublicShop = (market: string): Promise<ReviewsOutcome<PublicShop>> =>
 	read("shop", reads.shop.response, `${reads.shop.path}?${queryOf({ market })}`);

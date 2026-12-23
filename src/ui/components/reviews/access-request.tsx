@@ -10,12 +10,12 @@ import { buttonLook, FIELD, noteLook, TEXT_BUTTON } from "./kit";
 /** The number of an order and its e-mail bring a link, never the order. The answer is always the same. */
 export function AccessRequest({
 	channel,
-	closed,
+	taken,
 	copy: { access, errors },
 }: {
 	channel: string;
-	/** Nobody may write a new rating now. The link still opens one that was given. */
-	closed: boolean;
+	/** Whose new ratings are taken now. Whatever it is, the link still opens a rating that was given. */
+	taken: "all" | "signed-in" | "none";
 	copy: Pick<ReviewsCopy, "access" | "errors">;
 }) {
 	const id = useId();
@@ -90,7 +90,9 @@ export function AccessRequest({
 					{access.title}
 				</h1>
 				<p className="text-text-secondary mt-2 max-w-[65ch]">
-					{closed ? `${access.off} ${access.offOwn}` : access.intro}
+					{taken === "all"
+						? access.intro
+						: `${taken === "none" ? access.off : access.offGuests} ${access.offOwn}`}
 				</p>
 			</div>
 			<Field id={`${id}-order`} label={access.order} hint={access.orderHint} error={wrong.order}>

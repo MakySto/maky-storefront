@@ -1,13 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { actorFor, authorFor, limited, reviewsCommand } = vi.hoisted(() => ({
+const { actorFor, authorFor, limited, off, reviewsCommand } = vi.hoisted(() => ({
 	actorFor: vi.fn(),
 	authorFor: vi.fn(),
 	limited: vi.fn(),
+	off: new Set<string>(),
 	reviewsCommand: vi.fn(),
 }));
 vi.mock("@/lib/reviews/actor", () => ({ actorFor, authorFor }));
 vi.mock("@/lib/reviews/client", () => ({ reviewsCommand }));
+vi.mock("@/lib/reviews/settings", async () => {
+	const { done, failure } = await import("@/lib/reviews/result");
+	const { reviewsMarket } = await import("@/lib/reviews/markets");
+	return {
+		allowed: async (channel: string, ...needs: string[]) =>
+			needs.some((need) => off.has(need)) ? failure("CAPABILITY_OFF") : done(reviewsMarket(channel)!),
+	};
+});
 vi.mock("@/lib/reviews/command", async (original) => ({ ...(await original<object>()), limited }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 const { POST } = await import("./route");
@@ -31,6 +40,7 @@ const photo = new Blob(["picture"], { type: "image/jpeg" });
 describe("sending a photo", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		off.clear();
 		vi.stubEnv("MAKY_REVIEWS_MARKETS", "sk");
 		limited.mockResolvedValue(null);
 		actorFor.mockResolvedValue({ ok: true, value: { type: "session", session: "s" } });
@@ -63,5 +73,24 @@ describe("sending a photo", () => {
 		const id = "0190a0c1-6367-71ba-a637-bfae34b29548";
 		expect((await send({ photo, rights: "yes", id })).body.code).toBe("SESSION_ENDED");
 		expect(authorFor).toHaveBeenCalledWith({ as: "guest" });
+	});
+
+	it("stops with the switch of the rating it belongs to", async () => {
+		const id = "0190a0c1-6367-71ba-a637-bfae34b29548";
+		authorFor.mockResolvedValue({ ok: true, value: { type: "session", session: "s" } });
+		const codes = async () => [
+			(await send({ photo, rights: "yes", choice: "c" })).body.code,
+			(await send({ photo, rights: "yes", choice: "c", order: "7201" })).body.code,
+			(await send({ photo, rights: "yes", id })).body.code,
+		];
+		const no = "CAPABILITY_OFF";
+		expect(await codes()).toEqual([undefined, undefined, undefined]);
+		off.add("guests");
+		expect(await codes()).toEqual([no, undefined, undefined]);
+		off.add("submissions");
+		expect(await codes()).toEqual([no, no, undefined]);
+		off.clear();
+		off.add("editing");
+		expect(await codes()).toEqual([undefined, undefined, no]);
 	});
 });

@@ -445,6 +445,7 @@ export const sk = {
 		leave: "Skončiť",
 		left: "Hotovo, prístup k objednávke sme zavreli.",
 		off: "Hodnotenia teraz neprijímame.",
+		offGuests: "Nové hodnotenie teraz napíšete po prihlásení do svojho účtu.",
 		offOwn: "Ak ste u nás už hodnotili, odkazom z e-mailu si svoje hodnotenie otvoríte a môžete ho stiahnuť.",
 	},
 

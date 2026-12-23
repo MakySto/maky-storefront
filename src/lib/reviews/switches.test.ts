@@ -93,6 +93,45 @@ describe("a switch turned off after the page was opened", () => {
 		expect(sent()).toEqual([]);
 	});
 
+	it("keeps new ratings, new ratings of guests and changes apart", async () => {
+		const [change, accept] = [
+			() => ratings.updateRating("sk", GUEST, { attempt: ID, id: ID, expectedVersion: 1, content }),
+			() => ratings.acceptWording("sk", GUEST, { id: ID, expectedVersion: 1 }),
+		];
+		const [yes, no] = [{ ok: true }, { ok: false, code: "CAPABILITY_OFF" }];
+		const asAccount = () =>
+			ratings.submitRatings("sk", { as: "account", order: "4821" }, {
+				attempt: ID,
+				entries: [{ kind: "product", choice: "c-product", ...content }],
+				help: null,
+				line: "line-1",
+				received: true,
+			} as never);
+
+		turn("submissions");
+		expect(await submit()).toMatchObject(no);
+		expect(await asAccount()).toMatchObject(yes);
+		expect(await change()).toMatchObject(no);
+		expect(await accept()).toMatchObject(no);
+
+		turn("editing");
+		expect(await submit()).toMatchObject(no);
+		expect(await asAccount()).toMatchObject(no);
+		expect(await change()).toMatchObject(yes);
+		expect(await accept()).toMatchObject(yes);
+	});
+
+	it("offers a guest nothing to choose while guests may not write, whatever the CMS sent", async () => {
+		turn("submissions", "parts", "shop", "photos", "reading");
+		const guest = await purchasesOf({ type: "session", session: "s" });
+		expect(guest.ok && guest.value[0]).toMatchObject({
+			lines: [{ part: { choice: null }, product: { choice: null, reason: "capability-off" } }],
+			shop: { choice: null },
+		});
+		const account = await purchasesOf({ type: "account" } as never);
+		expect(account.ok && account.value[0]).toMatchObject({ lines: [{ product: { choice: "c-product" } }] });
+	});
+
 	it("says 'later', not 'no', when the CMS does not tell what is on", async () => {
 		readPublicSettings.mockResolvedValue({ status: "unavailable" });
 		expect(await submit()).toMatchObject({ code: "UNAVAILABLE" });
@@ -131,6 +170,7 @@ describe("a switch turned off after the page was opened", () => {
 
 describe("a part held off only here", () => {
 	it("is not offered, whatever the CMS offers", async () => {
+		turn("reading", "submissions", "guests", "parts", "shop", "photos");
 		vi.stubEnv("MAKY_REVIEWS_OFF", "parts,shop,photos");
 		const read = await purchasesOf({ type: "session", session: "s" });
 		expect(read.ok && read.value[0]).toMatchObject({
@@ -143,7 +183,7 @@ describe("a part held off only here", () => {
 	});
 
 	it("is not stored from an old page, and neither is a part sent as something else", async () => {
-		turn("reading", "submissions", "parts", "shop", "photos");
+		turn("reading", "submissions", "guests", "parts", "shop", "photos");
 		vi.stubEnv("MAKY_REVIEWS_OFF", "parts");
 		expect(await submit({ kind: "part", choice: "c-part" })).toMatchObject({ code: "CAPABILITY_OFF" });
 		expect(sent()).toEqual(["eligibility"]);
@@ -152,7 +192,7 @@ describe("a part held off only here", () => {
 	});
 
 	it("refuses a rating with photos when only photos are off", async () => {
-		turn("reading", "submissions");
+		turn("reading", "submissions", "guests");
 		expect(await submit({ photos: [ID] })).toMatchObject({ code: "CAPABILITY_OFF" });
 		expect(await submit()).toMatchObject({ ok: true });
 	});

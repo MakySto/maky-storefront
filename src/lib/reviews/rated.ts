@@ -28,14 +28,41 @@ const AT_ONCE = 4;
 /** And all of them together get this long. The pages that did arrive are in the cache for the next visitor. */
 const MATCH_MS = 2_500;
 
-async function readRated(market: MarketCode): Promise<CachedRead<readonly RatedProduct[] | null>> {
+/** The whole order, or why there is none: switched off, or more products than the CMS puts in order. */
+type Rated = readonly RatedProduct[] | "off" | "too-many";
+
+async function readRated(market: MarketCode): Promise<CachedRead<Rated>> {
 	"use cache";
 	cacheLife(NUMBERS_LIFE);
 	cacheTag(REVIEW_NUMBERS_TAG, reviewOrderTag(market));
-	const answer = await readPublicRated(market);
-	return answer.status === "ok"
-		? answered(answer.value.enabled ? answer.value.items : null)
-		: faultedDecoration("[reviews] rated products unavailable");
+	let order = await wholeOrder(market);
+	if (order === "moved") order = await wholeOrder(market);
+	return order === "moved" || order === "unavailable"
+		? faultedDecoration("[reviews] rated products unavailable")
+		: answered(order);
+}
+
+/**
+ * Every page of one order. A vote that comes while they are read makes another order, and pages of two orders are
+ * never put together: "moved", and the caller starts once more from the first page.
+ */
+async function wholeOrder(market: MarketCode): Promise<Rated | "moved" | "unavailable"> {
+	const items: RatedProduct[] = [];
+	let first: PublicRated | null = null;
+	let cursor: string | null = null;
+	do {
+		const answer = await readPublicRated(market, cursor);
+		if (answer.status !== "ok") {
+			return answer.status === "rejected" && answer.code === "VERSION_CONFLICT" ? "moved" : "unavailable";
+		}
+		const page: PublicRated = answer.value;
+		if (page.state !== "complete") return page.state;
+		first ??= page;
+		if (page.revision !== first.revision || page.items.length === 0) break;
+		items.push(...page.items);
+		cursor = page.next;
+	} while (cursor && items.length < first.total);
+	return first && items.length === first.total ? items : "moved";
 }
 
 export interface RatedOrder {
@@ -53,7 +80,8 @@ export async function ratedOrder(channel: string): Promise<RatedOrder | null> {
 		if (state.state === "unavailable") return null;
 		if (state.state === "off" || !state.capabilities.sorting) return "off";
 		const rated = await readRated(market.code);
-		return rated.ok ? rated.value : null;
+		if (!rated.ok || rated.value === "too-many") return null;
+		return rated.value;
 	};
 	const items = await withinDeadline(read(), WAIT_MS).catch(() => null);
 	return items === "off" ? null : { copy: market.copy.listing, items: items ?? null };

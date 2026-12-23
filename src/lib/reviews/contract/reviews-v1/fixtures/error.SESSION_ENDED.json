@@ -2,7 +2,7 @@
   "response": {
     "error": {
       "code": "SESSION_ENDED",
-      "reference": "ee3b24a4df"
+      "reference": "409b2eedd2"
     },
     "ok": false,
     "version": 1

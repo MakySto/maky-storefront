@@ -11,10 +11,6 @@ export interface Proposal {
  * it is not offered at all.
  */
 export function proposalOf(question: OwnQuestion): Proposal | null {
-	const { proposal, proposalRevision: revision } = question as OwnQuestion & {
-		readonly proposalRevision?: number | null;
-	};
-	return proposal && typeof revision === "number" && Number.isInteger(revision) && revision > 0
-		? { text: proposal, revision }
-		: null;
+	const { proposal, proposalRevision: revision } = question;
+	return proposal && revision ? { text: proposal, revision } : null;
 }

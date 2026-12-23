@@ -2,7 +2,8 @@
   "response": {
     "error": {
       "code": "CAPABILITY_OFF",
-      "reference": "34ebdf9303"
+      "field": "entries[0]",
+      "reference": "c52ddd62c5"
     },
     "ok": false,
     "version": 1

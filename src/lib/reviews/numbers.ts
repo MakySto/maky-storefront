@@ -25,7 +25,7 @@ async function readNumbers(
 		REVIEW_NUMBERS_TAG,
 		...[subject, component].flatMap((each) => (each ? [reviewSubjectTag(market, each)] : [])),
 	);
-	const answer = await readPublicSummaries(market, [{ subject, component }]);
+	const answer = await readPublicSummaries(market, [{ subject, component }], "detail");
 	const item = answer.status === "ok" ? answer.value.items[0] : undefined;
 	return item ? answered(item) : faulted("[reviews] numbers unavailable");
 }
@@ -53,6 +53,7 @@ async function readCardNumbers(
 	const answer = await readPublicSummaries(
 		market,
 		subjects.map((subject) => ({ subject })),
+		"card",
 	);
 	return answer.status === "ok"
 		? answered(

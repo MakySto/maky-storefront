@@ -1,6 +1,8 @@
 {
   "request": {
-    "market": "SK"
+    "limit": 2,
+    "market": "SK",
+    "cursor": "ce1a98bd9d9b76db.2"
   },
   "response": {
     "market": "SK",
@@ -9,38 +11,19 @@
     "enabled": true,
     "items": [
       {
-        "product": "UHJvZHVjdDplMmJhMzZkZTI=",
-        "stars1to5": [
-          0,
-          0,
-          0,
-          1,
-          5
-        ],
-        "variant": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBsTW1KaE16WmtaVEk9"
+        "product": "UHJvZHVjdDpiYjdlNjFlNTIw",
+        "stars1to5": [0, 0, 0, 0, 2],
+        "variant": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBpWWpkbE5qRmxOVEl3"
       },
       {
-        "product": "UHJvZHVjdDplMmJhMzZkZTM=",
-        "stars1to5": [
-          0,
-          0,
-          0,
-          0,
-          1
-        ],
-        "variant": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBsTW1KaE16WmtaVE09"
-      },
-      {
-        "product": "UHJvZHVjdDplMmJhMzZkZTQ=",
-        "stars1to5": [
-          0,
-          1,
-          0,
-          0,
-          0
-        ],
-        "variant": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBsTW1KaE16WmtaVFE9"
+        "product": "UHJvZHVjdDpmOWE5NjdiYzIw",
+        "stars1to5": [0, 0, 0, 0, 2],
+        "variant": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBtT1dFNU5qZGlZekl3"
       }
-    ]
+    ],
+    "next": "ce1a98bd9d9b76db.4",
+    "revision": "ce1a98bd9d9b76db",
+    "state": "complete",
+    "total": 183
   }
 }

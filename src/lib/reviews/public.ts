@@ -10,10 +10,10 @@ import {
 	type ReviewsQuery,
 } from "./client";
 import { type PublicQuestion, type PublicReviews, type PublicShop } from "./contract/types.generated";
-import { fitOf, NO_ROWS } from "./fit-basis";
+import { fitOf } from "./fit-basis";
 import { type ReviewsMarket } from "./markets";
 import { photoTicket } from "./photo-ticket";
-import { marketWith } from "./settings";
+import { capabilitiesOf, marketWith, reviewsState } from "./settings";
 
 /**
  * Posts and answers, read from the CMS for every single view and kept nowhere. A page prints the numbers that
@@ -104,6 +104,16 @@ async function everyQuestion(market: ReviewsMarket, subject: string): Promise<Pu
 	return [...pairs.values()];
 }
 
+/** The pairs with the answers that may be shown. One without an answer of ours is not shown at all. */
+const withOurAnswer = (
+	pairs: readonly PublicQuestion[],
+	may: (answer: PublicQuestion["answers"][number]) => boolean,
+): PublicQuestion[] =>
+	pairs.flatMap((pair) => {
+		const answers = pair.answers.filter(may);
+		return answers.some(({ by }) => by === "maky") ? [{ ...pair, answers }] : [];
+	});
+
 /** Reported once per process: the CMS then hides the answer itself and gives it back to a person. */
 const reported = new Set<string>();
 
@@ -118,34 +128,35 @@ export const validQuestions = cache(
 		productId: string,
 		variantId: string,
 	): Promise<Fresh<readonly PublicQuestion[]>> => {
-		const pairs = await everyQuestion(market, `variant:${variantId}`);
-		if (!pairs) return UNAVAILABLE;
-		if (!pairs.some(({ answers }) => answers.some(({ basis }) => basis)))
+		const every = await everyQuestion(market, `variant:${variantId}`);
+		if (!every) return UNAVAILABLE;
+		const { community, fit: fitOn } = capabilitiesOf(await reviewsState(market.slug));
+		const pairs = withOurAnswer(
+			every,
+			(answer) => (answer.by === "maky" || community) && (answer.class !== "fit" || fitOn),
+		);
+		if (!pairs.some(({ answers }) => answers.some((answer) => answer.basis || answer.class === "fit")))
 			return { status: "ok", value: pairs };
 
 		const fit = await fitOf({ productId, variantId });
 		const current = fit.state === "rows" ? fit.version : null;
 		// Rows that are gone are news as well. Rows that could not be read are not.
-		const news = fit.state === "unavailable" ? null : current ?? NO_ROWS;
-		const outdated = pairs.some(({ answers }) =>
-			answers.some(({ basis }) => basis && basis.version !== current),
-		);
-		const key = `${variantId}|${news}`;
-		if (outdated && news && !reported.has(key)) {
+		const outdated =
+			fit.state !== "unavailable" &&
+			pairs.some(({ answers }) => answers.some(({ basis }) => basis && basis.version !== current));
+		const key = `${variantId}|${current}`;
+		if (outdated && !reported.has(key)) {
 			reported.add(key);
 			after(async () => {
-				const told = await reviewsCommand("questions/basis-changed", { basisVersion: news, variantId });
+				const told = await reviewsCommand("questions/basis-changed", { basisVersion: current, variantId });
 				if (told.status !== "ok") reported.delete(key);
 			});
 		}
 		return {
 			status: "ok",
-			value: pairs.flatMap((pair) => {
-				const answers = pair.answers.filter(
-					({ basis }) => !basis || (current !== null && basis.vehicle && basis.version === current),
-				);
-				return answers.some(({ by }) => by === "maky") ? [{ ...pair, answers }] : [];
-			}),
+			value: withOurAnswer(pairs, ({ basis, class: kind }) =>
+				basis ? current !== null && Boolean(basis.vehicle) && basis.version === current : kind !== "fit",
+			),
 		};
 	},
 );

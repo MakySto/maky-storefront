@@ -2,7 +2,7 @@
   "response": {
     "error": {
       "code": "INVALID_SIGNATURE",
-      "reference": "77b50e579a"
+      "reference": "47baefd88e"
     },
     "ok": false,
     "version": 1

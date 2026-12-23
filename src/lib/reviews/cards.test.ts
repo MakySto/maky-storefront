@@ -30,6 +30,7 @@ describe("stars on the cards of a list", () => {
 	it("are left out when they are off, broken or late, and the list never waits for them", async () => {
 		marketWith.mockResolvedValueOnce(null);
 		expect(await withRatings("sk", cards)).toEqual(cards);
+		expect(marketWith).toHaveBeenCalledWith("sk", "cards");
 		expect(cardNumbersOf).not.toHaveBeenCalled();
 		cardNumbersOf.mockRejectedValueOnce(new Error("down"));
 		expect(await withRatings("sk", cards)).toEqual(cards);

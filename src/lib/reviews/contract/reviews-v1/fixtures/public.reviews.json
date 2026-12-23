@@ -1,12 +1,12 @@
 {
   "request": {
     "market": "SK",
-    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9"
+    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWlRJMk0ySXlOakV6"
   },
   "response": {
     "market": "SK",
     "ok": true,
-    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9",
+    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWlRJMk0ySXlOakV6",
     "version": 1,
     "answers": [],
     "enabled": true,
@@ -15,7 +15,7 @@
       {
         "answers": [],
         "aspects": {},
-        "author": null,
+        "author": "Peter K.",
         "editedAt": null,
         "helpful": 0,
         "id": "01900000-0000-7000-8000-000000000001",
@@ -23,105 +23,27 @@
         "language": "sk",
         "photos": [],
         "product": {
-          "id": "UHJvZHVjdDowOTkwNGZmNTI=",
+          "id": "UHJvZHVjdDo3ZTI2M2IyNjEz",
           "name": "Skúšobný strešný nosič pre Škoda Octavia",
-          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9",
+          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWlRJMk0ySXlOakV6",
           "variantName": null
         },
-        "publishedAt": "2026-12-23T02:37:40.026Z",
-        "reply": null,
-        "stars": 3,
-        "text": null,
-        "translation": null,
-        "vehicle": null,
-        "verifiedPurchase": true
-      },
-      {
-        "answers": [],
-        "aspects": {},
-        "author": null,
-        "editedAt": null,
-        "helpful": 0,
-        "id": "01900000-0000-7000-8000-000000000002",
-        "kind": "product",
-        "language": "sk",
-        "photos": [],
-        "product": {
-          "id": "UHJvZHVjdDowOTkwNGZmNTI=",
-          "name": "Skúšobný strešný nosič pre Škoda Octavia",
-          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9",
-          "variantName": null
-        },
-        "publishedAt": "2026-12-23T02:37:39.364Z",
+        "publishedAt": "2026-12-23T10:27:09.527Z",
         "reply": null,
         "stars": 4,
-        "text": "Druhý text.",
-        "translation": null,
-        "vehicle": null,
-        "verifiedPurchase": true
-      },
-      {
-        "answers": [],
-        "aspects": {},
-        "author": null,
-        "editedAt": null,
-        "helpful": 0,
-        "id": "01900000-0000-7000-8000-000000000003",
-        "kind": "product",
-        "language": "sk",
-        "photos": [],
-        "product": {
-          "id": "UHJvZHVjdDowOTkwNGZmNTI=",
-          "name": "Skúšobný strešný nosič pre Škoda Octavia",
-          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9",
-          "variantName": null
-        },
-        "publishedAt": "2026-12-23T02:37:38.919Z",
-        "reply": null,
-        "stars": 5,
-        "text": null,
-        "translation": null,
-        "vehicle": null,
-        "verifiedPurchase": true
-      },
-      {
-        "answers": [],
-        "aspects": {},
-        "author": null,
-        "editedAt": null,
-        "helpful": 0,
-        "id": "01900000-0000-7000-8000-000000000004",
-        "kind": "product",
-        "language": "sk",
-        "photos": [],
-        "product": {
-          "id": "UHJvZHVjdDowOTkwNGZmNTI=",
-          "name": "Skúšobný strešný nosič pre Škoda Octavia",
-          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG93T1Rrd05HWm1OVEk9",
-          "variantName": null
-        },
-        "publishedAt": "2026-12-23T02:37:38.200Z",
-        "reply": null,
-        "stars": 5,
-        "text": "Prvý text.",
+        "text": "Volajte •••, montáž bola rýchla.",
         "translation": null,
         "vehicle": "Škoda Octavia",
         "verifiedPurchase": true
       }
     ],
     "summary": {
-      "mean": 4.25,
-      "ratingCount": 4,
-      "stars1to5": [
-        0,
-        0,
-        1,
-        1,
-        2
-      ],
-      "textReviewCount": 2
+      "mean": 4,
+      "ratingCount": 1,
+      "stars1to5": [0, 0, 0, 1, 0],
+      "textReviewCount": 1
     },
-    "total": 4,
+    "total": 1,
     "vehicles": [
       {
         "name": "Škoda Octavia",

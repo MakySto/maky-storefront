@@ -231,4 +231,11 @@ export async function register(): Promise<void> {
 		const { startReleaseSync } = await import("./lib/catalog-release/sync");
 		startReleaseSync();
 	}
+
+	// What has changed in the ratings and questions of the CMS, asked once a minute, because an event of the CMS can
+	// get lost (src/lib/reviews/watch.ts). Asks nobody while no market has them switched on.
+	if (!building) {
+		const { startReviewsWatch } = await import("./lib/reviews/watch-timer");
+		startReviewsWatch();
+	}
 }

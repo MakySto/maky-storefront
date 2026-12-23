@@ -1,0 +1,530 @@
+{
+  "version": 1,
+  "note": "`deliveredAt`: somebody has received the first piece, the customer may say how it works. `coveredAt`: every piece that was sent is proven; only from this moment the days until the invitation run. `possible`: pieces refunded or returned, whose hand-over nobody has to prove.",
+  "cases": [
+    {
+      "name": "one parcel of two",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 1,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": "2026-12-02T10:00:00Z",
+        "coveredAt": null
+      }
+    },
+    {
+      "name": "both parcels",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 1,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          },
+          {
+            "event": "e2",
+            "parcel": "P-2",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 1,
+            "state": "delivered",
+            "at": "2026-12-05T10:00:00Z",
+            "recordedAt": "2026-12-05T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": "2026-12-02T10:00:00Z",
+        "coveredAt": "2026-12-05T10:00:00Z"
+      }
+    },
+    {
+      "name": "the same event twice",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 1,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          },
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 1,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": "2026-12-02T10:00:00Z",
+        "coveredAt": null
+      }
+    },
+    {
+      "name": "the whole line in one parcel",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 2,
+            "state": "delivered",
+            "at": "2026-12-03T10:00:00Z",
+            "recordedAt": "2026-12-03T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": "2026-12-03T10:00:00Z",
+        "coveredAt": "2026-12-03T10:00:00Z"
+      }
+    },
+    {
+      "name": "a correction moves the time",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 2,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          },
+          {
+            "event": "e2",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 2,
+            "state": "corrected",
+            "at": "2026-12-04T10:00:00Z",
+            "recordedAt": "2026-12-06T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": "2026-12-04T10:00:00Z",
+        "coveredAt": "2026-12-04T10:00:00Z"
+      }
+    },
+    {
+      "name": "a correction lowers the number",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 2,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          },
+          {
+            "event": "e2",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 1,
+            "state": "corrected",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-03T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": "2026-12-02T10:00:00Z",
+        "coveredAt": null
+      }
+    },
+    {
+      "name": "a cancelled proof",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 2,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          },
+          {
+            "event": "e2",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 2,
+            "state": "cancelled",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-03T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": null,
+        "coveredAt": null
+      }
+    },
+    {
+      "name": "an older record that comes late changes nothing",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e2",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 2,
+            "state": "corrected",
+            "at": "2026-12-04T10:00:00Z",
+            "recordedAt": "2026-12-06T11:00:00Z",
+            "source": "carrier-demo"
+          },
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 1,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": "2026-12-04T10:00:00Z",
+        "coveredAt": "2026-12-04T10:00:00Z"
+      }
+    },
+    {
+      "name": "more pieces than were ordered",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 2,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          },
+          {
+            "event": "e2",
+            "parcel": "P-2",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 1,
+            "state": "delivered",
+            "at": "2026-12-03T10:00:00Z",
+            "recordedAt": "2026-12-03T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": null,
+        "coveredAt": null
+      }
+    },
+    {
+      "name": "a line that is not in the order",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 2,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          },
+          {
+            "event": "e2",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkJC",
+            "quantity": 1,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": null,
+        "coveredAt": null
+      }
+    },
+    {
+      "name": "an unknown state",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 2,
+            "state": "shipped",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": null,
+        "coveredAt": null
+      }
+    },
+    {
+      "name": "no event",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 2,
+        "events": []
+      },
+      "expected": {
+        "deliveredAt": null,
+        "coveredAt": null
+      }
+    },
+    {
+      "name": "the refunded piece need not be proven",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 1,
+        "possible": 1
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 1,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": "2026-12-02T10:00:00Z",
+        "coveredAt": "2026-12-02T10:00:00Z"
+      }
+    },
+    {
+      "name": "everything came back",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 0,
+        "possible": 2
+      },
+      "document": {
+        "version": 2,
+        "events": [
+          {
+            "event": "e1",
+            "parcel": "P-1",
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "quantity": 2,
+            "state": "delivered",
+            "at": "2026-12-02T10:00:00Z",
+            "recordedAt": "2026-12-02T11:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": "2026-12-02T10:00:00Z",
+        "coveredAt": "2026-12-02T10:00:00Z"
+      }
+    },
+    {
+      "name": "version 1 proves one piece",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 1,
+        "lines": [
+          {
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "at": "2026-12-02T10:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": "2026-12-02T10:00:00Z",
+        "coveredAt": null
+      }
+    },
+    {
+      "name": "version 1 is enough for one piece",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 1,
+        "possible": 0
+      },
+      "document": {
+        "version": 1,
+        "lines": [
+          {
+            "lineId": "T3JkZXJMaW5lOkFB",
+            "at": "2026-12-02T10:00:00Z",
+            "source": "carrier-demo"
+          }
+        ]
+      },
+      "expected": {
+        "deliveredAt": "2026-12-02T10:00:00Z",
+        "coveredAt": "2026-12-02T10:00:00Z"
+      }
+    },
+    {
+      "name": "another version",
+      "line": {
+        "id": "T3JkZXJMaW5lOkFB",
+        "quantity": 2,
+        "sent": 2,
+        "possible": 0
+      },
+      "document": {
+        "version": 3,
+        "events": []
+      },
+      "expected": {
+        "deliveredAt": null,
+        "coveredAt": null
+      }
+    }
+  ]
+}

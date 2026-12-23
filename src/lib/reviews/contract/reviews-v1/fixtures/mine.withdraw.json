@@ -11,13 +11,13 @@
     "ok": true,
     "result": {
       "id": "01900000-0000-7000-8000-000000000001",
-      "kind": "product",
+      "kind": "part",
       "photos": 0,
       "rating": "withdrawn",
       "signature": "none",
       "text": "none",
       "vehicle": "none",
-      "version": 4
+      "version": 3
     },
     "version": 1
   }
