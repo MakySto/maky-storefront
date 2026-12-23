@@ -1270,6 +1270,7 @@
 			"placedOn": "Placed on {date}",
 			"items": "Items ({count})",
 			"quantity": "Qty: {quantity}",
+			"sku": "SKU: {sku}",
 			"subtotal": "Subtotal",
 			"shipping": "Shipping",
 			"total": "Total",
@@ -1280,7 +1281,17 @@
 			"paid": "Paid",
 			"refunded": "Refunded",
 			"partiallyRefunded": "Partially refunded",
-			"help": "Need help?"
+			"help": "Need help?",
+			"backToOrders": "Back to orders",
+			"sameAddress": "Shipping and billing address",
+			"paidOnline": "Paid online",
+			"notPaid": "We haven’t received a payment yet."
+		},
+		"statusNote": {
+			"unconfirmed": "We have your order. You’ll see it here when we start preparing it.",
+			"unfulfilled": "We’re getting your order ready to ship.",
+			"partiallyFulfilled": "Part of your order is on its way. We’re still preparing the rest.",
+			"fulfilled": "We’ve handed your order to the carrier."
 		},
 		"status": {
 			"unfulfilled": "Processing",
@@ -1303,7 +1314,8 @@
 			"replaced": "Replaced",
 			"returned": "Returned",
 			"awaitingApproval": "Awaiting approval",
-			"tracking": "Tracking number: {number}"
+			"tracking": "Tracking number: {number}",
+			"track": "Track package"
 		},
 		"address": {
 			"add": "Add address",

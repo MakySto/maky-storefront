@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { joinVehicleDetail, vehicleDetailParts, vehicleDisplayName, vehicleShortLabel } from "./label";
+import {
+	joinVehicleDetail,
+	vehicleDetailParts,
+	vehicleDisplayName,
+	vehicleModelLabel,
+	vehicleShortLabel,
+} from "./label";
 
 const OCTAVIA = {
 	makeName: "ŠKODA",
@@ -25,6 +31,13 @@ describe("the vehicle label", () => {
 	it("prints no dangling separator when the year is unknown", () => {
 		expect(vehicleShortLabel(OCTAVIA)).toBe("ŠKODA Octavia Combi NX");
 		expect(vehicleShortLabel({ ...OCTAVIA, year: null })).toBe("ŠKODA Octavia Combi NX");
+	});
+
+	it("says a car once when its generation is named after the model", () => {
+		const optima = { makeName: "Kia", modelName: "Optima", generationName: "Kia Optima", unresolved: false };
+		expect(vehicleShortLabel({ ...optima, year: 2017 })).toBe("Kia Optima · 2017");
+		expect(vehicleModelLabel(optima)).toBe("Optima");
+		expect(vehicleModelLabel(OCTAVIA)).toBe("Octavia Combi NX");
 	});
 
 	it("still refuses to name an unresolved vehicle", () => {

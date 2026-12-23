@@ -22,6 +22,7 @@ import { listProductApplications } from "@/lib/fitment/application-actions";
 import { type ApplicationPage, type ApplicationRow } from "@/lib/fitment/application-types";
 import { BODY_LABEL_KEY, CONDITION_LABEL_KEY, ROOF_LABEL_KEY } from "./verdict-presentation";
 import { type BodyType, type RoofType } from "@/lib/fitment/contract";
+import { generationSuffix } from "@/lib/fitment/vehicle-name";
 
 type Props = {
 	saleorProductId: string;
@@ -87,7 +88,10 @@ function SingleApplication({ row }: { row: ApplicationRow }) {
 	return (
 		<div className="border-border-subtle bg-surface-secondary mt-4 rounded-xs border px-4 py-3.5 sm:px-5">
 			<p className="text-text-primary text-base font-semibold">
-				{row.makeName} {row.modelName} <span className="text-text-secondary">{row.generationName}</span>
+				{row.makeName} {row.modelName}{" "}
+				<span className="text-text-secondary">
+					{generationSuffix(row.makeName, row.modelName, row.generationName)}
+				</span>
 				{!row.accepted && (
 					<span className="bg-fitment-unconfirmed-bg text-fitment-unconfirmed ml-2 rounded px-1.5 py-0.5 align-middle text-xs font-normal">
 						{t("applicationsProvisional")}
@@ -216,7 +220,10 @@ export function ProductVehicleApplications({ saleorProductId, initial, language,
 										<td className="text-text-primary py-2 pr-3 max-sm:hidden">{row.makeName}</td>
 										<td className="text-text-primary py-2 pr-3">
 											<span className="sm:hidden">{row.makeName} </span>
-											{row.modelName} <span className="text-text-tertiary">{row.generationName}</span>
+											{row.modelName}{" "}
+											<span className="text-text-tertiary">
+												{generationSuffix(row.makeName, row.modelName, row.generationName)}
+											</span>
 											<span className="text-text-secondary block text-xs sm:hidden">{yearsOf(row, t)}</span>
 											{!row.accepted && (
 												<span className="bg-fitment-unconfirmed-bg text-fitment-unconfirmed ml-2 rounded px-1.5 py-0.5 text-xs">

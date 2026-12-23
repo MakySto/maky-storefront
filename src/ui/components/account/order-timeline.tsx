@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { FulfillmentStatus, type OrderFullDetailsFragment } from "@/gql/graphql";
 import { formatDate } from "@/config/locale";
+import { trackingInfo, type TrackingInfo } from "@/lib/order-tracking";
 
 type Props = {
 	/** The market's locale — labels and dates are in its language. */
@@ -13,6 +14,7 @@ type TimelineEvent = {
 	description: string;
 	date: Date;
 	isCurrent: boolean;
+	tracking?: TrackingInfo | null;
 };
 
 /** Keys in the `account` messages. */
@@ -49,16 +51,8 @@ function buildTimeline(order: OrderFullDetailsFragment, t: Translate): TimelineE
 			description: itemCount > 0 ? t("orders.itemCount", { count: itemCount }) : "",
 			date: new Date(fulfillment.created),
 			isCurrent: false,
+			tracking: trackingInfo(fulfillment.trackingNumber),
 		});
-
-		if (fulfillment.trackingNumber) {
-			events.push({
-				label: t("timeline.tracking", { number: fulfillment.trackingNumber }),
-				description: "",
-				date: new Date(fulfillment.created),
-				isCurrent: false,
-			});
-		}
 	}
 
 	events.sort((a, b) => b.date.getTime() - a.date.getTime());
@@ -77,8 +71,8 @@ export async function OrderTimeline({ order, locale }: Props) {
 	if (events.length === 0) return null;
 
 	return (
-		<div className="rounded-xl border">
-			<div className="border-b px-5 py-4">
+		<div className="border-border-default rounded-xl border">
+			<div className="border-border-default border-b px-5 py-4">
 				<h2 className="text-sm font-semibold">{t("timeline.title")}</h2>
 			</div>
 			<div className="px-5 py-4">
@@ -99,6 +93,24 @@ export async function OrderTimeline({ order, locale }: Props) {
 							</p>
 							{event.description && (
 								<p className="text-muted-foreground mt-0.5 text-[13px]">{event.description}</p>
+							)}
+							{event.tracking && (
+								<p className="text-muted-foreground mt-0.5 text-[13px] break-words">
+									{event.tracking.number && t("timeline.tracking", { number: event.tracking.number })}
+									{event.tracking.url && (
+										<>
+											{event.tracking.number && " · "}
+											<a
+												href={event.tracking.url}
+												target="_blank"
+												rel="noopener noreferrer"
+												className="font-medium underline underline-offset-2"
+											>
+												{t("timeline.track")}
+											</a>
+										</>
+									)}
+								</p>
 							)}
 							<p className="text-muted-foreground mt-0.5 text-[13px]">
 								<time dateTime={event.date.toISOString()}>{formatDate(event.date, locale)}</time>

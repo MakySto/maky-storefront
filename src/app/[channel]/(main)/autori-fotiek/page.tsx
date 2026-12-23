@@ -7,6 +7,7 @@ import { getLocaleFromChannel } from "@/config/locale";
 import { catalogLanguageForChannel, loadCatalogView } from "@/lib/catalog-content/resolve";
 import { ancestorsOf, nodeLabel } from "@/lib/catalog-content/tree";
 import { REVERSE_MAP, marketHref } from "@/lib/channel-map";
+import { fullVehicleName } from "@/lib/fitment/vehicle-name";
 import { creditedPictures } from "@/lib/vehicle-media/released";
 import { Breadcrumbs } from "@/ui/components/breadcrumbs";
 
@@ -66,9 +67,9 @@ async function Credits({ channel }: { channel: string }) {
 				.flatMap((picture) => {
 					// A vehicle this market does not have has no page here that could show its photo.
 					const node = view.tree.byVehicleId.get(picture.vehicleId);
-					return node
-						? [{ ...picture, car: [...ancestorsOf(view.tree, node), node].map(nodeLabel).join(" ") }]
-						: [];
+					if (!node) return [];
+					const [make, model, generation] = [...ancestorsOf(view.tree, node), node].map(nodeLabel);
+					return [{ ...picture, car: fullVehicleName(make, model, generation) }];
 				})
 				.sort((a, b) => a.car.localeCompare(b.car, locale));
 	if (pictures.length === 0) return <p className="text-text-secondary mt-3">{t("empty")}</p>;

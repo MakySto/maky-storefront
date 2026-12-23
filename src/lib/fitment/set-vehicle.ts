@@ -1,4 +1,5 @@
 import { vehicleNodeName, type FitmentDataset } from "./contract";
+import { fullVehicleName } from "./vehicle-name";
 
 /**
  * The car a roof-rack set is made for, named the way the rest of the shop names it.
@@ -44,19 +45,7 @@ function treeOf(dataset: FitmentDataset): Tree {
 	return tree;
 }
 
-/** Does `text` begin with `word` as a whole word, ignoring case? */
-function beginsWith(text: string, word: string): boolean {
-	if (!text.toLocaleLowerCase().startsWith(word.toLocaleLowerCase())) return false;
-	const next = text[word.length];
-	return next === undefined || !/[\p{L}\p{N}]/u.test(next);
-}
-
-/**
- * The car of one generation, named for `language`, or null when the tree does not name it.
- *
- * A model the dataset already writes with its maker ("Renault Laguna" under RENAULT) is not given the
- * maker twice.
- */
+/** The car of one generation, named for `language`, or null when the tree does not name it. */
 export function setVehicleOf(
 	dataset: FitmentDataset,
 	generationId: string,
@@ -77,14 +66,11 @@ export function setVehicleOf(
 	let vehicle: SetVehicle | null = null;
 	if (generation && model && make) {
 		const makeName = vehicleNodeName(make, language);
-		const modelName = vehicleNodeName(model, language);
-		const label = [
-			beginsWith(modelName, makeName) ? null : makeName,
-			modelName,
+		const label = fullVehicleName(
+			makeName,
+			vehicleNodeName(model, language),
 			vehicleNodeName(generation, language),
-		]
-			.filter((part): part is string => Boolean(part && part.trim()))
-			.join(" ");
+		);
 		const aliases = (...names: string[]) => [...new Set(names.map((name) => name.trim()).filter(Boolean))];
 		vehicle = label
 			? {

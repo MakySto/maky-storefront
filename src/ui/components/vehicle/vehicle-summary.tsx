@@ -3,6 +3,7 @@ import { Car } from "lucide-react";
 
 import { getLocaleFromChannel } from "@/config/locale";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
+import { fullVehicleName } from "@/lib/fitment/vehicle-name";
 import { cn } from "@/lib/utils";
 import { VehicleSelectorLauncher } from "./vehicle-selector-launcher";
 
@@ -41,7 +42,7 @@ export async function VehicleSummary({
 	const t = await getTranslations({ locale, namespace: "configurator" });
 	const tf = await getTranslations({ locale, namespace: "fitment" });
 
-	const label = [makeName, modelName, generationName].filter(Boolean).join(" ");
+	const label = fullVehicleName(makeName, modelName, generationName);
 	const details = [year ? String(year) : null, ...qualifiers].filter(Boolean).join(" · ");
 
 	return (

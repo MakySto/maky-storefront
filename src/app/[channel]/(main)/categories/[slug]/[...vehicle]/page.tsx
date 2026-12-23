@@ -52,6 +52,7 @@ import {
 	type ViewSearch,
 } from "@/lib/fitment/vehicle-view";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
+import { fullVehicleName } from "@/lib/fitment/vehicle-name";
 import { vehiclePicture, type VehiclePicture } from "@/lib/vehicle-media/released";
 import { addressView, cardFits, pageSelection, settleView } from "@/lib/fitment/vehicle-page-fit";
 import { type BreadcrumbItem } from "@/ui/components/breadcrumbs";
@@ -209,10 +210,8 @@ function tileHref(channel: string, node: CatalogNode): string {
  * German page ends up with a Slovak noun in its title.
  */
 function vehicleDisplayName(tree: CatalogTree, node: CatalogNode): string {
-	return [...ancestorsOf(tree, node), node]
-		.map((step) => step.name)
-		.filter(Boolean)
-		.join(" ");
+	const [make, model, generation] = [...ancestorsOf(tree, node), node].map((step) => step.name);
+	return fullVehicleName(make, model, generation);
 }
 
 /**

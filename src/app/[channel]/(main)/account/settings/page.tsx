@@ -36,7 +36,7 @@ export default async function AccountSettingsPage({
 				<p className="text-muted-foreground mt-1 text-sm">{t("manageSettings")}</p>
 			</div>
 
-			<div className="divide-y rounded-lg border">
+			<div className="divide-border-default border-border-default divide-y rounded-lg border">
 				<div className="p-4 sm:p-6">
 					<div className="flex items-center justify-between">
 						<div>

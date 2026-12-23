@@ -7,8 +7,30 @@ fragment OrderFullDetails on Order {
 	}
 	status
 	statusDisplay
+	# How the order was and is being paid, read by the same rule as the confirmation page (`receiptPayment`).
 	paymentStatus
 	isPaid
+	chargeStatus
+	authorizeStatus
+	totalBalance {
+		amount
+		currency
+	}
+	origin
+	# The name the delivery was bought under; the live method only adds its translation and, in its metadata,
+	# whether the order is paid on delivery (`checkout/lib/cod.ts`).
+	shippingMethodName
+	deliveryMethod {
+		... on ShippingMethod {
+			translation(languageCode: $languageCode) {
+				name
+			}
+			metadata {
+				key
+				value
+			}
+		}
+	}
 	shippingAddress {
 		...AddressDetails
 	}

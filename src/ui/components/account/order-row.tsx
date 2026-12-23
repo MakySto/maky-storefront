@@ -30,7 +30,7 @@ export async function OrderRow({ order, locale }: Props) {
 	return (
 		<LinkWithChannel
 			href={accountRoutes.orderDetail(order.number)}
-			className="hover:bg-secondary/30 flex items-center gap-4 rounded-lg border px-5 py-4 transition-colors"
+			className="hover:bg-secondary/30 border-border-default flex items-center gap-4 rounded-lg border px-5 py-4 transition-colors"
 		>
 			<div className="flex -space-x-3">
 				{thumbnails.map((thumb, i) => (

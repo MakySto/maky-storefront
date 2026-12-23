@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 
 import { getLocaleFromChannel } from "@/config/locale";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
+import { vehicleDisplayName } from "@/lib/garage/label";
 import { readGarage } from "@/lib/garage/state";
 import { catalogLanguageForChannel } from "@/lib/catalog-content/language";
 import { GARAGE_MAX_VEHICLES } from "@/lib/garage/cookie";
@@ -81,13 +82,7 @@ async function GarageContent({ channel }: { channel: string }) {
 			 */}
 			{!garage.activeIsSaved && garage.active && (
 				<InUseVehicle
-					label={
-						garage.active.unresolved
-							? null
-							: [garage.active.makeName, garage.active.modelName, garage.active.generationName]
-									.filter(Boolean)
-									.join(" ")
-					}
+					label={vehicleDisplayName(garage.active)}
 					year={garage.active.stored.y}
 					roofType={garage.active.stored.r ?? null}
 					variants={garage.active.variants}

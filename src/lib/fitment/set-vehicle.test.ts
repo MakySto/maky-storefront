@@ -24,6 +24,7 @@ const dataset = (): FitmentDataset =>
 			{ id: "gn:g31", modelId: "md:5t", name: "G31" },
 			{ id: "gn:c8", modelId: "md:a6", name: "C8", displayNames: { sk: "C8 (4K)" } },
 			{ id: "gn:laguna", modelId: "md:laguna", name: "III" },
+			{ id: "gn:laguna-1", modelId: "md:laguna", name: "Renault Laguna" },
 			{ id: "gn:orphan", modelId: "md:missing", name: "X" },
 		],
 	}) as unknown as FitmentDataset;
@@ -47,6 +48,10 @@ describe("setVehicleOf", () => {
 
 	it("does not give a model that already begins with its maker the maker twice", () => {
 		expect(setVehicleOf(dataset(), "gn:laguna", "sk")?.label).toBe("Renault Laguna III");
+	});
+
+	it("does not say the model again for a generation named after it", () => {
+		expect(setVehicleOf(dataset(), "gn:laguna-1", "sk")?.label).toBe("Renault Laguna");
 	});
 
 	it("does not name a generation the tree cannot name", () => {
