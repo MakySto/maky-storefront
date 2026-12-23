@@ -206,6 +206,8 @@ function product(row) {
 		name: row.name,
 		slug: row.slug,
 		description,
+		/** Saleor's own rating, which the shop must never show. */
+		rating: row.rating ?? null,
 		isAvailable: true,
 		isAvailableForPurchase: true,
 		created: "2026-01-01T00:00:00Z",
@@ -471,6 +473,26 @@ const root = {
 		postalCodeExamples: ["010 01"],
 		countryAreaChoices: [],
 	},
+	checkoutCreate: () => {
+		const row = {
+			number: Math.max(0, ...state.checkouts.map(({ number }) => number)) + 1,
+			email: null,
+			address: null,
+			metadata: {},
+			lines: [],
+		};
+		state.checkouts.push(row);
+		return { checkout: checkout(row), errors: [] };
+	},
+	checkoutLinesAdd: ({ id: wanted, lines }) =>
+		changed(wanted, (row) => {
+			for (const { variantId } of lines) {
+				const bought = state.products.find((each) =>
+					product(each).variants.some(({ id: every }) => every === variantId),
+				);
+				row.lines.push({ number: row.number * 100 + row.lines.length, product: bought.number });
+			}
+		}),
 	checkoutEmailUpdate: ({ id: wanted, email }) => changed(wanted, (row) => (row.email = email)),
 	checkoutShippingAddressUpdate: ({ id: wanted, shippingAddress }) =>
 		changed(wanted, (row) => {
