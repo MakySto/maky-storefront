@@ -39,6 +39,7 @@ import {
 	vehicleNodeName,
 	windowWithinProduction,
 } from "./contract";
+import { fullVehicleName } from "./vehicle-name";
 import { pickConditionText } from "./conditions";
 import { ABSENT_UNDER_PARTIAL_COVERAGE, collectApplicationsForProduct, isDatasetStale } from "./resolve";
 
@@ -113,7 +114,7 @@ function vehicleName(names: Names, generationId: string): string | null {
 	const make = model ? names.make.get(model.makeId) : undefined;
 	// A generation the tree cannot name is not named at all — never by its id.
 	if (!generation || !model || !make) return null;
-	return [make, model.name, generation.name].filter((part) => part.trim()).join(" ");
+	return fullVehicleName(make, model.name, generation.name);
 }
 
 /**
