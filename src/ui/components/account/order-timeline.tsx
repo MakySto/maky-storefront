@@ -77,8 +77,8 @@ export async function OrderTimeline({ order, locale }: Props) {
 	if (events.length === 0) return null;
 
 	return (
-		<div className="rounded-xl border">
-			<div className="border-b px-5 py-4">
+		<div className="border-border-default rounded-xl border">
+			<div className="border-border-default border-b px-5 py-4">
 				<h2 className="text-sm font-semibold">{t("timeline.title")}</h2>
 			</div>
 			<div className="px-5 py-4">

@@ -111,11 +111,11 @@ export default async function OrderDetailPage({ params }: Props) {
 	const detail = (
 		<div className="grid gap-6 lg:grid-cols-[1fr_320px]">
 			<div className="space-y-6">
-				<div className="rounded-xl border">
-					<div className="border-b px-5 py-4">
+				<div className="border-border-default rounded-xl border">
+					<div className="border-border-default border-b px-5 py-4">
 						<h2 className="text-sm font-semibold">{t("order.items", { count: itemCount })}</h2>
 					</div>
-					<div className="divide-y">
+					<div className="divide-border-default divide-y">
 						{order.lines.map((line) => {
 							// The purchase as the order recorded it, not today's catalogue: a renamed product, a deleted
 							// variant or a new price does not change what the customer bought. The live variant only
@@ -126,7 +126,7 @@ export default async function OrderDetailPage({ params }: Props) {
 							return (
 								<div key={line.id} className="flex items-center gap-4 px-5 py-4" data-line={line.id}>
 									{line.thumbnail && (
-										<div className="bg-secondary/30 h-16 w-16 shrink-0 overflow-hidden rounded-lg border">
+										<div className="bg-secondary/30 border-border-default h-16 w-16 shrink-0 overflow-hidden rounded-lg border">
 											<ResilientProductImage
 												src={line.thumbnail.url}
 												alt={line.thumbnail.alt ?? ""}
@@ -176,7 +176,7 @@ export default async function OrderDetailPage({ params }: Props) {
 						})}
 					</div>
 
-					<div className="border-t px-5 py-4">
+					<div className="border-border-default border-t px-5 py-4">
 						<dl className="space-y-2 text-sm">
 							<div className="flex justify-between">
 								<dt className="text-muted-foreground">{t("order.subtotal")}</dt>
@@ -191,7 +191,7 @@ export default async function OrderDetailPage({ params }: Props) {
 									{formatMoney(order.shippingPrice.gross.amount, order.shippingPrice.gross.currency, locale)}
 								</dd>
 							</div>
-							<div className="flex justify-between border-t pt-2 font-semibold">
+							<div className="border-border-default flex justify-between border-t pt-2 font-semibold">
 								<dt>{t("order.total")}</dt>
 								<dd className="tabular-nums">
 									{formatMoney(order.total.gross.amount, order.total.gross.currency, locale)}
@@ -216,7 +216,7 @@ export default async function OrderDetailPage({ params }: Props) {
 					    Every other market's text just points to its withdrawal page, where the
 					    market's own reviewed legal text says what applies (src/lib/legal/locale.ts);
 					    until 2026-09-26 all twelve markets got the Slovak sentence. */}
-				<div className="rounded-xl border p-5">
+				<div className="border-border-default rounded-xl border p-5">
 					<h2 className="text-sm font-semibold">{t("withdrawal.title")}</h2>
 					<p className="text-muted-foreground mt-1 mb-3 text-[13px]">{t("withdrawal.body")}</p>
 					{withdrawalLink}
@@ -232,7 +232,7 @@ export default async function OrderDetailPage({ params }: Props) {
 				)}
 
 				{order.isPaid && (
-					<div className="rounded-xl border px-5 py-4">
+					<div className="border-border-default rounded-xl border px-5 py-4">
 						<h3 className="mb-3 text-sm font-semibold">{t("order.payment")}</h3>
 						<div className="flex items-center gap-3">
 							<CreditCard className="text-muted-foreground h-4 w-4" />
@@ -244,7 +244,7 @@ export default async function OrderDetailPage({ params }: Props) {
 				{/* `/kontakt` — this pointed at `/contact`, a 404, until 2026-09-26. */}
 				<LinkWithChannel
 					href="/kontakt"
-					className="hover:bg-secondary/50 block w-full rounded-xl border px-5 py-3 text-center text-sm font-medium transition-colors"
+					className="hover:bg-secondary/50 border-border-default block w-full rounded-xl border px-5 py-3 text-center text-sm font-medium transition-colors"
 				>
 					{t("order.help")}
 				</LinkWithChannel>
@@ -328,7 +328,7 @@ function paymentLabelKey(status: string): string {
 
 function OrderAddress({ title, address }: { title: string; address: AddressDetailsFragment }) {
 	return (
-		<div className="rounded-xl border px-5 py-4">
+		<div className="border-border-default rounded-xl border px-5 py-4">
 			<h3 className="mb-3 text-sm font-semibold">{title}</h3>
 			<div className="flex gap-3">
 				<MapPin className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />

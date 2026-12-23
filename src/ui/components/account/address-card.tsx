@@ -23,7 +23,7 @@ export async function AccountAddressCard({
 }: Props) {
 	const t = await getTranslations({ locale, namespace: "account.address" });
 	return (
-		<div className={cn("rounded-lg border p-4", className)}>
+		<div className={cn("border-border-default rounded-lg border p-4", className)}>
 			<div className="flex items-start justify-between gap-4">
 				<div className="min-w-0 space-y-1">
 					<div className="flex flex-wrap items-center gap-2">
