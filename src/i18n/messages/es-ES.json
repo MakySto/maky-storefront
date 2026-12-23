@@ -1366,7 +1366,7 @@
 		"received": "Hemos recibido tu mensaje.",
 		"reference": "Número de solicitud: {number}",
 		"alreadyReceived": "Ya teníamos este mensaje — no lo hemos enviado por segunda vez.",
-		"emailNote": "La confirmación se envía por correo electrónico. Si no llega, el mensaje lo tenemos igualmente — basta con indicar el número de solicitud.",
+		"emailNote": "Guarda el número de solicitud. Aunque no recibas la confirmación por correo electrónico, no hace falta volver a enviar el mensaje.",
 		"errorTitle": "No se ha podido enviar el mensaje",
 		"unavailable": "Inténtalo de nuevo en unos momentos. Si ya lo has enviado, puede estar guardado — no crees uno nuevo, vuelve a intentarlo.",
 		"conflict": "Esta solicitud ya existe con otro contenido. Empieza un mensaje nuevo.",
@@ -1385,20 +1385,30 @@
 			"topic:invalid": "Elige un asunto.",
 			"order:tooLong": "El número de pedido es demasiado largo.",
 			"message:required": "Escribe un mensaje.",
-			"message:tooLong": "El mensaje es demasiado largo."
+			"message:tooLong": "El mensaje es demasiado largo.",
+			"product:invalid": "Introduce un enlace a un producto de esta versión de MAKY.STORE.",
+			"product:tooLong": "El enlace al producto es demasiado largo.",
+			"message:invalid": "Elimina los caracteres no admitidos del mensaje.",
+			"singleLine": "Usa una sola línea sin caracteres de control."
 		},
 		"topics": {
 			"productAdvice": "Asesoramiento sobre producto",
 			"orderStatus": "Estado del pedido",
 			"shipping": "Envío",
-			"returns": "Devoluciones y reclamaciones",
+			"returns": "Devolución",
 			"complaint": "Reclamación",
 			"payment": "Pago",
 			"account": "Cuenta",
 			"businessCooperation": "Colaboración comercial",
 			"other": "Otro"
 		},
-		"topic": "Asunto del mensaje"
+		"topic": "Asunto del mensaje",
+		"askProduct": "Preguntar por este producto",
+		"askOrder": "Preguntar por este pedido",
+		"product": "Enlace al producto de MAKY.STORE (opcional)",
+		"vehicleHint": "Para comprobar la compatibilidad, indica la marca, el modelo, el año de fabricación y el tipo de techo del coche.",
+		"newMessage": "Nuevo mensaje",
+		"withdraw": "Desistimiento"
 	},
 	"wishlist": {
 		"title": "Productos favoritos",

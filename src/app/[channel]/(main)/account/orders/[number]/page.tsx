@@ -2,6 +2,8 @@ import { ReloadAccount } from "@/ui/components/account/reload-account";
 import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { TyreChoiceLine } from "@/ui/components/cart/tyre-choice-line";
 import { formatDate, getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
+import { isContactFormServable } from "@/lib/contact/servable";
+import { ContactForm } from "@/ui/components/contact/contact-form";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { MapPin, CreditCard } from "lucide-react";
@@ -13,7 +15,7 @@ import { formatMoney } from "@/lib/utils";
 import { productPath } from "@/lib/product-url";
 import { accountOrderLineDisplay } from "@/lib/account-order-line-display";
 import { companyInfo } from "@/config/company";
-import { marketHref } from "@/lib/channel-map";
+import { marketHref, REVERSE_MAP } from "@/lib/channel-map";
 import { newSubmissionId } from "@/lib/forms/payload-forms-client";
 import { formatOrderNumber } from "@/lib/order-number";
 import { toOwnedOrder } from "@/lib/withdrawal/account-orders";
@@ -81,6 +83,7 @@ export default async function OrderDetailPage({ params }: Props) {
 		</LinkWithChannel>
 	);
 
+	const contactUser = isContactFormServable(REVERSE_MAP[channel]) ? await getCurrentUser() : null;
 	const itemCount = order.lines.reduce((sum, l) => sum + l.quantity, 0);
 	const reviews = await marketWith(channel, "submissions");
 	// Only goods that left the shop. Whether they may be rated is decided on the page the link opens.
@@ -252,6 +255,17 @@ export default async function OrderDetailPage({ params }: Props) {
 	return (
 		<div className="space-y-6">
 			{header}
+			{contactUser && (
+				<ContactForm
+					channel={channel}
+					context={{
+						kind: "order",
+						order: formatOrderNumber(order.number),
+						name: [contactUser.firstName, contactUser.lastName].filter(Boolean).join(" "),
+						email: contactUser.email,
+					}}
+				/>
+			)}
 			{servesWithdrawal ? (
 				<OrderWithdrawalSection
 					title={t("withdrawal.title")}

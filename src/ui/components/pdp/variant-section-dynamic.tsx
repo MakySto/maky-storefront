@@ -14,7 +14,10 @@ import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
 import { baseSlugOfCategory, categoryUrlFor } from "@/config/category-routes";
 import { TYRE_SHELF_SLUG } from "@/config/tyre-shelves";
-import { marketHref } from "@/lib/channel-map";
+import { marketHref, REVERSE_MAP } from "@/lib/channel-map";
+import { isContactFormServable } from "@/lib/contact/servable";
+import { productSlug } from "@/lib/contact/validate";
+import { ContactForm } from "@/ui/components/contact/contact-form";
 import { AddToCart } from "./add-to-cart";
 import { VariantSelectionSection } from "./variant-selection";
 import { StickyBar } from "./sticky-bar";
@@ -524,6 +527,20 @@ export async function VariantSectionDynamic({
 					purchase
 				)}
 			</CartForm>
+
+			{isContactFormServable(REVERSE_MAP[channel]) && productSlug(product.slug, REVERSE_MAP[channel]) && (
+				<div className="order-6 mt-4">
+					<ContactForm
+						channel={channel}
+						context={{
+							kind: "product",
+							name: product.name,
+							slug: product.slug,
+							variant: publicProductCode(selectedVariant),
+						}}
+					/>
+				</div>
+			)}
 
 			{/* Purchase terms stay outside the form. */}
 			{isPurchasable ? (

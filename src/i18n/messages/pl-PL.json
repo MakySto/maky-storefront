@@ -1366,7 +1366,7 @@
 		"received": "Otrzymaliśmy Twoją wiadomość.",
 		"reference": "Numer zgłoszenia: {number}",
 		"alreadyReceived": "Tę wiadomość już mieliśmy — nie wysłaliśmy jej drugi raz.",
-		"emailNote": "Potwierdzenie wysyłamy e-mailem. Jeśli nie dotrze, wiadomość i tak mamy — wystarczy podać numer zgłoszenia.",
+		"emailNote": "Zachowaj numer zgłoszenia. Nawet jeśli nie otrzymasz potwierdzenia e-mailem, nie musisz ponownie wysyłać wiadomości.",
 		"errorTitle": "Nie udało się wysłać wiadomości",
 		"unavailable": "Spróbuj ponownie za chwilę. Jeśli już wysyłałeś, wiadomość może być zapisana — nie zakładaj nowej, spróbuj ponownie.",
 		"conflict": "To zgłoszenie już istnieje z inną treścią. Rozpocznij nową wiadomość.",
@@ -1385,20 +1385,30 @@
 			"topic:invalid": "Wybierz temat.",
 			"order:tooLong": "Numer zamówienia jest za długi.",
 			"message:required": "Napisz wiadomość.",
-			"message:tooLong": "Wiadomość jest za długa."
+			"message:tooLong": "Wiadomość jest za długa.",
+			"product:invalid": "Wklej link do produktu z tej wersji sklepu MAKY.STORE.",
+			"product:tooLong": "Link do produktu jest za długi.",
+			"message:invalid": "Usuń niedozwolone znaki z wiadomości.",
+			"singleLine": "Użyj jednej linii bez znaków sterujących."
 		},
 		"topics": {
 			"productAdvice": "Doradztwo produktowe",
 			"orderStatus": "Status zamówienia",
 			"shipping": "Dostawa",
-			"returns": "Zwroty i reklamacje",
-			"complaint": "Skarga",
+			"returns": "Zwrot towaru",
+			"complaint": "Reklamacja",
 			"payment": "Płatność",
 			"account": "Konto",
 			"businessCooperation": "Współpraca handlowa",
 			"other": "Inne"
 		},
-		"topic": "Czego dotyczy wiadomość"
+		"topic": "Czego dotyczy wiadomość",
+		"askProduct": "Zapytaj o produkt",
+		"askOrder": "Zapytaj o zamówienie",
+		"product": "Link do produktu na MAKY.STORE (opcjonalnie)",
+		"vehicleHint": "Jeśli pytasz o dopasowanie, podaj markę, model, rok produkcji i typ dachu samochodu.",
+		"newMessage": "Nowa wiadomość",
+		"withdraw": "Odstąpienie od umowy"
 	},
 	"wishlist": {
 		"title": "Ulubione produkty",

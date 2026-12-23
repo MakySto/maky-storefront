@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The two root layouts, and why the app has two of them.
+ * The two public root layouts and the private support document.
  *
  * `<html lang>` can only be emitted by a root layout, and a root layout at `app/` has no
  * `params` — `[channel]` sits below it — so a single root could name only one language for
@@ -26,7 +26,7 @@ const app = (rel: string) => path.join(process.cwd(), "src/app", rel);
 const read = (rel: string) => fs.readFileSync(app(rel), "utf8");
 const exists = (rel: string) => fs.existsSync(app(rel));
 
-describe("the app has exactly two root layouts", () => {
+describe("the public and private root layouts", () => {
 	it("has no single root layout at app/", () => {
 		expect(exists("layout.tsx")).toBe(false);
 	});
@@ -51,7 +51,24 @@ describe("the app has exactly two root layouts", () => {
 		expect(exists("checkout/page.tsx")).toBe(false);
 	});
 
-	it("both roots share one document, so the consent defaults cannot drift apart", () => {
+	it("isolates email reply links from the public analytics scripts", () => {
+		const src = read("(support)/[channel]/layout.tsx");
+		expect(src).toContain("<html lang={getLocaleFromChannel(channel)}");
+		expect(src).not.toMatch(/DocumentShell|<Script|<script|Analytics/);
+		expect(src).toContain('referrer: "no-referrer"');
+	});
+
+	it("removes the link secret from router history and keeps it out of Action logs", () => {
+		const src = read("(support)/[channel]/kontakt/odpoved/reply-form.tsx");
+		// Preserving history.state here made Next restore the token after a retry.
+		expect(src).toContain('window.history.replaceState(null, "", window.location.pathname)');
+		expect(src).not.toMatch(/localStorage|sessionStorage|document\.cookie/);
+		expect(fs.readFileSync(path.join(process.cwd(), "next.config.js"), "utf8")).toContain(
+			"serverFunctions: false",
+		);
+	});
+
+	it("both public roots share one document, so the consent defaults cannot drift apart", () => {
 		for (const rel of ["(site)/layout.tsx", "[channel]/layout.tsx"]) {
 			expect(read(rel), rel).toMatch(/from "@\/ui\/components\/document-shell"/);
 		}
