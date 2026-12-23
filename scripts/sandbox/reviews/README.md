@@ -64,4 +64,8 @@ CMS stores the notice, closes the browser and waits for the server to finish bot
 returns-v3 wording (`FORMS_CMS_URL` of `services.mjs`), `WITHDRAWAL_EXPERIENCE=returns-v3`,
 `WITHDRAWAL_BACKEND_LIVE=true` and `WITHDRAWAL_ATTEMPTS_DIR` on the web, and takes two minutes.
 
+`../orders/withdrawal-context.mjs` checks with the same setting that the form keeps to its purchase: two tabs with
+two orders, no silent choice, impossible numbers of pieces, somebody else's order, a sign-out and another sign-in
+half way, and a guest. It confirms nothing and takes half a minute.
+
 Letters leave once a minute, so the journey waits up to a minute for its first one.
