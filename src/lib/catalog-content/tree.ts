@@ -1,5 +1,4 @@
 import { type FitmentApplication, type FitmentDataset, vehicleNodeName } from "@/lib/fitment/contract";
-import { withoutMaker } from "@/lib/fitment/vehicle-name";
 import { type CatalogContentPage, type CatalogContentSnapshot } from "./contract";
 
 /**
@@ -73,6 +72,23 @@ type Routed = { readonly slug?: string; readonly urlPath?: string };
 
 function nonEmpty(text: string): string | undefined {
 	return text.trim() ? text.trim() : undefined;
+}
+
+/** "Renault Laguna" under Renault is "Laguna": the step before it names the maker. Never an empty label. */
+function withoutMaker(model: string, makers: readonly string[]): string | undefined {
+	const text = model.trim();
+	for (const maker of makers) {
+		const name = maker.trim();
+		if (!name || text.length <= name.length) continue;
+		if (!text.toLocaleLowerCase().startsWith(name.toLocaleLowerCase())) continue;
+		if (/[\p{L}\p{N}]/u.test(text[name.length] ?? "")) continue;
+		const rest = text
+			.slice(name.length)
+			.replace(/^[\s\-–—:]+/u, "")
+			.trim();
+		if (rest) return rest;
+	}
+	return nonEmpty(text);
 }
 
 /** The name a trail, a tile or a heading uses for a vehicle (see `CatalogNode.label`). */

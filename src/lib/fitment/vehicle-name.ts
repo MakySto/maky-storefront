@@ -10,28 +10,13 @@
 
 type Name = string | null | undefined;
 
-/** Does `text` begin with `name` as whole words? "300 C (LX)" with "300 C", but "6GG" not with "6". */
+/** Does `text` begin with `name` as whole words, ignoring case? "300 C (LX)" with "300 C", but "6GG" not with "6". */
 function beginsWith(text: string, name: string): boolean {
 	return (
 		name.length > 0 &&
 		text.toLocaleLowerCase().startsWith(name.toLocaleLowerCase()) &&
 		!/^[\p{L}\p{N}]/u.test(text.slice(name.length))
 	);
-}
-
-/** "Renault Laguna" under Renault is "Laguna": the step before it names the maker. Never an empty label. */
-export function withoutMaker(model: string, makers: readonly string[]): string | undefined {
-	const text = model.trim();
-	for (const maker of makers) {
-		const name = maker.trim();
-		if (!beginsWith(text, name)) continue;
-		const rest = text
-			.slice(name.length)
-			.replace(/^[\s\-–—:]+/u, "")
-			.trim();
-		if (rest) return rest;
-	}
-	return text || undefined;
 }
 
 /**
@@ -45,10 +30,14 @@ export function generationSuffix(make: Name, model: Name, generation: Name): str
 	return said ? name.slice(said.length).trim() : name;
 }
 
-/** "AUDI A6 Avant FN", "Abarth 500": no part of the car said twice, and a part it has no name for left out. */
+/**
+ * "AUDI A6 Avant FN", "Abarth 500": no part of the car said twice, and a part it has no name for left out. A model
+ * CFM already writes with its maker ("Renault Laguna" under RENAULT) is not given the maker again.
+ */
 export function fullVehicleName(make: Name, model: Name, generation?: Name): string {
 	const maker = make?.trim() ?? "";
-	return [maker, withoutMaker(model ?? "", [maker]), generationSuffix(make, model, generation)]
+	const car = model?.trim() ?? "";
+	return [beginsWith(car, maker) ? "" : maker, car, generationSuffix(make, model, generation)]
 		.filter(Boolean)
 		.join(" ");
 }
