@@ -256,7 +256,8 @@ function EditRating({
 	const [missing, setMissing] = useState(false);
 	const change = (next: Partial<RatingDraft>) => setDraft((current) => ({ ...current, ...next }));
 	const { kind } = review;
-	const legend = kind === "part" ? form.part : kind === "shop" ? form.shop : form.overall.product;
+	const whole = dictionary?.id.startsWith("roof-rack/") ? "set" : "product";
+	const legend = kind === "part" ? form.part : kind === "shop" ? form.shop : form.overall[whole];
 
 	return (
 		<form

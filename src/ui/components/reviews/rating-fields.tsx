@@ -166,7 +166,10 @@ export function BylineFields({
 	copy: FormCopy;
 }) {
 	const id = useId();
-	const plate = personalDetails(byline.vehicle).filter((kind) => kind === "plate" || kind === "vin");
+	const warning = (value: string) =>
+		personalDetails(value)
+			.map((kind) => form.personal[kind])
+			.join(" ") || null;
 	return (
 		<div className="grid gap-5 sm:grid-cols-2">
 			<div>
@@ -188,7 +191,7 @@ export function BylineFields({
 					)}
 				</Field>
 				<p aria-live="polite" className="text-status-warning mt-1.5 text-sm font-medium empty:hidden">
-					{looksLikeFullName(byline.signature) ? form.personal.fullName : null}
+					{looksLikeFullName(byline.signature) ? form.personal.fullName : warning(byline.signature)}
 				</p>
 			</div>
 			{withVehicle && (
@@ -206,7 +209,7 @@ export function BylineFields({
 						)}
 					</Field>
 					<p aria-live="polite" className="text-status-warning mt-1.5 text-sm font-medium empty:hidden">
-						{plate.map((kind) => form.personal[kind]).join(" ") || null}
+						{warning(byline.vehicle)}
 					</p>
 				</div>
 			)}
