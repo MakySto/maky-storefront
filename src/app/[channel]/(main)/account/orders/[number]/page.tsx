@@ -7,7 +7,7 @@ import { isContactFormServable } from "@/lib/contact/servable";
 import { ContactForm } from "@/ui/components/contact/contact-form";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { MapPin, CreditCard } from "lucide-react";
+import { ChevronLeft, CreditCard, MapPin, Truck } from "lucide-react";
 import { OrderByNumberDocument } from "@/gql/graphql";
 import { storefrontSession } from "@/lib/auth/storefront-session";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
@@ -22,7 +22,6 @@ import { formatOrderNumber } from "@/lib/order-number";
 import { toOwnedOrder } from "@/lib/withdrawal/account-orders";
 import { servesCases } from "@/lib/withdrawal/case/service";
 import { withdrawalExperience } from "@/lib/withdrawal/contract";
-import { historicalOrderLineName } from "@/lib/withdrawal/order-line-name";
 import { withdrawalPrefill } from "@/lib/withdrawal/prefill";
 import { servesOnlineFunction } from "@/lib/withdrawal/servable";
 import { OrderCases } from "@/ui/components/withdrawal/case/order-cases";
@@ -31,8 +30,17 @@ import { OnlineNotice } from "@/ui/components/withdrawal/notice/online-notice";
 import { WithdrawalForm } from "@/ui/components/withdrawal/withdrawal-form";
 import { OrderTimeline } from "@/ui/components/account/order-timeline";
 import { OrderStatusBadge } from "@/ui/components/account/order-status-badge";
-import { type AddressDetailsFragment } from "@/gql/graphql";
+import { OrderStatus, type AddressDetailsFragment } from "@/gql/graphql";
+import { accountRoutes } from "@/ui/components/account/routes";
 import { cityLine } from "@/lib/address-city-line";
+import { localizeCountryName } from "@/checkout/lib/utils/locale";
+import {
+	accountOrderPayment,
+	orderDeliveryName,
+	orderLineLabels,
+	sameAddress,
+	type AccountOrderPayment,
+} from "@/lib/account-order-view";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
 import { OrderLineRating } from "@/ui/components/reviews/order-line-rating";
 import { accountReadOptions } from "../../account-read";
@@ -49,6 +57,14 @@ type Props = {
 };
 
 const WITHDRAWAL_PATH = "/odstupenie-od-zmluvy";
+
+/** What happens next, for the states in which something still does. Keys in the `account` messages. */
+const statusNoteKey: Partial<Record<OrderStatus, string>> = {
+	[OrderStatus.Unconfirmed]: "statusNote.unconfirmed",
+	[OrderStatus.Unfulfilled]: "statusNote.unfulfilled",
+	[OrderStatus.PartiallyFulfilled]: "statusNote.partiallyFulfilled",
+	[OrderStatus.Fulfilled]: "statusNote.fulfilled",
+};
 
 export default async function OrderDetailPage({ params }: Props) {
 	if ((await storefrontSession()) !== "active") return <ReloadAccount />;
@@ -89,6 +105,10 @@ export default async function OrderDetailPage({ params }: Props) {
 
 	const contactUser = isContactFormServable(REVERSE_MAP[channel]) ? await getCurrentUser() : null;
 	const itemCount = order.lines.reduce((sum, l) => sum + l.quantity, 0);
+	const noteKey = statusNoteKey[order.status];
+	const payment = accountOrderPayment(order);
+	const deliveryName = orderDeliveryName(order);
+	const oneAddress = sameAddress(order.shippingAddress, order.billingAddress);
 
 	const header = (
 		<div className="flex flex-wrap items-start justify-between gap-4">
@@ -97,6 +117,7 @@ export default async function OrderDetailPage({ params }: Props) {
 				<p className="text-muted-foreground mt-1 text-sm">
 					{t("order.placedOn", { date: formatDate(new Date(order.created), locale) })}
 				</p>
+				{noteKey && <p className="mt-2 text-sm">{t(noteKey)}</p>}
 			</div>
 			<div className="flex flex-wrap items-center gap-3">
 				<OrderStatusBadge locale={locale} status={order.status} statusDisplay={order.statusDisplay} />
@@ -120,7 +141,7 @@ export default async function OrderDetailPage({ params }: Props) {
 							// The purchase as the order recorded it, not today's catalogue: a renamed product, a deleted
 							// variant or a new price does not change what the customer bought. The live variant only
 							// gives the line a link.
-							const { productName, variantName } = historicalOrderLineName(line);
+							const { productName, variant, code } = orderLineLabels(line);
 							const slug = line.variant ? accountOrderLineDisplay(line, line.variant).productSlug : null;
 							const lineTotal = line.totalPrice?.gross;
 							return (
@@ -147,11 +168,11 @@ export default async function OrderDetailPage({ params }: Props) {
 										) : (
 											<p className="text-sm font-medium">{productName}</p>
 										)}
-										{variantName && <p className="text-muted-foreground text-[13px]">{variantName}</p>}
+										{variant && <p className="text-muted-foreground text-[13px]">{variant}</p>}
 										<TyreChoiceLine metadata={line.metadata} className="mt-0.5 text-[13px]" />
-										{line.productSku && (
+										{code && (
 											<p className="text-muted-foreground text-[13px] break-words">
-												{t("order.sku", { sku: line.productSku })}
+												{t("order.sku", { sku: code })}
 											</p>
 										)}
 										<p className="text-muted-foreground text-[13px]">
@@ -162,7 +183,7 @@ export default async function OrderDetailPage({ params }: Props) {
 												channel={channel}
 												orderNumber={order.number}
 												lineId={line.id}
-												name={[productName, variantName].filter(Boolean).join(" · ")}
+												name={[productName, variant].filter(Boolean).join(" · ")}
 											/>
 										</Suspense>
 									</div>
@@ -224,21 +245,26 @@ export default async function OrderDetailPage({ params }: Props) {
 			</div>
 
 			<div className="space-y-4">
-				{order.shippingAddress && (
-					<OrderAddress title={t("order.shippingAddress")} address={order.shippingAddress} />
-				)}
-				{order.billingAddress && (
-					<OrderAddress title={t("order.billingAddress")} address={order.billingAddress} />
-				)}
-
-				{order.isPaid && (
+				{deliveryName && (
 					<div className="border-border-default rounded-xl border px-5 py-4">
-						<h3 className="mb-3 text-sm font-semibold">{t("order.payment")}</h3>
-						<div className="flex items-center gap-3">
-							<CreditCard className="text-muted-foreground h-4 w-4" />
-							<span className="text-sm">{t(paymentLabelKey(order.paymentStatus))}</span>
+						<h3 className="mb-3 text-sm font-semibold">{t("order.shipping")}</h3>
+						<div className="flex gap-3">
+							<Truck aria-hidden className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
+							<span className="text-sm">{deliveryName}</span>
 						</div>
 					</div>
+				)}
+				{payment && <OrderPayment payment={payment} locale={locale} />}
+
+				{order.shippingAddress && (
+					<OrderAddress
+						title={t(oneAddress ? "order.sameAddress" : "order.shippingAddress")}
+						address={order.shippingAddress}
+						locale={locale}
+					/>
+				)}
+				{order.billingAddress && !oneAddress && (
+					<OrderAddress title={t("order.billingAddress")} address={order.billingAddress} locale={locale} />
 				)}
 
 				{/* `/kontakt` — this pointed at `/contact`, a 404, until 2026-09-26. */}
@@ -254,6 +280,13 @@ export default async function OrderDetailPage({ params }: Props) {
 
 	return (
 		<div className="space-y-6">
+			<LinkWithChannel
+				href={accountRoutes.orders}
+				className="text-muted-foreground hover:text-foreground -mb-2 inline-flex min-h-11 items-center gap-1 text-sm transition-colors md:min-h-0"
+			>
+				<ChevronLeft aria-hidden className="h-4 w-4" />
+				{t("order.backToOrders")}
+			</LinkWithChannel>
 			{header}
 			{servesCases(channel) && order.channel.slug === channel ? (
 				<OrderCases
@@ -311,35 +344,77 @@ export default async function OrderDetailPage({ params }: Props) {
 	);
 }
 
-/**
- * The block is only shown for a paid order, so anything not refunded reads as paid. Saleor's raw
- * value (e.g. "PARTIALLY_REFUNDED") was printed as it is until 2026-09-26.
- */
-function paymentLabelKey(status: string): string {
-	switch (status) {
-		case "FULLY_REFUNDED":
-			return "order.refunded";
-		case "PARTIALLY_REFUNDED":
-			return "order.partiallyRefunded";
-		default:
-			return "order.paid";
-	}
+/** How the order is paid, in the words of the checkout and its confirmation page. */
+async function OrderPayment({ payment, locale }: { payment: AccountOrderPayment; locale: string }) {
+	const t = await getTranslations({ locale, namespace: "account.order" });
+	const tCheckout = await getTranslations({ locale, namespace: "checkout" });
+
+	const text = () => {
+		switch (payment.kind) {
+			case "paid":
+				return payment.method === "online" ? t("paidOnline") : t("paid");
+			case "refunded":
+				return t("refunded");
+			case "partiallyRefunded":
+				return t("partiallyRefunded");
+			case "notPaid":
+				return t("notPaid");
+			case "cod":
+				return tCheckout("confirmation.codNotice", {
+					total: formatMoney(payment.due.amount, payment.due.currency, locale),
+				});
+			case "nothingDue":
+				return tCheckout("confirmation.nothingDue");
+			case "authorized":
+				return tCheckout("confirmation.paymentAuthorized");
+			case "partial":
+				return tCheckout("confirmation.paymentPartial");
+			case "failed":
+				return tCheckout("confirmation.paymentFailed");
+			case "pending":
+				return tCheckout("confirmation.paymentPending");
+		}
+	};
+
+	return (
+		<div className="border-border-default rounded-xl border px-5 py-4">
+			<h3 className="mb-3 text-sm font-semibold">{t("payment")}</h3>
+			<div className="flex gap-3">
+				<CreditCard aria-hidden className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
+				<div className="text-sm leading-relaxed">
+					{payment.kind === "paid" && payment.method === "cod" && <p>{tCheckout("payment.methodCod")}</p>}
+					<p>{text()}</p>
+				</div>
+			</div>
+		</div>
+	);
 }
 
-function OrderAddress({ title, address }: { title: string; address: AddressDetailsFragment }) {
+function OrderAddress({
+	title,
+	address,
+	locale,
+}: {
+	title: string;
+	address: AddressDetailsFragment;
+	locale: string;
+}) {
 	return (
 		<div className="border-border-default rounded-xl border px-5 py-4">
 			<h3 className="mb-3 text-sm font-semibold">{title}</h3>
 			<div className="flex gap-3">
-				<MapPin className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
-				<div className="text-sm leading-relaxed">
+				<MapPin aria-hidden className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
+				<div className="min-w-0 text-sm leading-relaxed break-words">
 					<p className="font-medium">
 						{address.firstName} {address.lastName}
 					</p>
+					{address.companyName && <p className="text-muted-foreground">{address.companyName}</p>}
 					<p className="text-muted-foreground">{address.streetAddress1}</p>
 					{address.streetAddress2 && <p className="text-muted-foreground">{address.streetAddress2}</p>}
 					<p className="text-muted-foreground">{cityLine(address)}</p>
-					<p className="text-muted-foreground">{address.country.country}</p>
+					<p className="text-muted-foreground">
+						{localizeCountryName(address.country.code, address.country.country, locale)}
+					</p>
 				</div>
 			</div>
 		</div>

@@ -1281,7 +1281,17 @@
 			"paid": "Plătit",
 			"refunded": "Rambursat",
 			"partiallyRefunded": "Rambursat parțial",
-			"help": "Aveți nevoie de ajutor?"
+			"help": "Aveți nevoie de ajutor?",
+			"backToOrders": "Înapoi la comenzi",
+			"sameAddress": "Adresa de livrare și facturare",
+			"paidOnline": "Plătit online",
+			"notPaid": "Nu am primit încă plata."
+		},
+		"statusNote": {
+			"unconfirmed": "Am primit comanda. Când începem să o pregătim, veți vedea aici.",
+			"unfulfilled": "Pregătim comanda pentru expediere.",
+			"partiallyFulfilled": "O parte din comandă este pe drum, restul îl pregătim încă.",
+			"fulfilled": "Am predat comanda curierului."
 		},
 		"status": {
 			"unfulfilled": "În procesare",
@@ -1304,7 +1314,8 @@
 			"replaced": "Înlocuit",
 			"returned": "Returnat",
 			"awaitingApproval": "În așteptarea aprobării",
-			"tracking": "Număr de urmărire: {number}"
+			"tracking": "Număr de urmărire: {number}",
+			"track": "Urmăriți coletul"
 		},
 		"address": {
 			"add": "Adăugați o adresă",

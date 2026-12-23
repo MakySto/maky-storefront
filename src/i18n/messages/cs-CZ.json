@@ -1281,7 +1281,17 @@
 			"paid": "Zaplaceno",
 			"refunded": "Peníze vráceny",
 			"partiallyRefunded": "Peníze částečně vráceny",
-			"help": "Potřebujete pomoc?"
+			"help": "Potřebujete pomoc?",
+			"backToOrders": "Zpět na objednávky",
+			"sameAddress": "Doručovací a fakturační adresa",
+			"paidOnline": "Zaplaceno online",
+			"notPaid": "Platbu zatím neevidujeme."
+		},
+		"statusNote": {
+			"unconfirmed": "Objednávku jsme přijali. Až ji začneme připravovat, uvidíte to tady.",
+			"unfulfilled": "Objednávku připravujeme k odeslání.",
+			"partiallyFulfilled": "Část objednávky je na cestě, zbytek ještě připravujeme.",
+			"fulfilled": "Objednávku jsme předali dopravci."
 		},
 		"status": {
 			"unfulfilled": "Zpracovává se",
@@ -1304,7 +1314,8 @@
 			"replaced": "Zboží vyměněno",
 			"returned": "Zboží vráceno",
 			"awaitingApproval": "Čeká na schválení",
-			"tracking": "Číslo zásilky: {number}"
+			"tracking": "Číslo zásilky: {number}",
+			"track": "Sledovat zásilku"
 		},
 		"address": {
 			"add": "Přidat adresu",

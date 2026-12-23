@@ -1281,7 +1281,17 @@
 			"paid": "Payé",
 			"refunded": "Remboursé",
 			"partiallyRefunded": "Partiellement remboursé",
-			"help": "Besoin d'aide ?"
+			"help": "Besoin d'aide ?",
+			"backToOrders": "Retour aux commandes",
+			"sameAddress": "Adresse de livraison et de facturation",
+			"paidOnline": "Payé en ligne",
+			"notPaid": "Nous n’avons pas encore reçu de paiement."
+		},
+		"statusNote": {
+			"unconfirmed": "Nous avons bien reçu votre commande. Dès que nous commencerons à la préparer, vous le verrez ici.",
+			"unfulfilled": "Nous préparons votre commande pour l’expédition.",
+			"partiallyFulfilled": "Une partie de votre commande est en route, nous préparons encore le reste.",
+			"fulfilled": "Nous avons remis votre commande au transporteur."
 		},
 		"status": {
 			"unfulfilled": "En préparation",
@@ -1304,7 +1314,8 @@
 			"replaced": "Remplacé",
 			"returned": "Retourné",
 			"awaitingApproval": "En attente de validation",
-			"tracking": "Numéro de suivi : {number}"
+			"tracking": "Numéro de suivi : {number}",
+			"track": "Suivre le colis"
 		},
 		"address": {
 			"add": "Ajouter une adresse",

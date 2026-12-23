@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { type AddressDetailsFragment } from "@/gql/graphql";
 import { cn } from "@/lib/utils";
 import { cityLine } from "@/lib/address-city-line";
+import { localizeCountryName } from "@/checkout/lib/utils/locale";
 
 type Props = {
 	address: AddressDetailsFragment;
@@ -46,7 +47,9 @@ export async function AccountAddressCard({
 						<p className="text-muted-foreground text-sm">{address.streetAddress2}</p>
 					)}
 					<p className="text-muted-foreground text-sm">{cityLine(address)}</p>
-					<p className="text-muted-foreground text-sm">{address.country.country}</p>
+					<p className="text-muted-foreground text-sm">
+						{localizeCountryName(address.country.code, address.country.country, locale)}
+					</p>
 					{address.phone && <p className="text-muted-foreground mt-2 text-sm">{address.phone}</p>}
 				</div>
 				{children && <div className="flex shrink-0 items-center gap-1">{children}</div>}
