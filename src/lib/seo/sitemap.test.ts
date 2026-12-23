@@ -759,6 +759,24 @@ describe("sitemap — CMS entries follow the CMS", () => {
 		expect(paths).toContain("/obchodne-podmienky");
 	});
 
+	it("lists the pages of ratings only while the CMS has them switched on", async () => {
+		vi.stubEnv("MAKY_REVIEWS_MARKETS", "sk");
+		const withRatings = async (shop: boolean, state: string) => {
+			vi.doMock("@/lib/reviews/settings", () => ({
+				marketWith: async () => (shop ? {} : null),
+				reviewsState: async () => ({ state }),
+			}));
+			return pathsFor("sk", []);
+		};
+		expect(await withRatings(true, "on")).toEqual(
+			expect.arrayContaining(["/hodnotenie-obchodu", "/ako-overujeme-hodnotenia"]),
+		);
+		expect(await withRatings(false, "on")).not.toContain("/hodnotenie-obchodu");
+		expect(await withRatings(false, "unavailable")).not.toContain("/ako-overujeme-hodnotenia");
+		vi.doUnmock("@/lib/reviews/settings");
+		vi.unstubAllEnvs();
+	});
+
 	it("never asks the CMS about a market that does not support the route", async () => {
 		// `de` has no CMS route in policy, so availability must not even be consulted —
 		// and the German sitemap must not gain /o-nas just because sk published one.

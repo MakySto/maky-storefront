@@ -1,0 +1,49 @@
+{
+  "request": {
+    "version": 1,
+    "actor": {
+      "session": "0000000000000000000000000000000000000000000000000000000000000001",
+      "type": "session"
+    },
+    "id": "01900000-0000-7000-8000-000000000001",
+    "text": "Má lyžiny."
+  },
+  "response": {
+    "ok": true,
+    "questions": [
+      {
+        "askedAt": "2026-12-23T01:13:08.096Z",
+        "emailConfirmed": true,
+        "id": "01900000-0000-7000-8000-000000000001",
+        "mayPublish": true,
+        "messages": [
+          {
+            "at": "2026-12-23T01:13:08.340Z",
+            "from": "team",
+            "text": "Akú strechu má vaše auto? Hladkú alebo s lyžinami?"
+          },
+          {
+            "at": "2026-12-23T01:13:08.693Z",
+            "from": "customer",
+            "text": "Má lyžiny."
+          }
+        ],
+        "product": {
+          "id": "UHJvZHVjdDo1MzhjYWYzMA==",
+          "name": "Skúšobný strešný box",
+          "slug": "skusobny-box-538caf30",
+          "variantId": "UHJvZHVjdFZhcmlhbnQ6NTM4Y2FmMzA=",
+          "variantName": null
+        },
+        "proposal": null,
+        "publicAnswer": null,
+        "publicQuestion": null,
+        "question": "Sedí to na moju Škodu Octavia?",
+        "state": "waiting",
+        "vehicle": "Škoda Octavia 2021",
+        "version": 3
+      }
+    ],
+    "version": 1
+  }
+}

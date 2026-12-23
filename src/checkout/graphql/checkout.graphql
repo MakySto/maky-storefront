@@ -44,6 +44,8 @@ fragment CheckoutFragment on Checkout {
 	b2bInput: metafield(key: "maky.b2b.input.v1")
 	# The newsletter consent recorded on this checkout (`lib/newsletter-consent`): the box in the first step shows it.
 	newsletterConsent: metafield(key: "newsletter_consent")
+	# The wish to be asked for a rating after the delivery (`lib/review-invitation`): the box in the first step shows it.
+	reviewInvitation: metafield(key: "maky_review_invitation")
 	# The last card payment this checkout started (`lib/payment/card-attempt`): asked about before another one starts.
 	cardAttempt: metafield(key: "maky.card.attempt.v1")
 	discount {
@@ -253,6 +255,16 @@ mutation checkoutLinesUpdate(
 
 mutation checkoutMetadataUpdate($checkoutId: ID!, $input: [MetadataInput!]!) {
 	updateMetadata(id: $checkoutId, input: $input) {
+		errors {
+			field
+			code
+			message
+		}
+	}
+}
+
+mutation checkoutMetadataDelete($checkoutId: ID!, $keys: [String!]!) {
+	deleteMetadata(id: $checkoutId, keys: $keys) {
 		errors {
 			field
 			code

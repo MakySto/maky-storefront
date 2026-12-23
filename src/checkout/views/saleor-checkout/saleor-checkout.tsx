@@ -19,6 +19,7 @@ import { checkoutGate } from "./checkout-gate";
 import { CheckoutSkeleton } from "./checkout-skeleton";
 import { PaymentCompletingScreen } from "./payment-completing-screen";
 import { getCheckoutSteps, heldStep } from "./flow";
+import type { ReviewInvitationBox } from "@/checkout/lib/review-invitation";
 import { useCheckoutStep } from "@/checkout/hooks/use-checkout-step";
 import { useCheckoutTransition } from "@/checkout/hooks/use-checkout-transition";
 import { useCheckoutMeasurement } from "@/checkout/hooks/use-checkout-measurement";
@@ -36,7 +37,9 @@ import { marketHref } from "@/lib/channel-map";
  *
  * One responsive order summary. On narrow screens it precedes the form and can be expanded.
  */
-export const SaleorCheckout: FC = () => {
+export const SaleorCheckout: FC<{ reviewInvitation: ReviewInvitationBox | null }> = ({
+	reviewInvitation,
+}) => {
 	const t = useTranslations("checkout");
 	const { checkout, fetching: fetchingCheckout } = useCheckout();
 	const { loadState } = useCheckoutData();
@@ -144,6 +147,7 @@ export const SaleorCheckout: FC = () => {
 							{currentStep.id === "INFO" && (
 								<InformationStep
 									checkout={checkout}
+									reviewInvitation={reviewInvitation}
 									onNext={() => goToStep(isShippingRequired ? "SHIPPING" : "PAYMENT")}
 									onGoToPayment={() => goToStep("PAYMENT")}
 								/>

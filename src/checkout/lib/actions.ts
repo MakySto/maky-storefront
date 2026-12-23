@@ -22,6 +22,9 @@ import {
 	type CheckoutErrorFragment,
 	type CheckoutEmailUpdateMutation,
 	type CheckoutEmailUpdateMutationVariables,
+	CheckoutMetadataDeleteDocument,
+	type CheckoutMetadataDeleteMutation,
+	type CheckoutMetadataDeleteMutationVariables,
 	CheckoutMetadataUpdateDocument,
 	type CheckoutMetadataUpdateMutation,
 	type CheckoutMetadataUpdateMutationVariables,
@@ -81,6 +84,7 @@ import {
 } from "@/checkout/lib/payment/providers/stripe";
 import type { PromoCodeRemoval } from "@/checkout/lib/promo-code";
 import { NEWSLETTER_CONSENT_KEY } from "@/checkout/lib/newsletter-consent";
+import { REVIEW_INVITATION_KEY, reviewInvitationRecord } from "@/checkout/lib/review-invitation";
 import { fetchCheckoutOnServer } from "@/checkout/lib/server/fetch-checkout";
 import {
 	addPromoCodeOnServer,
@@ -193,6 +197,34 @@ export async function updateNewsletterConsentAction(input: {
 	}
 
 	return { ok: true };
+}
+
+const metadataDeleteDoc = toTypedDocument<
+	CheckoutMetadataDeleteMutation,
+	CheckoutMetadataDeleteMutationVariables
+>(CheckoutMetadataDeleteDocument);
+
+/** The box about an e-mail after the delivery (`lib/review-invitation`): the wording when ticked, `null` when not. */
+export async function updateReviewInvitationAction(input: {
+	checkoutId: string;
+	notice: string | null;
+}): Promise<{ ok: boolean }> {
+	const { checkoutId, notice } = input;
+	if (notice) {
+		const result = await executePublicGraphQL(metadataUpdateDoc, {
+			variables: {
+				checkoutId,
+				input: [{ key: REVIEW_INVITATION_KEY, value: reviewInvitationRecord(notice, new Date()) }],
+			},
+			cache: "no-cache",
+		});
+		return { ok: result.ok && !result.data.updateMetadata?.errors?.length };
+	}
+	const result = await executePublicGraphQL(metadataDeleteDoc, {
+		variables: { checkoutId, keys: [REVIEW_INVITATION_KEY] },
+		cache: "no-cache",
+	});
+	return { ok: result.ok && !result.data.deleteMetadata?.errors?.length };
 }
 
 /** Live checkout read bypassing the client context cache. */
