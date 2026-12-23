@@ -192,13 +192,19 @@ const NECESSARY = [
 	},
 ] as const;
 
-/** Written by `src/lib/withdrawal` once a customer uses the form. */
+/** Written by `src/lib/withdrawal` once a customer uses the form or opens the status of a notice. */
 const SLOVAK_WITHDRAWAL = [
 	{
 		name: "maky_withdrawal",
 		kind: "Cookie",
 		purpose: "Vzniká pri kontrole odstúpenia od zmluvy. Umožní vám dohľadať vlastné oznámenie.",
 		life: "30 dní",
+	},
+	{
+		name: "maky_withdrawal_case",
+		kind: "Cookie",
+		purpose: "Vzniká po otvorení odkazu na stav odstúpenia, ktorý ste dostali e-mailom.",
+		life: "24 hodín",
 	},
 	{
 		name: "maky-withdrawal:<adresa stránky>",

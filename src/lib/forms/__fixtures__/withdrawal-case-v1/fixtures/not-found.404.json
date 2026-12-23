@@ -1,0 +1,7 @@
+{
+  "ok": false,
+  "error": {
+    "code": "WITHDRAWAL_CASE_NOT_FOUND",
+    "message": "No case is available."
+  }
+}

@@ -21,6 +21,7 @@ Všetko ide cez `POST /api/withdrawal`. V adresách, analytike ani logoch nie je
 | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------- |
 | `WITHDRAWAL_EXPERIENCE`                                                                                       | nenastavené alebo `returns-v2` = doterajší formulár, `returns-v3` = nový | doterajší formulár. Neznáma hodnota formulár vypne. |
 | `WITHDRAWAL_ATTEMPTS_DIR`                                                                                     | absolútna cesta **mimo priečinka vydania**, zapisovateľná procesom webu  | nový formulár sa neponúka                           |
+| `WITHDRAWAL_CASES`                                                                                            | presne `true` = zákazník vidí stav prípadu a môže sa opýtať na zvoz      | stav sa neukazuje, odstúpenie funguje rovnako       |
 | `WITHDRAWAL_BACKEND_LIVE`                                                                                     | presne `true`                                                            | formulár sa neponúka, stránka s poučením ostáva     |
 | `PAYLOAD_CMS_URL`, `PAYLOAD_CF_ACCESS_CLIENT_ID`, `PAYLOAD_CF_ACCESS_CLIENT_SECRET`, `MAKY_FORMS_HMAC_SECRET` | ako doteraz                                                              | formulár sa neponúka                                |
 
@@ -29,6 +30,8 @@ prejaví po reštarte procesu, nové zostavenie netreba.
 
 Vypnutie: `WITHDRAWAL_EXPERIENCE` späť na `returns-v2` alebo `WITHDRAWAL_BACKEND_LIVE` zrušiť.
 Priečinok pokusov nechajte nastavený, aby sa už potvrdené oznámenia dali dohľadať a dokončiť.
+
+Celé poradie nasadenia a návratu je v CMS repozitári, `docs/runbooks/odstupenie-v3.md`.
 
 ## Priečinok pokusov
 
@@ -41,22 +44,35 @@ Priečinok pokusov nechajte nastavený, aby sa už potvrdené oznámenia dali do
 
 ## Čo sledovať
 
-| Log alebo kontrola                                                  | Čo znamená                                                                                            |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `[withdrawal] form=off` pri štarte                                  | formulár sa neponúka, dôvod je na ďalšom riadku, iba názvy nastavení                                  |
-| `[withdrawal] experience=… attempts=unusable`                       | priečinok pokusov chýba alebo sa doň nedá zapisovať                                                   |
-| `[withdrawal] unsettled-attempts {"unsettled":n,"oldestMinutes":m}` | potvrdené oznámenia bez dôkazu z CMS. Viac ako 0 dlhšie než 60 minút treba preveriť v CMS podľa času. |
-| `[withdrawal] unreadable-attempt`                                   | zmenil sa podpisový kľúč alebo je poškodený súbor                                                     |
-| stránka `/sk/odstupenie-od-zmluvy`                                  | samotné HTTP 200 nestačí. Kontrola má hľadať text „Pokračovať na výber“.                              |
-| `GET /api/health/ready` v CMS                                       | pripravenosť šablón, prenosu a nových podaní zvlášť                                                   |
+| Log alebo kontrola                                                  | Čo znamená                                                                                                                                                              |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[withdrawal] form=off` pri štarte                                  | formulár sa neponúka, dôvod je na ďalšom riadku, iba názvy nastavení                                                                                                    |
+| `node scripts/checks/withdrawal.mjs`                                | iba číta verejnú stránku. Skončí chybou, keď prvý krok chýba aj pri HTTP 200. S nastaveniami prenosu porovná aj pripravenosť CMS a vypíše počty nedokončených prípadov. |
+| `[withdrawal] experience=… attempts=unusable`                       | priečinok pokusov chýba alebo sa doň nedá zapisovať                                                                                                                     |
+| `[withdrawal] unsettled-attempts {"unsettled":n,"oldestMinutes":m}` | potvrdené oznámenia bez dôkazu z CMS. Viac ako 0 dlhšie než 60 minút treba preveriť v CMS podľa času.                                                                   |
+| `[withdrawal] unreadable-attempt`                                   | zmenil sa podpisový kľúč alebo je poškodený súbor                                                                                                                       |
+| `GET /api/health/ready` v CMS                                       | pripravenosť šablón, prenosu a nových podaní zvlášť                                                                                                                     |
 
-Dohľad nikdy neposiela skúšobné oznámenie do produkcie a nič sám nezapína.
+Dohľad nikdy neposiela skúšobné oznámenie do produkcie a nič sám nezapína. Časovač, ktorý kontrolu spúšťa
+každých 15 minút, je v `scripts/ops/systemd/maky-withdrawal-check.*` a inštaluje ho človek.
+
+## Stav prípadu, zvoz a vrátenie platby
+
+Stránka `/sk/odstupenie-od-zmluvy/stav` a časť v detaile objednávky. Údaje vlastní CMS, web ich iba ukáže.
+
+- Zákazník ich vidí tromi spôsobmi: hneď po podaní v tom istom prehliadači, prihlásený vo svojej
+  objednávke, alebo cez odkaz z e-mailu.
+- Kľúč v odkaze je za `#`, takže sa neposiela serveru ani analytike. Stránka ho hneď odstráni z adresy a
+  vymení za cookie `maky_withdrawal_case` (httpOnly, 24 hodín). Odkaz sa dá v CMS zrušiť.
+- Otvorenie stránky nič nemení. Opýtať sa na zvoz, prijať alebo odmietnuť ponuku je vždy tlačidlo.
+- Vypnutie na webe alebo v CMS nemá vplyv na podanie, potvrdenie, tlač ani na dokončenie pokusu.
 
 ## Súbor cookie a osobné údaje
 
 `maky_withdrawal` je náhodný kľúč prehliadača (httpOnly, 30 dní). Vznikne až pri prechode na kontrolu a
-slúži iba na dohľadanie vlastného oznámenia. Nie je na meranie ani reklamu. Patrí do prehľadu
-nevyhnutných súborov cookie.
+slúži iba na dohľadanie vlastného oznámenia. `maky_withdrawal_case` (httpOnly, 24 hodín) vznikne až
+otvorením odkazu na stav. Ani jeden nie je na meranie ani reklamu. Oba sú v slovenskom
+prehľade na stránke Cookies.
 
 ## Text a verzia poučenia
 

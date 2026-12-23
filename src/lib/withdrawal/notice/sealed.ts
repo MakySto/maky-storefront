@@ -2,14 +2,14 @@ import "server-only";
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "crypto";
 
 /**
- * Values that leave the process and have to come back unread and unchanged: the reviewed notice in
- * the browser and the confirmed one on the disk.
+ * Values that leave the process and have to come back unread and unchanged: the reviewed notice and
+ * the access to one case in the browser, and the confirmed notice on the disk.
  *
- * AES-256-GCM from Node, with a key derived for one purpose, so neither can be used as the other.
+ * AES-256-GCM from Node, with a key derived for one purpose, so none can be used as another.
  * The key comes from the existing forms secret; rotating that secret makes unfinished attempts
  * unreadable, so they are settled first (docs/WITHDRAWAL_NOTICE_V3.md).
  */
-export type SealPurpose = "review" | "attempt";
+export type SealPurpose = "review" | "attempt" | "case";
 
 function keyFor(purpose: SealPurpose): Uint8Array {
 	const secret = process.env.MAKY_FORMS_HMAC_SECRET?.trim();

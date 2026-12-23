@@ -182,7 +182,12 @@ describe("the withdrawal configuration read-back", () => {
 		});
 
 		expect(withdrawalLine(captured)).toContain(`form=${form} `);
-		expect(captured.log).toContain(`[withdrawal] experience=${served} attempts=${attempts}`);
+		expect(captured.log).toContain(`[withdrawal] experience=${served} attempts=${attempts} cases=off`);
+	});
+
+	it("reads back whether customers can follow an accepted notice", async () => {
+		const captured = await boot({ WITHDRAWAL_CASES: "true" });
+		expect(captured.log).toContain("[withdrawal] experience=returns-v2 attempts=ready cases=on");
 	});
 
 	it("says why the form is off rather than leaving a blank", async () => {

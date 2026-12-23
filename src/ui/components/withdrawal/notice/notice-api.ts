@@ -12,7 +12,7 @@ import {
  * Asks the shop and gives back its answer. Anything else than an answer is thrown, and what that
  * means is for the caller to say: after a confirmation it is "nobody knows", never "it failed".
  */
-async function ask<Result>(channel: string, request: NoticeRequest): Promise<Result> {
+export async function askShop<Result>(channel: string, request: NoticeRequest): Promise<Result> {
 	const response = await fetch("/api/withdrawal", {
 		method: "POST",
 		headers: { "Content-Type": "application/json", [NOTICE_REQUEST_HEADER]: "1" },
@@ -25,10 +25,10 @@ async function ask<Result>(channel: string, request: NoticeRequest): Promise<Res
 }
 
 export const noticeApi = (channel: string) => ({
-	prepare: (draft: NoticeDraft) => ask<PrepareResult>(channel, { ask: "review", draft }),
-	confirm: (token: string) => ask<ConfirmResult>(channel, { ask: "confirm", token }),
+	prepare: (draft: NoticeDraft) => askShop<PrepareResult>(channel, { ask: "review", draft }),
+	confirm: (token: string) => askShop<ConfirmResult>(channel, { ask: "confirm", token }),
 	recover: (reference: string, mode: "check" | "complete") =>
-		ask<RecoverResult>(channel, { ask: mode, reference }),
-	loadOrder: (orderId: string) => ask<OwnedOrder | null>(channel, { ask: "order", orderId }),
-	loadOrders: (after: string | null) => ask<OwnedOrderChoices>(channel, { ask: "orders", after }),
+		askShop<RecoverResult>(channel, { ask: mode, reference }),
+	loadOrder: (orderId: string) => askShop<OwnedOrder | null>(channel, { ask: "order", orderId }),
+	loadOrders: (after: string | null) => askShop<OwnedOrderChoices>(channel, { ask: "orders", after }),
 });

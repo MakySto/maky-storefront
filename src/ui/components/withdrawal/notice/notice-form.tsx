@@ -64,6 +64,8 @@ export interface NoticeFormProps {
 	/** An attempt of this browser with no known result, from a tab that is closed by now. */
 	readonly unsettled?: string | null;
 	readonly links: NoticeLinks;
+	/** The page with the status of an accepted notice, `null` while the status is switched off. */
+	readonly statusHref?: string | null;
 	/** False while new notices are switched off. A confirmed one can still be looked up. */
 	readonly accepting?: boolean;
 }
@@ -144,6 +146,7 @@ export function NoticeForm({
 	nextOrders = null,
 	unsettled = null,
 	links,
+	statusHref = null,
 	accepting = true,
 }: NoticeFormProps) {
 	const { prepare, confirm, recover, loadOrder, loadOrders } = useMemo(() => noticeApi(channel), [channel]);
@@ -544,6 +547,7 @@ export function NoticeForm({
 					busy={busy}
 					retryAfterSeconds={attempt.retryAfterSeconds}
 					links={links}
+					followUp={statusHref ? { channel, reference: attempt.reference, statusHref } : null}
 					headingRef={headingRef}
 					onRecover={(mode) => void lookUp(attempt.reference, mode)}
 					onRestart={restart}

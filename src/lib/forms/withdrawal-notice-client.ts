@@ -1,17 +1,13 @@
 import "server-only";
 import { createHash } from "crypto";
-import { formsTimestampSeconds } from "../withdrawal/contract";
 import { type NoticeReceipt } from "../withdrawal/notice/notice";
-import { readFormsConnection, missingFormsSettings } from "./env";
-import { signFormsRequest } from "./signature";
+import { errorCodeOf, postSigned } from "./signed-post";
 
 /**
- * Signed transport of the `returns-v3` notice.
+ * What the answers to a `returns-v3` notice mean.
  *
- * The same boundary as `payload-forms-client.ts` (Cloudflare Access, HMAC over timestamp and body,
- * no redirects, no cache), with one difference that made it a separate file: it takes finished
- * bytes. An attempt is repeated byte for byte, from the disk and possibly by another process, so
- * nothing here may build or re-serialise a body.
+ * An attempt is repeated byte for byte, from the disk and possibly by another process, so nothing
+ * here may build or re-serialise its body.
  */
 export type NoticeOutcome =
 	/** Stored, with its confirmation. */
@@ -87,25 +83,6 @@ function parseReceipt(body: unknown, duplicate: boolean): NoticeReceipt | null {
 	};
 }
 
-/** The body as text, or `null` when it is longer than any answer of the contract. */
-async function readBounded(response: Response): Promise<string | null> {
-	const reader = response.body?.getReader();
-	if (!reader) return "";
-	const decoder = new TextDecoder();
-	let size = 0;
-	let text = "";
-	for (;;) {
-		const { done, value } = await reader.read();
-		if (done) return text + decoder.decode();
-		size += value.byteLength;
-		if (size > RESPONSE_MAX_BYTES) {
-			await reader.cancel();
-			return null;
-		}
-		text += decoder.decode(value, { stream: true });
-	}
-}
-
 async function call(path: string, submissionId: string, rawBody: string): Promise<NoticeOutcome> {
 	const log = (event: string, detail: Record<string, unknown> = {}) =>
 		console.error(`[withdrawal] ${event}`, JSON.stringify({ submissionId, ...detail }));
@@ -114,54 +91,21 @@ async function call(path: string, submissionId: string, rawBody: string): Promis
 		return { status: "uncertain", reason };
 	};
 
-	const connection = readFormsConnection();
-	if (!connection) {
-		log("notice-not-configured", { missing: missingFormsSettings() });
+	const answer = await postSigned(path, submissionId, rawBody, RESPONSE_MAX_BYTES);
+	if (answer.status === null) {
+		if (!answer.notSent) return uncertain(answer.reason);
+		log("notice-not-configured", { reason: answer.reason });
 		return { status: "refused", code: "NOT_CONFIGURED" };
 	}
+	const { body, status } = answer;
 
-	const timestamp = formsTimestampSeconds();
-	let response: Response;
-	let text: string | null;
-	try {
-		response = await fetch(`${connection.baseUrl}${path}`, {
-			method: "POST",
-			headers: {
-				"content-type": "application/json",
-				accept: "application/json",
-				"CF-Access-Client-Id": connection.accessClientId,
-				"CF-Access-Client-Secret": connection.accessClientSecret,
-				"X-Maky-Forms-Timestamp": timestamp,
-				"X-Maky-Forms-Submission-Id": submissionId,
-				"X-Maky-Forms-Signature": signFormsRequest(connection.hmacSecret, timestamp, rawBody),
-			},
-			body: rawBody,
-			// Cloudflare Access refuses with a redirect to a sign-in page. Following it would hand us HTML.
-			redirect: "manual",
-			signal: AbortSignal.timeout(connection.timeoutMs),
-			cache: "no-store",
-		});
-		// The time limit covers the body too: a body that never ends is not an answer.
-		text = await readBounded(response);
-	} catch (error) {
-		return uncertain(error instanceof Error && error.name === "TimeoutError" ? "timeout" : "network");
-	}
-	if (text === null) return uncertain("answer too long");
-
-	let body: unknown;
-	try {
-		body = JSON.parse(text);
-	} catch {
-		return uncertain(`HTTP ${response.status} without JSON`);
-	}
-
-	if (response.status === 200 || response.status === 201) {
-		const receipt = parseReceipt(body, response.status === 200);
+	if (status === 200 || status === 201) {
+		const receipt = parseReceipt(body, status === 200);
 		return receipt ? { status: "accepted", receipt } : uncertain("answer outside the contract");
 	}
 
-	const code = (body as { error?: { code?: unknown } } | null)?.error?.code;
-	if (response.status >= 400 && typeof code === "string") {
+	const code = errorCodeOf(body);
+	if (status >= 400 && code) {
 		if (code === "WITHDRAWAL_CONFIRMATION_PENDING") {
 			log("notice-confirmation-pending");
 			return { status: "stored" };
@@ -176,7 +120,7 @@ async function call(path: string, submissionId: string, rawBody: string): Promis
 			return { status: "refused", code };
 		}
 	}
-	return uncertain(`HTTP ${response.status}`);
+	return uncertain(`HTTP ${status}`);
 }
 
 /** Create the notice, or get the original back when these bytes are already stored. */

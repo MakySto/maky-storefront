@@ -234,6 +234,12 @@ export function withdrawalAttemptsDir(): string | null {
 	return process.env.NODE_ENV === "production" ? null : "/tmp/maky-withdrawal-attempts";
 }
 
+/**
+ * Whether customers may follow an accepted notice on the web: its status, the pickup and the
+ * payment. A switch of its own, off by default, so that all of it can go without touching the form.
+ */
+export const withdrawalCasesOn = (): boolean => process.env.WITHDRAWAL_CASES === "true";
+
 /** Why the online function is not being served, for the log line. `null` when it is. */
 export function withdrawalBlockReason(): string | null {
 	const experience = withdrawalExperience();

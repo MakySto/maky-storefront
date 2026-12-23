@@ -64,7 +64,7 @@ export async function register(): Promise<void> {
 	// Names only, never values. `missingFormsSettings()` exists precisely so that
 	// nothing here is ever tempted to print the Cloudflare Access pair or the HMAC
 	// secret, and `transport=` reports readiness rather than what it read.
-	const { withdrawalExperience } = await import("./lib/withdrawal/contract");
+	const { withdrawalCasesOn, withdrawalExperience } = await import("./lib/withdrawal/contract");
 	const { attemptStoreReady, startAttemptSweep } = await import("./lib/withdrawal/notice/attempt-store");
 	const { onlineFunctionProblem } = await import("./lib/withdrawal/servable");
 	const { missingFormsSettings } = await import("./lib/forms/env");
@@ -84,7 +84,8 @@ export async function register(): Promise<void> {
 			`missing=${missing.join(",")}`,
 	);
 	console.log(
-		`[withdrawal] experience=${experience ?? "unknown"} attempts=${attemptsReady ? "ready" : "unusable"}`,
+		`[withdrawal] experience=${experience ?? "unknown"} attempts=${attemptsReady ? "ready" : "unusable"} ` +
+			`cases=${withdrawalCasesOn() ? "on" : "off"}`,
 	);
 	if (problem !== null) console.warn(`[withdrawal] online-function-off — ${problem}`);
 

@@ -19,10 +19,12 @@ import { marketHref, REVERSE_MAP } from "@/lib/channel-map";
 import { newSubmissionId } from "@/lib/forms/payload-forms-client";
 import { formatOrderNumber } from "@/lib/order-number";
 import { toOwnedOrder } from "@/lib/withdrawal/account-orders";
+import { servesCases } from "@/lib/withdrawal/case/service";
 import { withdrawalExperience } from "@/lib/withdrawal/contract";
 import { historicalOrderLineName } from "@/lib/withdrawal/order-line-name";
 import { withdrawalPrefill } from "@/lib/withdrawal/prefill";
 import { servesOnlineFunction } from "@/lib/withdrawal/servable";
+import { OrderCases } from "@/ui/components/withdrawal/case/order-cases";
 import { OrderWithdrawalLink, OrderWithdrawalSection } from "@/ui/components/withdrawal/order-withdrawal";
 import { OnlineNotice } from "@/ui/components/withdrawal/notice/online-notice";
 import { WithdrawalForm } from "@/ui/components/withdrawal/withdrawal-form";
@@ -259,6 +261,16 @@ export default async function OrderDetailPage({ params }: Props) {
 	return (
 		<div className="space-y-6">
 			{header}
+			{servesCases(channel) && order.channel.slug === channel ? (
+				<OrderCases
+					channel={channel}
+					orderId={order.id}
+					contact={{
+						email: companyInfo.email,
+						postalAddress: `${companyInfo.legalName}, ${companyInfo.returnAddress}`,
+					}}
+				/>
+			) : null}
 			{contactUser && (
 				<ContactForm
 					channel={channel}

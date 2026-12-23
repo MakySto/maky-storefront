@@ -4,6 +4,14 @@ import {
 } from "@/app/[channel]/(main)/odstupenie-od-zmluvy/actions";
 import { checkRateLimit } from "@/lib/auth/auth-rate-limit";
 import { REVERSE_MAP } from "@/lib/channel-map";
+import { type CaseAnswer, type CaseLinkAnswer } from "@/lib/withdrawal/case/case";
+import {
+	followCase,
+	openCaseLink,
+	readCaseCommand,
+	readCaseProof,
+	requestCaseLink,
+} from "@/lib/withdrawal/case/service";
 import {
 	NOTICE_REQUEST_HEADER,
 	readNoticeDraft,
@@ -21,7 +29,7 @@ import {
 import { openNoticeSession, readNoticeSession } from "@/lib/withdrawal/notice/session";
 
 /**
- * What the form of the `returns-v3` notice asks the shop for.
+ * What the form of the `returns-v3` notice, and the page about an accepted one, ask the shop for.
  *
  * A route handler and not server actions, for two reasons a legal notice cannot do without. Next may
  * render the page again in the answer to an action, so a customer who was signed out meanwhile, or a
@@ -93,6 +101,39 @@ async function recover(
 	return recoverNotice(reference, mode, session);
 }
 
+/** The status of an accepted notice, after one optional answer of the customer. */
+async function follow(
+	request: Request,
+	channel: string,
+	proof: unknown,
+	command: unknown,
+): Promise<CaseAnswer | null> {
+	const readProof = readCaseProof(proof);
+	const readCommand = command === null ? null : readCaseCommand(command);
+	if (!readProof || (command !== null && !readCommand)) return null;
+	const retryAfterSeconds = limited(request, readCommand ? "answer" : "status", readCommand ? 20 : 120);
+	if (retryAfterSeconds !== null) return { status: "blocked", retryAfterSeconds };
+	return followCase(channel, readProof, readCommand);
+}
+
+/** A guessed link is as good as impossible; the limit only keeps the guessing away from the CMS. */
+async function open(request: Request, channel: string, token: string): Promise<CaseAnswer> {
+	const retryAfterSeconds = limited(request, "open", 20);
+	return retryAfterSeconds === null ? openCaseLink(channel, token) : { status: "blocked", retryAfterSeconds };
+}
+
+async function sendLink(
+	request: Request,
+	channel: string,
+	number: string,
+	email: string,
+): Promise<CaseLinkAnswer> {
+	const retryAfterSeconds = limited(request, "link", 6);
+	return retryAfterSeconds === null
+		? requestCaseLink(channel, number, email)
+		: { status: "blocked", retryAfterSeconds };
+}
+
 async function readBody(request: Request): Promise<Partial<Record<string, unknown>> | null> {
 	if (!request.headers.get("content-type")?.startsWith("application/json")) return null;
 	if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_CHARACTERS) return null;
@@ -135,6 +176,16 @@ export async function POST(request: Request): Promise<Response> {
 		case "orders":
 			return after === null || typeof after === "string"
 				? answer(await loadWithdrawalOrderChoicesAction(channel, after))
+				: refuse(400);
+		case "case": {
+			const followed = await follow(request, channel, body.proof, body.command ?? null);
+			return followed ? answer(followed) : refuse(400);
+		}
+		case "openCase":
+			return typeof token === "string" ? answer(await open(request, channel, token)) : refuse(400);
+		case "caseLink":
+			return typeof body.number === "string" && typeof body.email === "string"
+				? answer(await sendLink(request, channel, body.number, body.email))
 				: refuse(400);
 		default:
 			return refuse(400);

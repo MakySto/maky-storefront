@@ -6,6 +6,7 @@ import {
 	type NoticeReceipt,
 	type RecoverResult,
 } from "@/lib/withdrawal/notice/notice";
+import { AfterNotice } from "../case/after-notice";
 import { buttonSecondary } from "../withdrawal-field";
 import { downloadHTML } from "../withdrawal-receipt";
 import { Alternatives, noticeMoment, primaryButton, textButton, type NoticeLinks } from "./notice-parts";
@@ -75,7 +76,24 @@ const EMAIL_STATUS: Record<CustomerEmailStatus, string> = {
 		"Nevieme overiť, či e-mail s potvrdením odišiel. Podanie je prijaté a nemusíte ho posielať znova. Potvrdenie si pre istotu stiahnite alebo vytlačte.",
 };
 
-function Received({ receipt, headingRef }: { receipt: NoticeReceipt; headingRef: StepHeading }) {
+/** What it takes to follow the accepted notice from this browser. */
+export interface FollowUp {
+	readonly channel: string;
+	readonly reference: string;
+	readonly statusHref: string;
+}
+
+function Received({
+	receipt,
+	links,
+	followUp,
+	headingRef,
+}: {
+	receipt: NoticeReceipt;
+	links: NoticeLinks;
+	followUp: FollowUp | null;
+	headingRef: StepHeading;
+}) {
 	const [slip, setSlip] = useState(false);
 	return (
 		<div className="space-y-6">
@@ -107,17 +125,21 @@ function Received({ receipt, headingRef }: { receipt: NoticeReceipt; headingRef:
 				</p>
 			</div>
 
-			<div className="text-text-primary space-y-2 text-sm">
-				<h4 className="text-base font-semibold">Čo bude ďalej</h4>
-				<p>
-					Tovar môžete poslať vlastným dopravcom alebo nás požiadať o cenu zvozu. Na schválenie nečakajte. Ak
-					sme vám neponúkli vyzdvihnutie, odošlite ho najneskôr do 14 dní od odstúpenia.
-				</p>
-				<p>
-					Ak ste tovar ešte nedostali, preveríme stav zásielky a ozveme sa vám. Na tejto stránke už nič iné
-					robiť nemusíte.
-				</p>
-			</div>
+			{followUp ? (
+				<AfterNotice {...followUp} submissionNumber={receipt.submissionNumber} contact={links} />
+			) : (
+				<div className="text-text-primary space-y-2 text-sm">
+					<h4 className="text-base font-semibold">Čo bude ďalej</h4>
+					<p>
+						Tovar môžete poslať vlastným dopravcom alebo nás požiadať o cenu zvozu. Na schválenie nečakajte.
+						Ak sme vám neponúkli vyzdvihnutie, odošlite ho najneskôr do 14 dní od odstúpenia.
+					</p>
+					<p>
+						Ak ste tovar ešte nedostali, preveríme stav zásielky a ozveme sa vám. Na tejto stránke už nič iné
+						robiť nemusíte.
+					</p>
+				</div>
+			)}
 
 			<StoredDocument
 				title={`Potvrdenie odstúpenia ${receipt.submissionNumber}`}
@@ -219,6 +241,7 @@ export function AttemptResultPanel({
 	busy,
 	retryAfterSeconds,
 	links,
+	followUp,
 	headingRef,
 	onRecover,
 	onRestart,
@@ -228,6 +251,7 @@ export function AttemptResultPanel({
 	busy: boolean;
 	retryAfterSeconds: number | null;
 	links: NoticeLinks;
+	followUp: FollowUp | null;
 	headingRef: StepHeading;
 	onRecover: (mode: "check" | "complete") => void;
 	onRestart: () => void;
@@ -235,7 +259,7 @@ export function AttemptResultPanel({
 	if (result?.status === "received") {
 		return (
 			<div className="space-y-6">
-				<Received receipt={result.receipt} headingRef={headingRef} />
+				<Received receipt={result.receipt} links={links} followUp={followUp} headingRef={headingRef} />
 				<button type="button" onClick={onRestart} className={textButton}>
 					Podať ďalšie oznámenie
 				</button>

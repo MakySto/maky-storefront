@@ -15,6 +15,8 @@
  * - password reset and account confirmation: Saleor appends `email` and `token` to the redirect
  *   URL, which lands on `/{market}/login` or back on `/checkout`. Account deletion appends `token`
  *   to the market home.
+ * - the status of a withdrawal: the link in the e-mail ends with `#pristup=<key>`. The page takes
+ *   the key out of the address as it starts, and the fragment is cut here for whatever runs before.
  * - `order`: the proxy removes it before a page loads (`src/lib/order-confirmation-handoff.ts`),
  *   and it stays here for a request that ever slips past it.
  *
@@ -39,7 +41,7 @@
  *    once they are in use they follow the address bar (pushState, replaceState, popstate).
  *    That keeps the data right; the privacy part is 1 and 2.
  *
- * Only query parameter VALUES change; names and every other parameter stay, so funnels and
+ * Only query parameter VALUES and that one fragment change; names and every other parameter stay, so funnels and
  * reports keep working. It runs in the beforeInteractive consent script and never changes how
  * or when the tag manager loads.
  *
@@ -58,12 +60,21 @@ export const ACCESS_PARAMS = [
 
 export const REDACTED_VALUE = "redacted";
 
+/** The fragment that opens the status of one withdrawal, see `case-status.tsx`. */
+export const ACCESS_FRAGMENT = "pristup=";
+
 export const analyticsUrlRedactionScript = `
 (function () {
 	if (typeof URL !== "function" || !window.dataLayer) return;
 	var KEYS = ${JSON.stringify(ACCESS_PARAMS)};
 	var MARK = ${JSON.stringify(REDACTED_VALUE)};
 	var KEY = /[0-9a-f]{64}/;
+	var FRAGMENT = ${JSON.stringify(ACCESS_FRAGMENT)};
+	function cut(fragment) {
+		if (typeof fragment !== "string") return fragment;
+		var text = fragment.charAt(0) === "#" ? fragment.slice(1) : fragment;
+		return text.indexOf(FRAGMENT) === 0 ? FRAGMENT + MARK : fragment;
+	}
 	function scrub(href) {
 		if (typeof href !== "string" || !/[?#]/.test(href)) return href;
 		var u;
@@ -72,7 +83,8 @@ export const analyticsUrlRedactionScript = `
 		for (var i = 0; i < KEYS.length; i++) {
 			if (u.searchParams.has(KEYS[i])) { u.searchParams.set(KEYS[i], MARK); hit = true; }
 		}
-		if (KEY.test(u.hash)) { u.hash = MARK; hit = true; }
+		if (cut(u.hash) !== u.hash) { u.hash = cut(u.hash); hit = true; }
+		else if (KEY.test(u.hash)) { u.hash = MARK; hit = true; }
 		return hit ? u.href : href;
 	}
 	var active = false;
@@ -91,6 +103,8 @@ export const analyticsUrlRedactionScript = `
 			if (m && typeof m === "object") {
 				if (typeof m["gtm.newUrl"] === "string") m["gtm.newUrl"] = scrub(m["gtm.newUrl"]);
 				if (typeof m["gtm.oldUrl"] === "string") m["gtm.oldUrl"] = scrub(m["gtm.oldUrl"]);
+				m["gtm.newUrlFragment"] = cut(m["gtm.newUrlFragment"]);
+				m["gtm.oldUrlFragment"] = cut(m["gtm.oldUrlFragment"]);
 				if (KEY.test(m["gtm.newUrlFragment"])) m["gtm.newUrlFragment"] = MARK;
 				if (KEY.test(m["gtm.oldUrlFragment"])) m["gtm.oldUrlFragment"] = MARK;
 			}

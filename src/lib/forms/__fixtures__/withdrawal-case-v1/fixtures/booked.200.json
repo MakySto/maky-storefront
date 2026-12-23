@@ -1,0 +1,47 @@
+{
+  "ok": true,
+  "cases": [
+    {
+      "submissionNumber": "ODS-2026-004821",
+      "orderNumber": "ORD-4821",
+      "sentAt": "2026-12-23T08:15:00.000Z",
+      "receivedAt": "2026-12-23T08:15:01.204Z",
+      "updatedAt": "2026-12-23T13:40:00.000Z",
+      "status": "returnExpected",
+      "next": "handOver",
+      "returnBy": "2027-01-07",
+      "goods": {
+        "dispatchedOn": null,
+        "receivedOn": null,
+        "lines": [
+          {
+            "name": "Strešný box",
+            "quantity": 1,
+            "received": 0
+          }
+        ]
+      },
+      "pickup": {
+        "open": true,
+        "state": "booked",
+        "quote": {
+          "amountMinor": 2400,
+          "currency": "EUR",
+          "collectFrom": "2026-12-28",
+          "collectTo": "2026-12-30",
+          "validUntil": "2026-12-27T22:59:59.000Z",
+          "decidedAt": "2026-12-23T11:30:00.000Z",
+          "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "version": 1,
+          "terms": "Vyzdvihneme: 1 × Strešný box.\nMiesto: Testovacia 12, 010 01 Žilina.\nTermín: 28. decembra 2026 až 30. decembra 2026.\nCena: 24,00 € s DPH.\nCenu zvozu neodpočítame od vrátenej platby.\nPonuka je odpoveďou na vašu otázku. Kým s ňou nesúhlasíte, lehota na odoslanie tovaru plynie ďalej."
+        },
+        "booking": {
+          "carrier": "Testovací dopravca",
+          "carrierReference": "TEST-1",
+          "collectOn": "2026-12-29"
+        }
+      },
+      "payments": []
+    }
+  ]
+}

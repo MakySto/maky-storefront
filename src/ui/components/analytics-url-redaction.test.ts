@@ -3,7 +3,12 @@ import path from "node:path";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 
-import { ACCESS_PARAMS, REDACTED_VALUE, analyticsUrlRedactionScript } from "./analytics-url-redaction";
+import {
+	ACCESS_FRAGMENT,
+	ACCESS_PARAMS,
+	REDACTED_VALUE,
+	analyticsUrlRedactionScript,
+} from "./analytics-url-redaction";
 
 /**
  * Runs the exact string the page inlines, in a sandbox that stands in for the browser: a
@@ -92,6 +97,24 @@ describe("analytics URL redaction (inline, before the tag manager)", () => {
 				page_referrer: `${ORIGIN}/checkout?checkout=${REDACTED_VALUE}&payment_intent_client_secret=${REDACTED_VALUE}`,
 			},
 		]);
+	});
+
+	it("cuts the key of a withdrawal link out of the address and out of a history change", () => {
+		const page = `${ORIGIN}/sk/odstupenie-od-zmluvy/stav`;
+		const key = "b".repeat(64);
+		const { dataLayer, history, sets } = boot(`${page}#${ACCESS_FRAGMENT}${key}`);
+		expect(sets()).toEqual([{ page_location: `${page}#${ACCESS_FRAGMENT}${REDACTED_VALUE}` }]);
+		history.replaceState(null, "", "/sk/odstupenie-od-zmluvy/stav");
+		const message = {
+			event: "gtm.historyChange-v2",
+			"gtm.oldUrl": `${page}#${ACCESS_FRAGMENT}${key}`,
+			"gtm.oldUrlFragment": `${ACCESS_FRAGMENT}${key}`,
+			"gtm.newUrl": page,
+			"gtm.newUrlFragment": "",
+		};
+		(dataLayer as unknown as { push: (m: unknown) => number }).push(message);
+		expect(sets().at(-1)!.page_location).toBe(page);
+		expect(JSON.stringify([dataLayer, message])).not.toContain(key);
 	});
 
 	it("stays out of the way of an ordinary page", () => {

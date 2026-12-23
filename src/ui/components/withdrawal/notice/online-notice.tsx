@@ -1,5 +1,6 @@
 import { companyInfo } from "@/config/company";
 import { marketHref } from "@/lib/channel-map";
+import { servesCases } from "@/lib/withdrawal/case/service";
 import { findUnsettledAttempt } from "@/lib/withdrawal/notice/attempt-store";
 import { readNoticeSession } from "@/lib/withdrawal/notice/session";
 import { NoticeForm, type NoticeFormProps } from "./notice-form";
@@ -22,6 +23,7 @@ export async function OnlineNotice({
 			{...form}
 			unsettled={unsettled?.submissionId ?? null}
 			channel={channel}
+			statusHref={servesCases(channel) ? marketHref(channel, "/odstupenie-od-zmluvy/stav") : null}
 			links={{
 				email: companyInfo.email,
 				postalAddress: `${companyInfo.legalName}, ${companyInfo.returnAddress}`,

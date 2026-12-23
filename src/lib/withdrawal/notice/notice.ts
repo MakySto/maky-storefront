@@ -8,6 +8,7 @@ import {
 	type WithdrawalScope,
 	type WithdrawalSource,
 } from "../contract";
+import { type CaseCommand, type CaseProof } from "../case/case";
 import { type ManualRow, type ManualRowProblem } from "../selection";
 import { clean, cleanMultiline, EMAIL_RE, normalizeWithdrawalPhone } from "../validate";
 
@@ -302,4 +303,8 @@ export type NoticeRequest =
 	| { readonly ask: "confirm"; readonly token: string }
 	| { readonly ask: "check" | "complete"; readonly reference: string }
 	| { readonly ask: "order"; readonly orderId: string }
-	| { readonly ask: "orders"; readonly after: string | null };
+	| { readonly ask: "orders"; readonly after: string | null }
+	/** What follows an accepted notice (`case/case.ts`). */
+	| { readonly ask: "case"; readonly proof: CaseProof; readonly command: CaseCommand | null }
+	| { readonly ask: "openCase"; readonly token: string }
+	| { readonly ask: "caseLink"; readonly number: string; readonly email: string };
