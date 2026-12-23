@@ -91,7 +91,9 @@ export default async function OrderDetailPage({ params }: Props) {
 		notFound();
 	}
 
-	const servesWithdrawal = servesOnlineFunction(channel) && order.channel.slug === channel;
+	// A cancelled order leaves no contract to withdraw from. A partly cancelled or returned one still does.
+	const canWithdraw = order.status !== OrderStatus.Canceled;
+	const servesWithdrawal = canWithdraw && servesOnlineFunction(channel) && order.channel.slug === channel;
 	const user = servesWithdrawal ? await getCurrentUser() : null;
 	const ctaClass =
 		"border-border-default bg-surface-card text-text-primary hover:bg-surface-muted focus-visible:ring-focus-ring inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none";
@@ -124,7 +126,7 @@ export default async function OrderDetailPage({ params }: Props) {
 				{/* Next to the number and the state, because it is about this order. Where the online
 					    function is served, the form opens on this page with this order. Everywhere else it is
 					    the market's own withdrawal page, whose reviewed text says what applies there. */}
-				{withdrawalLink}
+				{canWithdraw && withdrawalLink}
 			</div>
 		</div>
 	);
@@ -237,11 +239,13 @@ export default async function OrderDetailPage({ params }: Props) {
 					    Every other market's text just points to its withdrawal page, where the
 					    market's own reviewed legal text says what applies (src/lib/legal/locale.ts);
 					    until 2026-09-26 all twelve markets got the Slovak sentence. */}
-				<div className="border-border-default rounded-xl border p-5">
-					<h2 className="text-sm font-semibold">{t("withdrawal.title")}</h2>
-					<p className="text-muted-foreground mt-1 mb-3 text-[13px]">{t("withdrawal.body")}</p>
-					{withdrawalLink}
-				</div>
+				{canWithdraw && (
+					<div className="border-border-default rounded-xl border p-5">
+						<h2 className="text-sm font-semibold">{t("withdrawal.title")}</h2>
+						<p className="text-muted-foreground mt-1 mb-3 text-[13px]">{t("withdrawal.body")}</p>
+						{withdrawalLink}
+					</div>
+				)}
 			</div>
 
 			<div className="space-y-4">
