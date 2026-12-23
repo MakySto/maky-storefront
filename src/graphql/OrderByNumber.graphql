@@ -97,6 +97,9 @@ fragment OrderFullDetails on Order {
 
 # One order of the signed-in customer, found by its number. Saleor scopes `me.orders` to the session, so the
 # number is a search term and never an authorisation; a number that is not theirs returns no edge.
+#
+# The language is required and has no default on purpose. Saleor 3.23.31 refuses `LanguageCodeEnum! = SK`
+# outright, and with `LanguageCodeEnum = SK` it refuses every request that leaves the variable out (HTTP 400).
 query OrderByNumber($number: Int!, $languageCode: LanguageCodeEnum!) {
 	me {
 		orders(first: 1, where: { number: { eq: $number } }) {

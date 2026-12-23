@@ -3,10 +3,14 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * `$languageCode: LanguageCodeEnum! = SK` is legal in current GraphQL and passes the code generator.
- * Saleor's server refuses the whole operation: "is required and will not use the default value". The
- * order detail sent exactly that from 2026-11-03 on, and answered every customer with "orders cannot
- * be loaded" without a single failing test.
+ * Two headers that the code generator accepts and Saleor 3.23.31 answers with HTTP 400:
+ *
+ * - `$languageCode: LanguageCodeEnum! = SK`, always: "is required and will not use the default value",
+ * - `$languageCode: LanguageCodeEnum = SK`, whenever the caller leaves the variable out: "provided the
+ *   variable "$languageCode" which was not provided". `translation(languageCode:)` needs a value and
+ *   Saleor does not fill in the default.
+ *
+ * The order detail sent the first one until 2026-12-23 and told every customer that orders cannot be loaded.
  */
 const files = ["src/graphql", "src/checkout/graphql"].flatMap((dir) =>
 	readdirSync(dir)
@@ -15,7 +19,9 @@ const files = ["src/graphql", "src/checkout/graphql"].flatMap((dir) =>
 );
 
 describe("GraphQL operations", () => {
-	it.each(files)("%s gives no default to a required variable", (file) => {
-		expect(readFileSync(file, "utf8")).not.toMatch(/\$\w+\s*:\s*[^\s,)=]+!\s*=/);
+	it.each(files)("%s gives no default to a required variable or to a language", (file) => {
+		const source = readFileSync(file, "utf8").replace(/#.*$/gm, "");
+		expect(source).not.toMatch(/\$\w+\s*:\s*[^\s,)=]+!\s*=/);
+		expect(source).not.toMatch(/\$\w+\s*:\s*LanguageCodeEnum\s*=/);
 	});
 });
