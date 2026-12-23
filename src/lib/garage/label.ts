@@ -11,6 +11,7 @@
  */
 
 import { type GlassRoof, type RoofHeight, type RoofType, type VariantKey } from "@/lib/fitment/contract";
+import { fullVehicleName, generationSuffix } from "@/lib/fitment/vehicle-name";
 
 export type VehicleNameParts = {
 	makeName: string | null;
@@ -32,10 +33,7 @@ const SEPARATOR = " · ";
 
 export function vehicleDisplayName(vehicle: VehicleNameParts | null | undefined): string | null {
 	if (!vehicle || vehicle.unresolved) return null;
-	const label = [vehicle.makeName, vehicle.modelName, vehicle.generationName]
-		.filter((part): part is string => Boolean(part && part.trim()))
-		.join(" ");
-	return label.length > 0 ? label : null;
+	return fullVehicleName(vehicle.makeName, vehicle.modelName, vehicle.generationName) || null;
 }
 
 /**
@@ -46,8 +44,8 @@ export function vehicleDisplayName(vehicle: VehicleNameParts | null | undefined)
 export function vehicleModelLabel(vehicle: VehicleNameParts | null | undefined): string | null {
 	if (!vehicle || vehicle.unresolved) return null;
 	const model = vehicle.modelName?.trim();
-	const generation = vehicle.generationName?.trim();
-	return model && generation ? `${model} ${generation}` : vehicleDisplayName(vehicle);
+	if (!model || !vehicle.generationName?.trim()) return vehicleDisplayName(vehicle);
+	return fullVehicleName(null, model, generationSuffix(vehicle.makeName, model, vehicle.generationName));
 }
 
 /**
