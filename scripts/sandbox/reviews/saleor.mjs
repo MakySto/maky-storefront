@@ -23,7 +23,8 @@ import {
 	isListType,
 	isNonNullType,
 } from "graphql";
-import { parse, validate } from "graphql";
+import { parse } from "graphql";
+import { validateLikeSaleor } from "../saleor-rules.mjs";
 
 const PORT = Number(process.env.SALEOR_PORT ?? 3191);
 const API = `http://127.0.0.1:${PORT}/graphql/`;
@@ -562,7 +563,7 @@ const read = async (request) => {
 
 async function answer({ query, variables, operationName }, user) {
 	const document = parse(query);
-	const errors = validate(schema, document);
+	const errors = validateLikeSaleor(schema, document);
 	if (errors.length) {
 		console.error("[saleor] refused", operationName ?? "", errors[0].message);
 		return { errors };
