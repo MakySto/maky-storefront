@@ -4,11 +4,13 @@ import { useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
 	acceptQuestionWording,
+	currentQuestions,
 	followUpQuestion,
 	withdrawQuestion,
 	type QuestionDoor,
 } from "@/lib/reviews/actions/questions";
 import { type OwnQuestion } from "@/lib/reviews/contract/types.generated";
+import { proposalOf } from "@/lib/reviews/proposal";
 import { filled, type ReviewsCopy } from "@/lib/reviews/copy";
 import { lengthOf } from "@/lib/reviews/draft";
 import { failureText } from "@/lib/reviews/failure-text";
@@ -64,6 +66,11 @@ export function OwnQuestionCard({
 	const [pending, start] = useTransition();
 	const date = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "Europe/Bratislava" });
 
+	const refused = (result: Failure | null) => {
+		if (result && (result.code === "SESSION_ENDED" || result.code === "SIGNED_OUT")) return onSession(result);
+		setNote({ good: false, text: result ? failureText(result, errors) : errors.again });
+	};
+
 	const run = (command: () => Promise<Result<readonly OwnQuestion[]>>, after: () => void) =>
 		start(async () => {
 			setNote(null);
@@ -72,9 +79,29 @@ export function OwnQuestionCard({
 				after();
 				return onQuestions(result.value);
 			}
-			if (result && (result.code === "SESSION_ENDED" || result.code === "SIGNED_OUT"))
-				return onSession(result);
-			setNote({ good: false, text: result ? failureText(result, errors) : errors.again });
+			refused(result);
+		});
+
+	const proposal = proposalOf(question);
+
+	/** Consent to the wording on the screen. When it is no longer the current one, the new one is shown first. */
+	const accept = (seen: { readonly text: string; readonly revision: number }) =>
+		start(async () => {
+			setNote(null);
+			const result = await acceptQuestionWording(channel, door, {
+				id: question.id,
+				proposalRevision: seen.revision,
+			}).catch(() => null);
+			if (result?.ok) {
+				setNote({ good: true, text: words.accepted });
+				return onQuestions(result.value);
+			}
+			if (result?.code !== "VERSION_CONFLICT") return refused(result);
+			const read = await currentQuestions(channel, door).catch(() => null);
+			if (!read?.ok) return refused(read);
+			const now = read.value.find(({ id: each }) => each === question.id);
+			setNote({ good: false, text: now && proposalOf(now) ? words.proposalChanged : words.proposalGone });
+			onQuestions(read.value);
 		});
 
 	const conversation = [
@@ -89,7 +116,7 @@ export function OwnQuestionCard({
 					{[question.product.name, question.product.variantName].filter(Boolean).join(" · ")}
 				</Heading>
 				<span className={cn("rounded-xs px-2 py-0.5 text-xs font-semibold", LOOK[question.state])}>
-					{question.proposal ? words.consent : words.state[question.state]}
+					{proposal ? words.consent : words.state[question.state]}
 				</span>
 			</header>
 			{question.vehicle && <p className="text-text-secondary mt-1 text-sm">{question.vehicle}</p>}
@@ -111,21 +138,16 @@ export function OwnQuestionCard({
 				))}
 			</ol>
 
-			{question.proposal && (
+			{proposal && (
 				<div className={noteLook("info", "mt-4 space-y-3")}>
 					<div>
 						<p className="font-semibold">{words.proposalTitle}</p>
-						<p className="text-text-primary mt-1 break-words whitespace-pre-line">{question.proposal}</p>
+						<p className="text-text-primary mt-1 break-words whitespace-pre-line">{proposal.text}</p>
 					</div>
 					<button
 						type="button"
 						disabled={pending}
-						onClick={() =>
-							run(
-								() => acceptQuestionWording(channel, door, question.id),
-								() => setNote({ good: true, text: words.accepted }),
-							)
-						}
+						onClick={() => accept(proposal)}
 						className={buttonLook("main")}
 					>
 						{words.accept}
@@ -171,7 +193,7 @@ export function OwnQuestionCard({
 				<button
 					type="submit"
 					disabled={pending}
-					className={buttonLook(question.state === "asked-back" && !question.proposal ? "main" : "plain")}
+					className={buttonLook(question.state === "asked-back" && !proposal ? "main" : "plain")}
 				>
 					{pending ? words.sending : words.send}
 				</button>

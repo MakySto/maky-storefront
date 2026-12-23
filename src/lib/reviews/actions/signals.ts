@@ -5,17 +5,24 @@ import { reviewsCommand } from "../client";
 import { limited, resultOf } from "../command";
 import { type RequestReports } from "../contract/types.generated";
 import { visitorId } from "../guest";
-import { reviewsMarket } from "../markets";
+import { writtenMarket } from "../markets";
 import { done, failure, type Result } from "../result";
+import { allowed } from "../settings";
 
 export interface Post {
 	readonly type: "review" | "answer";
 	readonly id: string;
 }
 
+/** What has to be on for the post to stand on a page at all. */
+const shownBy = (post: Post) => (post.type === "answer" ? "questions" : "reading");
+
 /** Returns the number that stands beside the button. A second click takes the vote back. */
 export async function markHelpful(channel: string, post: Post, active: boolean): Promise<Result<number>> {
-	if (!reviewsMarket(channel)) return failure("CAPABILITY_OFF");
+	// Taking a vote back works whatever is switched off.
+	const on = active === true ? await allowed(channel, shownBy(post)) : null;
+	if (on && !on.ok) return on;
+	if (!writtenMarket(channel)) return failure("CAPABILITY_OFF");
 	const held = await limited("signal");
 	if (held) return held;
 	const account = await accountAlone();
@@ -38,7 +45,8 @@ export async function reportPost(
 	post: Post,
 	{ reason, note }: { reason: RequestReports["reason"]; note: string },
 ): Promise<Result<null>> {
-	if (!reviewsMarket(channel)) return failure("CAPABILITY_OFF");
+	const on = await allowed(channel, shownBy(post));
+	if (!on.ok) return on;
 	const held = await limited("signal");
 	if (held) return held;
 	const result = resultOf(

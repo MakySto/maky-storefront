@@ -14,6 +14,7 @@ import {
 	type ReviewsErrorCode,
 	type ReviewsOperations,
 } from "./contract/types.generated";
+import manifest from "./contract/reviews-v1/manifest.json";
 import registry from "./contract/reviews-v1/operations.json";
 import { signReviewsRequest } from "./signature";
 
@@ -58,7 +59,11 @@ function log(event: string, detail: Record<string, unknown>): void {
 	console.error(`[reviews] ${event}`, JSON.stringify(detail));
 }
 
+/** The revision of the contract this build was written for. The CMS adds fields only for one that knows them. */
+const REVISION = manifest.revision.split(".").slice(0, 2).join(".");
+
 const headersOf = (connection: FormsConnection): Record<string, string> => ({
+	"X-Maky-Reviews-Revision": REVISION,
 	"CF-Access-Client-Id": connection.accessClientId,
 	"CF-Access-Client-Secret": connection.accessClientSecret,
 	accept: "application/json",

@@ -3,12 +3,15 @@
 import { reviewsCommand } from "../client";
 import { limited, resultOf } from "../command";
 import { dropGuestSession, keepGuestSession, readGuestSession, visitorId, type GuestPurpose } from "../guest";
-import { reviewsMarket } from "../markets";
+import { writtenMarket } from "../markets";
 import { done, failure, type Result } from "../result";
 
 /**
  * How a guest gets to their own purchase. Every one of these runs because somebody pressed a button: opening a
  * link from an e-mail changes nothing, so a mail scanner that opens it first uses nothing up.
+ *
+ * None of them asks about a switch. The same link is how a guest gets back to a rating they already gave, and
+ * that has to stay possible when nobody may write a new one: what a session may do is decided when it does it.
  */
 
 const EMAIL = /^[^\s@]{1,120}@[^\s@]{1,120}\.[^\s@]{2,40}$/;
@@ -20,7 +23,7 @@ export async function requestAccess(
 	channel: string,
 	input: { order: string; email: string },
 ): Promise<Result<null>> {
-	const market = reviewsMarket(channel);
+	const market = writtenMarket(channel);
 	if (!market) return failure("CAPABILITY_OFF");
 	const held = await limited("access");
 	if (held) return held;
@@ -44,7 +47,7 @@ export async function openAccess(
 	purpose: GuestPurpose,
 	token: string,
 ): Promise<Result<null>> {
-	const market = reviewsMarket(channel);
+	const market = writtenMarket(channel);
 	if (!market) return failure("CAPABILITY_OFF");
 	const held = await limited("exchange");
 	if (held) return held;
@@ -57,7 +60,7 @@ export async function openAccess(
 
 /** Ends the session here and in the CMS. The cookie goes even when the CMS does not answer. */
 export async function leaveAccess(channel: string, purpose: GuestPurpose): Promise<Result<null>> {
-	const market = reviewsMarket(channel);
+	const market = writtenMarket(channel);
 	if (!market) return failure("CAPABILITY_OFF");
 	const session = await readGuestSession(purpose);
 	await dropGuestSession(market, purpose);

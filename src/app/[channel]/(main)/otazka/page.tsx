@@ -4,12 +4,12 @@ import { connection } from "next/server";
 import { marketHref } from "@/lib/channel-map";
 import { type ReviewsCopy } from "@/lib/reviews/copy";
 import { readGuestSession } from "@/lib/reviews/guest";
-import { reviewsMarket } from "@/lib/reviews/markets";
+import { writtenMarket } from "@/lib/reviews/markets";
 import { questionsOf } from "@/lib/reviews/own";
 import { REVIEW_ANCHORS } from "@/lib/reviews/routes";
 import { questionCopy } from "@/ui/components/reviews/client-copy";
 import { GuestQuestion } from "@/ui/components/reviews/guest-question";
-import { copyFor, PageFrame, PageTitle, privatePage, Waiting } from "@/ui/components/reviews/page-frame";
+import { copyFor, PageFrame, privatePage, Waiting } from "@/ui/components/reviews/page-frame";
 
 /** `/sk/otazka`: the author's own question, opened by the link in the e-mail. */
 type Props = { params: Promise<{ channel: string }> };
@@ -32,15 +32,9 @@ export default async function Page({ params }: Props) {
 
 async function Question({ channel, copy }: { channel: string; copy: ReviewsCopy }) {
 	await connection();
-	const market = reviewsMarket(channel);
-	if (!market) {
-		return (
-			<>
-				<PageTitle>{copy.question.title}</PageTitle>
-				<p className="text-text-secondary mt-3">{copy.access.failed}</p>
-			</>
-		);
-	}
+	// Switched off or not: the author still reads their question and can take it back.
+	const market = writtenMarket(channel);
+	if (!market) notFound();
 	const session = await readGuestSession("question");
 	const read = session ? await questionsOf({ type: "session", session }) : null;
 	return (

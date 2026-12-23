@@ -11,9 +11,10 @@ import {
 	type Purchase,
 	type ResponseSubmissions,
 } from "../contract/types.generated";
-import { reviewsMarket, type ReviewsMarket } from "../markets";
+import { heldOffHere, writtenMarket, type ReviewsMarket } from "../markets";
 import { purchasesOf } from "../own";
 import { done, failure, type Failure, type Result } from "../result";
+import { allowed } from "../settings";
 
 /**
  * Ratings of the signed-in customer or of a guest with an open order. Every action proves the purchase again:
@@ -29,8 +30,14 @@ async function ready(
 	door: Door,
 	/** What the command needs proved: the purchase, or only who is asking. */
 	proof: "purchase" | "author",
+	/** New words need the switch. Reading and taking back one's own never does. */
+	writes = false,
 ): Promise<Ready | Failure> {
-	const market = reviewsMarket(channel);
+	if (writes) {
+		const on = await allowed(channel, "submissions");
+		if (!on.ok) return on;
+	}
+	const market = writtenMarket(channel);
 	if (!market) return failure("CAPABILITY_OFF");
 	const held = await limited("write");
 	if (held) return held;
@@ -59,10 +66,15 @@ export async function currentPurchase(channel: string, door: Door): Promise<Resu
 	return purchase ? done(purchase) : failure("NOT_FOUND");
 }
 
+/** What of the purchase the stars belong to, beside the choice the CMS gave out for it. */
+export type PlacedEntry = Entry & { readonly kind: "product" | "part" | "shop" };
+
 export interface Submission {
 	/** One attempt of the customer. The same id after a lost answer finds what the first one stored. */
 	readonly attempt: string;
-	readonly entries: readonly Entry[];
+	readonly entries: readonly PlacedEntry[];
+	/** The line of the order that is being rated; `null` for the shop alone. */
+	readonly line: string | null;
 	readonly help: { readonly message: string } | null;
 	/** The customer confirms that the goods arrived. */
 	readonly received: boolean;
@@ -71,17 +83,41 @@ export interface Submission {
 export async function submitRatings(
 	channel: string,
 	door: Door,
-	{ attempt, entries, help, received }: Submission,
+	{ attempt, entries: sent, help, line: lineId, received }: Submission,
 ): Promise<Result<ResponseSubmissions>> {
-	if (!UUID.test(attempt) || !Array.isArray(entries)) return failure("INVALID_REQUEST");
-	const start = await ready(channel, door, "purchase");
+	if (!UUID.test(attempt) || !Array.isArray(sent)) return failure("INVALID_REQUEST");
+	const start = await ready(channel, door, "purchase", true);
 	if (!start.ok) return start;
+	let entries: readonly Entry[] = sent;
+	if (entries.some(({ photos }) => photos?.length)) {
+		const photosOn = await allowed(channel, "photos");
+		if (!photosOn.ok) return photosOn;
+	}
+	// The CMS refuses what it has switched off. What only this process holds off is not in its answer, and a
+	// page opened before the restart still holds the old choices. So the choices are read again, by their place.
+	if (heldOffHere("parts") || heldOffHere("shop")) {
+		const offered = await purchasesOf(start.actor);
+		if (!offered.ok) return offered;
+		const [purchase] = offered.value;
+		const line = purchase?.lines.find(({ id }) => id === lineId);
+		const choices = {
+			part: line?.part.choice,
+			product: line?.product.choice,
+			shop: purchase?.shop.choice,
+		};
+		const renewed = sent.flatMap((entry: PlacedEntry) => {
+			const choice = choices[entry.kind];
+			return choice ? [{ ...entry, choice }] : [];
+		});
+		if (renewed.length !== sent.length) return failure("CAPABILITY_OFF");
+		entries = renewed;
+	}
 	return resultOf(
 		await reviewsCommand(
 			"submissions",
 			{
 				actor: start.actor,
-				entries: entries.map((entry: Entry) => ({ choice: entry.choice, ...contentOf(entry) })),
+				entries: entries.map((entry) => ({ choice: entry.choice, ...contentOf(entry) })),
 				language: start.market.language,
 				privateHelp: help ? { requested: true, message: help.message.trim() || null } : null,
 				received,
@@ -109,7 +145,7 @@ export async function updateRating(
 	input: { attempt: string; id: string; expectedVersion: number; content: Content },
 ): Promise<Result<PartResult>> {
 	if (!UUID.test(input.attempt)) return failure("INVALID_REQUEST");
-	const start = await ready(channel, door, "author");
+	const start = await ready(channel, door, "author", true);
 	if (!start.ok) return start;
 	const result = resultOf(
 		await reviewsCommand(
@@ -138,7 +174,7 @@ export async function acceptWording(
 	door: Door,
 	input: { id: string; expectedVersion: number },
 ): Promise<Result<PartResult>> {
-	const start = await ready(channel, door, "author");
+	const start = await ready(channel, door, "author", true);
 	if (!start.ok) return start;
 	const result = resultOf(
 		await reviewsCommand("mine/accept-proposal", {

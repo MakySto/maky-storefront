@@ -9,6 +9,16 @@ import { createHash } from "node:crypto";
  */
 
 const BAR_ROLES: ReadonlySet<string> = new Set(["bars", "bars-front", "bars-rear"]);
+/** Every role we understand. A set with any other part may be a set we do not understand. */
+const ROLES: ReadonlySet<string> = new Set([
+	...BAR_ROLES,
+	"feet",
+	"kit",
+	"lock",
+	"endcap",
+	"tool",
+	"accessory",
+]);
 const NAME = /^[^|\u0000-\u001f\u007f]{1,80}$/;
 
 type Raw = Readonly<Record<string, unknown>>;
@@ -83,10 +93,32 @@ export interface Bars {
 	readonly label: string;
 }
 
-/** The documented bars of a set at one moment, or `null` when nothing may be shared. */
-export function barsAt(document: string | null | undefined, at: number): Bars | null {
+const validAt = (document: string | null | undefined, at: number): readonly Component[] => {
 	const valid = versionsOf(document).filter(({ from, to }) => from <= at && (to === null || at < to));
-	const bars = valid.length === 1 ? valid[0].components.filter(({ role }) => BAR_ROLES.has(role)) : [];
+	return valid.length === 1 ? valid[0].components : [];
+};
+
+/**
+ * Two bars that make one pair: two pieces of the same bar, or one documented front and one documented rear. One
+ * bar, two fronts, two different bars nobody assigned to a place and a set with an unknown part are not one.
+ */
+export function isWholePair(components: ReadonlyArray<Omit<Component, "label">>): boolean {
+	if (!components.every(({ role }) => ROLES.has(role))) return false;
+	const of = (wanted: string) => components.filter(({ role }) => role === wanted);
+	const pieces = (wanted: string) => of(wanted).reduce((sum, { quantity }) => sum + quantity, 0);
+	const [plain, front, rear] = [pieces("bars"), pieces("bars-front"), pieces("bars-rear")];
+	return plain
+		? plain === 2 && !front && !rear && new Set(of("bars").map(({ identity }) => identity)).size === 1
+		: front === 1 && rear === 1;
+}
+
+/** The bars whose ratings a page may show beside a set: a whole documented pair and nothing less. */
+export const sharedBarsAt = (document: string | null | undefined, at: number): Bars | null =>
+	isWholePair(validAt(document, at)) ? barsAt(document, at) : null;
+
+/** The key of the documented bars of a set at one moment, by the contract; `null` when there is none. */
+export function barsAt(document: string | null | undefined, at: number): Bars | null {
+	const bars = validAt(document, at).filter(({ role }) => BAR_ROLES.has(role));
 	if (!bars.length) return null;
 	const pieces = new Map<string, number>();
 	for (const { identity, quantity } of bars) {

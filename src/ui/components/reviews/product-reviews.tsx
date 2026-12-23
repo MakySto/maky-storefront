@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import Link from "next/link";
 import { marketHref } from "@/lib/channel-map";
 import { filled, type ReviewsCopy } from "@/lib/reviews/copy";
+import { shownTo } from "@/lib/reviews/fit-answers";
 import { ratingWords } from "@/lib/reviews/labels";
 import { type ReviewsMarket } from "@/lib/reviews/markets";
 import { numbersOf } from "@/lib/reviews/numbers";
@@ -190,7 +191,7 @@ async function Questions({
 					variantId: product.variantId,
 					name: [product.name, product.variantName].filter(Boolean).join(" · "),
 				}}
-				questions={read?.status === "ok" ? read.value : []}
+				questions={read?.status === "ok" ? shownTo(read.value, cars.mine) : []}
 				state={read?.status === "unavailable" ? "unavailable" : "ok"}
 				facts={facts}
 				cars={cars}

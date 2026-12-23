@@ -1,9 +1,9 @@
 import { actorFor, authorFor, type Door } from "@/lib/reviews/actor";
 import { reviewsCommand } from "@/lib/reviews/client";
 import { limited, resultOf } from "@/lib/reviews/command";
-import { reviewsMarket } from "@/lib/reviews/markets";
 import { done, failure, type Result } from "@/lib/reviews/result";
 import { sameOrigin } from "@/lib/reviews/same-origin";
+import { allowed } from "@/lib/reviews/settings";
 
 /**
  * One photo of a customer, on its way to the private storage of the CMS. A route of its own and not a server
@@ -22,8 +22,9 @@ const answer = (result: Uploaded) =>
 export async function POST(request: Request, { params }: { params: Promise<{ channel: string }> }) {
 	// What Next checks for its actions, a route has to check itself.
 	if (!sameOrigin(request.headers)) return new Response(null, { status: 403 });
-	const market = reviewsMarket((await params).channel);
-	if (!market) return answer(failure("CAPABILITY_OFF"));
+	// Asked before a byte of the photo is read: a page may have been open since before photos were switched off.
+	const on = await allowed((await params).channel, "submissions", "photos");
+	if (!on.ok) return answer(on);
 	const held = await limited("upload");
 	if (held) return answer(held);
 	if (Number(request.headers.get("content-length") ?? 0) > LARGEST + 100_000) {
@@ -44,7 +45,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cha
 	if (Boolean(choice) === Boolean(id) || (id && !UUID.test(id))) return answer(failure("INVALID_REQUEST"));
 	const door: Door = form.has("order") ? { as: "account", order: order ?? undefined } : { as: "guest" };
 	// A photo of a new rating needs the purchase proved again; one of a rating already given only its author.
-	const actor = await (choice ? actorFor(market, door) : authorFor(door));
+	const actor = await (choice ? actorFor(on.value, door) : authorFor(door));
 	if (!actor.ok) return answer(actor);
 
 	const result = resultOf(

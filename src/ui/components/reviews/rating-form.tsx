@@ -1,9 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { currentPurchase, submissionState, submitRatings } from "@/lib/reviews/actions/ratings";
+import {
+	currentPurchase,
+	submissionState,
+	submitRatings,
+	type PlacedEntry,
+} from "@/lib/reviews/actions/ratings";
 import { type Door } from "@/lib/reviews/actor";
-import { type Entry, type Purchase, type ResponseSubmissions } from "@/lib/reviews/contract/types.generated";
+import { type Purchase, type ResponseSubmissions } from "@/lib/reviews/contract/types.generated";
 import { counted, filled } from "@/lib/reviews/copy";
 import {
 	contentOf,
@@ -248,9 +253,9 @@ export function RatingForm({
 			part: now?.part.choice ?? null,
 			shop: target.shop.choice,
 		};
-		const list: Entry[] = entries.flatMap(({ kind, entry }) => {
+		const list: PlacedEntry[] = entries.flatMap(({ kind, entry }) => {
 			const choice = choices[kind];
-			return choice ? [{ ...entry, choice }] : [];
+			return choice ? [{ ...entry, choice, kind }] : [];
 		});
 		const help = state.help.wanted ? { message: state.help.message } : null;
 		// The choice is renewed while the page stays open, so it is not a part of what makes an attempt new.
@@ -263,6 +268,7 @@ export function RatingForm({
 			attempt,
 			entries: list,
 			help,
+			line: line?.id ?? null,
 			received: state.received,
 		}).catch(() => null);
 		if (result?.ok) return finish(result.value);

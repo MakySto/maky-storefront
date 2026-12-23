@@ -10,8 +10,10 @@ import {
 	type ReviewsQuery,
 } from "./client";
 import { type PublicQuestion, type PublicReviews, type PublicShop } from "./contract/types.generated";
-import { fitVersionOf } from "./fit-basis";
+import { fitOf, NO_ROWS } from "./fit-basis";
 import { type ReviewsMarket } from "./markets";
+import { photoTicket } from "./photo-ticket";
+import { marketWith } from "./settings";
 
 /**
  * Posts and answers, read from the CMS for every single view and kept nowhere. A page prints the numbers that
@@ -28,14 +30,41 @@ const fresh = <T extends { enabled: boolean }>(outcome: ReviewsOutcome<T>): Fres
 /** Posts of the first view; the rest comes with "Zobraziť ďalšie". */
 export const PAGE_SIZE = 5;
 
+/**
+ * One page of posts. With photos switched off nothing of them leaves this function: no address, no description,
+ * no number, and a filter by photos that an old page still sends is not passed on. With them on, a photo goes
+ * out under an address that says what it belongs to.
+ */
+export async function reviewsPage(
+	market: ReviewsMarket,
+	{ photos, ...query }: Omit<ReviewsQuery, "market">,
+): Promise<Fresh<PublicReviews>> {
+	const photosOn = Boolean(await marketWith(market.slug, "photos"));
+	const page = fresh(
+		await readPublicReviews({
+			limit: PAGE_SIZE,
+			...query,
+			market: market.code,
+			photos: photosOn ? photos : null,
+		}),
+	);
+	if (page.status !== "ok" || !page.value.enabled) return page;
+	const reviews = page.value.reviews.map((review) => ({
+		...review,
+		photos: photosOn
+			? review.photos.flatMap((photo) => {
+					const id = photoTicket(photo.id, query.subject, market.slug);
+					return id ? [{ ...photo, id }] : [];
+				})
+			: [],
+	}));
+	return { status: "ok", value: { ...page.value, reviews } };
+}
+
 /** The first page of one subject. One read per request, whoever on the page needs it. */
 export const firstReviews = cache(
-	async (market: ReviewsMarket, subject: string): Promise<Fresh<PublicReviews>> =>
-		fresh(await readPublicReviews({ market: market.code, subject, limit: PAGE_SIZE })),
+	(market: ReviewsMarket, subject: string): Promise<Fresh<PublicReviews>> => reviewsPage(market, { subject }),
 );
-
-export const reviewsPage = async (query: ReviewsQuery): Promise<Fresh<PublicReviews>> =>
-	fresh(await readPublicReviews({ limit: PAGE_SIZE, ...query }));
 
 export type ShopNumbers = Extract<PublicShop, { enabled: true }>;
 
@@ -47,15 +76,41 @@ export const shopNumbers = cache(async (market: ReviewsMarket): Promise<Fresh<Sh
 });
 
 const QUESTIONS_PER_READ = 50;
-const QUESTIONS_AT_MOST = 200;
+/** Reads that run at once, once the first one has said how many there are. */
+const READS_AT_ONCE = 4;
+/** Far above what one variant can collect. It only stops a CMS that never ends its list. */
+const QUESTIONS_AT_MOST = 5_000;
+
+/** The whole list, so that the search in it and the number beside it never speak about a part. */
+async function everyQuestion(market: ReviewsMarket, subject: string): Promise<PublicQuestion[] | null> {
+	const read = (offset: number) =>
+		readPublicQuestions({ market: market.code, subject, limit: QUESTIONS_PER_READ, offset });
+	const first = await read(0);
+	if (first.status !== "ok") return null;
+	const pairs = new Map(first.value.questions.map((pair) => [pair.id, pair]));
+	const total = Math.min(first.value.total, QUESTIONS_AT_MOST);
+	const offsets = Array.from(
+		{ length: Math.max(0, Math.ceil(total / QUESTIONS_PER_READ) - 1) },
+		(_, index) => (index + 1) * QUESTIONS_PER_READ,
+	);
+	for (let index = 0; index < offsets.length; index += READS_AT_ONCE) {
+		const pages = await Promise.all(offsets.slice(index, index + READS_AT_ONCE).map(read));
+		for (const page of pages) {
+			if (page.status !== "ok") return null;
+			// A new answer moves the rest by one: the pair that comes twice stands on the page once.
+			for (const pair of page.value.questions) pairs.set(pair.id, pair);
+		}
+	}
+	return [...pairs.values()];
+}
 
 /** Reported once per process: the CMS then hides the answer itself and gives it back to a person. */
 const reported = new Set<string>();
 
 /**
- * Every answered question of one variant whose answer still holds. An answer about fit was written against
- * certain fitment rows. When those have changed, or cannot be read right now, we do not repeat it: a pair
- * without a valid answer of ours is not shown at all.
+ * Every answered question of one variant whose answer still holds. An answer about fit names one car and was
+ * written against certain fitment rows. Without a car, without rows, or with rows that have changed since or
+ * cannot be read right now, we do not repeat it: a pair without a valid answer of ours is not shown at all.
  */
 export const validQuestions = cache(
 	async (
@@ -63,38 +118,32 @@ export const validQuestions = cache(
 		productId: string,
 		variantId: string,
 	): Promise<Fresh<readonly PublicQuestion[]>> => {
-		const subject = `variant:${variantId}`;
-		const pairs: PublicQuestion[] = [];
-		for (let offset = 0; offset < QUESTIONS_AT_MOST; offset += QUESTIONS_PER_READ) {
-			const page = await readPublicQuestions({
-				market: market.code,
-				subject,
-				limit: QUESTIONS_PER_READ,
-				offset,
-			});
-			if (page.status !== "ok") return UNAVAILABLE;
-			pairs.push(...page.value.questions);
-			if (pairs.length >= page.value.total || !page.value.questions.length) break;
-		}
+		const pairs = await everyQuestion(market, `variant:${variantId}`);
+		if (!pairs) return UNAVAILABLE;
 		if (!pairs.some(({ answers }) => answers.some(({ basis }) => basis)))
 			return { status: "ok", value: pairs };
 
-		const version = await fitVersionOf({ productId, variantId });
-		const key = `${variantId}|${version}`;
+		const fit = await fitOf({ productId, variantId });
+		const current = fit.state === "rows" ? fit.version : null;
+		// Rows that are gone are news as well. Rows that could not be read are not.
+		const news = fit.state === "unavailable" ? null : current ?? NO_ROWS;
 		const outdated = pairs.some(({ answers }) =>
-			answers.some(({ basis }) => basis && basis.version !== version),
+			answers.some(({ basis }) => basis && basis.version !== current),
 		);
-		if (outdated && version && !reported.has(key)) {
+		const key = `${variantId}|${news}`;
+		if (outdated && news && !reported.has(key)) {
 			reported.add(key);
 			after(async () => {
-				const told = await reviewsCommand("questions/basis-changed", { basisVersion: version, variantId });
+				const told = await reviewsCommand("questions/basis-changed", { basisVersion: news, variantId });
 				if (told.status !== "ok") reported.delete(key);
 			});
 		}
 		return {
 			status: "ok",
 			value: pairs.flatMap((pair) => {
-				const answers = pair.answers.filter(({ basis }) => !basis || basis.version === version);
+				const answers = pair.answers.filter(
+					({ basis }) => !basis || (current !== null && basis.vehicle && basis.version === current),
+				);
 				return answers.some(({ by }) => by === "maky") ? [{ ...pair, answers }] : [];
 			}),
 		};

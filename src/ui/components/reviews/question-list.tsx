@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type PublicQuestion } from "@/lib/reviews/contract/types.generated";
-import { type ReviewsCopy } from "@/lib/reviews/copy";
+import { filled, type ReviewsCopy } from "@/lib/reviews/copy";
+import { type ShownQuestion } from "@/lib/reviews/fit-answers";
 import { cn } from "@/lib/utils";
 import { BuyerAnswer } from "./buyer-answer";
 import { AskForm, type AskCopy, type AskContext } from "./ask-form";
@@ -14,6 +15,28 @@ export type QuestionsCopy = AskCopy & Pick<ReviewsCopy, "questions" | "list" | "
 const FIRST = 5;
 const idOf = (question: PublicQuestion) => `otazka-${question.id}`;
 
+const onAddress = (notify: () => void) => {
+	window.addEventListener("hashchange", notify);
+	return () => window.removeEventListener("hashchange", notify);
+};
+
+/** Which variant had its whole list open in this tab, so that "back" returns to the same place. */
+const OPEN_LIST = "maky-questions-open";
+const wasOpen = (variantId: string): boolean => {
+	try {
+		return sessionStorage.getItem(OPEN_LIST) === variantId;
+	} catch {
+		return false;
+	}
+};
+const keepOpen = (variantId: string): void => {
+	try {
+		sessionStorage.setItem(OPEN_LIST, variantId);
+	} catch {
+		// A browser that keeps nothing. The list is only shorter after a return.
+	}
+};
+
 /** The answered questions of one variant and the way to ask another. */
 export function QuestionList({
 	questions,
@@ -23,7 +46,7 @@ export function QuestionList({
 	copy,
 	...context
 }: AskContext & {
-	questions: readonly PublicQuestion[];
+	questions: readonly ShownQuestion[];
 	/** "unavailable": the answers could not be read. Asking still works. */
 	state: "ok" | "unavailable";
 	/** Whether people who bought this may add their own experience under our answer. */
@@ -32,7 +55,20 @@ export function QuestionList({
 	copy: QuestionsCopy;
 }) {
 	const [asking, setAsking] = useState(false);
-	const [all, setAll] = useState(false);
+	const { variantId } = context.product;
+	/** A question somebody was sent a link to, wherever in the list it stands. */
+	const linked = useSyncExternalStore(
+		onAddress,
+		() => questions.find((question) => window.location.hash === `#${idOf(question)}`)?.id ?? null,
+		() => null,
+	);
+	const returned = useSyncExternalStore(
+		onAddress,
+		() => wasOpen(variantId),
+		() => false,
+	);
+	const [opening, setAll] = useState(false);
+	const all = opening || returned || linked !== null;
 	/** The answer opened from the form, so there is a way back to the unfinished question. */
 	const [opened, setOpened] = useState<string | null>(null);
 	const askRef = useRef<HTMLDivElement>(null);
@@ -42,6 +78,13 @@ export function QuestionList({
 	useEffect(() => {
 		if (opened) document.getElementById(opened)?.focus();
 	}, [opened]);
+
+	useEffect(() => {
+		if (!linked) return;
+		const target = document.getElementById(`otazka-${linked}`);
+		target?.scrollIntoView();
+		target?.focus({ preventScroll: true });
+	}, [linked]);
 
 	const backToForm = () => {
 		setOpened(null);
@@ -62,6 +105,11 @@ export function QuestionList({
 							<h3 className="text-text-primary max-w-[72ch] leading-snug font-semibold text-pretty break-words">
 								{question.question}
 							</h3>
+							{question.otherCar && (
+								<p className="text-text-secondary mt-2 max-w-[72ch] text-sm leading-relaxed">
+									{filled(copy.questions.otherCar, { vehicle: question.otherCar })}
+								</p>
+							)}
 							{question.answers.map((answer) => (
 								<div
 									key={answer.id}
@@ -81,6 +129,11 @@ export function QuestionList({
 									<p className="text-text-primary mt-1 leading-relaxed break-words whitespace-pre-line">
 										{answer.text}
 									</p>
+									{answer.basis?.vehicle && (
+										<p className="text-text-secondary mt-1 text-sm">
+											{filled(copy.questions.forCar, { vehicle: answer.basis.vehicle })}
+										</p>
+									)}
 									<PostActions
 										channel={context.channel}
 										post={{ type: "answer", id: answer.id }}
@@ -89,7 +142,7 @@ export function QuestionList({
 									/>
 								</div>
 							))}
-							{community && (
+							{community && !question.otherCar && (
 								<BuyerAnswer
 									channel={context.channel}
 									questionId={question.id}
@@ -115,7 +168,10 @@ export function QuestionList({
 			{!all && questions.length > FIRST && (
 				<button
 					type="button"
-					onClick={() => setAll(true)}
+					onClick={() => {
+						keepOpen(variantId);
+						setAll(true);
+					}}
 					className={buttonLook("plain", "mt-4 w-full sm:w-auto")}
 				>
 					{copy.questions.more}

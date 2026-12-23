@@ -6,12 +6,13 @@ import { marketHref } from "@/lib/channel-map";
 import { type Purchase } from "@/lib/reviews/contract/types.generated";
 import { type ReviewsCopy } from "@/lib/reviews/copy";
 import { readGuestSession } from "@/lib/reviews/guest";
-import { reviewsMarket } from "@/lib/reviews/markets";
+import { writtenMarket } from "@/lib/reviews/markets";
 import { purchasesOf } from "@/lib/reviews/own";
 import { REVIEW_ROUTES } from "@/lib/reviews/routes";
+import { reviewsState } from "@/lib/reviews/settings";
 import { ownCopy } from "@/ui/components/reviews/client-copy";
 import { GuestRating } from "@/ui/components/reviews/guest-rating";
-import { copyFor, PageFrame, PageTitle, privatePage, Waiting } from "@/ui/components/reviews/page-frame";
+import { copyFor, PageFrame, privatePage, Waiting } from "@/ui/components/reviews/page-frame";
 
 /**
  * `/sk/hodnotenie`: how somebody without an account rates their purchase. The link from the e-mail stands
@@ -37,21 +38,21 @@ export default async function Page({ params }: Props) {
 
 async function Guest({ channel, copy }: { channel: string; copy: ReviewsCopy }) {
 	await connection();
-	const market = reviewsMarket(channel);
-	if (!market) {
-		return (
-			<>
-				<PageTitle>{copy.access.title}</PageTitle>
-				<p className="text-text-secondary mt-3">{copy.access.off}</p>
-			</>
-		);
-	}
-	const [open, signedIn] = await Promise.all([openPurchase(), hasAuthSession()]);
+	// Switched off or not: whoever has rated must still get to their own rating and take it back.
+	const market = writtenMarket(channel);
+	if (!market) notFound();
+	const [open, signedIn, state] = await Promise.all([
+		openPurchase(),
+		hasAuthSession(),
+		reviewsState(channel),
+	]);
 	const href = (route: string) => marketHref(market.slug, route);
 	return (
 		<GuestRating
 			channel={channel}
 			purchase={open.purchase}
+			// Only a certain "no" closes the form. A CMS that did not answer is asked again by the command itself.
+			writable={state.state === "on" ? state.capabilities.submissions : state.state === "unavailable"}
 			unavailable={open.unavailable}
 			signedIn={signedIn}
 			hrefs={{

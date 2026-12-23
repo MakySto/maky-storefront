@@ -241,6 +241,8 @@ export const sk = {
 	},
 
 	questions: {
+		forCar: "Platí pre {vehicle}.",
+		otherCar: "Odpovedali sme pre {vehicle}. Na svoje auto sa nás, prosím, opýtajte.",
 		title: "Otázky a odpovede",
 		empty: "Na tento produkt sa zatiaľ nikto nepýtal.",
 		unavailable: "Otázky sa teraz nepodarilo načítať. Opýtať sa môžete aj tak.",
@@ -368,6 +370,7 @@ export const sk = {
 				"Túto objednávku už niekto hodnotil cez odkaz z e-mailu. Otvorte si ju, prosím, rovnako.",
 			"capability-off": "Hodnotenie teraz neprijímame.",
 		},
+		show: "Zobraziť",
 		withdraw: "Stiahnuť hodnotenie",
 		withdrawConfirm: "Naozaj ho chcete stiahnuť? Z webu zmizne hneď. Nákup môžete neskôr ohodnotiť znova.",
 		withdrawYes: "Áno, stiahnuť",
@@ -440,6 +443,7 @@ export const sk = {
 		leave: "Skončiť",
 		left: "Hotovo, prístup k objednávke sme zavreli.",
 		off: "Hodnotenia teraz neprijímame.",
+		offOwn: "Ak ste u nás už hodnotili, odkazom z e-mailu si svoje hodnotenie otvoríte a môžete ho stiahnuť.",
 	},
 
 	unsubscribe: {
@@ -478,6 +482,8 @@ export const sk = {
 		proposalAnswer: "Odpoveď MAKY.STORE",
 		accept: "Súhlasím so zverejnením",
 		accepted: "Ďakujeme, zverejníme to.",
+		proposalChanged: "Znenie sme medzitým upravili. Prečítajte si ho, prosím, znova.",
+		proposalGone: "Tento návrh už neplatí. Keď bude nový, pošleme vám ho.",
 		permission: "Otázku a odpoveď môžete po kontrole zverejniť pri produkte.",
 		permissionSaved: "Zmenu máme uloženú.",
 		publicTitle: "Na webe je teraz",

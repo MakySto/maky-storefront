@@ -37,6 +37,7 @@ export function OwnRatings({
 	channel,
 	reviews,
 	photosOn,
+	editable,
 	uploadHref,
 	signInHref,
 	copy,
@@ -44,6 +45,7 @@ export function OwnRatings({
 	channel: string;
 	reviews: readonly OwnReview[];
 	photosOn: boolean;
+	editable: boolean;
 	uploadHref: string;
 	signInHref: string;
 	copy: OwnCopy;
@@ -68,6 +70,7 @@ export function OwnRatings({
 					}
 					dictionary={null}
 					photosOn={photosOn}
+					editable={editable}
 					uploadHref={uploadHref}
 					copy={copy}
 					onChanged={() => {

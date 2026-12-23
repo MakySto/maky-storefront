@@ -62,8 +62,8 @@ async function Shop({ channel }: { channel: string }) {
 
 	const [numbers, current, older] = await Promise.all([
 		shopNumbers(market),
-		reviewsPage({ market: market.code, subject: SHOP, period: "current" }),
-		reviewsPage({ market: market.code, subject: SHOP, period: "older" }),
+		reviewsPage(market, { subject: SHOP, period: "current" }),
+		reviewsPage(market, { subject: SHOP, period: "older" }),
 	]);
 	if (numbers.status !== "ok" || !numbers.value || current.status !== "ok") return unavailable;
 	const { aspects, from, to } = numbers.value;

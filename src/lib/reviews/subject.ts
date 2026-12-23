@@ -1,7 +1,7 @@
 import "server-only";
 import { baseSlugOfCategory } from "@/config/category-routes";
 import { type ProductDetailsQuery } from "@/gql/graphql";
-import { barsAt, type Bars } from "./parts";
+import { sharedBarsAt, type Bars } from "./parts";
 
 /** What a product page is about, for ratings and questions: exactly one variant, or none chosen yet. */
 export interface Reviewed {
@@ -27,7 +27,7 @@ export function reviewedProduct(
 ): Reviewed {
 	const variants = product.variants ?? [];
 	const variant = variants.find(({ id }) => id === variantId);
-	const bars = barsAt(variant?.composition, Date.now());
+	const bars = sharedBarsAt(variant?.composition, Date.now());
 	return {
 		productId: product.id,
 		slug: product.slug,

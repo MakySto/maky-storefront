@@ -6,6 +6,7 @@ import { type MarketCode } from "@/lib/cms/markets";
 import { readPublicSettings } from "./client";
 import { type Capabilities } from "./contract/types.generated";
 import { narrowed, NOTHING_ON, reviewsMarket, type Capability, type ReviewsMarket } from "./markets";
+import { done, failure, type Result } from "./result";
 import { REVIEW_SETTINGS_TAG } from "./tags";
 
 /** The webhook of the CMS drops this at once; the five minutes are for a webhook that got lost. */
@@ -40,6 +41,22 @@ export const reviewsState = cache(async (channel: string): Promise<ReviewsState>
 export async function marketWith(channel: string, capability: Capability): Promise<ReviewsMarket | null> {
 	const state = await reviewsState(channel);
 	return state.state === "on" && state.capabilities[capability] ? state.market : null;
+}
+
+/**
+ * The same question asked by a command. A page can stay open for hours after a switch was turned, so every
+ * command asks again. Off is a "no" the customer is told about; a CMS that does not say what is on is a "later",
+ * and the form keeps its text either way.
+ */
+export async function allowed(
+	channel: string,
+	...capabilities: readonly Capability[]
+): Promise<Result<ReviewsMarket>> {
+	const state = await reviewsState(channel);
+	if (state.state === "unavailable") return failure("UNAVAILABLE");
+	return state.state === "on" && capabilities.every((name) => state.capabilities[name])
+		? done(state.market)
+		: failure("CAPABILITY_OFF");
 }
 
 export const capabilitiesOf = (state: ReviewsState): Capabilities =>

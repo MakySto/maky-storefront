@@ -7,11 +7,11 @@ import { limited, resultOf } from "../command";
 import { type Actor, type OwnQuestion } from "../contract/types.generated";
 import { fitVersionOf } from "../fit-basis";
 import { readGuestSession, visitorId } from "../guest";
-import { reviewsMarket } from "../markets";
+import { writtenMarket } from "../markets";
 import { readAccountOrders } from "../orders";
 import { questionsOf } from "../own";
 import { done, failure, type Result } from "../result";
-import { marketWith } from "../settings";
+import { allowed } from "../settings";
 
 /**
  * Questions about a product. What somebody is typing stays in their browser, where the answers already
@@ -58,8 +58,9 @@ export interface Received {
 }
 
 export async function askQuestion(channel: string, input: AskedQuestion): Promise<Result<Received>> {
-	const market = reviewsMarket(channel);
-	if (!market) return failure("CAPABILITY_OFF");
+	const on = await allowed(channel, "questions");
+	if (!on.ok) return on;
+	const market = on.value;
 	const held = await limited("ask");
 	if (held) return held;
 	const [question, email] = [String(input.question ?? "").trim(), String(input.email ?? "").trim()];
@@ -96,8 +97,13 @@ export async function askQuestion(channel: string, input: AskedQuestion): Promis
 /** The page of one question is opened by a link, the list of all of them by the account. */
 export type QuestionDoor = "guest" | "account";
 
-async function questioner(channel: string, door: QuestionDoor): Promise<Result<Actor>> {
-	if (!reviewsMarket(channel)) return failure("CAPABILITY_OFF");
+/** Something new needs the switch. Reading one's own question, taking it or a permission back never does. */
+async function questioner(channel: string, door: QuestionDoor, writes = false): Promise<Result<Actor>> {
+	if (writes) {
+		const on = await allowed(channel, "questions");
+		if (!on.ok) return on;
+	}
+	if (!writtenMarket(channel)) return failure("CAPABILITY_OFF");
 	const held = await limited("write");
 	if (held) return held;
 	if (door === "account") return accountAlone();
@@ -117,7 +123,7 @@ export async function followUpQuestion(
 	door: QuestionDoor,
 	{ id, text, mayPublish }: { id: string; text?: string; mayPublish?: boolean },
 ): Own {
-	const actor = await questioner(channel, door);
+	const actor = await questioner(channel, door, Boolean(text?.trim()) || mayPublish === true);
 	if (!actor.ok) return actor;
 	const result = resultOf(
 		await reviewsCommand("questions/follow-up", {
@@ -130,10 +136,20 @@ export async function followUpQuestion(
 	return result.ok ? done(result.value.questions) : result;
 }
 
-export async function acceptQuestionWording(channel: string, door: QuestionDoor, id: string): Own {
-	const actor = await questioner(channel, door);
+/**
+ * Agreement with one exact wording. The revision is the one that stood on the screen, so a proposal that was
+ * rewritten meanwhile is refused with `VERSION_CONFLICT` and never agreed to unseen.
+ */
+export async function acceptQuestionWording(
+	channel: string,
+	door: QuestionDoor,
+	{ id, proposalRevision }: { id: string; proposalRevision: number },
+): Own {
+	if (!Number.isInteger(proposalRevision) || proposalRevision < 1) return failure("INVALID_REQUEST");
+	const actor = await questioner(channel, door, true);
 	if (!actor.ok) return actor;
-	const result = resultOf(await reviewsCommand("questions/accept-proposal", { actor: actor.value, id }));
+	const command = { actor: actor.value, id, mayPublish: true, proposalRevision };
+	const result = resultOf(await reviewsCommand("questions/accept-proposal", command));
 	return result.ok ? done(result.value.questions) : result;
 }
 
@@ -144,25 +160,28 @@ export async function withdrawQuestion(channel: string, door: QuestionDoor, id: 
 	return result.ok ? done(result.value.questions) : result;
 }
 
-/** So far back a purchase is looked for, twenty orders at a time. */
-const PAGES_AT_MOST = 10;
+/** The search through the orders ends here, in time and in pages, so one press never keeps Saleor busy. */
+const SEARCH_MS = 20_000;
+const PAGES_AT_MOST = 250;
 
 /**
  * A buyer's own experience under our answer. Off with the community switch, and always checked first. The
- * browser says what is answered and nothing about a purchase: it is found among the orders of the account,
- * and the CMS compares it with the question once more.
+ * browser says what is answered and nothing about a purchase: it is found among the orders of the account, one
+ * page after another, and the CMS compares it with the question once more. An order the CMS does not take, a
+ * cancelled one above all, does not end the search: the same thing may have been bought before.
  */
 export async function answerAsBuyer(
 	channel: string,
 	{ id, variantId, text }: { id: string; variantId: string; text: string },
 ): Promise<Result<null>> {
-	const market = await marketWith(channel, "community");
-	if (!market) return failure("CAPABILITY_OFF");
+	const on = await allowed(channel, "questions", "community");
+	if (!on.ok) return on;
 	const held = await limited("write");
 	if (held) return held;
+	const until = Date.now() + SEARCH_MS;
 	let after: string | undefined;
-	for (let page = 0; page < PAGES_AT_MOST; page += 1) {
-		const read = await readAccountOrders(market, { after });
+	for (let page = 0; page < PAGES_AT_MOST && Date.now() < until; page += 1) {
+		const read = await readAccountOrders(on.value, { after });
 		if (read.status !== "ok")
 			return failure(read.status === "signed-out" ? "SIGNED_OUT" : "ORDERS_UNAVAILABLE");
 		const orders = read.actor.orders.filter(({ lines }) =>
@@ -173,10 +192,12 @@ export async function answerAsBuyer(
 			const result = resultOf(
 				await reviewsCommand("questions/buyer-answer", { actor, id, text: text.trim() }),
 			);
-			return result.ok ? done(null) : result;
+			if (result.ok) return done(null);
+			if (result.code !== "CHOICE_NOT_ALLOWED") return result;
 		}
-		if (!read.next) break;
+		if (!read.next) return failure("CHOICE_NOT_ALLOWED");
 		after = read.next;
 	}
-	return failure("CHOICE_NOT_ALLOWED");
+	// Not looked through to the end, so nobody is told that they did not buy it.
+	return failure("ORDERS_UNAVAILABLE");
 }

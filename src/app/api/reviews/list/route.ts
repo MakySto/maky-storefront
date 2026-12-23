@@ -28,8 +28,7 @@ export async function GET(request: Request) {
 	const stars = Number(query.get("stars"));
 	const sort = query.get("sort") ?? "";
 	const period = query.get("period");
-	const page = await reviewsPage({
-		market: market.code,
+	const page = await reviewsPage(market, {
 		subject,
 		stars: Number.isInteger(stars) && stars >= 1 && stars <= 5 ? stars : null,
 		photos: query.get("photos") === "1" ? 1 : null,

@@ -2,9 +2,10 @@ import { notFound } from "next/navigation";
 import { storefrontSession } from "@/lib/auth/storefront-session";
 import { marketHref } from "@/lib/channel-map";
 import { actorFor } from "@/lib/reviews/actor";
-import { reviewsMarket } from "@/lib/reviews/markets";
+import { writtenMarket } from "@/lib/reviews/markets";
 import { purchasesOf } from "@/lib/reviews/own";
 import { REVIEW_ROUTES } from "@/lib/reviews/routes";
+import { reviewsState } from "@/lib/reviews/settings";
 import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { ReloadAccount } from "@/ui/components/account/reload-account";
 import { ownCopy } from "@/ui/components/reviews/client-copy";
@@ -20,7 +21,7 @@ type Props = {
 export default async function AccountRatingPage({ params, searchParams }: Props) {
 	if ((await storefrontSession()) !== "active") return <ReloadAccount />;
 	const [{ channel, number }, { line, stars }] = await Promise.all([params, searchParams]);
-	const market = reviewsMarket(channel);
+	const market = writtenMarket(channel);
 	if (!market) notFound();
 	const door = { as: "account", order: number } as const;
 	const actor = await actorFor(market, door);
@@ -33,6 +34,7 @@ export default async function AccountRatingPage({ params, searchParams }: Props)
 	const [purchase] = purchases.value;
 	if (!purchase) notFound();
 	const { copy } = market;
+	const state = await reviewsState(channel);
 	return (
 		<RatingDesk
 			channel={channel}
@@ -42,6 +44,7 @@ export default async function AccountRatingPage({ params, searchParams }: Props)
 				line: typeof line === "string" ? line : null,
 				stars: typeof stars === "string" && /^[1-5]$/.test(stars) ? Number(stars) : null,
 			}}
+			editable={state.state === "on" ? state.capabilities.submissions : state.state === "unavailable"}
 			hrefs={{
 				upload: marketHref(market.slug, REVIEW_ROUTES.photo),
 				home: marketHref(market.slug),

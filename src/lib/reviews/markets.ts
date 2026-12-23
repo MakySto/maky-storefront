@@ -7,7 +7,7 @@ import {
 } from "@/lib/cms/markets";
 import { type Capabilities } from "./contract/types.generated";
 import { reviewsCopy, type ReviewsCopy } from "./copy";
-import { listed, reviewMarketSlugs } from "./market-list";
+import { listed, reviewMarketSlugs, WRITTEN_MARKETS } from "./market-list";
 
 /**
  * Where the storefront may show ratings and questions at all.
@@ -34,14 +34,23 @@ export interface ReviewsMarket {
 	readonly copy: ReviewsCopy;
 }
 
-/** The market when ratings may exist in it, otherwise `null`. Takes either form of the channel. */
-export function reviewsMarket(channel: string): ReviewsMarket | null {
+/**
+ * The market with its texts, whether it is switched on or not. Only for what a switch must not take away from
+ * somebody who already wrote: seeing their own words, taking them back, leaving the list of invitations.
+ */
+export function writtenMarket(channel: string): ReviewsMarket | null {
 	const slug = REVERSE_MAP[channel] ?? channel;
 	const code = marketForChannel(channel);
-	if (!code || !reviewMarketSlugs().includes(slug)) return null;
+	if (!code || !WRITTEN_MARKETS.includes(slug)) return null;
 	const { locale } = CHANNEL_MAP[slug];
 	const copy = reviewsCopy(locale);
 	return copy ? { slug, code, language: payloadLocaleForMarket(code), locale, copy } : null;
+}
+
+/** The market when ratings may exist in it, otherwise `null`. Takes either form of the channel. */
+export function reviewsMarket(channel: string): ReviewsMarket | null {
+	const market = writtenMarket(channel);
+	return market && reviewMarketSlugs().includes(market.slug) ? market : null;
 }
 
 export const NOTHING_ON: Capabilities = {
@@ -60,10 +69,12 @@ export const NOTHING_ON: Capabilities = {
 	community: false,
 };
 
+/** Held off in this process, whatever the CMS says. */
+export const heldOffHere = (name: Capability): boolean => listed(OFF).has(name);
+
 /** What the CMS switched on, less what this process holds off. */
 export function narrowed(capabilities: Capabilities): Capabilities {
-	const off = listed(OFF);
 	return Object.fromEntries(
-		Object.entries(capabilities).map(([name, on]) => [name, on && !off.has(name)]),
+		Object.entries(capabilities).map(([name, on]) => [name, on && !heldOffHere(name as Capability)]),
 	) as Capabilities;
 }

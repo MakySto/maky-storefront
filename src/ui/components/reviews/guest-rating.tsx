@@ -29,6 +29,7 @@ function startOf(link: { line: string | null; stars: number | null }): DeskStart
 export function GuestRating({
 	channel,
 	purchase: known,
+	writable,
 	unavailable,
 	hrefs,
 	signedIn,
@@ -37,6 +38,8 @@ export function GuestRating({
 	channel: string;
 	/** The order of the session that is already open in this browser. */
 	purchase: Purchase | null;
+	/** Whether ratings are taken now, new ones and changes. */
+	writable: boolean;
 	/** An order is open here, but it could not be read just now. */
 	unavailable: boolean;
 	hrefs: {
@@ -96,6 +99,7 @@ export function GuestRating({
 					door={GUEST}
 					initial={purchase}
 					start={opened?.start ?? { line: null, stars: null }}
+					editable={writable}
 					hrefs={{ ...hrefs, mine: null }}
 					copy={copy}
 					reconnect={
@@ -139,7 +143,7 @@ export function GuestRating({
 					<p>{access.invalid}</p>
 				</div>
 			)}
-			<AccessRequest channel={channel} copy={{ access, errors }} />
+			<AccessRequest channel={channel} closed={!writable} copy={{ access, errors }} />
 			<div className="border-border-subtle border-t pt-6">
 				<h2 className="text-text-primary font-semibold">{access.account}</h2>
 				<p className="text-text-secondary mt-1 text-sm">{signedIn ? access.signedIn : access.accountHint}</p>

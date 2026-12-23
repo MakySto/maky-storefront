@@ -36,6 +36,7 @@ export function RatingDesk({
 	door,
 	initial,
 	start,
+	editable,
 	hrefs,
 	copy,
 	reconnect,
@@ -44,6 +45,8 @@ export function RatingDesk({
 	door: Door;
 	initial: Purchase;
 	start: DeskStart;
+	/** Whether a rating already given may be changed now. */
+	editable: boolean;
 	hrefs: {
 		readonly upload: string;
 		readonly home: string;
@@ -193,7 +196,11 @@ export function RatingDesk({
 											onClick={() => pick(each.id)}
 											className={buttonLook("plain", "w-full sm:w-auto")}
 										>
-											{rateable(each) && !each.product.existing ? form.rate : form.edit}
+											{rateable(each) && !each.product.existing
+												? form.rate
+												: editable
+													? form.edit
+													: form.show}
 											<span className="sr-only">: {each.name}</span>
 										</button>
 									) : (
@@ -242,6 +249,7 @@ export function RatingDesk({
 							title={title}
 							dictionary={line?.dictionary ?? null}
 							photosOn={purchase.photos}
+							editable={editable}
 							uploadHref={hrefs.upload}
 							copy={copy}
 							onChanged={(gone) => {

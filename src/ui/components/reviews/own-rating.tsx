@@ -48,6 +48,7 @@ export function OwnRating({
 	title,
 	dictionary,
 	photosOn,
+	editable,
 	uploadHref,
 	copy,
 	onChanged,
@@ -59,6 +60,8 @@ export function OwnRating({
 	title: string;
 	dictionary: Dictionary | null;
 	photosOn: boolean;
+	/** Whether new words are taken now. Taking the rating back is always possible. */
+	editable: boolean;
 	uploadHref: string;
 	copy: OwnCopy;
 	/** Something was stored. The caller reads the present state again. */
@@ -143,7 +146,7 @@ export function OwnRating({
 							))}
 						</ul>
 					)}
-					{review.proposal && (
+					{editable && review.proposal && (
 						<div className="border-border-default mt-3 rounded-xs border p-4">
 							<p className="text-text-secondary text-sm">{account.proposal}</p>
 							<p className="text-text-primary mt-1 break-words whitespace-pre-line">{review.proposal}</p>
@@ -197,10 +200,12 @@ export function OwnRating({
 							</div>
 						) : (
 							<div className="mt-2 flex flex-wrap gap-x-5">
-								<button type="button" onClick={() => setMode("edit")} className={TEXT_BUTTON}>
-									{form.edit}
-									<span className="sr-only">: {title}</span>
-								</button>
+								{editable && (
+									<button type="button" onClick={() => setMode("edit")} className={TEXT_BUTTON}>
+										{form.edit}
+										<span className="sr-only">: {title}</span>
+									</button>
+								)}
 								<button
 									type="button"
 									onClick={() => setMode("withdraw")}
