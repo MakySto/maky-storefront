@@ -69,7 +69,7 @@ export async function leaveAccess(channel: string, purpose: GuestPurpose): Promi
 export async function unsubscribe(token: string): Promise<Result<null>> {
 	const held = await limited("exchange");
 	if (held) return held;
-	if (typeof token !== "string" || !token || token.length > 400) return failure("LINK_NOT_VALID");
+	if (typeof token !== "string" || !token || token.length > 120) return failure("LINK_NOT_VALID");
 	const result = resultOf(await reviewsCommand("unsubscribe", { token }));
 	return result.ok ? done(null) : result;
 }

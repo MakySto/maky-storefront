@@ -115,6 +115,7 @@ import { listingGroupFilter, firstBrandChoices } from "@/lib/listing/product-rol
 import { getProductTypeGroups } from "@/lib/listing/product-groups";
 import { isGroupCursor, loadGroupedPage, parseGroupPosition } from "@/lib/listing/grouped-listing";
 import { baseNamesById } from "@/lib/analytics/base-names";
+import { withRatings } from "@/lib/reviews/cards";
 
 /** A main category's line over its banner title — the homepage tile's, from the `home` messages. */
 const CATEGORY_TAGLINES: Readonly<Record<string, string>> = {
@@ -694,7 +695,7 @@ async function readVehicleSetsElsewhere(
 		),
 		locale,
 	);
-	return { cards, total: category.products.totalCount ?? 0 };
+	return { cards: await withRatings(channel, cards), total: category.products.totalCount ?? 0 };
 }
 
 type ListingProduct = NonNullable<
@@ -983,7 +984,10 @@ async function CategoryProducts({
 	const factCards = fitmentKind ? await attachSetFacts(baseCards, locale) : baseCards;
 	// On the snow-chain shelf each card also says whether it fits the size the shopper gave, in the product page's own
 	// words; with no size, or on any other shelf, the cards are untouched.
-	const productCards = attachTyreFit(factCards, tyreFilterSize(tyreFilter), tyreFilterAnswers(tyreFilter));
+	const productCards = await withRatings(
+		params.channel,
+		attachTyreFit(factCards, tyreFilterSize(tyreFilter), tyreFilterAnswers(tyreFilter)),
+	);
 
 	// Only the catalogue knows whether a verified set is on sale. When the car's whole list is
 	// hidden or withdrawn, say that, instead of an empty grid under "overené pre …".

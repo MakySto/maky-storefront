@@ -8,13 +8,11 @@ import { type Actor, type OwnQuestion } from "../contract/types.generated";
 import { fitVersionOf } from "../fit-basis";
 import { readGuestSession, visitorId } from "../guest";
 import { reviewsMarket } from "../markets";
-import { validQuestions } from "../public";
 import { done, failure, type Result } from "../result";
-import { closest } from "../similar";
 
 /**
- * Questions about a product. The question travels in the body of a request and nowhere else: not in an
- * address, not to a search service and not to the CMS before the customer sends it.
+ * Questions about a product. What somebody is typing stays in their browser, where the answers already
+ * published are searched too (`similar.ts`). The question leaves it once, in the body of the request below.
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -88,32 +86,6 @@ export async function askQuestion(channel: string, input: AskedQuestion): Promis
 		),
 	);
 	return result.ok ? done({ emailConfirmed: result.value.emailConfirmed }) : result;
-}
-
-export interface FoundAnswer {
-	readonly id: string;
-	readonly question: string;
-	readonly answer: string;
-}
-
-/** Answers already published at this product. What is being typed is compared here and leaves no trace. */
-export async function similarAnswers(
-	channel: string,
-	product: AskedProduct,
-	typed: string,
-): Promise<readonly FoundAnswer[]> {
-	const market = reviewsMarket(channel);
-	if (!market || typeof typed !== "string" || typed.length > 2_000 || (await limited("read"))) return [];
-	const known = await productOf(channel, product);
-	if (!known) return [];
-	const questions = await validQuestions(market, known.productId, known.variantId);
-	if (questions.status !== "ok") return [];
-	return closest(
-		typed,
-		questions.value,
-		({ question, answers }) => [question, ...answers.map(({ text }) => text)].join(" "),
-		2,
-	).map(({ id, question, answers }) => ({ id, question, answer: answers[0]?.text ?? "" }));
 }
 
 // --- The customer's own question ------------------------------------------------------------------------------

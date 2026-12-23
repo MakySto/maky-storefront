@@ -26,6 +26,116 @@ export const sk = {
 		pieces: { one: "{count} kus", few: "{count} kusy", many: "{count} kusov" },
 	},
 
+	/**
+	 * The short questions of the dictionaries in the contract: how the form asks, what stands before the answer
+	 * in a review, and the options.
+	 */
+	dictionary: {
+		"roof-rack/1": {
+			fit: {
+				ask: "Ako sedela zostava na aute?",
+				short: "Na aute sedela",
+				options: { exact: "Presne", adjusted: "Po úprave", poor: "Nesedela" },
+			},
+			mounting: {
+				ask: "Aká bola montáž?",
+				short: "Montáž",
+				options: { easy: "Ľahká", fair: "Primeraná", hard: "Náročná" },
+			},
+			noise: {
+				ask: "Ako ste vnímali hluk pri jazde?",
+				short: "Hluk pri jazde",
+				options: { none: "Nepočuť", some: "Trochu", loud: "Výrazný" },
+			},
+		},
+		"roof-box/1": {
+			fixing: {
+				ask: "Ako sa upevňoval?",
+				short: "Upevnenie",
+				options: { easy: "Ľahké", fair: "Primerané", hard: "Ťažké" },
+			},
+			opening: {
+				ask: "Ako sa otvára pri bežnom používaní?",
+				short: "Otváranie",
+				options: { well: "Pohodlné", fair: "Primerané", badly: "Ťažké" },
+			},
+			space: {
+				ask: "Ako hodnotíte využiteľnosť priestoru?",
+				short: "Využiteľnosť priestoru",
+				options: { good: "Dobrá", fair: "Primeraná", poor: "Slabá" },
+			},
+		},
+		"bike-carrier/1": {
+			mounting: {
+				ask: "Aká bola montáž?",
+				short: "Montáž",
+				options: { easy: "Ľahká", fair: "Primeraná", hard: "Náročná" },
+			},
+			loading: {
+				ask: "Ako sa nakladajú bicykle?",
+				short: "Nakladanie bicyklov",
+				options: { easy: "Ľahké", fair: "Primerané", hard: "Ťažké" },
+			},
+			storing: {
+				ask: "Ako sa s nosičom manipuluje pri skladovaní?",
+				short: "Skladovanie",
+				options: { easy: "Ľahké", fair: "Primerané", hard: "Ťažké" },
+			},
+		},
+		"snow-chains/1": {
+			size: {
+				ask: "Sedela veľkosť na pneumatiku?",
+				short: "Veľkosť",
+				options: { exact: "Presná", tight: "Tesná", loose: "Voľná" },
+			},
+			fitting: {
+				ask: "Ako sa nasadzovali?",
+				short: "Nasadzovanie",
+				options: { easy: "Ľahké", fair: "Primerané", hard: "Ťažké" },
+			},
+			manual: {
+				ask: "Ako zrozumiteľný bol návod?",
+				short: "Návod",
+				options: { clear: "Zrozumiteľný", fair: "Dalo sa v ňom zorientovať", unclear: "Nezrozumiteľný" },
+			},
+		},
+		"car-fridge/1": {
+			noise: {
+				ask: "Ako hodnotíte hlučnosť?",
+				short: "Hlučnosť",
+				options: { quiet: "Tichá", some: "Trochu ju počuť", loud: "Hlučná" },
+			},
+			space: {
+				ask: "Ako hodnotíte využiteľnosť priestoru?",
+				short: "Využiteľnosť priestoru",
+				options: { good: "Dobrá", fair: "Primeraná", poor: "Slabá" },
+			},
+			carrying: {
+				ask: "Ako sa prenáša?",
+				short: "Prenášanie",
+				options: { easy: "Pohodlné", fair: "Primerané", hard: "Ťažké" },
+			},
+		},
+	} as Readonly<
+		Record<
+			string,
+			Readonly<
+				Record<
+					string,
+					{ readonly ask: string; readonly short: string; readonly options: Readonly<Record<string, string>> }
+				>
+			>
+		>
+	>,
+
+	/** The four optional parts of a shop rating. */
+	aspect: {
+		selection: "Výber",
+		delivery: "Doručenie",
+		packaging: "Balenie",
+		communication: "Komunikácia",
+	},
+
 	line: {
 		none: { set: "Táto zostava zatiaľ nemá hodnotenie", product: "Tento produkt zatiaľ nemá hodnotenie" },
 		write: "Ohodnotiť nákup",
@@ -46,6 +156,7 @@ export const sk = {
 				"Tento produkt zatiaľ nemá hodnotenie. Kúpili ste si ho u nás? Budeme radi, ak napíšete, ako sa vám osvedčil.",
 		},
 		starsOnly: "Zákazníci zatiaľ dali iba hviezdičky, bez komentára.",
+		chooseVariant: "Vyberte variant produktu a ukážeme vám jeho hodnotenia.",
 		unavailable: "Hodnotenia sa teraz nepodarilo načítať. Skúste to, prosím, o chvíľu.",
 		how: "Ako overujeme hodnotenia",
 		breakdown: "Rozdelenie hodnotení",
@@ -130,7 +241,6 @@ export const sk = {
 		open: "Spýtať sa na produkt",
 		title: "Spýtajte sa na tento produkt",
 		about: "Pýtate sa na",
-		other: "Vybrať iný produkt",
 		question: "Vaša otázka",
 		placeholder: "Napríklad: Koľko kíl unesie?",
 		email: "Váš e-mail",
@@ -145,6 +255,9 @@ export const sk = {
 		found: "Toto by vám mohlo pomôcť",
 		fact: "Podľa parametrov produktu",
 		openAnswer: "Zobraziť odpoveď",
+		back: "Späť k mojej otázke",
+		moved: "Otázku ste začali písať pri inom produkte. Teraz sa pýtate na {product}.",
+		close: "Zavrieť",
 		vehicleFound: "Táto zostava je pre {vehicle}.",
 		vehicleFoundOther: "Pre iné auto vám ukážeme zostavy, ktoré naň sedia.",
 		chooseVehicle: "Vybrať iné vozidlo",
@@ -197,12 +310,6 @@ export const sk = {
 		shopHint: "Nepovinné. Hodnotíte nákup v našom obchode, nie samotný produkt.",
 		shopText: "Chcete k nákupu niečo dodať?",
 		aspects: "Ohodnotiť podrobnejšie",
-		aspect: {
-			selection: "Výber",
-			delivery: "Doručenie",
-			packaging: "Balenie",
-			communication: "Komunikácia",
-		},
 		clear: "Zrušiť známku",
 		help: "Chcem, aby ste sa mi ozvali",
 		helpHint: "Túto správu uvidí iba tím MAKY.STORE.",

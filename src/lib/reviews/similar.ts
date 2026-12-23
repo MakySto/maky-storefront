@@ -18,7 +18,22 @@ const EMPTY_WORDS = new Set(
 /** The stem is enough: "nosnosť" also finds "nosnosti". */
 const stem = (word: string): string => word.slice(0, Math.max(4, word.length - 2));
 
-const asked = (value: string): string[] => words(value).filter((word) => !EMPTY_WORDS.has(word));
+/** How people ask about a parameter without knowing what the sheet calls it. */
+const SAID_OTHERWISE: readonly (readonly [RegExp, string])[] = [
+	[/unes|udrz|naloz|\bkil/, "nosnost"],
+	[/\bvazi|\bvaha|tazk/, "hmotnost"],
+	[/\bdlh|centim/, "dlzka"],
+	[/\bhluk|\bhluc/, "hlucnost"],
+	[/\bvoln|litrov/, "objem"],
+];
+
+function asked(value: string): string[] {
+	const typed = folded(value);
+	return [
+		...words(value).filter((word) => !EMPTY_WORDS.has(word)),
+		...SAID_OTHERWISE.flatMap(([said, name]) => (said.test(typed) ? [name] : [])),
+	];
+}
 
 export function closest<T>(
 	typed: string,
@@ -26,7 +41,7 @@ export function closest<T>(
 	textOf: (item: T) => string,
 	most: number,
 ): T[] {
-	const stems = asked(typed).map(stem);
+	const stems = [...new Set(asked(typed).map(stem))];
 	if (!stems.length) return [];
 	return items
 		.map((item) => {
@@ -44,3 +59,9 @@ const ORDER_WORDS =
 
 /** Something only a person who sees the order can answer, and nothing to publish. */
 export const isAboutOrder = (typed: string): boolean => ORDER_WORDS.test(folded(typed));
+
+const FIT_WORDS =
+	/\b(?:sed[ie]|sadn|pasu|padn|hodi|vhodn|kompatib|namontuj)|\b(?:na|pre) (?:moj|moje|nase|svoje|auto)\b/;
+
+/** "Sedí to aj na Audi A4?" The page answers with the car the product is for, never with a yes. */
+export const isAboutFit = (typed: string): boolean => FIT_WORDS.test(folded(typed));
