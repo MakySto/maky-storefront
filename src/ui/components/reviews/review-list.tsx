@@ -287,8 +287,7 @@ function AnswerSummary({ answers, copy }: { answers: PublicReviews["answers"]; c
 	});
 	if (!known.length) return null;
 	return (
-		<dl className="min-w-0 space-y-3 text-sm sm:col-span-2 lg:col-span-1">
-			<div className="sr-only">{copy.list.answers}</div>
+		<dl aria-label={copy.list.answers} className="min-w-0 space-y-3 text-sm sm:col-span-2 lg:col-span-1">
 			{known.map(({ key, words, options, total }) => (
 				<div key={key}>
 					<dt className="text-text-primary font-medium">

@@ -1,6 +1,6 @@
 import { readPublicPhoto } from "@/lib/reviews/client";
 import { limited } from "@/lib/reviews/command";
-import { reviewsMarketSlugs } from "@/lib/reviews/markets";
+import { reviewMarketSlugs } from "@/lib/reviews/market-list";
 
 /**
  * One approved photo of a customer. The CMS answers only for a photo that is public at this moment, so every
@@ -13,7 +13,7 @@ const missing = () =>
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
 	const { id } = await params;
-	if (!UUID.test(id) || !reviewsMarketSlugs().length || (await limited("read"))) return missing();
+	if (!UUID.test(id) || !reviewMarketSlugs().length || (await limited("read"))) return missing();
 	const size = new URL(request.url).searchParams.get("size") === "thumb" ? "thumb" : "full";
 	const photo = await readPublicPhoto(id, size);
 	if (!photo) return missing();

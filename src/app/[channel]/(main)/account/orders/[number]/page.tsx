@@ -17,6 +17,9 @@ import { OrderStatusBadge } from "@/ui/components/account/order-status-badge";
 import { type AddressDetailsFragment } from "@/gql/graphql";
 import { cityLine } from "@/lib/address-city-line";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
+import { isOrderNumber } from "@/lib/reviews/orders";
+import { REVIEW_ROUTES } from "@/lib/reviews/routes";
+import { marketWith } from "@/lib/reviews/settings";
 import { accountReadOptions } from "../../account-read";
 
 type Props = {
@@ -30,13 +33,14 @@ export default async function OrderDetailPage({ params }: Props) {
 	const locale = getLocaleFromChannel(channel);
 	const t = await getTranslations({ locale, namespace: "account" });
 
-	// Saleor's `me.orders` doesn't support filtering by number (UserOrdersArgs
-	// only has pagination args). We fetch a page and find client-side. This covers
-	// the vast majority of customers; a dedicated `orderByToken` query would be
-	// more efficient if order counts grow large.
+	if (!isOrderNumber(number)) notFound();
 	const result = await executeAuthenticatedGraphQL(OrderByNumberDocument, {
 		// The market's exact language code, so names read in the language of the page, not Slovak.
-		variables: { first: 100, languageCode: getLocaleConfigByLocale(locale).graphqlLanguageCode },
+		variables: {
+			first: 1,
+			where: { number: { eq: Number(number) } },
+			languageCode: getLocaleConfigByLocale(locale).graphqlLanguageCode,
+		},
 		...accountReadOptions(),
 	});
 
@@ -49,6 +53,13 @@ export default async function OrderDetailPage({ params }: Props) {
 	}
 
 	const itemCount = order.lines.reduce((sum, l) => sum + l.quantity, 0);
+	const reviews = await marketWith(channel, "submissions");
+	// Only goods that left the shop. Whether they may be rated is decided on the page the link opens.
+	const shipped = new Set(
+		order.fulfillments
+			.filter(({ status }) => status === "FULFILLED")
+			.flatMap(({ lines }) => (lines ?? []).map(({ orderLine }) => orderLine?.id)),
+	);
 
 	return (
 		<div className="space-y-6">
@@ -104,6 +115,17 @@ export default async function OrderDetailPage({ params }: Props) {
 											<p className="text-muted-foreground text-[13px]">
 												{t("order.quantity", { quantity: line.quantity })}
 											</p>
+											{reviews && shipped.has(line.id) && (
+												<LinkWithChannel
+													href={`${REVIEW_ROUTES.accountOrder(order.number)}?line=${encodeURIComponent(
+														line.id,
+													)}`}
+													className="text-text-link hover:text-text-link-hover focus-visible:ring-ring inline-flex min-h-11 items-center rounded-xs text-sm font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden"
+												>
+													{reviews.copy.account.orderButton}
+													<span className="sr-only">: {display.productName}</span>
+												</LinkWithChannel>
+											)}
 										</div>
 										{lineTotal != null && currency && (
 											<span className="text-sm font-medium tabular-nums">

@@ -8,6 +8,7 @@ import { type Actor, type OwnQuestion } from "../contract/types.generated";
 import { fitVersionOf } from "../fit-basis";
 import { readGuestSession, visitorId } from "../guest";
 import { reviewsMarket } from "../markets";
+import { questionsOf } from "../own";
 import { done, failure, type Result } from "../result";
 
 /**
@@ -103,6 +104,11 @@ async function questioner(channel: string, door: QuestionDoor): Promise<Result<A
 }
 
 type Own = Promise<Result<readonly OwnQuestion[]>>;
+
+export async function currentQuestions(channel: string, door: QuestionDoor): Own {
+	const actor = await questioner(channel, door);
+	return actor.ok ? questionsOf(actor.value) : actor;
+}
 
 export async function followUpQuestion(
 	channel: string,

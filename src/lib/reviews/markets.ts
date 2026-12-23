@@ -1,4 +1,4 @@
-import { CHANNEL_MAP, FRIENDLY_SLUGS, REVERSE_MAP } from "@/lib/channel-map";
+import { CHANNEL_MAP, REVERSE_MAP } from "@/lib/channel-map";
 import {
 	marketForChannel,
 	payloadLocaleForMarket,
@@ -7,6 +7,7 @@ import {
 } from "@/lib/cms/markets";
 import { type Capabilities } from "./contract/types.generated";
 import { reviewsCopy, type ReviewsCopy } from "./copy";
+import { listed, reviewMarketSlugs } from "./market-list";
 
 /**
  * Where the storefront may show ratings and questions at all.
@@ -18,7 +19,6 @@ import { reviewsCopy, type ReviewsCopy } from "./copy";
  * part is on when this process allows the market, the market has its texts written, and the CMS has the part
  * switched on for that market (`settings.ts`). Anything unknown is off.
  */
-const MARKETS = "MAKY_REVIEWS_MARKETS";
 const OFF = "MAKY_REVIEWS_OFF";
 
 export type Capability = keyof Capabilities;
@@ -34,25 +34,15 @@ export interface ReviewsMarket {
 	readonly copy: ReviewsCopy;
 }
 
-const listed = (name: string): ReadonlySet<string> =>
-	new Set(
-		(process.env[name] ?? "")
-			.split(",")
-			.map((entry) => entry.trim())
-			.filter(Boolean),
-	);
-
 /** The market when ratings may exist in it, otherwise `null`. Takes either form of the channel. */
 export function reviewsMarket(channel: string): ReviewsMarket | null {
 	const slug = REVERSE_MAP[channel] ?? channel;
 	const code = marketForChannel(channel);
-	if (!code || !FRIENDLY_SLUGS.has(slug) || !listed(MARKETS).has(slug)) return null;
+	if (!code || !reviewMarketSlugs().includes(slug)) return null;
 	const { locale } = CHANNEL_MAP[slug];
 	const copy = reviewsCopy(locale);
 	return copy ? { slug, code, language: payloadLocaleForMarket(code), locale, copy } : null;
 }
-
-export const reviewsMarketSlugs = (): string[] => [...FRIENDLY_SLUGS].filter((slug) => reviewsMarket(slug));
 
 export const NOTHING_ON: Capabilities = {
 	reading: false,

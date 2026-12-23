@@ -300,7 +300,7 @@ export const sk = {
 		photoRights: "Fotky sú moje a môžete ich zverejniť pri tomto hodnotení.",
 		photoUploading: "Nahrávame…",
 		photoRemove: "Odstrániť fotku {position}",
-		photoLater: "Fotky môžete pridať, keď vyberiete hviezdičky.",
+		photoName: "Fotka {position}",
 		part: "Ako hodnotíte samotné priečniky?",
 		partHint:
 			"Nepovinné. {label}. Toto hodnotenie uvidia aj ľudia, ktorí majú rovnaké priečniky na inom aute.",
@@ -377,7 +377,8 @@ export const sk = {
 		field: "Skontrolujte, prosím, označené pole.",
 		tooMany: "Je toho naraz priveľa. Skúste to, prosím, o {minutes} min.",
 		sessionEnded: "Čas na úpravu vypršal. Vyžiadajte si nový odkaz, napísaný text zostane tu.",
-		signIn: "Boli ste odhlásený. Prihláste sa znova, napísaný text zostane tu.",
+		signIn: "Prihlásenie medzitým skončilo. Prihláste sa znova, napísaný text zostane tu.",
+		signInButton: "Prihlásiť sa",
 		newLink: "Poslať nový odkaz",
 		off: "Hodnotenia teraz neprijímame. Text si môžete skopírovať a vrátiť sa neskôr.",
 		conflict: "Hodnotenie sa medzitým zmenilo. Načítali sme súčasný stav, váš text zostal vo formulári.",

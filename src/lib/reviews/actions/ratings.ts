@@ -12,6 +12,7 @@ import {
 	type ResponseSubmissions,
 } from "../contract/types.generated";
 import { reviewsMarket, type ReviewsMarket } from "../markets";
+import { purchasesOf } from "../own";
 import { done, failure, type Failure, type Result } from "../result";
 
 /**
@@ -52,9 +53,9 @@ const contentOf = ({ stars, text, signature, vehicle, answers, aspects, photos }
 export async function currentPurchase(channel: string, door: Door): Promise<Result<Purchase>> {
 	const start = await ready(channel, door, "purchase");
 	if (!start.ok) return start;
-	const result = resultOf(await reviewsCommand("eligibility", { actor: start.actor }));
-	if (!result.ok) return result;
-	const purchase = result.value.purchases[0];
+	const purchases = await purchasesOf(start.actor);
+	if (!purchases.ok) return purchases;
+	const [purchase] = purchases.value;
 	return purchase ? done(purchase) : failure("NOT_FOUND");
 }
 

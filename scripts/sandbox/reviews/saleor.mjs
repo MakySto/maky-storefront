@@ -1,0 +1,484 @@
+/**
+ * A small shop that answers like Saleor, for trying ratings and questions end to end on one computer:
+ *
+ *   node scripts/sandbox/reviews/saleor.mjs      http://127.0.0.1:3191/graphql/
+ *
+ * It runs the real Saleor schema (the file `pnpm generate:offline` checks out), so a query the shop could not
+ * answer fails here too. Every name, person and order in it is made up. What is not listed below is `null`
+ * where the schema allows it, otherwise the emptiest value of its type.
+ *
+ * GET /state returns the data, POST /state replaces parts of it, so a test can cancel an order or change what a
+ * set is made of. It listens on loopback only and takes any password.
+ */
+import { createServer } from "node:http";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import {
+	buildSchema,
+	execute,
+	getNamedType,
+	getNullableType,
+	isEnumType,
+	isListType,
+	isNonNullType,
+} from "graphql";
+import { parse, validate } from "graphql";
+
+const PORT = Number(process.env.SALEOR_PORT ?? 3191);
+const API = `http://127.0.0.1:${PORT}/graphql/`;
+const cache = path.resolve(import.meta.dirname, "../../../node_modules/.cache/saleor-schema");
+const file = readdirSync(cache).find((name) => /^schema-.*\.graphql$/.test(name));
+if (!file) throw new Error("Run `pnpm generate:offline` first: it brings the schema.");
+const schema = buildSchema(readFileSync(path.join(cache, file), "utf8"), { assumeValidSDL: true });
+
+const id = (type, number) => Buffer.from(`${type}:${number}`).toString("base64");
+
+export const barsDocument = ({ lengthMm = 1200, model = "P", revision = 1, source = "test-1" } = {}) =>
+	JSON.stringify({
+		version: 1,
+		versions: [
+			{
+				source,
+				validFrom: "2020-01-01T00:00:00Z",
+				validTo: null,
+				components: [
+					{
+						id: model,
+						label: `DEMO ${model} ${lengthMm / 10} cm`,
+						lengthMm,
+						maker: "DEMO",
+						quantity: 2,
+						revision,
+						role: "bars",
+					},
+					{ id: "feet", maker: "DEMO", quantity: 4, revision: 1, role: "feet" },
+				],
+			},
+		],
+	});
+
+const description = JSON.stringify({
+	blocks: [{ type: "paragraph", data: { text: "Skúšobný produkt. Údaje sú vymyslené." } }],
+});
+
+/** Changed by POST /state. */
+const state = {
+	products: [
+		{
+			number: 1,
+			slug: "demo-nosic-skoda-octavia",
+			name: "Strešný nosič DEMO na Škoda Octavia",
+			category: 1,
+			composition: barsDocument(),
+		},
+		{
+			number: 2,
+			slug: "demo-nosic-bmw-5",
+			name: "Strešný nosič DEMO na BMW rad 5",
+			category: 1,
+			composition: barsDocument(),
+		},
+		{
+			number: 3,
+			slug: "demo-autochladnicka",
+			name: "Autochladnička DEMO",
+			category: 2,
+			variants: [
+				{ number: 31, name: "20 l" },
+				{ number: 32, name: "35 l" },
+			],
+		},
+	],
+	categories: [
+		{ number: 1, slug: "stresne-nosice", name: "Strešné nosiče" },
+		{ number: 2, slug: "autochladnicky", name: "Autochladničky" },
+	],
+	users: [
+		{ number: 1, email: "peter@example.test", firstName: "Peter", lastName: "Skúšobný" },
+		{ number: 2, email: "eva@example.test", firstName: "Eva", lastName: "Ukážková" },
+	],
+	/** `customer` is the number of a user; without one it is an order of a guest. */
+	orders: [
+		{ number: 7201, email: "peter@example.test", customer: 1, lines: [{ number: 1, product: 1 }] },
+		{
+			number: 7202,
+			email: "eva@example.test",
+			customer: 2,
+			lines: [
+				{ number: 2, product: 2 },
+				{ number: 3, product: 3, variant: 32 },
+			],
+		},
+		{
+			number: 7203,
+			email: "host@example.test",
+			lines: [
+				{ number: 4, product: 1, quantity: 3 },
+				{ number: 5, product: 3, variant: 31 },
+			],
+		},
+	],
+};
+
+const money = (amount) => ({ amount, currency: "EUR" });
+const taxed = (amount) => ({
+	gross: money(amount),
+	net: money(amount / 1.23),
+	tax: money(amount - amount / 1.23),
+	currency: "EUR",
+});
+const connection = (nodes, { first, after } = {}) => {
+	const start = after ? nodes.findIndex((node) => node.id === after) + 1 : 0;
+	const page = nodes.slice(start, first ? start + first : undefined);
+	return {
+		edges: page.map((node) => ({ node, cursor: node.id })),
+		totalCount: nodes.length,
+		pageInfo: {
+			hasNextPage: start + page.length < nodes.length,
+			hasPreviousPage: start > 0,
+			startCursor: page[0]?.id ?? null,
+			endCursor: page.at(-1)?.id ?? null,
+		},
+	};
+};
+
+const channel = {
+	__typename: "Channel",
+	id: id("Channel", 1),
+	slug: "sk-eur",
+	name: "Slovensko",
+	isActive: true,
+	currencyCode: "EUR",
+	defaultCountry: { code: "SK", country: "Slovakia" },
+	countries: [{ code: "SK", country: "Slovakia" }],
+	stockSettings: { allocationStrategy: "PRIORITIZE_HIGH_STOCK" },
+};
+const metafieldOf =
+	(values) =>
+	({ key }) =>
+		values[key] ?? null;
+
+const category = (number) => {
+	const row = state.categories.find((each) => each.number === number);
+	return (
+		row && {
+			__typename: "Category",
+			id: id("Category", row.number),
+			name: row.name,
+			slug: row.slug,
+			level: 0,
+			metadata: [],
+			metafield: () => null,
+			ancestors: () => connection([]),
+			children: () => connection([]),
+			products: (args) =>
+				connection(state.products.filter((product) => product.category === number).map(product), args),
+		}
+	);
+};
+
+function variant(row, { number, name }) {
+	return {
+		__typename: "ProductVariant",
+		id: id("ProductVariant", number),
+		name: name ?? row.name,
+		sku: `DEMO-${number}`,
+		quantityAvailable: 5,
+		trackInventory: true,
+		metafield: metafieldOf({ maky_composition: row.composition, cfm_availability_mode: "in_stock" }),
+		metadata: [],
+		media: [],
+		attributes: () => [],
+		pricing: { onSale: false, price: taxed(199), priceUndiscounted: taxed(199) },
+		product: () => product(row),
+	};
+}
+
+function product(row) {
+	const variants = (row.variants ?? [{ number: row.number }]).map((each) => variant(row, each));
+	return {
+		__typename: "Product",
+		id: id("Product", row.number),
+		name: row.name,
+		slug: row.slug,
+		description,
+		isAvailable: true,
+		isAvailableForPurchase: true,
+		created: "2026-01-01T00:00:00Z",
+		updatedAt: "2026-01-01T00:00:00Z",
+		metadata: [],
+		metafield: () => null,
+		media: [],
+		attributes: [],
+		collections: [],
+		category: () => category(row.category),
+		productType: { id: id("ProductType", 1), name: "Demo", slug: "demo" },
+		variants,
+		productVariants: (args) => connection(variants, args),
+		defaultVariant: variants.length === 1 ? variants[0] : null,
+		pricing: {
+			onSale: false,
+			priceRange: { start: taxed(199), stop: taxed(199) },
+			priceRangeUndiscounted: { start: taxed(199), stop: taxed(199) },
+		},
+	};
+}
+
+function order(row) {
+	const user = state.users.find(({ number }) => number === row.customer);
+	const lines = row.lines.map((line) => {
+		const bought = state.products.find(({ number }) => number === line.product);
+		const picked = (bought?.variants ?? [{ number: bought?.number }]).find(
+			({ number }) => !line.variant || number === line.variant,
+		);
+		return {
+			__typename: "OrderLine",
+			id: id("OrderLine", line.number),
+			productName: line.name ?? bought.name,
+			translatedProductName: "",
+			variantName: picked?.name ?? "",
+			translatedVariantName: "",
+			quantity: line.quantity ?? 1,
+			metadata: Object.entries(line.vehicle ? { maky_vehicle: line.vehicle } : {}).map(([key, value]) => ({
+				key,
+				value,
+			})),
+			metafield: metafieldOf({ maky_vehicle: line.vehicle }),
+			thumbnail: () => null,
+			variant: bought && !line.deleted ? variant(bought, picked) : null,
+			totalPrice: taxed(199),
+			unitPrice: taxed(199),
+			returned: line.returned,
+			shipped: line.shipped !== false,
+		};
+	});
+	const fulfilled = (status, some) => ({
+		__typename: "Fulfillment",
+		id: id("Fulfillment", `${row.number}-${status}`),
+		status,
+		created: row.created ?? "2026-11-28T10:00:00Z",
+		trackingNumber: "",
+		lines: some.map((line) => ({ id: line.id, quantity: line.quantity, orderLine: line })),
+	});
+	const shipped = lines.filter((line) => line.shipped && !line.returned);
+	const returned = lines.filter((line) => line.returned);
+	return {
+		__typename: "Order",
+		id: id("Order", row.number),
+		number: String(row.number),
+		created: row.created ?? "2026-11-28T10:00:00Z",
+		status: row.status ?? "FULFILLED",
+		statusDisplay: "Fulfilled",
+		paymentStatus: "FULLY_CHARGED",
+		isPaid: true,
+		userEmail: row.email,
+		user: user ? { id: id("User", user.number), email: user.email } : null,
+		origin: row.replaces ? "REISSUE" : "CHECKOUT",
+		original: row.replaces ? id("Order", row.replaces) : null,
+		channel: { ...channel, slug: row.channel ?? "sk-eur" },
+		metafield: metafieldOf({
+			maky_review_invitation: row.invitation && JSON.stringify({ version: 1, ...row.invitation }),
+		}),
+		privateMetafield: metafieldOf({
+			maky_delivery: row.delivery && JSON.stringify({ version: 1, lines: row.delivery }),
+		}),
+		lines,
+		fulfillments: [
+			...(shipped.length ? [fulfilled("FULFILLED", shipped)] : []),
+			...(returned.length ? [fulfilled("RETURNED", returned)] : []),
+		],
+		subtotal: taxed(199),
+		shippingPrice: taxed(6),
+		total: taxed(205),
+		shippingAddress: null,
+		billingAddress: null,
+	};
+}
+
+/** Not signed: the shop only reads the claims, and nothing outside this computer ever sees them. */
+const token = (user, seconds) =>
+	`${Buffer.from('{"alg":"none"}').toString("base64url")}.${Buffer.from(
+		JSON.stringify({
+			iss: API,
+			exp: Math.floor(Date.now() / 1000) + seconds,
+			user_id: id("User", user.number),
+			email: user.email,
+		}),
+	).toString("base64url")}.demo`;
+
+const userOf = (authorization) => {
+	try {
+		const claims = JSON.parse(Buffer.from((authorization ?? "").split(".")[1] ?? "", "base64url").toString());
+		return claims.exp * 1000 > Date.now()
+			? state.users.find(({ email }) => email === claims.email)
+			: undefined;
+	} catch {
+		return undefined;
+	}
+};
+const person = (row) => ({
+	__typename: "User",
+	id: id("User", row.number),
+	email: row.email,
+	firstName: row.firstName,
+	lastName: row.lastName,
+	isActive: true,
+	isConfirmed: true,
+	addresses: [],
+	metadata: [],
+});
+const numbered = (rows, where) => {
+	const wanted = where?.number?.eq ?? where?.number?.oneOf ?? where?.number;
+	return wanted === undefined || wanted === null
+		? rows
+		: rows.filter(({ number }) => [wanted].flat().map(String).includes(String(number)));
+};
+const newestFirst = (rows) => [...rows].sort((a, b) => b.number - a.number);
+const listed = ({ where, filter } = {}) => {
+	const ids = where?.ids ?? filter?.ids;
+	return state.products.filter((row) => !ids || ids.includes(id("Product", row.number))).map(product);
+};
+
+const root = {
+	shop: {
+		name: "DEMO",
+		domain: { host: "localhost", url: "http://localhost", sslEnabled: false },
+		version: "3.23.31",
+	},
+	channels: () => [channel],
+	channel: () => channel,
+	product: ({ slug, id: wanted }) => {
+		const row = state.products.find((each) => each.slug === slug || id("Product", each.number) === wanted);
+		return row ? product(row) : null;
+	},
+	products: (args) => connection(listed(args), args),
+	productVariant: ({ id: wanted }) =>
+		state.products.flatMap((row) => product(row).variants).find((each) => each.id === wanted) ?? null,
+	productVariants: (args) =>
+		connection(
+			state.products
+				.flatMap((row) => product(row).variants)
+				.filter((each) => !args.ids || args.ids.includes(each.id)),
+			args,
+		),
+	category: ({ slug, id: wanted }) => {
+		const row = state.categories.find((each) => each.slug === slug || id("Category", each.number) === wanted);
+		return row ? category(row.number) : null;
+	},
+	categories: (args) =>
+		connection(
+			state.categories.map(({ number }) => category(number)),
+			args,
+		),
+	collection: () => null,
+	collections: () => connection([]),
+	pages: () => connection([]),
+	menu: () => null,
+	attributes: () => connection([]),
+	me: (_, { user }) =>
+		user
+			? {
+					...person(user),
+					orders: (args) =>
+						connection(
+							numbered(
+								newestFirst(state.orders.filter(({ customer }) => customer === user.number)),
+								args.where,
+							).map(order),
+							args,
+						),
+				}
+			: null,
+	order: ({ id: wanted }) => state.orders.map(order).find((each) => each.id === wanted) ?? null,
+	orders: (args) =>
+		connection(
+			numbered(newestFirst(state.orders), args.where ?? { number: args.filter?.numbers }).map(order),
+			args,
+		),
+	tokenCreate: ({ email }) => {
+		const user = state.users.find((each) => each.email === email);
+		return user
+			? {
+					token: token(user, 3_600),
+					refreshToken: token(user, 86_400),
+					csrfToken: "demo",
+					errors: [],
+					user: person(user),
+				}
+			: {
+					token: null,
+					refreshToken: null,
+					errors: [{ field: "email", message: "Unknown", code: "INVALID_CREDENTIALS" }],
+				};
+	},
+	tokenRefresh: ({ refreshToken }) => {
+		const user = userOf(refreshToken);
+		return user
+			? { token: token(user, 3_600), errors: [] }
+			: { token: null, errors: [{ message: "Expired", code: "JWT_SIGNATURE_EXPIRED" }] };
+	},
+};
+
+const EMPTY = { Int: 0, Float: 0, Boolean: false, DateTime: "2026-01-01T00:00:00Z", Date: "2026-01-01" };
+function emptiest(type) {
+	if (!isNonNullType(type)) return null;
+	const inner = getNullableType(type);
+	if (isListType(inner)) return [];
+	const named = getNamedType(inner);
+	if (isEnumType(named)) return named.getValues()[0].value;
+	if (named.getFields) return {};
+	return EMPTY[named.name] ?? "";
+}
+
+function fieldResolver(source, args, context, info) {
+	const value = source?.[info.fieldName];
+	const answer = typeof value === "function" ? value.call(source, args, context) : value;
+	return answer === undefined ? emptiest(info.returnType) : answer;
+}
+
+const read = async (request) => {
+	const chunks = [];
+	for await (const chunk of request) chunks.push(chunk);
+	return JSON.parse(Buffer.concat(chunks).toString() || "null");
+};
+
+async function answer({ query, variables, operationName }, user) {
+	const document = parse(query);
+	const errors = validate(schema, document);
+	if (errors.length) {
+		console.error("[saleor] refused", operationName ?? "", errors[0].message);
+		return { errors };
+	}
+	return execute({
+		schema,
+		document,
+		rootValue: root,
+		variableValues: variables,
+		operationName,
+		contextValue: { user },
+		fieldResolver,
+	});
+}
+
+createServer(async (request, response) => {
+	const json = (body) => {
+		response.setHeader("content-type", "application/json");
+		response.end(JSON.stringify(body));
+	};
+	try {
+		if (request.url === "/state") {
+			if (request.method === "POST") Object.assign(state, await read(request));
+			return json(state);
+		}
+		const body = await read(request);
+		const user = userOf(request.headers.authorization ?? request.headers["authorization-bearer"]);
+		json(
+			Array.isArray(body)
+				? await Promise.all(body.map((each) => answer(each, user)))
+				: await answer(body, user),
+		);
+	} catch (error) {
+		response.statusCode = 400;
+		json({ errors: [{ message: String(error) }] });
+	}
+}).listen(PORT, "127.0.0.1", () => console.log(`[saleor] ready on ${API}`));

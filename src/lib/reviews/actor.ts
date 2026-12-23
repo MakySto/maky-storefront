@@ -16,15 +16,15 @@ import { done, failure, type Result } from "./result";
  */
 export type Door =
 	| { readonly as: "guest" }
-	/** One order of the account, by its number. */
-	| { readonly as: "account"; readonly order: string };
+	/** The account; for a new rating also which of its orders, by the number. */
+	| { readonly as: "account"; readonly order?: string };
 
 export async function actorFor(market: ReviewsMarket, door: Door): Promise<Result<Actor>> {
 	if (door.as === "guest") {
 		const session = await readGuestSession("review");
 		return session ? done({ type: "session", session }) : failure("SESSION_ENDED");
 	}
-	if (!isOrderNumber(door.order)) return failure("NOT_FOUND");
+	if (!door.order || !isOrderNumber(door.order)) return failure("NOT_FOUND");
 	const read = await readAccountOrders(market, { number: door.order });
 	if (read.status === "signed-out") return failure("SIGNED_OUT");
 	if (read.status === "unavailable") return failure("ORDERS_UNAVAILABLE");
