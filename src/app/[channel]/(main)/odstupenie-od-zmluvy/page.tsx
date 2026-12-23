@@ -7,12 +7,14 @@ import { companyInfo } from "@/config/company";
 import { hasAuthSession } from "@/lib/auth/has-auth-session";
 import { newSubmissionId } from "@/lib/forms/payload-forms-client";
 import { loadOwnedOrderChoices, type OwnedOrderChoices } from "@/lib/withdrawal/account-orders";
+import { withdrawalAttemptsDir, withdrawalExperience } from "@/lib/withdrawal/contract";
 import { withdrawalPrefill, type WithdrawalPrefill } from "@/lib/withdrawal/prefill";
 import { onlineFunctionProblem, servesOnlineFunction } from "@/lib/withdrawal/servable";
 import { legalLocaleFor, type LegalLocale } from "@/lib/legal/locale";
 import { buildLanguageAlternates } from "@/lib/seo/hreflang";
 import { LegalPage } from "@/ui/components/legal/legal-page";
 import { Ca, Cs, De, DeAt, Es, Fr, Hu, It, Pl, Ro, Sk, Us } from "@/ui/content/legal/odstupenie-od-zmluvy";
+import { OnlineNotice } from "@/ui/components/withdrawal/notice/online-notice";
 import { WithdrawalForm } from "@/ui/components/withdrawal/withdrawal-form";
 import { getCurrentUser } from "../account/get-current-user";
 import {
@@ -322,6 +324,35 @@ async function WithdrawalPage(props: { params: Promise<{ channel: string }> }) {
 		enCa: Ca,
 	} as const;
 	const Body = BODIES[locale];
+
+	if (formServable && withdrawalExperience() === "returns-v3") {
+		return (
+			<LegalPage
+				title={META[locale].heading ?? META[locale].title}
+				tool={
+					<section aria-labelledby="online-withdrawal" className="space-y-6">
+						<div>
+							<h2 id="online-withdrawal" className="text-text-primary text-xl font-semibold">
+								Online odstúpenie od zmluvy
+							</h2>
+							<p className="text-text-secondary mt-1 text-sm">
+								Zaberie to pár minút. Nepotrebujete účet, dôvod ani náš súhlas.
+							</p>
+						</div>
+						<OnlineNotice
+							channel={channel}
+							prefill={prefill}
+							orders={choices.orders}
+							nextOrders={choices.next}
+						/>
+					</section>
+				}
+			>
+				<Body channel={channel} form={null} formAbove modelFormHref={modelFormHref} />
+			</LegalPage>
+		);
+	}
+
 	const form = formServable ? (
 		<section aria-labelledby="online-withdrawal" className="not-prose my-10">
 			<h2 id="online-withdrawal" className="text-text-primary text-xl font-semibold">
@@ -349,6 +380,11 @@ async function WithdrawalPage(props: { params: Promise<{ channel: string }> }) {
 		</section>
 	) : null;
 
+	// A notice confirmed before the new form was switched off can still be looked up.
+	const recovery = locale === "sk" && withdrawalAttemptsDir() && (
+		<OnlineNotice channel={channel} prefill={null} accepting={false} />
+	);
+
 	// The form section is Slovak-only by construction (see `servesOnlineFunction`), so it
 	// is built here rather than inside the body — a Czech body must never be handed a
 	// Slovak form to place.
@@ -356,6 +392,7 @@ async function WithdrawalPage(props: { params: Promise<{ channel: string }> }) {
 		// Same rule as `legalRoute`: the <h1> is the heading when the delivered copy
 		// distinguishes it from the <title>, and the title otherwise.
 		<LegalPage title={META[locale].heading ?? META[locale].title}>
+			{recovery}
 			<Body channel={channel} form={form} modelFormHref={modelFormHref} />
 		</LegalPage>
 	);

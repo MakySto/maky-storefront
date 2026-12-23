@@ -19,7 +19,25 @@ import { type ReactNode } from "react";
  * Breaking the word is the fix. Hiding or truncating it is not, and neither is shrinking
  * the type — these pages are statutory disclosures and have to stay readable.
  */
-export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+export function LegalPage({
+	title,
+	tool,
+	children,
+}: {
+	title: string;
+	/** Something to use rather than to read. It stands above the text and may be wider than a line of it. */
+	tool?: ReactNode;
+	children: ReactNode;
+}) {
+	if (tool) {
+		return (
+			<div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
+				<h1 className="text-3xl font-semibold tracking-tight break-words">{title}</h1>
+				<div className="mt-6">{tool}</div>
+				<div className="prose mt-14 max-w-3xl break-words">{children}</div>
+			</div>
+		);
+	}
 	return (
 		<div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
 			<h1 className="text-3xl font-semibold tracking-tight break-words">{title}</h1>

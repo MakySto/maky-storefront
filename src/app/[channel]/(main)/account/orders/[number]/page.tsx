@@ -19,10 +19,12 @@ import { marketHref, REVERSE_MAP } from "@/lib/channel-map";
 import { newSubmissionId } from "@/lib/forms/payload-forms-client";
 import { formatOrderNumber } from "@/lib/order-number";
 import { toOwnedOrder } from "@/lib/withdrawal/account-orders";
+import { withdrawalExperience } from "@/lib/withdrawal/contract";
 import { historicalOrderLineName } from "@/lib/withdrawal/order-line-name";
 import { withdrawalPrefill } from "@/lib/withdrawal/prefill";
 import { servesOnlineFunction } from "@/lib/withdrawal/servable";
 import { OrderWithdrawalLink, OrderWithdrawalSection } from "@/ui/components/withdrawal/order-withdrawal";
+import { OnlineNotice } from "@/ui/components/withdrawal/notice/online-notice";
 import { WithdrawalForm } from "@/ui/components/withdrawal/withdrawal-form";
 import { OrderTimeline } from "@/ui/components/account/order-timeline";
 import { OrderStatusBadge } from "@/ui/components/account/order-status-badge";
@@ -158,7 +160,9 @@ export default async function OrderDetailPage({ params }: Props) {
 										</p>
 										{reviews && shipped.has(line.id) && (
 											<LinkWithChannel
-												href={`${REVIEW_ROUTES.accountOrder(order.number)}?line=${encodeURIComponent(line.id)}`}
+												href={`${REVIEW_ROUTES.accountOrder(order.number)}?line=${encodeURIComponent(
+													line.id,
+												)}`}
 												className="text-text-link hover:text-text-link-hover focus-visible:ring-ring inline-flex min-h-11 items-center rounded-xs text-sm font-medium underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden"
 											>
 												{reviews.copy.account.orderButton}
@@ -270,17 +274,25 @@ export default async function OrderDetailPage({ params }: Props) {
 				<OrderWithdrawalSection
 					title={t("withdrawal.title")}
 					form={
-						<WithdrawalForm
-							submissionId={newSubmissionId()}
-							action={submitWithdrawalAction.bind(null, channel)}
-							prefill={user && withdrawalPrefill(user)}
-							entryOrder={toOwnedOrder(order)}
-							orders={[]}
-							loadOrder={loadWithdrawalOrderAction.bind(null, channel)}
-							loadOrders={loadWithdrawalOrderChoicesAction.bind(null, channel)}
-							alternatives={{ email: companyInfo.email, postalAddress: companyInfo.returnAddress }}
-							modelFormHref={marketHref(channel, `${WITHDRAWAL_PATH}/vzorovy-formular`)}
-						/>
+						withdrawalExperience() === "returns-v3" ? (
+							<OnlineNotice
+								channel={channel}
+								prefill={user && withdrawalPrefill(user)}
+								entryOrder={toOwnedOrder(order)}
+							/>
+						) : (
+							<WithdrawalForm
+								submissionId={newSubmissionId()}
+								action={submitWithdrawalAction.bind(null, channel)}
+								prefill={user && withdrawalPrefill(user)}
+								entryOrder={toOwnedOrder(order)}
+								orders={[]}
+								loadOrder={loadWithdrawalOrderAction.bind(null, channel)}
+								loadOrders={loadWithdrawalOrderChoicesAction.bind(null, channel)}
+								alternatives={{ email: companyInfo.email, postalAddress: companyInfo.returnAddress }}
+								modelFormHref={marketHref(channel, `${WITHDRAWAL_PATH}/vzorovy-formular`)}
+							/>
+						)
 					}
 				>
 					{detail}

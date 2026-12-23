@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "duplicate": false,
+  "submission": {
+    "submissionNumber": "ODS-2026-000123",
+    "noticeSentAt": "2026-12-15T09:35:00.000Z",
+    "printConfirmationHTML": "<!doctype html><html lang=\"sk\"><head><meta charset=\"utf-8\"><title>Potvrdenie</title></head><body><p>ODS-2026-000123</p></body></html>",
+    "parcelSlipHTML": "<!doctype html><html lang=\"sk\"><head><meta charset=\"utf-8\"><title>Lístok</title></head><body><p>ODS-2026-000123</p></body></html>",
+    "customerEmailStatus": "sent"
+  }
+}

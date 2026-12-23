@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { navigateFragment, useFragment, WITHDRAWAL_FRAGMENT } from "./fragment";
 
 /**
  * The withdrawal form inside the detail of one order.
@@ -12,46 +13,19 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
  *
  * The fragment is in the address so that Back closes the form and a reload keeps it open.
  */
-const FRAGMENT = "#odstupenie";
-
-const listeners = new Set<() => void>();
-function subscribe(listener: () => void): () => void {
-	listeners.add(listener);
-	window.addEventListener("popstate", listener);
-	window.addEventListener("hashchange", listener);
-	return () => {
-		listeners.delete(listener);
-		window.removeEventListener("popstate", listener);
-		window.removeEventListener("hashchange", listener);
-	};
-}
-
-function useWithdrawalOpen(): boolean {
-	return useSyncExternalStore(
-		subscribe,
-		() => window.location.hash === FRAGMENT,
-		() => false,
-	);
-}
-
-/** Next keeps its own router state in `history.state`; it copies that state into this entry itself. */
-function navigate(fragment: string): void {
-	const { pathname, search } = window.location;
-	window.history.pushState(null, "", `${pathname}${search}${fragment}`);
-	for (const listener of listeners) listener();
-}
+const useWithdrawalOpen = (): boolean => useFragment().startsWith(WITHDRAWAL_FRAGMENT);
 
 export function OrderWithdrawalLink({ children, className }: { children: ReactNode; className?: string }) {
 	const open = useWithdrawalOpen();
 	return (
 		<a
-			href={FRAGMENT}
+			href={WITHDRAWAL_FRAGMENT}
 			aria-current={open ? "true" : undefined}
 			className={className}
 			onClick={(event) => {
 				if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 				event.preventDefault();
-				if (!open) navigate(FRAGMENT);
+				if (!open) navigateFragment(WITHDRAWAL_FRAGMENT);
 			}}
 		>
 			{children}
@@ -98,7 +72,7 @@ export function OrderWithdrawalSection({
 					</h2>
 					<button
 						type="button"
-						onClick={() => navigate("")}
+						onClick={() => navigateFragment("")}
 						className="text-text-link hover:text-text-link-hover focus-visible:ring-focus-ring inline-flex min-h-11 items-center rounded-md px-1 text-sm underline focus-visible:ring-2 focus-visible:outline-none"
 					>
 						Späť na detail objednávky

@@ -1,0 +1,25 @@
+{
+  "submissionId": "7d0e5c1a-3b52-4f6e-9c1d-2a8f4b6c9e03",
+  "experienceVersion": "returns-v3",
+  "source": "account",
+  "market": "SK",
+  "locale": "sk",
+  "customer": {
+    "name": "Jana Príkladová",
+    "email": "jana@example.test",
+    "phone": null
+  },
+  "contract": {
+    "orderNumber": "ORD-4818",
+    "saleorOrderId": "test-order-4818",
+    "saleorCustomerId": null
+  },
+  "scope": "wholeOrder",
+  "items": [],
+  "customerOrderItems": [],
+  "customerStatement": "Odstupujem od zmluvy k objednávke ORD-4818 v celom rozsahu.",
+  "noticeSentAt": "2026-12-15T09:35:00.000Z",
+  "note": null,
+  "legalNoticeVersion": "withdrawal-sk-v3-test",
+  "privacyNoticeVersion": "privacy-sk-v1"
+}

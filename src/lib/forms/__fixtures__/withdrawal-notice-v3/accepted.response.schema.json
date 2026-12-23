@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "accepted.response.schema.json",
+  "title": "MAKY withdrawal notice acknowledgement",
+  "description": "201 (duplicate false) for a notice stored by this request, 200 (duplicate true) for the same attempt stored earlier. Sent only when the confirmation document is stored. Both HTML documents contain no script and no form, but they are customer content: show them only in a sandboxed frame.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ok",
+    "duplicate",
+    "submission"
+  ],
+  "properties": {
+    "ok": {
+      "const": true
+    },
+    "duplicate": {
+      "type": "boolean"
+    },
+    "submission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "submissionNumber",
+        "noticeSentAt",
+        "printConfirmationHTML",
+        "parcelSlipHTML",
+        "customerEmailStatus"
+      ],
+      "properties": {
+        "submissionNumber": {
+          "type": "string",
+          "pattern": "^ODS-[0-9]{4}-[0-9]{6}$"
+        },
+        "noticeSentAt": {
+          "description": "The stored time of the first confirmation, also in a duplicate.",
+          "type": "string",
+          "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z$"
+        },
+        "printConfirmationHTML": {
+          "type": "string",
+          "pattern": "^<!doctype html>"
+        },
+        "parcelSlipHTML": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^<!doctype html>"
+        },
+        "customerEmailStatus": {
+          "description": "Result of handing the customer copy to the mail server. sent does not mean delivered; unknown means that the result is not known (yet) and nothing is repeated automatically.",
+          "enum": [
+            "pending",
+            "sent",
+            "failed",
+            "unknown"
+          ]
+        }
+      }
+    }
+  }
+}

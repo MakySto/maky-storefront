@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The live list has its own tests, against a fake Saleor. Here it is only asked whether boot calls
@@ -143,19 +146,43 @@ describe("the withdrawal configuration read-back", () => {
 		expect(line).not.toContain(SECRETS.MAKY_FORMS_HMAC_SECRET);
 	});
 
-	it("shouts about the one combination that looks fine from outside", async () => {
-		// Form offered, nothing behind it: the page renders, the customer fills it in,
-		// and every submission comes back "we did not record your notice".
+	it("does not offer the form with nothing behind it, and names what is missing", async () => {
+		// Switched on without a way to the CMS: the customer would fill everything in, and every
+		// notice would come back as "not recorded".
 		const captured = await boot({
-			PAYLOAD_CMS_URL: undefined,
-			PAYLOAD_CF_ACCESS_CLIENT_ID: undefined,
-			PAYLOAD_CF_ACCESS_CLIENT_SECRET: undefined,
-			MAKY_FORMS_HMAC_SECRET: undefined,
+			...SECRETS,
+			NODE_ENV: "production",
 			WITHDRAWAL_BACKEND_LIVE: "true",
+			PAYLOAD_CF_ACCESS_CLIENT_SECRET: undefined,
 		});
 
-		expect(withdrawalLine(captured)).toContain("form=on transport=incomplete");
-		expect(captured.error.join("\n")).toContain("the form is being offered but the forms transport");
+		expect(withdrawalLine(captured)).toBe(
+			"[withdrawal] form=off transport=incomplete missing=PAYLOAD_CF_ACCESS_CLIENT_SECRET",
+		);
+		expect(captured.warn.join("\n")).toContain(
+			"online-function-off — the forms transport is not configured: PAYLOAD_CF_ACCESS_CLIENT_SECRET",
+		);
+	});
+
+	it.each([
+		["returns-v3", "usable", "on", "returns-v3", "ready"],
+		["returns-v3", undefined, "off", "returns-v3", "unusable"],
+		["returns-v3", "/dev/null/attempts", "off", "returns-v3", "unusable"],
+		["returns-v9", "usable", "off", "unknown", "ready"],
+		// The previous form keeps nothing on the disk, so it does not wait for the directory.
+		[undefined, undefined, "on", "returns-v2", "unusable"],
+	])("reads back %s with the directory %s as form=%s", async (wanted, directory, form, served, attempts) => {
+		const captured = await boot({
+			...SECRETS,
+			NODE_ENV: "production",
+			WITHDRAWAL_BACKEND_LIVE: "true",
+			WITHDRAWAL_EXPERIENCE: wanted,
+			WITHDRAWAL_ATTEMPTS_DIR:
+				directory === "usable" ? mkdtempSync(join(tmpdir(), "withdrawal-boot-")) : directory,
+		});
+
+		expect(withdrawalLine(captured)).toContain(`form=${form} `);
+		expect(captured.log).toContain(`[withdrawal] experience=${served} attempts=${attempts}`);
 	});
 
 	it("says why the form is off rather than leaving a blank", async () => {

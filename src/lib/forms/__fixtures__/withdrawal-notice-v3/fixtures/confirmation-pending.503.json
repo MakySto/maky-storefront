@@ -1,0 +1,7 @@
+{
+  "ok": false,
+  "error": {
+    "code": "WITHDRAWAL_CONFIRMATION_PENDING",
+    "message": "The withdrawal was recorded, but its durable confirmation is not ready. Retry the same submission."
+  }
+}

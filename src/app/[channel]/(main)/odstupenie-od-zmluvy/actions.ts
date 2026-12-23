@@ -14,12 +14,8 @@ import {
 	type SelectionProblem,
 	type VerifyOrderSelectionResult,
 } from "@/lib/withdrawal/account-orders";
-import {
-	WITHDRAWAL_LIMITS,
-	WITHDRAWAL_LOCALE,
-	WITHDRAWAL_MARKET,
-	isWithdrawalFormServable,
-} from "@/lib/withdrawal/contract";
+import { WITHDRAWAL_LIMITS, WITHDRAWAL_LOCALE, WITHDRAWAL_MARKET } from "@/lib/withdrawal/contract";
+import { onlineFunctionProblem } from "@/lib/withdrawal/servable";
 import { submitWithdrawal } from "@/lib/withdrawal/submit";
 import { type WithdrawalField } from "@/lib/withdrawal/validate";
 
@@ -225,7 +221,7 @@ export async function submitWithdrawalAction(
 	// The page stops rendering the form while the online function is off, but a form
 	// already open in a tab would still post here. The gate has to sit on both, or it is
 	// only a suggestion.
-	if (!isWithdrawalFormServable()) return { status: "failed", kind: "unavailable" };
+	if (onlineFunctionProblem() !== null) return { status: "failed", kind: "unavailable" };
 
 	// A field no human sees and no assistive technology announces. A filled one is a
 	// bot, and it is dropped rather than answered — but as a *blocked* state, never as

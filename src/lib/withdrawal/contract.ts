@@ -207,6 +207,48 @@ export function isWithdrawalBackendLive(): boolean {
 }
 
 /**
+ * Which experience this process serves. The switch is separate from the readiness flag above, so
+ * that a release changes nothing by itself and either direction is one environment value.
+ *
+ *  - unset: `returns-v2`, exactly what the previous release did;
+ *  - `returns-v3`: the three-step notice without a forced pickup. Set it only after
+ *    `GET /api/health/ready` of the CMS reports `forms.withdrawalNotice.status: "ready"`;
+ *  - anything else: neither. A typo must not decide which legal text a customer confirms.
+ */
+export type WithdrawalExperience = "returns-v2" | "returns-v3";
+
+export function withdrawalExperience(): WithdrawalExperience | null {
+	const configured = process.env.WITHDRAWAL_EXPERIENCE;
+	if (configured === undefined || configured === "") return "returns-v2";
+	return configured === "returns-v2" || configured === "returns-v3" ? configured : null;
+}
+
+/**
+ * Directory for the confirmed but not yet acknowledged notices of `returns-v3`
+ * (`attempt-store.ts`). Outside development it has to be named explicitly and be absolute: a
+ * default inside the release directory would disappear with the next release.
+ */
+export function withdrawalAttemptsDir(): string | null {
+	const configured = process.env.WITHDRAWAL_ATTEMPTS_DIR ?? "";
+	if (configured.startsWith("/")) return configured;
+	return process.env.NODE_ENV === "production" ? null : "/tmp/maky-withdrawal-attempts";
+}
+
+/** Why the online function is not being served, for the log line. `null` when it is. */
+export function withdrawalBlockReason(): string | null {
+	const experience = withdrawalExperience();
+	if (!experience) return "WITHDRAWAL_EXPERIENCE is not a known experience";
+	if (experience === "returns-v3" && !withdrawalAttemptsDir()) {
+		return "WITHDRAWAL_ATTEMPTS_DIR is not an absolute path";
+	}
+	// Development is exempt from the two release gates, because that is where the form is exercised.
+	if (process.env.NODE_ENV !== "production") return null;
+	if (!LEGAL_COPY_APPROVED) return "LEGAL_COPY_APPROVED is false";
+	if (!isWithdrawalBackendLive()) return 'WITHDRAWAL_BACKEND_LIVE is not "true"';
+	return null;
+}
+
+/**
  * Whether the ONLINE FUNCTION may be offered in this process.
  *
  * Not whether the page may be served — that distinction cost a review round. The page is
@@ -215,18 +257,7 @@ export function isWithdrawalBackendLive(): boolean {
  * renders the deadlines, the e-mail and postal routes and the model-form link, and logs
  * `[withdrawal] online-function-off` with `withdrawalBlockReason()` so the absence has an
  * explanation.
- *
- * Both preconditions, and development is exempt from both because that is where the form
- * is exercised.
  */
 export function isWithdrawalFormServable(): boolean {
-	if (process.env.NODE_ENV !== "production") return true;
-	return LEGAL_COPY_APPROVED && isWithdrawalBackendLive();
-}
-
-/** Why the form is not being served, for the log line. `null` when it is. */
-export function withdrawalBlockReason(): string | null {
-	if (isWithdrawalFormServable()) return null;
-	if (!LEGAL_COPY_APPROVED) return "LEGAL_COPY_APPROVED is false";
-	return 'WITHDRAWAL_BACKEND_LIVE is not "true" — storefront V2 activation is disabled';
+	return withdrawalBlockReason() === null;
 }
