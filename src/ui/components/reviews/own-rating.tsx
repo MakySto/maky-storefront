@@ -5,7 +5,7 @@ import { acceptWording, updateRating, withdrawRating } from "@/lib/reviews/actio
 import { type Door } from "@/lib/reviews/actor";
 import { type Dictionary, type OwnReview, type PartState } from "@/lib/reviews/contract/types.generated";
 import { counted, filled, type ReviewsCopy } from "@/lib/reviews/copy";
-import { contentOf, draftOf, type RatingDraft } from "@/lib/reviews/draft";
+import { contentOf, draftOf, lengthOf, LIMITS, type RatingDraft } from "@/lib/reviews/draft";
 import { failureText } from "@/lib/reviews/failure-text";
 import { type Failure } from "@/lib/reviews/result";
 import { cn } from "@/lib/utils";
@@ -269,6 +269,8 @@ function EditRating({
 				const content = contentOf(draft, byline, kind !== "shop");
 				setMissing(!content);
 				if (!content) return root.current?.querySelector("input")?.focus();
+				if (lengthOf(draft.text) > LIMITS.text)
+					return root.current?.querySelector<HTMLElement>('[data-part="own-text"] textarea')?.focus();
 				onSave(attemptOf({ content, version: review.version }), content);
 			}}
 		>
@@ -285,6 +287,7 @@ function EditRating({
 				<ShortQuestions dictionary={dictionary} draft={draft} onChange={change} copy={copy} />
 			)}
 			<ReviewText
+				part="own"
 				draft={draft}
 				onChange={change}
 				label={kind === "part" ? form.partText : kind === "shop" ? form.shopText : form.text}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { askQuestion, type AskedProduct } from "@/lib/reviews/actions/questions";
 import { type PublicQuestion } from "@/lib/reviews/contract/types.generated";
 import { filled, type ReviewsCopy } from "@/lib/reviews/copy";
+import { lengthOf } from "@/lib/reviews/draft";
 import { failureText } from "@/lib/reviews/failure-text";
 import { personalDetails } from "@/lib/reviews/personal";
 import { closest, isAboutFit, isAboutOrder } from "@/lib/reviews/similar";
@@ -129,7 +130,7 @@ export function AskForm({
 		const missing = {
 			question: !typed
 				? errors.required
-				: typed.length > LIMIT
+				: lengthOf(typed) > LIMIT
 					? filled(errors.tooLong, { max: LIMIT })
 					: undefined,
 			email: !email.trim()

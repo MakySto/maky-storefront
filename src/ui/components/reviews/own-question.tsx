@@ -9,12 +9,15 @@ import {
 	type QuestionDoor,
 } from "@/lib/reviews/actions/questions";
 import { type OwnQuestion } from "@/lib/reviews/contract/types.generated";
-import { type ReviewsCopy } from "@/lib/reviews/copy";
+import { filled, type ReviewsCopy } from "@/lib/reviews/copy";
+import { lengthOf } from "@/lib/reviews/draft";
 import { failureText } from "@/lib/reviews/failure-text";
 import { type Failure, type Result } from "@/lib/reviews/result";
 import { cn } from "@/lib/utils";
 import { Field } from "./field";
 import { buttonLook, FIELD, noteLook, TEXT_BUTTON, TICK } from "./kit";
+
+const LIMIT = 2_000;
 
 export type OwnQuestionCopy = Pick<ReviewsCopy, "question" | "errors" | "locale">;
 
@@ -55,6 +58,7 @@ export function OwnQuestionCard({
 	const id = useId();
 	const field = useRef<HTMLTextAreaElement>(null);
 	const [text, setText] = useState("");
+	const tooLong = lengthOf(text) > LIMIT ? filled(errors.tooLong, { max: LIMIT }) : undefined;
 	const [confirming, setConfirming] = useState(false);
 	const [note, setNote] = useState<{ good: boolean; text: string } | null>(null);
 	const [pending, start] = useTransition();
@@ -145,20 +149,19 @@ export function OwnQuestionCard({
 				className="mt-5 space-y-3"
 				onSubmit={(event) => {
 					event.preventDefault();
-					if (!text.trim()) return field.current?.focus();
+					if (!text.trim() || tooLong) return field.current?.focus();
 					run(
 						() => followUpQuestion(channel, door, { id: question.id, text }),
 						() => setText(""),
 					);
 				}}
 			>
-				<Field id={`${id}-text`} label={words.followUp}>
+				<Field id={`${id}-text`} label={words.followUp} error={tooLong}>
 					{(props) => (
 						<textarea
 							{...props}
 							ref={field}
 							rows={3}
-							maxLength={2_000}
 							value={text}
 							onChange={(event) => setText(event.target.value)}
 							className={FIELD}

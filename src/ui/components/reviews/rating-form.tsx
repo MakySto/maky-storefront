@@ -9,6 +9,7 @@ import {
 	contentOf,
 	EMPTY_DRAFT,
 	hasMore,
+	lengthOf,
 	LIMITS,
 	needsReceipt,
 	type Byline,
@@ -190,6 +191,9 @@ export function RatingForm({
 		if (open.shop && !shop.stars && (shop.text.trim() || Object.values(shop.aspects).some(Boolean)))
 			problems.shop = form.shopNeedsStars;
 		if (open.product && !product.stars && hasMore(product)) problems.product = errors.required;
+		for (const { kind } of entries)
+			if (lengthOf(state.drafts[kind].text) > LIMITS.text) problems[`${kind}-text`] = errors.required;
+		if (state.help.wanted && lengthOf(state.help.message) > LIMITS.help) problems.help = errors.required;
 		if (!entries.length && !Object.keys(problems).length)
 			problems[KINDS.find((kind) => open[kind])!] = form.pickOne;
 		if (
@@ -345,6 +349,7 @@ export function RatingForm({
 								/>
 							)}
 							<ReviewText
+								part="product"
 								draft={state.drafts.product}
 								onChange={(change) => changeDraft("product", change)}
 								label={form.text}
@@ -388,6 +393,7 @@ export function RatingForm({
 					</p>
 					{(state.drafts.part.stars || state.drafts.part.text) && (
 						<ReviewText
+							part="part"
 							draft={state.drafts.part}
 							onChange={(change) => changeDraft("part", change)}
 							label={form.partText}
@@ -423,6 +429,7 @@ export function RatingForm({
 								</button>
 							)}
 							<ReviewText
+								part="shop"
 								draft={state.drafts.shop}
 								onChange={(change) => changeDraft("shop", change)}
 								label={form.shopText}
@@ -455,13 +462,20 @@ export function RatingForm({
 					</span>
 				</label>
 				{state.help.wanted && (
-					<div className={noteLook("info", "mt-2")}>
-						<Field id={`${id}-help`} label={form.helpText}>
+					<div data-part="help" className={noteLook("info", "mt-2")}>
+						<Field
+							id={`${id}-help`}
+							label={form.helpText}
+							error={
+								lengthOf(state.help.message) > LIMITS.help
+									? filled(errors.tooLong, { max: LIMITS.help })
+									: undefined
+							}
+						>
 							{(props) => (
 								<textarea
 									{...props}
 									rows={3}
-									maxLength={LIMITS.help}
 									value={state.help.message}
 									onChange={(event) => patch({ help: { ...state.help, message: event.target.value } })}
 									className={FIELD}

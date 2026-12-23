@@ -25,6 +25,12 @@ export interface Byline {
 
 export const LIMITS = { text: 5_000, signature: 40, vehicle: 80, help: 2_000, photos: 5 } as const;
 
+/**
+ * How long the CMS says a text is: whole characters after Unicode composition, so "ľ" and an emoji are one. The
+ * browser's own `maxLength` counts an emoji twice and cuts a pasted text without a word.
+ */
+export const lengthOf = (text: string): number => Array.from(text.trim().normalize("NFC")).length;
+
 const orNull = (value: string): string | null => value.trim() || null;
 
 /** `null` without stars: there is nothing to send then. */

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { answerAsBuyer } from "@/lib/reviews/actions/questions";
 import { type FailureCode } from "@/lib/reviews/result";
 import { filled } from "@/lib/reviews/copy";
+import { lengthOf } from "@/lib/reviews/draft";
 import { failureText } from "@/lib/reviews/failure-text";
 import { Dialog } from "./dialog";
 import { Field } from "./field";
@@ -39,7 +40,7 @@ export function BuyerAnswer({
 		const typed = text.trim();
 		const problem = !typed
 			? errors.required
-			: typed.length > LIMIT
+			: lengthOf(typed) > LIMIT
 				? filled(errors.tooLong, { max: LIMIT })
 				: undefined;
 		setWrong(problem);

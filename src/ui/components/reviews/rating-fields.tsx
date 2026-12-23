@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { type Aspects, type Dictionary } from "@/lib/reviews/contract/types.generated";
 import { filled, type ReviewsCopy } from "@/lib/reviews/copy";
-import { LIMITS, type Byline, type RatingDraft } from "@/lib/reviews/draft";
+import { lengthOf, LIMITS, type Byline, type RatingDraft } from "@/lib/reviews/draft";
 import { looksLikeFullName, personalDetails } from "@/lib/reviews/personal";
 import { Field } from "./field";
 import { FIELD } from "./kit";
@@ -23,35 +23,37 @@ export function ReviewText({
 	onChange,
 	label,
 	hint,
-	error,
-	copy: { form },
+	part,
+	copy: { errors, form },
 }: {
 	draft: RatingDraft;
 	onChange: Change;
 	label: string;
 	hint?: string;
-	error?: string;
+	/** Which text this is, so the form can bring its author back to it. */
+	part: string;
 	copy: FormCopy;
 }) {
 	const id = useId();
 	const warnings = personalDetails(draft.text);
+	const length = lengthOf(draft.text);
+	const error = length > LIMITS.text ? filled(errors.tooLong, { max: LIMITS.text }) : undefined;
 	return (
-		<div>
+		<div data-part={`${part}-text`}>
 			<Field id={id} label={label} hint={hint} error={error}>
 				{(props) => (
 					<textarea
 						{...props}
 						rows={4}
-						maxLength={LIMITS.text}
 						value={draft.text}
 						onChange={(event) => onChange({ text: event.target.value })}
 						className={FIELD}
 					/>
 				)}
 			</Field>
-			{draft.text.length > LIMITS.text * 0.8 && (
+			{length > LIMITS.text * 0.8 && (
 				<p className="text-text-secondary mt-1 text-sm">
-					{filled(form.characters, { count: draft.text.length, max: LIMITS.text })}
+					{filled(form.characters, { count: length, max: LIMITS.text })}
 				</p>
 			)}
 			<div aria-live="polite">

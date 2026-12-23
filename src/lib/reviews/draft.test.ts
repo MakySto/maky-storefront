@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentOf, EMPTY_DRAFT, hasMore, needsReceipt } from "./draft";
+import { contentOf, EMPTY_DRAFT, hasMore, lengthOf, LIMITS, needsReceipt } from "./draft";
 
 describe("what a form sends", () => {
 	const byline = { signature: " Peter K. ", vehicle: "Škoda Octavia" };
@@ -26,6 +26,14 @@ describe("what a form sends", () => {
 		});
 		expect(hasMore(draft)).toBe(false);
 		expect(hasMore({ ...draft, text: "x" })).toBe(true);
+	});
+});
+
+describe("the length of a text", () => {
+	it("is counted as the CMS counts it, whole characters and not halves of an emoji", () => {
+		expect(lengthOf("👍🏽 ľ")).toBe(4);
+		expect(lengthOf("l\u030c")).toBe(1);
+		expect(lengthOf(` ${"🚲".repeat(LIMITS.text)}\n`)).toBe(LIMITS.text);
 	});
 });
 
