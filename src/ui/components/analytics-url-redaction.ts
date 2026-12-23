@@ -41,8 +41,13 @@
  *    once they are in use they follow the address bar (pushState, replaceState, popstate).
  *    That keeps the data right; the privacy part is 1 and 2.
  *
- * Only query parameter VALUES and that one fragment change; names and every other parameter stay, so funnels and
- * reports keep working. It runs in the beforeInteractive consent script and never changes how
+ * Personal, though it opens nothing by itself: which order somebody is looking at. The account has it in the
+ * path (`/account/orders/4821`, `/account/hodnotenia/4821`), a rating also names the line (`line`), and the
+ * numbers of an order, a question to us and a withdrawal (ORD-, KON-, ODS-) can stand anywhere in an address.
+ * All of them are cut, so the report has one page "an order" and not one for every order.
+ *
+ * Only these parts of the path, query parameter VALUES and that one fragment change; names and every other
+ * parameter stay, so funnels and reports keep working. It runs in the beforeInteractive consent script and never changes how
  * or when the tag manager loads.
  *
  * ES5 on purpose: it is inlined as a string and executed as is, not compiled.
@@ -56,6 +61,8 @@ export const ACCESS_PARAMS = [
 	"payment_intent_client_secret",
 	"redirect_status",
 	"transaction",
+	"line",
+	"after",
 ] as const;
 
 export const REDACTED_VALUE = "redacted";
@@ -69,14 +76,19 @@ export const analyticsUrlRedactionScript = `
 	var KEYS = ${JSON.stringify(ACCESS_PARAMS)};
 	var MARK = ${JSON.stringify(REDACTED_VALUE)};
 	var KEY = /[0-9a-f]{64}/;
+	var OWN = /(\\/account\\/(?:orders|hodnotenia)\\/)[^\\/?#]+/g;
+	var NUMBER = /\\b(ORD|KON|ODS)(?:-|%2D)\\d[\\d-]*(?:%2D\\d+)*/gi;
 	var FRAGMENT = ${JSON.stringify(ACCESS_FRAGMENT)};
+	function plain(text) { return text.replace(OWN, "$1" + MARK).replace(NUMBER, "$1-" + MARK); }
 	function cut(fragment) {
 		if (typeof fragment !== "string") return fragment;
 		var text = fragment.charAt(0) === "#" ? fragment.slice(1) : fragment;
-		return text.indexOf(FRAGMENT) === 0 ? FRAGMENT + MARK : fragment;
+		return text.indexOf(FRAGMENT) === 0 ? FRAGMENT + MARK : plain(fragment);
 	}
 	function scrub(href) {
-		if (typeof href !== "string" || !/[?#]/.test(href)) return href;
+		if (typeof href !== "string") return href;
+		href = plain(href);
+		if (!/[?#]/.test(href)) return href;
 		var u;
 		try { u = new URL(href); } catch (e) { return href; }
 		var hit = false;
@@ -103,6 +115,7 @@ export const analyticsUrlRedactionScript = `
 			if (m && typeof m === "object") {
 				if (typeof m["gtm.newUrl"] === "string") m["gtm.newUrl"] = scrub(m["gtm.newUrl"]);
 				if (typeof m["gtm.oldUrl"] === "string") m["gtm.oldUrl"] = scrub(m["gtm.oldUrl"]);
+				if (typeof m["gtm.elementUrl"] === "string") m["gtm.elementUrl"] = scrub(m["gtm.elementUrl"]);
 				m["gtm.newUrlFragment"] = cut(m["gtm.newUrlFragment"]);
 				m["gtm.oldUrlFragment"] = cut(m["gtm.oldUrlFragment"]);
 				if (KEY.test(m["gtm.newUrlFragment"])) m["gtm.newUrlFragment"] = MARK;

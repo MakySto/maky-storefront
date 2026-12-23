@@ -53,7 +53,18 @@ function boot(href: string, referrer = "") {
 }
 
 const ORIGIN = "https://maky.store";
-const SECRET_VALUES = ["ORD1", "CHK2", "TOK3", "a@b.example", "pi_4", "pi_4_secret_5", "succeeded", "TXN6"];
+const SECRET_VALUES = [
+	"ORD1",
+	"CHK2",
+	"TOK3",
+	"a@b.example",
+	"pi_4",
+	"pi_4_secret_5",
+	"succeeded",
+	"TXN6",
+	"TGluZTo5==",
+	"Q3Vyc29yOjc=",
+];
 const everyAccessParam = ACCESS_PARAMS.map(
 	(key, i) => `${key}=${encodeURIComponent(SECRET_VALUES[i]!)}`,
 ).join("&");
@@ -62,8 +73,10 @@ describe("analytics URL redaction (inline, before the tag manager)", () => {
 	it("covers every access parameter the storefront puts in a URL", () => {
 		expect([...ACCESS_PARAMS].sort()).toEqual(
 			[
+				"after",
 				"checkout",
 				"email",
+				"line",
 				"order",
 				"payment_intent",
 				"payment_intent_client_secret",
@@ -170,6 +183,31 @@ describe("analytics URL redaction (inline, before the tag manager)", () => {
 		});
 		expect(JSON.stringify(dataLayer.map((entry) => ({ ...(entry as object) })))).not.toContain(key);
 		expect(boot(`${ORIGIN}/sk/demo#otazky`).sets()).toEqual([]);
+	});
+
+	it("never says which order: in the path, as the line, on the way back or in a link", () => {
+		const own = (page: string) => `${ORIGIN}/sk/account/${page}`;
+		const line = encodeURIComponent("T3JkZXJMaW5lOjkwMDI==");
+		const rate = own(`hodnotenia/4821?line=${line}&stars=5`);
+		const { sets, history, dataLayer } = boot(rate, own("orders/4821"));
+		expect(sets()).toEqual([
+			{
+				page_location: own(`hodnotenia/${REDACTED_VALUE}?line=${REDACTED_VALUE}&stars=5`),
+				page_referrer: own(`orders/${REDACTED_VALUE}`),
+			},
+		]);
+		history.pushState(null, "", "/sk/account/orders");
+		expect(sets().at(-1)!.page_location).toBe(own("orders"));
+		const message = {
+			event: "gtm.linkClick",
+			"gtm.elementUrl": own("orders/4821"),
+			"gtm.oldUrl": rate,
+			"gtm.newUrl": `${ORIGIN}/sk/kontakt?o=KON-2026-000123`,
+			"gtm.newUrlFragment": "ODS-2026-000045",
+		};
+		(dataLayer as unknown as { push: (m: unknown) => number }).push(message);
+		expect(JSON.stringify([message, sets()])).not.toMatch(/4821|T3JkZXJ|000123|000045/);
+		expect(boot(own("orders"), `${ORIGIN}/sk`).sets()).toEqual([]);
 	});
 
 	it("is inlined into the consent script, ahead of the tag manager", () => {
