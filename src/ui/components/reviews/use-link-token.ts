@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 let taken: string | null = null;
 
@@ -31,5 +31,14 @@ export function useLinkToken(): readonly [readonly string[] | null, () => void] 
 		setDropped(taken);
 		taken = null;
 	}, []);
+	useEffect(() => {
+		if (!hash) return;
+		// The router remembers the address the page was opened with and would write it back at the next refresh.
+		// Called without the router's own state the same call reaches it too, once it listens.
+		const timer = setTimeout(() =>
+			window.history.replaceState(null, "", window.location.pathname + window.location.search),
+		);
+		return () => clearTimeout(timer);
+	}, [hash]);
 	return [hash && hash !== dropped ? hash.split(".") : null, forget];
 }

@@ -570,7 +570,9 @@ export const sk = {
 	},
 
 	checkout: {
-		invitation: "Chcem po doručení dostať e-mail s možnosťou ohodnotiť tento nákup.",
+		label: "Chcem po doručení dostať e-mail s možnosťou ohodnotiť tento nákup.",
 		hint: "Pošleme jeden e-mail. Odhlásiť sa môžete priamo v ňom.",
+		/** Names this wording in the record of the choice. New words get a new name. */
+		notice: "sk-2026-12",
 	},
 };

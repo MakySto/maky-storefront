@@ -19,6 +19,7 @@ import type {
 	ServerCheckout,
 	ShippingCountries,
 } from "@/checkout/lib/checkout-types";
+import type { ReviewInvitationBox } from "@/checkout/lib/review-invitation";
 import { CheckoutSkeleton, SaleorCheckout } from "@/checkout/views/saleor-checkout";
 import { CheckoutUnavailable } from "@/checkout/views/checkout-unavailable";
 import { OrderVerification } from "@/checkout/views/saleor-checkout/order-verification";
@@ -34,6 +35,8 @@ type CheckoutAppProps = {
 	shippingCountries: ShippingCountries;
 	/** Company purchase (MAKY-B2B-V1): two booleans from the server, never a token. */
 	b2bConfig: CheckoutB2bConfig;
+	/** The box about an e-mail after the delivery, where the market has it. */
+	reviewInvitation: ReviewInvitationBox | null;
 };
 
 // Installed at module scope, before any payment code can run (upstream pattern) —
@@ -58,6 +61,7 @@ export function CheckoutApp({
 	initialUser,
 	shippingCountries,
 	b2bConfig,
+	reviewInvitation,
 }: CheckoutAppProps) {
 	return (
 		<AuthProvider>
@@ -81,7 +85,7 @@ export function CheckoutApp({
 									<Suspense fallback={<CheckoutSkeleton />}>
 										<OrderVerification checkoutId={checkoutId}>
 											<StripeCheckoutCompletionHost />
-											<SaleorCheckout />
+											<SaleorCheckout reviewInvitation={reviewInvitation} />
 										</OrderVerification>
 									</Suspense>
 								</ErrorBoundary>

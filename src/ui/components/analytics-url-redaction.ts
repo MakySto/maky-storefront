@@ -1,6 +1,10 @@
 /**
  * Analytics must never see an access value that rides in a URL.
  *
+ * The links in the e-mails about ratings and questions carry theirs behind "#". The page takes it out of the
+ * address as soon as it runs, which may be after the tag manager looked, so a fragment holding such a key
+ * (64 hexadecimal digits) is redacted whole.
+ *
  * Some URLs of this shop carry a credential in their query string, and today they cannot stop
  * doing so without touching checkout logic:
  *
@@ -59,14 +63,16 @@ export const analyticsUrlRedactionScript = `
 	if (typeof URL !== "function" || !window.dataLayer) return;
 	var KEYS = ${JSON.stringify(ACCESS_PARAMS)};
 	var MARK = ${JSON.stringify(REDACTED_VALUE)};
+	var KEY = /[0-9a-f]{64}/;
 	function scrub(href) {
-		if (typeof href !== "string" || href.indexOf("?") < 0) return href;
+		if (typeof href !== "string" || !/[?#]/.test(href)) return href;
 		var u;
 		try { u = new URL(href); } catch (e) { return href; }
 		var hit = false;
 		for (var i = 0; i < KEYS.length; i++) {
 			if (u.searchParams.has(KEYS[i])) { u.searchParams.set(KEYS[i], MARK); hit = true; }
 		}
+		if (KEY.test(u.hash)) { u.hash = MARK; hit = true; }
 		return hit ? u.href : href;
 	}
 	var active = false;
@@ -85,6 +91,8 @@ export const analyticsUrlRedactionScript = `
 			if (m && typeof m === "object") {
 				if (typeof m["gtm.newUrl"] === "string") m["gtm.newUrl"] = scrub(m["gtm.newUrl"]);
 				if (typeof m["gtm.oldUrl"] === "string") m["gtm.oldUrl"] = scrub(m["gtm.oldUrl"]);
+				if (KEY.test(m["gtm.newUrlFragment"])) m["gtm.newUrlFragment"] = MARK;
+				if (KEY.test(m["gtm.oldUrlFragment"])) m["gtm.oldUrlFragment"] = MARK;
 			}
 		}
 		return push.apply(this, arguments);

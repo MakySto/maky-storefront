@@ -8,7 +8,8 @@
  * where the schema allows it, otherwise the emptiest value of its type.
  *
  * GET /state returns the data, POST /state replaces parts of it, so a test can cancel an order or change what a
- * set is made of. It listens on loopback only and takes any password.
+ * set is made of. POST /place {checkout, number} turns a checkout into an order the way Saleor does, its public
+ * metadata with it. There is no payment. It listens on loopback only and takes any password.
  */
 import { createServer } from "node:http";
 import { readdirSync, readFileSync } from "node:fs";
@@ -118,6 +119,8 @@ const state = {
 			],
 		},
 	],
+	/** Opened at /checkout?checkout=<Checkout:1 in base64>. */
+	checkouts: [{ number: 1, email: null, address: null, metadata: {}, lines: [{ number: 91, product: 1 }] }],
 };
 
 const money = (amount) => ({ amount, currency: "EUR" });
@@ -153,6 +156,7 @@ const channel = {
 	countries: [{ code: "SK", country: "Slovakia" }],
 	stockSettings: { allocationStrategy: "PRIORITIZE_HIGH_STOCK" },
 };
+const pairs = (values) => Object.entries(values).map(([key, value]) => ({ key, value }));
 const metafieldOf =
 	(values) =>
 	({ key }) =>
@@ -239,10 +243,7 @@ function order(row) {
 			variantName: picked?.name ?? "",
 			translatedVariantName: "",
 			quantity: line.quantity ?? 1,
-			metadata: Object.entries(line.vehicle ? { maky_vehicle: line.vehicle } : {}).map(([key, value]) => ({
-				key,
-				value,
-			})),
+			metadata: pairs(line.vehicle ? { maky_vehicle: line.vehicle } : {}),
 			metafield: metafieldOf({ maky_vehicle: line.vehicle }),
 			thumbnail: () => null,
 			variant: bought && !line.deleted ? variant(bought, picked) : null,
@@ -293,6 +294,63 @@ function order(row) {
 		shippingAddress: null,
 		billingAddress: null,
 	};
+}
+
+const checkoutRow = (wanted) => state.checkouts.find(({ number }) => id("Checkout", number) === wanted);
+
+function checkout(row) {
+	return {
+		__typename: "Checkout",
+		id: id("Checkout", row.number),
+		email: row.email,
+		channel,
+		languageCode: "SK_SK",
+		isShippingRequired: true,
+		metadata: () => pairs(row.metadata),
+		metafield: ({ key }) => row.metadata[key] ?? null,
+		shippingAddress: row.address,
+		billingAddress: row.address,
+		shippingMethods: [{ id: id("ShippingMethod", 1), name: "Kuriér DEMO", price: money(6), metadata: [] }],
+		totalPrice: taxed(205),
+		shippingPrice: taxed(6),
+		subtotalPrice: taxed(199),
+		lines: row.lines.map((line) => {
+			const bought = state.products.find(({ number }) => number === line.product);
+			return {
+				id: id("CheckoutLine", line.number),
+				quantity: 1,
+				metadata: [],
+				totalPrice: taxed(199),
+				unitPrice: taxed(199),
+				undiscountedUnitPrice: money(199),
+				undiscountedTotalPrice: money(199),
+				variant: variant(bought, { number: bought.number }),
+			};
+		}),
+	};
+}
+
+/** Runs `change` on the checkout and answers like every checkout mutation. */
+const changed = (wanted, change) => {
+	const row = checkoutRow(wanted);
+	if (!row) return { checkout: null, errors: [{ field: "id", message: "Not found", code: "NOT_FOUND" }] };
+	change(row);
+	return { checkout: checkout(row), errors: [] };
+};
+
+function place({ checkout: number, number: orderNumber, ...rest }) {
+	const row = state.checkouts.find((each) => each.number === number);
+	const choice = row.metadata.maky_review_invitation;
+	const { version: _, ...invitation } = choice ? JSON.parse(choice) : {};
+	state.orders.push({
+		number: orderNumber,
+		email: row.email,
+		created: new Date().toISOString(),
+		lines: row.lines,
+		...(choice && { invitation }),
+		...rest,
+	});
+	return state.orders.at(-1);
 }
 
 /** Not signed: the shop only reads the claims, and nothing outside this computer ever sees them. */
@@ -395,6 +453,35 @@ const root = {
 			numbered(newestFirst(state.orders), args.where ?? { number: args.filter?.numbers }).map(order),
 			args,
 		),
+	checkout: ({ id: wanted }) => {
+		const row = checkoutRow(wanted);
+		return row ? checkout(row) : null;
+	},
+	addressValidationRules: {
+		countryCode: "SK",
+		countryName: "SLOVAKIA",
+		addressFormat: "%N%n%O%n%A%n%Z %C",
+		addressLatinFormat: "%N%n%O%n%A%n%Z %C",
+		allowedFields: ["name", "companyName", "streetAddress1", "streetAddress2", "postalCode", "city"],
+		requiredFields: ["streetAddress1", "postalCode", "city"],
+		upperFields: ["city"],
+		countryAreaType: "province",
+		postalCodeType: "postal",
+		cityType: "city",
+		postalCodeExamples: ["010 01"],
+		countryAreaChoices: [],
+	},
+	checkoutEmailUpdate: ({ id: wanted, email }) => changed(wanted, (row) => (row.email = email)),
+	checkoutShippingAddressUpdate: ({ id: wanted, shippingAddress }) =>
+		changed(wanted, (row) => {
+			const { country, ...address } = shippingAddress;
+			row.address = { id: id("Address", 1), ...address, country: { code: country, country: "Slovakia" } };
+		}),
+	checkoutBillingAddressUpdate: ({ id: wanted }) => changed(wanted, () => {}),
+	updateMetadata: ({ id: wanted, input }) =>
+		changed(wanted, ({ metadata }) => input.forEach(({ key, value }) => (metadata[key] = value))),
+	deleteMetadata: ({ id: wanted, keys }) =>
+		changed(wanted, ({ metadata }) => keys.forEach((key) => delete metadata[key])),
 	tokenCreate: ({ email }) => {
 		const user = state.users.find((each) => each.email === email);
 		return user
@@ -475,6 +562,7 @@ createServer(async (request, response) => {
 			if (request.method === "POST") Object.assign(state, await read(request));
 			return json(state);
 		}
+		if (request.url === "/place" && request.method === "POST") return json(place(await read(request)));
 		const body = await read(request);
 		const user = userOf(request.headers.authorization ?? request.headers["authorization-bearer"]);
 		json(

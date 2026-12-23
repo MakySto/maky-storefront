@@ -18,6 +18,7 @@ import { resolveFallbackLocale } from "@/checkout/lib/server/resolve-fallback-lo
 import * as Checkout from "@/lib/checkout";
 import { expectedCheckoutLanguageCode, resolveCheckoutLocale } from "@/lib/checkout-locale";
 import { LocaleProvider } from "@/providers/locale-provider";
+import { marketWith } from "@/lib/reviews/settings";
 import { buildCheckoutPath, buildOrderConfirmationPath } from "@/session-bridge";
 
 /** Server-visible checkout URL params. `step` is client-only (shallow `?step=`, resolved in views). */
@@ -137,6 +138,10 @@ export async function CheckoutSessionLoader({
 			b2bUiEnabled && loadState === "ready" && isB2bEuChannel(channelSlug) && (await checkB2bReadiness()).ok,
 	};
 
+	// Null where invitations are off, and also when the CMS did not say: a checkout never waits for a rating.
+	const invitations =
+		channelSlug && loadState === "ready" ? await marketWith(channelSlug, "invitations") : null;
+
 	setRequestLocale(locale);
 	const messages = await getMessages();
 
@@ -150,6 +155,7 @@ export async function CheckoutSessionLoader({
 					initialUser={initialUser}
 					shippingCountries={shippingCountries}
 					b2bConfig={b2bConfig}
+					reviewInvitation={invitations?.copy.checkout ?? null}
 				/>
 			</LocaleProvider>
 		</NextIntlClientProvider>
