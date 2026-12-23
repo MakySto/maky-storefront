@@ -47,6 +47,13 @@ in the CMS. Neither script looks at the expected values before it has written it
 MAKY_FORMS_HMAC_SECRET=… REVALIDATE_SECRET=… node scripts/sandbox/reviews/order.mjs
 ```
 
+`invitation.mjs` follows the invitation from the tick in the checkout through the order and the letter to the page
+the letter opens. `HURRY` is a command that makes the waiting jobs of the CMS due at once:
+
+```sh
+HURRY="bash hurry.sh" node scripts/sandbox/reviews/invitation.mjs
+```
+
 `catalogue-load.mjs` measures the same listing with 100, 2 000 and 2 001 rated products, with one failed page of
 the shop's answers and with a CMS that is down or slow. It starts the web itself, so stop yours first.
 

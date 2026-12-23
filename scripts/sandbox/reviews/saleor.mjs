@@ -9,7 +9,7 @@
  *
  * GET /state returns the data, POST /state replaces parts of it, so a test can cancel an order or change what a
  * set is made of. POST /place {checkout, number} turns a checkout into an order the way Saleor does, its public
- * metadata with it. There is no payment. It listens on loopback only and takes any password.
+ * metadata with it. There is no payment, only cash on delivery. It listens on loopback only and takes any password.
  */
 import { createServer } from "node:http";
 import { readdirSync, readFileSync } from "node:fs";
@@ -286,6 +286,7 @@ function order(row) {
 		channel: { ...channel, slug: row.channel ?? "sk-eur" },
 		metafield: metafieldOf({
 			maky_review_invitation: row.invitation && JSON.stringify({ version: 1, ...row.invitation }),
+			...row.metadata,
 		}),
 		privateMetafield: metafieldOf({
 			maky_delivery: row.delivery && JSON.stringify({ version: 1, lines: row.delivery }),
@@ -310,7 +311,20 @@ const pickedOf = (bought, line) =>
 	);
 const checkoutRow = (wanted) => state.checkouts.find(({ number }) => id("Checkout", number) === wanted);
 
+/** Two ways to have it brought: the same courier, paid before or, for 3 € more, at the door. */
+const DELIVERIES = [
+	{ id: id("ShippingMethod", 1), name: "Kuriér DEMO", price: money(6), metadata: [] },
+	{
+		id: id("ShippingMethod", 2),
+		name: "Kuriér DEMO, dobierka",
+		price: money(9),
+		metadata: pairs({ maky_cod_for: id("ShippingMethod", 1) }),
+	},
+];
+
 function checkout(row) {
+	const delivery = DELIVERIES.find((each) => each.id === row.delivery);
+	const sent = delivery?.price.amount ?? 6;
 	return {
 		__typename: "Checkout",
 		id: id("Checkout", row.number),
@@ -322,9 +336,10 @@ function checkout(row) {
 		metafield: ({ key }) => row.metadata[key] ?? null,
 		shippingAddress: row.address,
 		billingAddress: row.address,
-		shippingMethods: [{ id: id("ShippingMethod", 1), name: "Kuriér DEMO", price: money(6), metadata: [] }],
-		totalPrice: taxed(205),
-		shippingPrice: taxed(6),
+		shippingMethods: DELIVERIES,
+		...(delivery && { deliveryMethod: { __typename: "ShippingMethod", ...delivery } }),
+		totalPrice: taxed(199 + sent),
+		shippingPrice: taxed(sent),
 		subtotalPrice: taxed(199),
 		lines: row.lines.map((line) => {
 			const bought = state.products.find(({ number }) => number === line.product);
@@ -515,6 +530,25 @@ const root = {
 			row.address = { id: id("Address", 1), ...address, country: { code: country, country: "Slovakia" } };
 		}),
 	checkoutBillingAddressUpdate: ({ id: wanted }) => changed(wanted, () => {}),
+	checkoutDeliveryMethodUpdate: ({ id: wanted, deliveryMethodId }) =>
+		changed(wanted, (row) => (row.delivery = deliveryMethodId)),
+	/** Only what is paid at the door can be ordered here. The order takes the metadata of both, as in Saleor. */
+	checkoutComplete: ({ id: wanted, metadata = [] }) => {
+		const row = checkoutRow(wanted);
+		if (row?.delivery !== DELIVERIES[1].id)
+			return { order: null, errors: [{ message: "Not paid", code: "CHECKOUT_NOT_FULLY_PAID" }] };
+		state.checkouts.splice(state.checkouts.indexOf(row), 1);
+		const placed = {
+			number: Math.max(...state.orders.map(({ number }) => number)) + 1,
+			email: row.email,
+			created: new Date().toISOString(),
+			status: "UNFULFILLED",
+			lines: row.lines,
+			metadata: { ...row.metadata, ...Object.fromEntries(metadata.map(({ key, value }) => [key, value])) },
+		};
+		state.orders.push(placed);
+		return { order: order(placed), errors: [] };
+	},
 	updateMetadata: ({ id: wanted, input }) =>
 		changed(wanted, ({ metadata }) => input.forEach(({ key, value }) => (metadata[key] = value))),
 	deleteMetadata: ({ id: wanted, keys }) =>
