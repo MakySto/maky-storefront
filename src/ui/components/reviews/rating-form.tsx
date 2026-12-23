@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+	type ComponentProps,
+} from "react";
 import {
 	currentPurchase,
 	submissionState,
@@ -75,12 +84,30 @@ function store(key: string, saved: Saved | null): void {
 export const isSet = (line: Line): boolean =>
 	Boolean(line.part.label) || Boolean(line.dictionary?.id.startsWith("roof-rack/"));
 
+const never = () => () => {};
+
+/**
+ * The form with what this tab keeps of it. The server cannot read the tab, so a page that is loaded again is
+ * drawn empty first, exactly as the server sent it, and the kept form takes its place right after. Reading the
+ * tab in the first drawing made React throw away the page of the server (error 418).
+ */
+export function RatingForm(props: Omit<ComponentProps<typeof LineForm>, "saved" | "storage">) {
+	const key = storageKey(props.purchase.order.id, props.line?.id ?? null);
+	const inBrowser = useSyncExternalStore(
+		never,
+		() => true,
+		() => false,
+	);
+	const saved = useMemo(() => (inBrowser ? stored(key) : null), [inBrowser, key]);
+	return <LineForm key={saved ? "kept" : "new"} {...props} saved={saved} storage={inBrowser ? key : null} />;
+}
+
 /**
  * One line of one order: the product, its bars and the shop, three separate ratings in one form. Stars are
  * enough. Whatever happens on the way, nothing the customer wrote is lost: it waits in the tab, and an attempt
  * without an answer is looked up before anything is sent twice.
  */
-export function RatingForm({
+function LineForm({
 	channel,
 	door,
 	purchase,
@@ -91,6 +118,8 @@ export function RatingForm({
 	onPurchase,
 	onSent,
 	onSession,
+	saved,
+	storage,
 }: {
 	channel: string;
 	door: Door;
@@ -106,15 +135,18 @@ export function RatingForm({
 	onSent: (sent: ResponseSubmissions) => void;
 	/** The access ended. The page offers a new link or the sign-in; the form keeps its text. */
 	onSession: (failure: Failure) => void;
+	/** The unfinished form of this tab. */
+	saved: Saved | null;
+	/** Where the tab keeps it. `null` until we may write there: an empty form must not replace a kept one. */
+	storage: string | null;
 }) {
 	const { form, errors, parts } = copy;
 	const id = useId();
-	const key = storageKey(purchase.order.id, line?.id ?? null);
 	const root = useRef<HTMLFormElement>(null);
 	const attemptOf = useAttempt();
 	const [state, setState] = useState<Saved>(
 		() =>
-			stored(key) ?? {
+			saved ?? {
 				drafts: {
 					product: { ...EMPTY_DRAFT, stars: line?.product.choice ? firstStars : null },
 					part: EMPTY_DRAFT,
@@ -134,7 +166,9 @@ export function RatingForm({
 	/** The attempt that got no answer and could not be looked up either. */
 	const uncertain = state.uncertain;
 
-	useEffect(() => store(key, state), [key, state]);
+	useEffect(() => {
+		if (storage) store(storage, state);
+	}, [storage, state]);
 
 	const open: Readonly<Record<Kind, string | null>> = {
 		product: line?.product.choice ?? null,
@@ -220,7 +254,7 @@ export function RatingForm({
 	}
 
 	function finish(sent: ResponseSubmissions) {
-		store(key, null);
+		if (storage) store(storage, null);
 		onSent(sent);
 	}
 
