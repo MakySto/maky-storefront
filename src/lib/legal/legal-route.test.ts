@@ -229,13 +229,27 @@ describe("the <h1> and the <title> may differ, and only where the copy says so",
 });
 
 describe("the online withdrawal function is locked to the market its contract names", () => {
-	it("requires the SK locale as well as the operational interlock", () => {
-		const page = source("src/app/[channel]/(main)/odstupenie-od-zmluvy/page.tsx").replace(/\s+/g, " ");
-		// Returns V2 pins `market: "SK"` / `locale: "sk"` as literal types, so Payload
+	it("requires the SK locale as well as the operational interlock", async () => {
+		// The contract pins `market: "SK"` / `locale: "sk"` as literal types, so Payload
 		// rejects a notice from any other market. Offering a Czech customer a button that
 		// cannot produce a record is the exact outcome the feature exists to prevent.
-		expect(page).toContain('legalLocaleFor(channel) === "sk"');
-		expect(page).toContain("isWithdrawalFormServable() &&");
+		const { servesOnlineFunction } = await import("@/lib/withdrawal/servable");
+		vi.stubEnv("NODE_ENV", "production");
+		vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", "true");
+		vi.stubEnv("PAYLOAD_CMS_URL", "https://cms.example.test");
+		vi.stubEnv("PAYLOAD_CF_ACCESS_CLIENT_ID", "id");
+		vi.stubEnv("PAYLOAD_CF_ACCESS_CLIENT_SECRET", "secret");
+		vi.stubEnv("MAKY_FORMS_HMAC_SECRET", "secret");
+		expect(servesOnlineFunction("sk-eur")).toBe(true);
+		for (const channel of ["cz-czk", "at-eur", "pl-pln", "us-usd"]) {
+			expect(servesOnlineFunction(channel)).toBe(false);
+		}
+		vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", "1");
+		expect(servesOnlineFunction("sk-eur")).toBe(false);
+		vi.unstubAllEnvs();
+
+		const page = source("src/app/[channel]/(main)/odstupenie-od-zmluvy/page.tsx").replace(/\s+/g, " ");
+		expect(page).toContain("servesOnlineFunction(channel)");
 	});
 
 	it("still serves the PAGE to every market with approved copy", () => {

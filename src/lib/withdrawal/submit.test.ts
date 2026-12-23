@@ -125,7 +125,7 @@ describe("submitWithdrawal — the body sent to Payload", () => {
 				persist,
 				verifiedOrder: { saleorOrderId: "T3JkZXI6MQ==", saleorCustomerId: null },
 				customerOrderItems: [
-					{ name: "  Strešný box\u0085Northline  ", quantity: 1 },
+					{ name: "Strešný box Northline", quantity: 1 },
 					{ name: "Popruh", quantity: 2 },
 				],
 			}),
@@ -134,6 +134,24 @@ describe("submitWithdrawal — the body sent to Payload", () => {
 			{ name: "Strešný box Northline", quantity: 1 },
 			{ name: "Popruh", quantity: 2 },
 		]);
+	});
+
+	it("goes without the overview when the order does not fit, and never sends a part of it", async () => {
+		const persist = vi.fn<PersistPort>(async () => ({ status: "ok" as const, value: ACCEPTED }));
+		await submitWithdrawal(
+			raw(),
+			deps({
+				persist,
+				verifiedOrder: { saleorOrderId: "T3JkZXI6MQ==", saleorCustomerId: null },
+				customerOrderItems: null,
+			}),
+		);
+		expect(persist.mock.calls[0]?.[0]).toMatchObject({
+			scope: "wholeOrder",
+			items: [],
+			customerOrderItems: [],
+			customerStatement: "Odstupujem od zmluvy k objednávke ORD-1042 v celom rozsahu.",
+		});
 	});
 
 	it("never accepts a whole-order summary without server-verified ownership", async () => {

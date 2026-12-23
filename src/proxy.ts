@@ -185,6 +185,21 @@ async function retiredProductSlug(market: string, slug: string, channel: string)
 }
 
 /**
+ * A server action of a page with the withdrawal form, from a browser that has the market cookie.
+ *
+ * Next renders the whole page again when the answer to an action carries a cookie. For a customer
+ * who was signed out while filling the form in, that page is the login: it would take the place of
+ * the form, of everything written in it and of the choice to go on by hand.
+ */
+function isWithdrawalAction(request: NextRequest, market: string, rest: string): boolean {
+	return (
+		request.headers.has("next-action") &&
+		request.cookies.get(COOKIE_NAME)?.value === market &&
+		/^(odstupenie-od-zmluvy|account\/orders\/[^/]+)\/?$/.test(rest)
+	);
+}
+
+/**
  * Rewrite a friendly market slug onto its Saleor channel slug.
  *
  * Extracted so that the fail-open path below returns the *same* response the
@@ -237,7 +252,7 @@ function marketRewrite(
 	// One QA visit to /de must not pin a browser to an unfinished market for a
 	// year, nor quietly switch a real customer's checkout language. Navigating
 	// inside a preview market still works: the market comes from the URL.
-	if (isMarketLive(market)) {
+	if (isMarketLive(market) && !isWithdrawalAction(request, market, rest)) {
 		res.cookies.set(COOKIE_NAME, market, {
 			path: "/",
 			maxAge: COOKIE_MAX_AGE,

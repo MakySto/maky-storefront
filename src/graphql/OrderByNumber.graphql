@@ -2,6 +2,9 @@ fragment OrderFullDetails on Order {
 	id
 	number
 	created
+	channel {
+		slug
+	}
 	status
 	statusDisplay
 	paymentStatus
@@ -37,15 +40,29 @@ fragment OrderFullDetails on Order {
 	lines {
 		id
 		quantity
+		# The purchase as it was recorded. These survive a deleted variant and a later price change, so they
+		# are what the detail and a withdrawal read; `variant` below only adds a link and a translation.
+		productName
+		variantName
+		productSku
+		productVariantId
+		translatedProductName
+		translatedVariantName
+		thumbnail(size: 128, format: WEBP) {
+			url
+			alt
+		}
+		totalPrice {
+			gross {
+				amount
+				currency
+			}
+		}
 		# The tyre size the customer chose on a snow chain or sock, copied from the cart line (`lib/tyre-size`).
 		metadata {
 			key
 			value
 		}
-		# What the order was placed under, in the order's language; the fallback when the product
-		# has no translation (any more) in the language of the market the page is read in.
-		translatedProductName
-		translatedVariantName
 		variant {
 			id
 			name
@@ -59,18 +76,6 @@ fragment OrderFullDetails on Order {
 				translation(languageCode: $languageCode) {
 					name
 					slug
-				}
-				thumbnail {
-					url
-					alt
-				}
-			}
-			pricing {
-				price {
-					gross {
-						amount
-						currency
-					}
 				}
 			}
 		}
@@ -90,11 +95,14 @@ fragment OrderFullDetails on Order {
 	}
 }
 
+# One order of the signed-in customer, found by its number. Saleor scopes `me.orders` to the session, so the
+# number is a search term and never an authorisation; a number that is not theirs returns no edge.
+#
 # The language is required and has no default on purpose. Saleor 3.23.31 refuses `LanguageCodeEnum! = SK`
 # outright, and with `LanguageCodeEnum = SK` it refuses every request that leaves the variable out (HTTP 400).
-query OrderByNumber($first: Int, $languageCode: LanguageCodeEnum!) {
+query OrderByNumber($number: Int!, $languageCode: LanguageCodeEnum!) {
 	me {
-		orders(first: $first) {
+		orders(first: 1, where: { number: { eq: $number } }) {
 			edges {
 				node {
 					...OrderFullDetails

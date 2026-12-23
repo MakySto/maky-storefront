@@ -32,7 +32,9 @@ describe("Returns V2 storefront copy", () => {
 
 		expect(form).toContain("withdrawalCustomerStatement(statementOrderNumber, scope)");
 		expect(form).toContain("[číslo objednávky]");
-		expect(form).toContain("manualItems.length >= WITHDRAWAL_LIMITS.items");
+		expect(source("src/ui/components/withdrawal/withdrawal-items.tsx")).toContain(
+			"rows.length >= WITHDRAWAL_LIMITS.items",
+		);
 		expect(source("src/app/[channel]/(main)/odstupenie-od-zmluvy/actions.ts")).not.toContain(
 			"parsed.slice(0, WITHDRAWAL_LIMITS.items)",
 		);
