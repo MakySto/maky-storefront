@@ -185,17 +185,18 @@ async function retiredProductSlug(market: string, slug: string, channel: string)
 }
 
 /**
- * A server action of a page with the withdrawal form, from a browser that has the market cookie.
+ * A server action of a page with the withdrawal or the contact form, from a browser that has the market cookie.
  *
  * Next renders the whole page again when the answer to an action carries a cookie. For a customer
- * who was signed out while filling the form in, that page is the login: it would take the place of
- * the form, of everything written in it and of the choice to go on by hand.
+ * who was signed out while filling the form in, that page is the login, and for one whose contact form
+ * was switched off meanwhile it is a page without a form: it would take the place of the form, of
+ * everything written in it and of the choice to go on by hand.
  */
-function isWithdrawalAction(request: NextRequest, market: string, rest: string): boolean {
+function isLongFormAction(request: NextRequest, market: string, rest: string): boolean {
 	return (
 		request.headers.has("next-action") &&
 		request.cookies.get(COOKIE_NAME)?.value === market &&
-		/^(odstupenie-od-zmluvy|account\/orders\/[^/]+)\/?$/.test(rest)
+		/^(odstupenie-od-zmluvy|kontakt|account\/orders\/[^/]+)\/?$/.test(rest)
 	);
 }
 
@@ -252,7 +253,7 @@ function marketRewrite(
 	// One QA visit to /de must not pin a browser to an unfinished market for a
 	// year, nor quietly switch a real customer's checkout language. Navigating
 	// inside a preview market still works: the market comes from the URL.
-	if (isMarketLive(market) && !isWithdrawalAction(request, market, rest)) {
+	if (isMarketLive(market) && !isLongFormAction(request, market, rest)) {
 		res.cookies.set(COOKIE_NAME, market, {
 			path: "/",
 			maxAge: COOKIE_MAX_AGE,

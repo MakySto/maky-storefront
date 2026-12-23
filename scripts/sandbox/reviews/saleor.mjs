@@ -213,7 +213,7 @@ function product(row) {
 		/** Saleor's own rating, which the shop must never show. */
 		rating: row.rating ?? null,
 		isAvailable: true,
-		isAvailableForPurchase: true,
+		isAvailableForPurchase: !row.quote,
 		created: "2026-01-01T00:00:00Z",
 		updatedAt: "2026-01-01T00:00:00Z",
 		metadata: [],
