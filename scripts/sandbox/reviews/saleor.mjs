@@ -234,9 +234,7 @@ function order(row) {
 	const user = state.users.find(({ number }) => number === row.customer);
 	const lines = row.lines.map((line) => {
 		const bought = state.products.find(({ number }) => number === line.product);
-		const picked = (bought?.variants ?? [{ number: bought?.number }]).find(
-			({ number }) => !line.variant || number === line.variant,
-		);
+		const picked = pickedOf(bought, line);
 		return {
 			__typename: "OrderLine",
 			id: id("OrderLine", line.number),
@@ -298,6 +296,11 @@ function order(row) {
 	};
 }
 
+/** What a line is about: its own variant, or the only one there is. */
+const pickedOf = (bought, line) =>
+	(bought?.variants ?? [{ number: bought?.number }]).find(
+		({ number }) => !line.variant || number === line.variant,
+	);
 const checkoutRow = (wanted) => state.checkouts.find(({ number }) => id("Checkout", number) === wanted);
 
 function checkout(row) {
@@ -326,7 +329,7 @@ function checkout(row) {
 				unitPrice: taxed(199),
 				undiscountedUnitPrice: money(199),
 				undiscountedTotalPrice: money(199),
-				variant: variant(bought, { number: bought.number }),
+				variant: variant(bought, pickedOf(bought, line)),
 			};
 		}),
 	};
@@ -487,10 +490,13 @@ const root = {
 	checkoutLinesAdd: ({ id: wanted, lines }) =>
 		changed(wanted, (row) => {
 			for (const { variantId } of lines) {
-				const bought = state.products.find((each) =>
-					product(each).variants.some(({ id: every }) => every === variantId),
-				);
-				row.lines.push({ number: row.number * 100 + row.lines.length, product: bought.number });
+				const of = (each) => product(each).variants.findIndex(({ id: every }) => every === variantId);
+				const bought = state.products.find((each) => of(each) >= 0);
+				row.lines.push({
+					number: row.number * 100 + row.lines.length,
+					product: bought.number,
+					variant: bought.variants?.[of(bought)].number,
+				});
 			}
 		}),
 	checkoutEmailUpdate: ({ id: wanted, email }) => changed(wanted, (row) => (row.email = email)),
