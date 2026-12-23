@@ -465,6 +465,11 @@ createServer(async (request, response) => {
 		response.setHeader("content-type", "application/json");
 		response.end(JSON.stringify(body));
 	};
+	// The sign-in form of the shop asks Saleor from the browser.
+	response.setHeader("access-control-allow-origin", request.headers.origin ?? "*");
+	response.setHeader("access-control-allow-headers", "authorization, authorization-bearer, content-type");
+	response.setHeader("access-control-allow-credentials", "true");
+	if (request.method === "OPTIONS") return response.end();
 	try {
 		if (request.url === "/state") {
 			if (request.method === "POST") Object.assign(state, await read(request));

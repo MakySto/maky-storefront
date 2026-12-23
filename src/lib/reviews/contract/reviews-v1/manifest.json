@@ -54,7 +54,7 @@
     "fixtures/submissions.status.json": "bed1f75c6e4cb45b546144a8cdcb236c34c5b81f2fd3ad15eea377fc5f390b86",
     "fixtures/unsubscribe.json": "801c563bab2c5f31df38e481bc216495e0a76772c66057e08b770c33a8f77040",
     "operations.json": "9b5d4bb154f5c04c8c65638820b9a95171f9b8e83d5bc1bcccb7c9ffe04a3aed",
-    "schema.json": "679f666b1919b32c1bc3a7ba2db814f3048a71982eaff9b30d93f45ad11f6b46",
+    "schema.json": "63ba12d52baeab730128e46f321d5b15d4b0c7419718b256ff330dfc6d7508c2",
     "vectors/invalid-commands.json": "78b72f7cb3bd4dffdd1c829826a18d660a05852c82b442089039b139ea00044f",
     "vectors/part-keys.json": "aa2f7f2766471f0f75e06c29d1004a58f15a1282ce762897fb1e55a9d0af3738",
     "vectors/rating-maths.json": "4302885d7c4bbcf8defc5cea206a3cc6d4a7993953bdb3ba9ad26fc31c4173b6",

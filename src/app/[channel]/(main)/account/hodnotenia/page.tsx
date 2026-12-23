@@ -156,11 +156,11 @@ function Order({
 	const rate = (line: string) =>
 		`${orderHref(REVIEW_ROUTES.accountOrder(number))}?line=${encodeURIComponent(line)}`;
 	return (
-		<div className="rounded-xl border">
-			<p className="text-text-secondary border-b px-4 py-3 text-sm sm:px-5">
+		<div className="border-border-subtle rounded-xl border">
+			<p className="text-text-secondary border-border-subtle border-b px-4 py-3 text-sm sm:px-5">
 				{filled(copy.account.order, { number, date: date.format(new Date(placedAt)) })}
 			</p>
-			<ul className="divide-y">
+			<ul className="divide-border-subtle divide-y">
 				{(lines.length ? lines : [null]).map((line) => (
 					<li
 						key={line?.id ?? SHOP}

@@ -447,6 +447,7 @@ export const sk = {
 			closed: "Uzavreté",
 			withdrawn: "Stiahnuté",
 		},
+		consent: "Čaká na váš súhlas",
 		confirmed: "E-mail máte potvrdený.",
 		you: "Vy",
 		team: "MAKY.STORE",

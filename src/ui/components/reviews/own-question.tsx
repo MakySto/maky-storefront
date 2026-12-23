@@ -73,6 +73,11 @@ export function OwnQuestionCard({
 			setNote({ good: false, text: result ? failureText(result, errors) : errors.again });
 		});
 
+	const conversation = [
+		{ at: question.askedAt, from: "customer" as const, text: question.question },
+		...question.messages,
+	];
+
 	return (
 		<article className="border-border-subtle rounded-sm border p-4 sm:p-5">
 			<header className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -80,13 +85,13 @@ export function OwnQuestionCard({
 					{[question.product.name, question.product.variantName].filter(Boolean).join(" · ")}
 				</Heading>
 				<span className={cn("rounded-xs px-2 py-0.5 text-xs font-semibold", LOOK[question.state])}>
-					{words.state[question.state]}
+					{question.proposal ? words.consent : words.state[question.state]}
 				</span>
 			</header>
 			{question.vehicle && <p className="text-text-secondary mt-1 text-sm">{question.vehicle}</p>}
 
 			<ol className="mt-4 space-y-4">
-				{question.messages.map(({ at, from, text: message }, index) => (
+				{conversation.map(({ at, from, text: message }, index) => (
 					<li
 						key={`${at}-${index}`}
 						className={cn("border-l-2 pl-4", from === "team" ? "border-brand" : "border-border-default")}
@@ -117,7 +122,7 @@ export function OwnQuestionCard({
 								() => setNote({ good: true, text: words.accepted }),
 							)
 						}
-						className={buttonLook("plain")}
+						className={buttonLook("main")}
 					>
 						{words.accept}
 					</button>
@@ -163,7 +168,7 @@ export function OwnQuestionCard({
 				<button
 					type="submit"
 					disabled={pending}
-					className={buttonLook(question.state === "asked-back" ? "main" : "plain")}
+					className={buttonLook(question.state === "asked-back" && !question.proposal ? "main" : "plain")}
 				>
 					{pending ? words.sending : words.send}
 				</button>

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Stars } from "@/ui/components/product/star-rating";
 import { questionCars } from "./cars";
 import { type ProductFact } from "./facts";
+import { HashTarget } from "./hash-target";
 import { buttonLook, CARD, HEADING, LINK } from "./kit";
 import { QuestionList } from "./question-list";
 import { ReviewList, type ListCopy } from "./review-list";
@@ -220,6 +221,7 @@ export function Section({
 	const heading = `${id}-nadpis`;
 	return (
 		<section id={id} aria-labelledby={heading} className={cn(CARD, "scroll-mt-(--header-offset)")}>
+			<HashTarget id={id} />
 			<div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
 				<h2 id={heading} className={HEADING}>
 					{title}
