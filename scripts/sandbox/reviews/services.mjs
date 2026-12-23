@@ -6,6 +6,9 @@
  * 127.0.0.1:3192  a mail server that keeps every letter and sends nothing on
  * 127.0.0.1:3193  the CMS (CMS_URL, http://localhost:3190), which can be told to fail
  *
+ * FORMS_CMS_URL sends /api/forms/* to a second CMS, for as long as the forms and the ratings are two
+ * unmerged versions of it.
+ *
  * GET /sandbox/mails returns the letters. POST /sandbox/cms {status: 503} makes the CMS answer 503 and
  * {delay: 8000} makes it slow, until POST /sandbox/cms {}. Point the web at it with PAYLOAD_CMS_URL=http://localhost:3193.
  */
@@ -13,6 +16,7 @@ import { createServer, request as forward } from "node:http";
 import { createServer as createMailServer } from "node:net";
 
 const CMS = new URL(process.env.CMS_URL ?? "http://localhost:3190");
+const FORMS_CMS = new URL(process.env.FORMS_CMS_URL ?? CMS);
 const letters = [];
 let failing = null;
 let delay = 0;
@@ -61,7 +65,7 @@ createServer(async (incoming, outgoing) => {
 	}
 	if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
 	if (failing) return json({ errors: [{ message: "The sandbox told the CMS to fail." }] }, failing);
-	const { hostname, port } = CMS;
+	const { hostname, port } = incoming.url.startsWith("/api/forms/") ? FORMS_CMS : CMS;
 	const passed = forward(
 		{ hostname, port, path: incoming.url, method: incoming.method, headers: incoming.headers },
 		(answer) => {
