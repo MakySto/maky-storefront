@@ -1270,6 +1270,7 @@
 			"placedOn": "Data zamówienia: {date}",
 			"items": "Produkty ({count})",
 			"quantity": "Ilość: {quantity}",
+			"sku": "SKU: {sku}",
 			"subtotal": "Suma częściowa",
 			"shipping": "Dostawa",
 			"total": "Razem",
@@ -1280,7 +1281,17 @@
 			"paid": "Opłacone",
 			"refunded": "Zwrócono środki",
 			"partiallyRefunded": "Częściowo zwrócono środki",
-			"help": "Potrzebujesz pomocy?"
+			"help": "Potrzebujesz pomocy?",
+			"backToOrders": "Wróć do zamówień",
+			"sameAddress": "Adres dostawy i rozliczeniowy",
+			"paidOnline": "Opłacone online",
+			"notPaid": "Nie otrzymaliśmy jeszcze płatności."
+		},
+		"statusNote": {
+			"unconfirmed": "Mamy Twoje zamówienie. Gdy zaczniemy je przygotowywać, zobaczysz to tutaj.",
+			"unfulfilled": "Przygotowujemy Twoje zamówienie do wysyłki.",
+			"partiallyFulfilled": "Część zamówienia jest w drodze, resztę jeszcze przygotowujemy.",
+			"fulfilled": "Przekazaliśmy Twoje zamówienie przewoźnikowi."
 		},
 		"status": {
 			"unfulfilled": "W realizacji",
@@ -1303,7 +1314,8 @@
 			"replaced": "Wymieniono",
 			"returned": "Zwrócono towar",
 			"awaitingApproval": "Oczekuje na zatwierdzenie",
-			"tracking": "Numer przesyłki: {number}"
+			"tracking": "Numer przesyłki: {number}",
+			"track": "Śledź przesyłkę"
 		},
 		"address": {
 			"add": "Dodaj adres",

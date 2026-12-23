@@ -1,7 +1,19 @@
-import type { ServerOrder } from "@/checkout/lib/checkout-types";
 import { isCodDelivery } from "@/checkout/lib/cod";
 
-type ReceiptPayment =
+type Amount = { amount: number; currency: string };
+
+/** What the rule reads. The confirmation page and the order in the account each bring it from their own query. */
+export interface ReceiptOrder {
+	readonly paymentStatus: string;
+	readonly isPaid: boolean;
+	readonly chargeStatus: string;
+	readonly authorizeStatus: string;
+	readonly total: { readonly gross: Amount };
+	readonly totalBalance: Amount;
+	readonly deliveryMethod?: object | null;
+}
+
+export type ReceiptPayment =
 	| {
 			kind:
 				| "paid"
@@ -13,7 +25,7 @@ type ReceiptPayment =
 				| "failed"
 				| "partial";
 	  }
-	| { kind: "cod"; due: ServerOrder["totalBalance"] };
+	| { kind: "cod"; due: Amount };
 
 /**
  * Read the order alone. A completed checkout or a card authorization does not prove a charge, so an order that
@@ -25,7 +37,7 @@ type ReceiptPayment =
  * (`get_payment_status_for_order`, read 2026-12-18). REFUSED, CANCELLED and PENDING come only from the older
  * payments API, so `failed` below is kept for an order that carries one and is not reached by a card today.
  */
-export function receiptPayment(order: ServerOrder): ReceiptPayment {
+export function receiptPayment(order: ReceiptOrder): ReceiptPayment {
 	const { paymentStatus, isPaid, chargeStatus, authorizeStatus, total, totalBalance } = order;
 	if (paymentStatus === "FULLY_REFUNDED") return { kind: "refunded" };
 	if (paymentStatus === "PARTIALLY_REFUNDED") return { kind: "partiallyRefunded" };

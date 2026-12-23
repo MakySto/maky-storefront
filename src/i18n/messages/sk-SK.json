@@ -1270,6 +1270,7 @@
 			"placedOn": "Dátum objednávky: {date}",
 			"items": "Položky ({count})",
 			"quantity": "Množstvo: {quantity}",
+			"sku": "SKU: {sku}",
 			"subtotal": "Medzisúčet",
 			"shipping": "Doprava",
 			"total": "Spolu",
@@ -1280,7 +1281,17 @@
 			"paid": "Zaplatené",
 			"refunded": "Peniaze vrátené",
 			"partiallyRefunded": "Peniaze čiastočne vrátené",
-			"help": "Potrebujete pomoc?"
+			"help": "Potrebujete pomoc?",
+			"backToOrders": "Späť na objednávky",
+			"sameAddress": "Dodacia a fakturačná adresa",
+			"paidOnline": "Zaplatené online",
+			"notPaid": "Platbu zatiaľ neevidujeme."
+		},
+		"statusNote": {
+			"unconfirmed": "Objednávku sme prijali. Keď ju začneme pripravovať, uvidíte to tu.",
+			"unfulfilled": "Objednávku pripravujeme na odoslanie.",
+			"partiallyFulfilled": "Časť objednávky je na ceste, zvyšok ešte pripravujeme.",
+			"fulfilled": "Objednávku sme odovzdali dopravcovi."
 		},
 		"status": {
 			"unfulfilled": "Spracúva sa",
@@ -1303,7 +1314,8 @@
 			"replaced": "Tovar vymenený",
 			"returned": "Tovar vrátený",
 			"awaitingApproval": "Čaká na schválenie",
-			"tracking": "Číslo zásielky: {number}"
+			"tracking": "Číslo zásielky: {number}",
+			"track": "Sledovať zásielku"
 		},
 		"address": {
 			"add": "Pridať adresu",
