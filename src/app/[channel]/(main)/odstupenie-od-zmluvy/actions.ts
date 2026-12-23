@@ -5,7 +5,15 @@ import { checkRateLimit } from "@/lib/auth/auth-rate-limit";
 import { hasAuthSession } from "@/lib/auth/has-auth-session";
 import { REVERSE_MAP } from "@/lib/channel-map";
 import { submitWithdrawalToPayload, type FormsErrorCode } from "@/lib/forms/payload-forms-client";
-import { verifyOrderSelection } from "@/lib/withdrawal/account-orders";
+import {
+	loadOwnedOrder,
+	loadOwnedOrderChoices,
+	verifyOrderSelection,
+	type OwnedOrder,
+	type OwnedOrderChoices,
+	type SelectionProblem,
+	type VerifyOrderSelectionResult,
+} from "@/lib/withdrawal/account-orders";
 import {
 	WITHDRAWAL_LIMITS,
 	WITHDRAWAL_LOCALE,
@@ -33,6 +41,9 @@ export interface WithdrawalReceipt {
 	readonly duplicate: boolean;
 }
 
+/** `selection` covers a changed, foreign, duplicate or oversized line alike: which one is not said. */
+export type OrderProblem = "order" | "selection" | "unavailable";
+
 /** Why nothing was stored, in terms the UI can act on. */
 export type FailureKind = "conflict" | "tooLarge" | "unavailable";
 
@@ -41,10 +52,17 @@ export type WithdrawalFormState =
 	| {
 			readonly status: "invalid";
 			readonly errors: Partial<Record<WithdrawalField, string>>;
+			/** Messages for single item rows, by position in the posted list. */
+			readonly rowErrors: Readonly<Record<number, string>>;
 			/** First field to move focus to — the browser cannot know the server's order. */
 			readonly focus: WithdrawalField;
 	  }
 	| { readonly status: "blocked"; readonly retryAfterSeconds: number }
+	/**
+	 * The chosen order or its lines could not be confirmed against the session, so nothing was
+	 * sent. The customer decides what happens next; the form never turns into a manual one by itself.
+	 */
+	| { readonly status: "orderProblem"; readonly problem: OrderProblem }
 	| { readonly status: "confirmationPending" }
 	| { readonly status: "failed"; readonly kind: FailureKind }
 	| { readonly status: "received"; readonly receipt: WithdrawalReceipt };
@@ -67,8 +85,15 @@ const MESSAGES: Record<string, string> = {
 		"Telefónne číslo môže mať najviac 32 znakov. Skráťte ho alebo pole nechajte prázdne.",
 	"orderNumber:required": "Zadajte číslo objednávky alebo iné označenie zmluvy.",
 	"scope:required": "Vyberte, či odstupujete od celej objednávky alebo od vybraných položiek.",
+	"customerName:tooLong": "Meno môže mať najviac 120 znakov.",
+	"customerEmail:tooLong": "E-mailová adresa môže mať najviac 254 znakov.",
+	"orderNumber:tooLong": "Označenie zmluvy môže mať najviac 128 znakov. Podrobnosti uveďte v poznámke.",
 	"items:required": "Uveďte aspoň jednu položku — názov tovaru a počet kusov.",
-	"items:invalidQuantity": "Počet kusov musí byť aspoň 1.",
+	"items:nameRequired": "Doplňte názov tovaru alebo riadok odstráňte.",
+	"items:nameTooLong": "Názov tovaru môže mať najviac 300 znakov.",
+	"items:skuTooLong": "Kód môže mať najviac 128 znakov.",
+	"items:invalidQuantity": "Zadajte celý počet kusov od 1 do 999.",
+	"items:unreadable": "Zoznam položiek sa nepodarilo prečítať. Skontrolujte ho a odošlite znova.",
 	"items:tooMany": "Naraz je možné uviesť najviac 100 položiek.",
 	"note:tooLong": "Poznámka je príliš dlhá.",
 	"market:unsupportedMarket": "Tento formulár je zatiaľ dostupný len na slovenskom trhu.",
@@ -127,33 +152,72 @@ function clientIp(headerBag: Headers): string {
 	return headerBag.get("x-real-ip") ?? "unknown";
 }
 
-function readItems(
-	formData: FormData,
-): { orderLineId: string | null; productName: string; sku: string | null; quantity: number }[] {
-	const raw = formData.get("items");
-	if (typeof raw !== "string" || raw.length === 0) return [];
-	if (raw.length > WITHDRAWAL_LIMITS.bodyBytes) return [];
+type PostedItem = { orderLineId: string | null; productName: string; sku: string | null; quantity: unknown };
 
+/**
+ * The posted rows as they were posted, or `null` when the field cannot be read.
+ *
+ * An unreadable list is an error to show, never an empty list: "no items" is a different notice.
+ * The quantity stays exactly what arrived, so that "", "0" or "1.5" reach the validator as mistakes.
+ */
+function readItems(formData: FormData): PostedItem[] | null {
+	const raw = formData.get("items");
+	if (typeof raw !== "string") return null;
+	if (raw.length > WITHDRAWAL_LIMITS.bodyBytes) return null;
+
+	let parsed: unknown;
 	try {
-		const parsed: unknown = JSON.parse(raw);
-		if (!Array.isArray(parsed)) return [];
-		return parsed.map((entry) => {
-			const record = (typeof entry === "object" && entry !== null ? entry : {}) as Record<string, unknown>;
-			return {
-				orderLineId: typeof record.orderLineId === "string" ? record.orderLineId : null,
-				productName: typeof record.productName === "string" ? record.productName : "",
-				sku: typeof record.sku === "string" ? record.sku : null,
-				quantity: Number(record.quantity) || 0,
-			};
-		});
+		parsed = JSON.parse(raw);
 	} catch {
-		return [];
+		return null;
 	}
+	if (!Array.isArray(parsed)) return null;
+	const items: PostedItem[] = [];
+	for (const entry of parsed) {
+		if (typeof entry !== "object" || entry === null) return null;
+		const record = entry as Record<string, unknown>;
+		items.push({
+			orderLineId: typeof record.orderLineId === "string" ? record.orderLineId : null,
+			productName: typeof record.productName === "string" ? record.productName : "",
+			sku: typeof record.sku === "string" ? record.sku : null,
+			quantity: record.quantity,
+		});
+	}
+	return items;
+}
+
+/** One answer for a foreign, duplicate, changed or oversized line, so that none of them can be told apart. */
+function orderProblemOf(problem: SelectionProblem): OrderProblem {
+	if (problem === "unavailable") return "unavailable";
+	return problem === "orderNotVerified" ? "order" : "selection";
+}
+
+/** The lines of one of the customer's own orders, read when they choose it. */
+export async function loadWithdrawalOrderAction(
+	channel: string,
+	orderId: string,
+): Promise<OwnedOrder | null> {
+	if (REVERSE_MAP[channel] !== "sk" || typeof orderId !== "string" || orderId.length > 200) return null;
+	if (!(await hasAuthSession())) return null;
+	const loaded = await loadOwnedOrder(channel, orderId);
+	return loaded.status === "ok" ? loaded.order : null;
+}
+
+/** A page of the customer's own orders, from the newest when there is no cursor. */
+export async function loadWithdrawalOrderChoicesAction(
+	channel: string,
+	after: string | null,
+): Promise<OwnedOrderChoices> {
+	if (REVERSE_MAP[channel] !== "sk" || (typeof after === "string" ? after.length > 500 : after !== null)) {
+		return { orders: [], next: null };
+	}
+	if (!(await hasAuthSession())) return { orders: [], next: null };
+	return loadOwnedOrderChoices(channel, after);
 }
 
 export async function submitWithdrawalAction(
 	channel: string,
-	_previous: WithdrawalFormState,
+	previous: WithdrawalFormState,
 	formData: FormData,
 ): Promise<WithdrawalFormState> {
 	if (REVERSE_MAP[channel] !== "sk") return { status: "failed", kind: "unavailable" };
@@ -197,41 +261,51 @@ export async function submitWithdrawalAction(
 	}
 
 	const claimedItems = readItems(formData);
+	if (claimedItems === null) {
+		return {
+			status: "invalid",
+			errors: { items: messageFor("items", "unreadable") },
+			rowErrors: {},
+			focus: "items",
+		};
+	}
 	const claimedOrderId = String(formData.get("saleorOrderId") ?? "").trim() || null;
 
-	// Account mode. The session decides, not the form: a signed-out visitor who posts
-	// an order id gets nothing, and a signed-in one only ever gets their own order back.
-	let verifiedOrder: { saleorOrderId: string | null; saleorCustomerId: string | null } | undefined;
-	let customerOrderItems: readonly { name: string; quantity: number }[] = [];
-	let orderNumber = String(formData.get("orderNumber") ?? "");
-	let items = claimedItems;
+	// Account mode. The session decides, not the form: a signed-in customer only ever gets their
+	// own order back. A claim that cannot be confirmed stops here. Sending it as a manual notice
+	// instead, which is what used to happen, would store something the customer did not confirm.
+	let verified: Extract<VerifyOrderSelectionResult, { ok: true }>["value"] | null = null;
+	if (claimedOrderId) {
+		const selection = (await hasAuthSession())
+			? await verifyOrderSelection({
+					channel,
+					claimedOrderId,
+					claimedLines: formData.get("scope") === "selectedItems" ? claimedItems : [],
+				})
+			: ({ ok: false, problem: "unavailable" } as const);
+		if (!selection.ok) {
+			console.warn("[withdrawal] order-not-verified", JSON.stringify({ problem: selection.problem }));
+			return { status: "orderProblem", problem: orderProblemOf(selection.problem) };
+		}
+		verified = selection.value;
+	}
 
-	if (claimedOrderId && (await hasAuthSession())) {
-		const verified = await verifyOrderSelection({
-			claimedOrderId,
-			claimedLines: claimedItems.map((item) => ({
-				orderLineId: item.orderLineId,
-				quantity: item.quantity,
-			})),
-		});
-		if (verified) {
-			verifiedOrder = { saleorOrderId: verified.saleorOrderId, saleorCustomerId: null };
-			customerOrderItems = verified.customerOrderItems;
-			// The server's own view of the order wins over anything that was posted.
-			orderNumber = verified.orderNumber;
-			items = verified.lines.map((line) => ({
+	// The server's own view of the order wins over anything that was posted. A manual notice
+	// carries no internal id, whatever the request claimed.
+	const orderNumber = verified ? verified.orderNumber : String(formData.get("orderNumber") ?? "");
+	const items = verified
+		? verified.lines.map((line) => ({
 				orderLineId: line.id,
 				productName: line.productName,
-				sku: null,
+				sku: line.sku,
 				quantity: line.quantity,
-			}));
-		}
-	}
+			}))
+		: claimedItems.map((item) => ({ ...item, orderLineId: null }));
 
 	const outcome = await submitWithdrawal(
 		{
 			submissionId: formData.get("submissionId"),
-			source: verifiedOrder ? "account" : "guest",
+			source: verified ? "account" : "guest",
 			market: WITHDRAWAL_MARKET,
 			locale: WITHDRAWAL_LOCALE,
 			name: formData.get("customerName"),
@@ -242,16 +316,30 @@ export async function submitWithdrawalAction(
 			items,
 			note: formData.get("note"),
 		},
-		{ persist: submitWithdrawalToPayload, verifiedOrder, customerOrderItems },
+		{
+			persist: submitWithdrawalToPayload,
+			verifiedOrder: verified ? { saleorOrderId: verified.saleorOrderId, saleorCustomerId: null } : undefined,
+			customerOrderItems: verified?.customerOrderItems,
+		},
 	);
 
 	if (outcome.status === "invalid") {
 		const errors: Partial<Record<WithdrawalField, string>> = {};
+		const rowErrors: Record<number, string> = {};
 		for (const error of outcome.errors) {
-			errors[error.field] ??= messageFor(error.field, error.code);
+			const message = messageFor(error.field, error.code);
+			if (error.row !== undefined) rowErrors[error.row] ??= message;
+			errors[error.field] ??= message;
 		}
 		const focus = FIELD_ORDER.find((field) => errors[field]) ?? "customerName";
-		return { status: "invalid", errors, focus };
+		return { status: "invalid", errors, rowErrors, focus };
+	}
+
+	// A refusal of THIS request says nothing about the one before it. While an earlier attempt with
+	// the same id may have been stored, "we did not receive it" would be a guess.
+	if (outcome.status === "notReceived" && previous.status === "confirmationPending") {
+		console.error("[withdrawal] still-unverified", JSON.stringify({ code: outcome.code }));
+		return { status: "confirmationPending" };
 	}
 
 	if (outcome.status === "notReceived") {
