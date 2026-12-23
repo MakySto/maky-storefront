@@ -2,14 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type RatedProduct } from "./rated";
 import { reviewEventTags } from "./tags";
 
-const { executePublicGraphQL, marketWith, readPublicRated } = vi.hoisted(() => ({
+const { executePublicGraphQL, reviewsState, readPublicRated } = vi.hoisted(() => ({
 	executePublicGraphQL: vi.fn(),
-	marketWith: vi.fn(),
+	reviewsState: vi.fn(),
 	readPublicRated: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock("./client", () => ({ readPublicRated }));
-vi.mock("./settings", () => ({ marketWith }));
+vi.mock("./settings", () => ({ reviewsState }));
+vi.mock("./markets", () => ({
+	reviewsMarket: (channel: string) => (channel === "sk" ? { code: "SK", copy: reviewsCopy("sk-SK") } : null),
+}));
 vi.mock("@/lib/graphql", () => ({ executePublicGraphQL }));
 const { atLeast, matchRated, ratedOrder } = await import("./rated");
 const { reviewsCopy } = await import("./copy");
@@ -23,7 +26,7 @@ const rated = (product: string, ...stars1to5: number[]): RatedProduct => ({
 describe("the order and the filter of a category by ratings", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
-		marketWith.mockResolvedValue({ code: "SK", copy: reviewsCopy("sk-SK") });
+		reviewsState.mockResolvedValue({ state: "on", capabilities: { sorting: true } });
 	});
 
 	it("E03 keeps a product of 3.96 out of 4 and more, although its card says 4,0", () => {
@@ -82,6 +85,40 @@ describe("the order and the filter of a category by ratings", () => {
 		expect(executePublicGraphQL).not.toHaveBeenCalled();
 	});
 
+	it("counts the listing once and has at most four pages of 2 000 products on the way", async () => {
+		let running = 0;
+		let most = 0;
+		executePublicGraphQL.mockImplementation(async () => {
+			most = Math.max(most, ++running);
+			await new Promise((resolve) => setTimeout(resolve, 2));
+			running -= 1;
+			return listing();
+		});
+		const many = Array.from({ length: 2_000 }, (_, index) => rated(`p${index}`, 0, 0, 0, 0, 1));
+		expect((await matchRated(category, many, unfiltered))?.totals.all).toBe(40);
+		const withTotals = executePublicGraphQL.mock.calls.map(([, { variables }]) => variables.withTotals);
+		expect(withTotals).toHaveLength(20);
+		expect(withTotals.filter(Boolean)).toHaveLength(1);
+		expect(most).toBe(4);
+	});
+
+	it("gives up as a whole when Saleor is slow, and asks for nothing more", async () => {
+		vi.useFakeTimers();
+		try {
+			executePublicGraphQL.mockImplementation(
+				() => new Promise((resolve) => setTimeout(() => resolve(listing()), 1_000)),
+			);
+			const many = Array.from({ length: 2_000 }, (_, index) => rated(`p${index}`, 0, 0, 0, 0, 1));
+			const found = matchRated(category, many, unfiltered);
+			await vi.advanceTimersByTimeAsync(2_500);
+			expect(await found).toBeNull();
+			await vi.advanceTimersByTimeAsync(20_000);
+			expect(executePublicGraphQL).toHaveBeenCalledTimes(12);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("offers no order rather than half of one", async () => {
 		const items = Array.from({ length: 101 }, (_, index) => rated(`p${index}`, 0, 0, 0, 0, 1));
 		executePublicGraphQL
@@ -96,23 +133,29 @@ describe("the order and the filter of a category by ratings", () => {
 		readPublicRated.mockResolvedValue(answer({}));
 		expect(await ratedOrder("sk")).toEqual({ copy: reviewsCopy("sk-SK")!.listing, items });
 
-		readPublicRated.mockResolvedValue(answer({ enabled: false, items: [] }));
-		expect(await ratedOrder("sk")).toBeNull();
 		readPublicRated.mockResolvedValue(answer({ items: [] }));
-		expect(await ratedOrder("sk")).toBeNull();
+		expect((await ratedOrder("sk"))?.items).toEqual([]);
+		// More than 2 000 rated products, or no answer: no order, and the listing can say so.
+		readPublicRated.mockResolvedValue(answer({ enabled: false, items: [] }));
+		expect((await ratedOrder("sk"))?.items).toBeNull();
 		readPublicRated.mockResolvedValue({ status: "unavailable" });
-		expect(await ratedOrder("sk")).toBeNull();
+		expect((await ratedOrder("sk"))?.items).toBeNull();
 
 		readPublicRated.mockClear();
-		marketWith.mockResolvedValue(null);
-		expect(await ratedOrder("sk")).toBeNull();
+		expect(await ratedOrder("de")).toBeNull();
+		for (const state of [{ state: "off" }, { state: "on", capabilities: { sorting: false } }]) {
+			reviewsState.mockResolvedValue(state);
+			expect(await ratedOrder("sk")).toBeNull();
+		}
+		reviewsState.mockResolvedValue({ state: "unavailable" });
+		expect((await ratedOrder("sk"))?.items).toBeNull();
 		expect(readPublicRated).not.toHaveBeenCalled();
 	});
 
 	it("does not hold the listing up when the CMS is slow", async () => {
 		readPublicRated.mockReturnValue(new Promise(() => {}));
 		const start = performance.now();
-		expect(await ratedOrder("sk")).toBeNull();
+		expect((await ratedOrder("sk"))?.items).toBeNull();
 		expect(performance.now() - start).toBeLessThan(2_500);
 	});
 

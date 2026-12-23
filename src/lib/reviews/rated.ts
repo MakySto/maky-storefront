@@ -8,8 +8,9 @@ import { withinDeadline } from "@/ui/components/fitment/within-deadline";
 import { readPublicRated } from "./client";
 import { type PublicRated } from "./contract/types.generated";
 import { type ReviewsCopy } from "./copy";
-import { marketWith } from "./settings";
-import { REVIEW_NUMBERS_TAG, reviewOrderTag } from "./tags";
+import { reviewsMarket } from "./markets";
+import { reviewsState } from "./settings";
+import { NUMBERS_LIFE, REVIEW_NUMBERS_TAG, reviewOrderTag } from "./tags";
 
 /**
  * "Best rated" and "4 stars and more" over a whole category. Saleor cannot order or filter by a number it
@@ -22,30 +23,40 @@ export type RatedProduct = PublicRated["items"][number];
 const WAIT_MS = 1_000;
 /** The most products Saleor returns in one page. */
 const CHUNK = 100;
+/** The CMS offers no order past 2 000 rated products, so there are at most twenty pages: these many at once. */
+const AT_ONCE = 4;
+/** And all of them together get this long. The pages that did arrive are in the cache for the next visitor. */
+const MATCH_MS = 2_500;
 
-async function readRated(market: MarketCode): Promise<CachedRead<readonly RatedProduct[]>> {
+async function readRated(market: MarketCode): Promise<CachedRead<readonly RatedProduct[] | null>> {
 	"use cache";
-	cacheLife({ stale: 300, revalidate: 600, expire: 3600 });
+	cacheLife(NUMBERS_LIFE);
 	cacheTag(REVIEW_NUMBERS_TAG, reviewOrderTag(market));
 	const answer = await readPublicRated(market);
 	return answer.status === "ok"
-		? answered(answer.value.enabled ? answer.value.items : [])
+		? answered(answer.value.enabled ? answer.value.items : null)
 		: faultedDecoration("[reviews] rated products unavailable");
 }
 
 export interface RatedOrder {
 	readonly copy: ReviewsCopy["listing"];
-	readonly items: readonly RatedProduct[];
+	/** `null` when the CMS did not say in time, or when it has more of them than a page can be ordered by. */
+	readonly items: readonly RatedProduct[] | null;
 }
 
-/** `null` when the order cannot be offered: switched off, nothing rated yet, or the CMS did not answer. */
+/** `null` where ordering by ratings is switched off: nothing on the page may hint at it. */
 export async function ratedOrder(channel: string): Promise<RatedOrder | null> {
-	const read = async (): Promise<RatedOrder | null> => {
-		const market = await marketWith(channel, "sorting");
-		const rated = market && (await readRated(market.code));
-		return rated?.ok && rated.value.length > 0 ? { copy: market!.copy.listing, items: rated.value } : null;
+	const market = reviewsMarket(channel);
+	if (!market) return null;
+	const read = async (): Promise<readonly RatedProduct[] | "off" | null> => {
+		const state = await reviewsState(channel);
+		if (state.state === "unavailable") return null;
+		if (state.state === "off" || !state.capabilities.sorting) return "off";
+		const rated = await readRated(market.code);
+		return rated.ok ? rated.value : null;
 	};
-	return (await withinDeadline(read(), WAIT_MS).catch(() => null)) ?? null;
+	const items = await withinDeadline(read(), WAIT_MS).catch(() => null);
+	return items === "off" ? null : { copy: market.copy.listing, items: items ?? null };
 }
 
 /** "4 and more" asks the exact mean, never the rounded one: 3.96 is shown as 4,0 and stays out. */
@@ -60,7 +71,7 @@ export interface RatedMatches {
 	readonly totals: { readonly all: number; readonly main: number; readonly accessories: number };
 }
 
-/** Which of the rated products this listing holds under its other filters. `null` = it could not be read. */
+/** Which of the rated products this listing holds under its other filters. `null` = not all of it was read in time. */
 export async function matchRated(
 	category: { readonly slug: string; readonly channel: string },
 	items: readonly RatedProduct[],
@@ -73,31 +84,50 @@ export async function matchRated(
 	const narrowed = filters.all?.ids ? new Set(filters.all.ids) : null;
 	const wanted = items.filter(({ product }) => !narrowed || narrowed.has(product));
 	const products = [...new Set(wanted.map(({ product }) => product))];
-	const answers = await Promise.all(
-		Array.from({ length: Math.ceil(products.length / CHUNK) }, (_, index) =>
-			executePublicGraphQL(RatedCategoryProductsDocument, {
-				variables: {
-					...category,
-					ratedFilter: { ...filters.all, ids: products.slice(index * CHUNK, (index + 1) * CHUNK) },
-					allFilter: filters.all ?? null,
-					mainFilter: filters.main ?? null,
-					accessoriesFilter: filters.accessories ?? null,
-				},
-				revalidate: 300,
-			}),
-		),
-	);
+	const pages = Math.ceil(products.length / CHUNK);
+	const read = async (index: number) => {
+		const answer = await executePublicGraphQL(RatedCategoryProductsDocument, {
+			variables: {
+				...category,
+				ratedFilter: { ...filters.all, ids: products.slice(index * CHUNK, (index + 1) * CHUNK) },
+				allFilter: filters.all ?? null,
+				mainFilter: filters.main ?? null,
+				accessoriesFilter: filters.accessories ?? null,
+				withTotals: index === 0,
+			},
+			revalidate: 300,
+		});
+		return (answer.ok && answer.data.category) || null;
+	};
+	const answers: Array<Awaited<ReturnType<typeof read>>> = [];
+	let next = 0;
+	// Stops at the first page that failed and when nobody waits any more: the rest would answer no one.
+	let over = false;
+	const worker = async () => {
+		while (!over && next < pages) {
+			const index = next++;
+			const found = await read(index);
+			answers[index] = found;
+			if (!found?.rated) over = true;
+		}
+	};
+	await withinDeadline(Promise.all(Array.from({ length: AT_ONCE }, worker)), MATCH_MS).catch(() => undefined);
+	over = true;
+
 	const variantOf = new Map<string, string>();
 	let totals: RatedMatches["totals"] = { all: 0, main: 0, accessories: 0 };
-	for (const answer of answers) {
-		const found = answer.ok ? answer.data.category : null;
+	for (let index = 0; index < pages; index++) {
+		const found = answers[index];
 		// Half an order is worse than none.
-		if (!found?.rated || !found.all) return null;
-		totals = {
-			all: found.all.totalCount ?? 0,
-			main: found.main?.totalCount ?? 0,
-			accessories: found.accessories?.totalCount ?? 0,
-		};
+		if (!found?.rated) return null;
+		if (index === 0) {
+			if (!found.all) return null;
+			totals = {
+				all: found.all.totalCount ?? 0,
+				main: found.main?.totalCount ?? 0,
+				accessories: found.accessories?.totalCount ?? 0,
+			};
+		}
 		for (const { node } of found.rated.edges) {
 			const [only, ...others] = node.variants ?? [];
 			if (only && others.length === 0) variantOf.set(node.id, only.id);

@@ -62,6 +62,8 @@ interface CategoryPageClientProps {
 	specFilters?: readonly SpecFilterGroup[];
 	/** The order and the filter by the buyers' ratings, worded; absent where the server cannot offer them. */
 	ratings?: ListingRatings | null;
+	/** Said instead, when the address asks for that order or filter and the server cannot do it now. */
+	ratingsNotice?: string;
 }
 
 function PaginationSkeleton() {
@@ -93,6 +95,7 @@ export function CategoryPageClient({
 	itemList = null,
 	specFilters = [],
 	ratings = null,
+	ratingsNotice,
 }: CategoryPageClientProps) {
 	const t = useTranslations("plp");
 	const router = useRouter();
@@ -264,6 +267,7 @@ export function CategoryPageClient({
 						onRemoveFilter={handleRemoveFilter}
 						panel={panel}
 						ratings={ratings}
+						ratingsNotice={ratingsNotice}
 					/>
 					<div aria-busy={pending} className={pending ? "opacity-60" : undefined}>
 						{filteredProducts.length > 0 ? (

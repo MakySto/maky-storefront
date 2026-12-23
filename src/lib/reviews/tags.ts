@@ -13,6 +13,12 @@ export const REVIEW_SETTINGS_TAG = cmsGlobalTag("review-settings") as string;
 /** On every cached number; dropped when an event does not say whose numbers changed. */
 export const REVIEW_NUMBERS_TAG = "cms:reviews";
 
+/**
+ * The event of the CMS drops a number at once (`expiresAtOnce`). This is for an event that got lost: after ten
+ * minutes the next visitor makes the number new, and none older than twenty is ever shown to anybody.
+ */
+export const NUMBERS_LIFE = { stale: 300, revalidate: 600, expire: 1_200 } as const;
+
 const SUBJECT = /^(?:shop|variant:[A-Za-z0-9+/_=-]{4,120}|part:[0-9a-f]{32})$/;
 
 export const isReviewSubject = (value: unknown): value is string =>

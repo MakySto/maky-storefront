@@ -4,7 +4,7 @@ import { answered, faulted, type CachedRead } from "@/lib/cache-fault";
 import { type MarketCode } from "@/lib/cms/markets";
 import { readPublicSummaries } from "./client";
 import { type PublicSummaries, type Summary } from "./contract/types.generated";
-import { REVIEW_NUMBERS_TAG, reviewSubjectTag } from "./tags";
+import { NUMBERS_LIFE, REVIEW_NUMBERS_TAG, reviewSubjectTag } from "./tags";
 
 export type SubjectNumbers = PublicSummaries["items"][number];
 
@@ -20,7 +20,7 @@ async function readNumbers(
 	component: string | null,
 ): Promise<CachedRead<SubjectNumbers>> {
 	"use cache";
-	cacheLife({ stale: 300, revalidate: 600, expire: 3600 });
+	cacheLife(NUMBERS_LIFE);
 	cacheTag(
 		REVIEW_NUMBERS_TAG,
 		...[subject, component].flatMap((each) => (each ? [reviewSubjectTag(market, each)] : [])),
@@ -48,7 +48,7 @@ async function readCardNumbers(
 	subjects: readonly string[],
 ): Promise<CachedRead<Readonly<Record<string, Summary>>>> {
 	"use cache";
-	cacheLife({ stale: 300, revalidate: 600, expire: 3600 });
+	cacheLife(NUMBERS_LIFE);
 	cacheTag(REVIEW_NUMBERS_TAG, ...subjects.map((subject) => reviewSubjectTag(market, subject)));
 	const answer = await readPublicSummaries(
 		market,

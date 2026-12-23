@@ -211,6 +211,8 @@ export const sk = {
 		orderNote:
 			"Poradie zohľadňuje priemer aj počet hodnotení zákazníkov. Produkty bez hodnotenia nájdete na konci.",
 		filterNote: "Filter počíta s presným priemerom, nie so zaokrúhleným číslom na karte.",
+		unavailable:
+			"Výber podľa hodnotenia teraz nefunguje. Ukazujeme bežné poradie, ostatné filtre platia ďalej.",
 	},
 
 	report: {

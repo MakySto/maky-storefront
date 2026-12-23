@@ -25,6 +25,8 @@ export interface RatedListingSource<N extends { readonly id: string }> {
 	readonly ranked: readonly string[];
 	/** Every product of the listing under the same filters, the rated ones included. */
 	readonly total: number;
+	/** The filters it stands under. The vehicle is not in the address, so a cursor has to notice another one. */
+	readonly scope: string;
 	/** The parts of the listing's own order, one after another (main products, then accessories). */
 	readonly segments: number;
 	readProducts(ids: readonly string[]): Promise<readonly N[]>;
@@ -56,9 +58,9 @@ const SALEOR_PAGE_LIMIT = 100;
 export const isRatedCursor = (raw: string | null | undefined): boolean =>
 	typeof raw === "string" && CURSOR.test(raw);
 
-function revisionOf(ranked: readonly string[], total: number): string {
+function revisionOf({ ranked, total, scope }: RatedListingSource<{ readonly id: string }>): string {
 	let hash = 0x811c9dc5;
-	for (const character of `${total}|${ranked.join("|")}`) {
+	for (const character of `${total}|${scope}|${ranked.join("|")}`) {
 		hash = Math.imul(hash ^ character.charCodeAt(0), 0x01000193) >>> 0;
 	}
 	return hash.toString(36);
@@ -71,7 +73,7 @@ export async function loadRatedPage<N extends { readonly id: string }>(
 ): Promise<RatedPage<N>> {
 	const { ranked, total, segments } = source;
 	const rated = new Set(ranked);
-	const revision = revisionOf(ranked, total);
+	const revision = revisionOf(source);
 	const found = typeof params.cursor === "string" ? CURSOR.exec(params.cursor) : null;
 	const known = found?.[1] === revision;
 	const index = known ? Math.min(Number(found[2]), total) : 0;

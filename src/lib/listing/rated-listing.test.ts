@@ -20,6 +20,7 @@ const shelf = (...segments: string[][]) =>
 const source = (ranked: string[], ...segments: string[][]) => ({
 	ranked,
 	total: segments.flat().length,
+	scope: "[]",
 	segments: segments.length,
 	readProducts: vi.fn(async (ids: readonly string[]) => [...ids].sort().map((id) => ({ id }))),
 	readSegment: shelf(...segments),
@@ -61,6 +62,15 @@ describe("the best rated first, over the whole listing", () => {
 		expect(pages.flat().sort()).toEqual([...boxes, ...bags].sort());
 		expect(back).toEqual(pages);
 		expect(pages.slice(0, -1).every((page) => page.length === size)).toBe(true);
+	});
+
+	it("starts again when the car changed under the address, even with as many products as before", async () => {
+		const from = source(["box-03"], boxes);
+		const second = { cursor: (await loadRatedPage(from, 5, {})).pageInfo.endCursor, direction: "next" };
+		expect((await loadRatedPage(from, 5, second)).pageInfo.hasPreviousPage).toBe(true);
+		const otherCar = await loadRatedPage({ ...from, scope: '[{"ids":["x"]}]' }, 5, second);
+		expect(otherCar.pageInfo.hasPreviousPage).toBe(false);
+		expect(names(otherCar)[0]).toBe("box-03");
 	});
 
 	it("reads further past rated products that stand together, with few requests", async () => {

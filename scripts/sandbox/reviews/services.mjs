@@ -9,8 +9,9 @@
  * FORMS_CMS_URL sends /api/forms/* to a second CMS, for as long as the forms and the ratings are two
  * unmerged versions of it.
  *
- * GET /sandbox/mails returns the letters. POST /sandbox/cms {status: 503} makes the CMS answer 503 and
- * {delay: 8000} makes it slow, until POST /sandbox/cms {}. Point the web at it with PAYLOAD_CMS_URL=http://localhost:3193.
+ * GET /sandbox/mails returns the letters, GET /sandbox/asked how often the web asked for what since the last time. POST /sandbox/cms {status: 503} makes the CMS answer 503 and
+ * {delay: 8000} makes it slow, {lose: "answer"} lets it work and cuts the line before it can say so, and
+ * {lose: "request"} cuts the line before it hears anything, until POST /sandbox/cms {}. Point the web at it with PAYLOAD_CMS_URL=http://localhost:3193.
  */
 import { createServer, request as forward } from "node:http";
 import { createServer as createMailServer } from "node:net";
@@ -20,6 +21,8 @@ const FORMS_CMS = new URL(process.env.FORMS_CMS_URL ?? CMS);
 const letters = [];
 let failing = null;
 let delay = 0;
+let lose = null;
+let asked = {};
 
 const decoded = (raw) =>
 	raw
@@ -60,15 +63,28 @@ createServer(async (incoming, outgoing) => {
 	if (incoming.url === "/sandbox/cms" && incoming.method === "POST") {
 		const chunks = [];
 		for await (const chunk of incoming) chunks.push(chunk);
-		({ status: failing = null, delay = 0 } = JSON.parse(Buffer.concat(chunks).toString()));
-		return json({ status: failing, delay });
+		({ status: failing = null, delay = 0, lose = null } = JSON.parse(Buffer.concat(chunks).toString()));
+		return json({ status: failing, delay, lose });
 	}
+	if (incoming.url === "/sandbox/asked") {
+		const seen = asked;
+		asked = {};
+		return json(seen);
+	}
+	const path = incoming.url.split("?")[0];
+	asked[path] = (asked[path] ?? 0) + 1;
 	if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
 	if (failing) return json({ errors: [{ message: "The sandbox told the CMS to fail." }] }, failing);
+	if (lose === "request") return incoming.socket.destroy();
+	const lost = lose === "answer";
 	const { hostname, port } = incoming.url.startsWith("/api/forms/") ? FORMS_CMS : CMS;
 	const passed = forward(
 		{ hostname, port, path: incoming.url, method: incoming.method, headers: incoming.headers },
 		(answer) => {
+			if (lost) {
+				answer.resume();
+				return outgoing.destroy();
+			}
 			outgoing.writeHead(answer.statusCode ?? 502, answer.headers);
 			answer.pipe(outgoing);
 		},

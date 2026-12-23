@@ -832,7 +832,8 @@ async function CategoryProducts({
 
 	// The buyers' ratings order or narrow the whole result, before it is cut into pages. When the CMS or Saleor
 	// cannot say which products are rated, the listing is the one without that order and filter, never an empty one.
-	const rated = await ratedRead;
+	const ratedRow = await ratedRead;
+	const rated = ratedRow?.items?.length ? { copy: ratedRow.copy, items: ratedRow.items } : null;
 	const byRating = searchParams.sort === "rating";
 	const fourUp = searchParams.rating === "4";
 	let ratings: RatedMatches | null = null;
@@ -851,6 +852,7 @@ async function CategoryProducts({
 		);
 	}
 	const ratingWords = rated && (ratings || !(byRating || fourUp)) ? rated.copy : null;
+	const ratingsNotice = (byRating || fourUp) && !ratings ? ratedRow?.copy.unavailable : undefined;
 	if (fourUp && ratings) {
 		filter = { ...filter, ids: ratings.ranked.length ? [...ratings.ranked] : [NO_PRODUCTS_SENTINEL_ID] };
 	}
@@ -892,6 +894,7 @@ async function CategoryProducts({
 			{
 				ranked,
 				total: fourUp ? ranked.length : totals.all,
+				scope: JSON.stringify(segments),
 				segments: fourUp ? 0 : segments.length,
 				readProducts: async (ids) =>
 					(await pages({ ...filter, ids: [...ids] }, { first: ids.length })).edges.map(({ node }) => node),
@@ -1214,6 +1217,7 @@ async function CategoryProducts({
 				specFilters={specPanel}
 				brandFacets={brands}
 				volumeFacets={volumes}
+				ratingsNotice={ratingsNotice}
 				ratings={
 					ratingWords
 						? {

@@ -9,10 +9,10 @@ import { narrowed, NOTHING_ON, reviewsMarket, type Capability, type ReviewsMarke
 import { done, failure, type Result } from "./result";
 import { REVIEW_SETTINGS_TAG } from "./tags";
 
-/** The webhook of the CMS drops this at once; the five minutes are for a webhook that got lost. */
+/** The webhook of the CMS drops this at once. For one that got lost: new after five minutes, gone after fifteen. */
 async function readCapabilities(market: MarketCode): Promise<CachedRead<Capabilities>> {
 	"use cache";
-	cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+	cacheLife({ stale: 300, revalidate: 300, expire: 900 });
 	cacheTag(REVIEW_SETTINGS_TAG);
 	const answer = await readPublicSettings(market);
 	return answer.status === "ok"

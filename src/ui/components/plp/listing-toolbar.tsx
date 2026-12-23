@@ -98,6 +98,7 @@ export function ListingToolbar({
 	onRemoveFilter,
 	panel,
 	ratings = null,
+	ratingsNotice,
 }: {
 	resultCount: number;
 	pending?: boolean;
@@ -107,6 +108,7 @@ export function ListingToolbar({
 	onRemoveFilter: (key: string, value: string) => void;
 	panel: ListingFilterPanelProps | null;
 	ratings?: ListingRatings | null;
+	ratingsNotice?: string;
 }) {
 	const t = useTranslations("plp");
 	const tCommon = useTranslations("common");
@@ -233,7 +235,9 @@ export function ListingToolbar({
 					)}
 				</ul>
 			)}
-			{ratings?.note && <p className="text-text-secondary mt-3 text-[0.8125rem]">{ratings.note}</p>}
+			{(ratings?.note ?? ratingsNotice) && (
+				<p className="text-text-secondary mt-3 text-[0.8125rem]">{ratings?.note ?? ratingsNotice}</p>
+			)}
 		</div>
 	);
 }

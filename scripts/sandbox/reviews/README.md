@@ -47,4 +47,14 @@ in the CMS. Neither script looks at the expected values before it has written it
 MAKY_FORMS_HMAC_SECRET=… REVALIDATE_SECRET=… node scripts/sandbox/reviews/order.mjs
 ```
 
+`catalogue-load.mjs` measures the same listing with 100, 2 000 and 2 001 rated products, with one failed page of
+the shop's answers and with a CMS that is down or slow. It starts the web itself, so stop yours first.
+
+## Withdrawal from the contract
+
+`../orders/withdrawal.mjs` sends one of two sets of an order back, cuts the line to the CMS before and after the
+CMS stores the notice, closes the browser and waits for the server to finish both. It needs a CMS with a published
+returns-v3 wording (`FORMS_CMS_URL` of `services.mjs`), `WITHDRAWAL_EXPERIENCE=returns-v3`,
+`WITHDRAWAL_BACKEND_LIVE=true` and `WITHDRAWAL_ATTEMPTS_DIR` on the web, and takes two minutes.
+
 Letters leave once a minute, so the journey waits up to a minute for its first one.

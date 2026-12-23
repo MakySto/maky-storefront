@@ -397,7 +397,9 @@ const person = (row) => ({
 	addresses: [],
 	metadata: [],
 });
-const numbered = (rows, where) => {
+/** Orders by their number and, as the withdrawal form asks for one, by their id. */
+const numbered = (all, where) => {
+	const rows = where?.ids ? all.filter(({ number }) => where.ids.includes(id("Order", number))) : all;
 	const wanted = where?.number?.eq ?? where?.number?.oneOf ?? where?.number;
 	return wanted === undefined || wanted === null
 		? rows
@@ -564,6 +566,28 @@ const read = async (request) => {
 	return JSON.parse(Buffer.concat(chunks).toString() || "null");
 };
 
+/**
+ * What the shop was asked since the last GET /calls, per operation, and how it has to behave until the next
+ * POST /calls: {delay: 150} answers that late, {fail: {operation, at}} refuses one call of an operation.
+ */
+let calls = {};
+let behaviour = {};
+async function counted(body, user) {
+	const name = body.operationName ?? /\b(?:query|mutation)\s+(\w+)/.exec(body.query)?.[1] ?? "unnamed";
+	const seen = (calls[name] ??= { count: 0, running: 0, atOnce: 0, bytes: 0 });
+	const turn = ++seen.count;
+	seen.atOnce = Math.max(seen.atOnce, ++seen.running);
+	if (behaviour.delay) await new Promise((resolve) => setTimeout(resolve, behaviour.delay));
+	const { fail } = behaviour;
+	const result =
+		fail?.operation === name && fail.at === turn
+			? { errors: [{ message: "The sandbox told the shop to fail." }] }
+			: await answer(body, user);
+	seen.bytes += Buffer.byteLength(JSON.stringify(result));
+	seen.running -= 1;
+	return result;
+}
+
 async function answer({ query, variables, operationName }, user) {
 	const document = parse(query);
 	const errors = validateLikeSaleor(schema, document);
@@ -597,13 +621,19 @@ createServer(async (request, response) => {
 			if (request.method === "POST") Object.assign(state, await read(request));
 			return json(state);
 		}
+		if (request.url === "/calls") {
+			if (request.method === "POST") behaviour = (await read(request)) ?? {};
+			const seen = calls;
+			calls = {};
+			return json(seen);
+		}
 		if (request.url === "/place" && request.method === "POST") return json(place(await read(request)));
 		const body = await read(request);
 		const user = userOf(request.headers.authorization ?? request.headers["authorization-bearer"]);
 		json(
 			Array.isArray(body)
-				? await Promise.all(body.map((each) => answer(each, user)))
-				: await answer(body, user),
+				? await Promise.all(body.map((each) => counted(each, user)))
+				: await counted(body, user),
 		);
 	} catch (error) {
 		response.statusCode = 400;
