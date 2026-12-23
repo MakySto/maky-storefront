@@ -12,7 +12,9 @@ const words = (value: string): string[] => [
 
 /** Words of a question that say nothing about its subject. */
 const EMPTY_WORDS = new Set(
-	words("ako aky aka ake kolko aby alebo tento tato toto mate mozem moze bude este dobry den prosim chcem"),
+	words(
+		"ako aky aka ake aku akej akou akych ktory ktora ktore maju kolko aby alebo tento tato toto mate mozem moze bude este dobry den prosim chcem",
+	),
 );
 
 /** The stem is enough: "nosnosť" also finds "nosnosti". */
