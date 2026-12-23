@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type CaseAnswer, type CaseLinkAnswer } from "@/lib/withdrawal/case/case";
 import { ACCESS_FRAGMENT } from "@/ui/components/analytics-url-redaction";
 import { askShop } from "../notice/notice-api";
@@ -8,11 +8,22 @@ import { Notice, primaryButton, textLink } from "../notice/notice-parts";
 import { buttonSecondary, Field, inputBase, invalidRing } from "../withdrawal-field";
 import { CaseCard, CaseProblemNote } from "./case-card";
 import { type CaseContact } from "./own-carrier";
-import { useCase } from "./use-case";
+import { useCase, type CaseProblem } from "./use-case";
 
 const TOKEN = new RegExp(`^#${ACCESS_FRAGMENT}([0-9a-f]{64})$`);
 
-type Access = "opening" | "open" | "none" | "refused";
+/** An answer that says nothing about the key: the link is as good as before, it only was not read yet. */
+type NotRead = Exclude<CaseAnswer, { status: "ok" | "denied" }>;
+type Access = "opening" | "open" | "none" | "refused" | NotRead;
+
+/**
+ * What the page shows after a link was exchanged. Only a refused key asks for a new link. A status that is
+ * switched off, or a shop that does not answer, says so: a new link would not help, and it could not be sent.
+ */
+export function accessAfter(answer: CaseAnswer | null): Access {
+	if (!answer || answer.status === "ok") return "open";
+	return answer.status === "denied" ? "refused" : answer;
+}
 
 /**
  * The status page of one case, for a customer with a link from an e-mail.
@@ -32,22 +43,32 @@ export function CaseStatus({
 }) {
 	const [access, setAccess] = useState<Access>("opening");
 	const started = useRef(false);
+	/** The key of a link that was not read yet, for another try. Only here: it is no longer in the address. */
+	const key = useRef<string | null>(null);
+	const [busy, setBusy] = useState(false);
+
+	const open = useCallback(async () => {
+		const token = key.current;
+		const answer = token
+			? await askShop<CaseAnswer>(channel, { ask: "openCase", token }).catch(
+					(): CaseAnswer => ({ status: "unavailable" }),
+				)
+			: null;
+		const next = accessAfter(answer);
+		if (typeof next === "string") key.current = null;
+		setAccess(next);
+	}, [channel]);
 
 	useEffect(() => {
 		// The key is taken out of the address below, so a second run of this effect would not find it.
 		if (started.current) return;
 		started.current = true;
-		const token = TOKEN.exec(window.location.hash)?.[1];
+		key.current = TOKEN.exec(window.location.hash)?.[1] ?? null;
 		if (window.location.hash) {
 			window.history.replaceState(window.history.state, "", window.location.pathname);
 		}
-		const opened = token
-			? askShop<CaseAnswer>(channel, { ask: "openCase", token }).catch(
-					(): CaseAnswer => ({ status: "unavailable" }),
-				)
-			: Promise.resolve(null);
-		void opened.then((answer) => setAccess(answer?.status === "denied" ? "refused" : "open"));
-	}, [channel]);
+		void open();
+	}, [open]);
 
 	useEffect(() => {
 		// A second link opened in this tab changes only the part behind `#`, which loads nothing by itself.
@@ -69,8 +90,37 @@ export function CaseStatus({
 			/>
 		);
 	}
+	if (typeof access === "string") {
+		return (
+			<LinkRequest
+				channel={channel}
+				contact={contact}
+				noticeHref={noticeHref}
+				refused={access === "refused"}
+			/>
+		);
+	}
+	if (access.status === "off") return <SwitchedOff contact={contact} noticeHref={noticeHref} />;
 	return (
-		<LinkRequest channel={channel} contact={contact} noticeHref={noticeHref} refused={access === "refused"} />
+		<NotLoaded
+			problem={{ ...access, answering: false }}
+			busy={busy}
+			onRetry={() => {
+				setBusy(true);
+				void open().finally(() => setBusy(false));
+			}}
+		/>
+	);
+}
+
+function NotLoaded({ problem, busy, onRetry }: { problem: CaseProblem; busy: boolean; onRetry: () => void }) {
+	return (
+		<div className="space-y-4" role="status">
+			<CaseProblemNote problem={problem} />
+			<button type="button" className={buttonSecondary} disabled={busy} onClick={onRetry}>
+				{busy ? "Načítavame…" : "Skúsiť znova"}
+			</button>
+		</div>
 	);
 }
 
@@ -123,14 +173,7 @@ function LinkedCases({
 	}
 	if (!problem || denied) return <Loading />;
 	if (problem.status === "off") return <SwitchedOff contact={contact} noticeHref={noticeHref} />;
-	return (
-		<div className="space-y-4">
-			<CaseProblemNote problem={problem} />
-			<button type="button" className={buttonSecondary} disabled={busy} onClick={() => void reload()}>
-				{busy ? "Načítavame…" : "Skúsiť znova"}
-			</button>
-		</div>
-	);
+	return <NotLoaded problem={problem} busy={busy} onRetry={() => void reload()} />;
 }
 
 /** Said instead of the status, on the server or once the CMS says so. The notice does not need it. */
