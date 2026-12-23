@@ -6,6 +6,7 @@ import { CatalogueVitals } from "./catalogue-vitals";
 import { isDraftModeEnabled } from "@/lib/cms/preview-session";
 import { CONSENT_MAX_AGE_MS, CONSENT_STORAGE_KEY } from "@/lib/consent/stored-consent";
 import { analyticsUrlRedactionScript } from "./analytics-url-redaction";
+import { cloudflareAnalyticsScript } from "./cloudflare-analytics";
 
 // Keep the full face available for names and catalogue copy outside the Latin subset.
 // Only the second face supplies the metric-adjusted system fallback, after both Geist faces.
@@ -178,11 +179,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 			) : null}
 
 			{CF_WEB_ANALYTICS_TOKEN ? (
+				// eslint-disable-next-line @next/next/no-before-interactive-script-outside-document -- as above
 				<Script
 					id="cf-web-analytics"
-					src="https://static.cloudflareinsights.com/beacon.min.js"
-					strategy="afterInteractive"
-					data-cf-beacon={JSON.stringify({ token: CF_WEB_ANALYTICS_TOKEN })}
+					strategy="beforeInteractive"
+					dangerouslySetInnerHTML={{ __html: cloudflareAnalyticsScript(CF_WEB_ANALYTICS_TOKEN) }}
 				/>
 			) : null}
 		</>
