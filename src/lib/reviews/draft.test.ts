@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentOf, EMPTY_DRAFT, hasMore } from "./draft";
+import { contentOf, EMPTY_DRAFT, hasMore, needsReceipt } from "./draft";
 
 describe("what a form sends", () => {
 	const byline = { signature: " Peter K. ", vehicle: "Škoda Octavia" };
@@ -26,5 +26,23 @@ describe("what a form sends", () => {
 		});
 		expect(hasMore(draft)).toBe(false);
 		expect(hasMore({ ...draft, text: "x" })).toBe(true);
+	});
+});
+
+describe("the author's own word that the goods came", () => {
+	const came = { deliveredAt: "2026-12-01T10:00:00Z" };
+	const unknown = { deliveredAt: null };
+
+	it("is asked for while no delivery is documented, also when only the shop is rated", () => {
+		expect(needsReceipt(["product"], unknown, [unknown])).toBe(true);
+		expect(needsReceipt(["shop"], null, [unknown, unknown])).toBe(true);
+		expect(needsReceipt(["shop"], unknown, [unknown])).toBe(true);
+	});
+
+	it("goes by the line for the goods and by the whole order for the shop", () => {
+		expect(needsReceipt(["shop"], unknown, [unknown, came])).toBe(false);
+		expect(needsReceipt(["part", "shop"], unknown, [unknown, came])).toBe(true);
+		expect(needsReceipt(["product", "part", "shop"], came, [came, unknown])).toBe(false);
+		expect(needsReceipt([], null, [unknown])).toBe(false);
 	});
 });

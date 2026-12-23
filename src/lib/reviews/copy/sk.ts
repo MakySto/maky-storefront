@@ -336,6 +336,7 @@ export const sk = {
 		previewPhotos: { one: "{count} fotka", few: "{count} fotky", many: "{count} fotiek" },
 		check: "Text, podpis, vozidlo a fotky pred zverejnením skontrolujeme. Hviezdičky započítame hneď.",
 		received: "Produkt som dostal a vyskúšal",
+		receivedOrder: "Objednávka mi prišla",
 		receivedHint: "Doručenie nemáme potvrdené, preto sa vás na to pýtame.",
 		send: "Odoslať hodnotenie",
 		sendMany: "Odoslať hodnotenia",

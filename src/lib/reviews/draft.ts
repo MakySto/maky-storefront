@@ -54,3 +54,18 @@ export const draftOf = (review: OwnReview): RatingDraft => ({
 /** Something besides the stars, which other people would read. */
 export const hasMore = (draft: RatingDraft): boolean =>
 	Boolean(draft.text.trim() || draft.photos.length || Object.keys(draft.answers).length);
+
+type Delivery = { readonly deliveredAt: string | null };
+
+/**
+ * Whether these ratings need the author's own word that the goods came, which is the rule of the CMS: a product
+ * and its bars go by their line, the shop by the whole order, where one documented delivery is enough.
+ */
+export const needsReceipt = (
+	kinds: readonly ("product" | "part" | "shop")[],
+	line: Delivery | null,
+	lines: readonly Delivery[],
+): boolean =>
+	kinds.some((kind) =>
+		kind === "shop" ? lines.every(({ deliveredAt }) => !deliveredAt) : !line?.deliveredAt,
+	);

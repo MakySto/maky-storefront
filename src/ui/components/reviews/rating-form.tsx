@@ -5,7 +5,15 @@ import { currentPurchase, submissionState, submitRatings } from "@/lib/reviews/a
 import { type Door } from "@/lib/reviews/actor";
 import { type Entry, type Purchase, type ResponseSubmissions } from "@/lib/reviews/contract/types.generated";
 import { counted, filled } from "@/lib/reviews/copy";
-import { contentOf, EMPTY_DRAFT, hasMore, LIMITS, type Byline, type RatingDraft } from "@/lib/reviews/draft";
+import {
+	contentOf,
+	EMPTY_DRAFT,
+	hasMore,
+	LIMITS,
+	needsReceipt,
+	type Byline,
+	type RatingDraft,
+} from "@/lib/reviews/draft";
 import { failureText } from "@/lib/reviews/failure-text";
 import { type Failure, type Result } from "@/lib/reviews/result";
 import { Stars } from "@/ui/components/product/star-rating";
@@ -165,7 +173,15 @@ export function RatingForm({
 	const visible = entries.filter(({ kind }) => hasMore(state.drafts[kind]));
 	/** The product has its rating already and nothing else is being rated: the page has no main action now. */
 	const idle = !open.product && entries.length === 0;
-	const askReceived = line !== null && !line.deliveredAt && !idle && Boolean(open.product || open.part);
+	/** Goods still to be rated here; without them the question is about the order. */
+	const goods = Boolean(open.product || open.part);
+	const askReceived =
+		!idle &&
+		needsReceipt(
+			KINDS.filter((kind) => open[kind]),
+			line,
+			purchase.lines,
+		);
 
 	function check(): Record<string, string> {
 		const problems: Record<string, string> = {};
@@ -176,7 +192,14 @@ export function RatingForm({
 		if (open.product && !product.stars && hasMore(product)) problems.product = errors.required;
 		if (!entries.length && !Object.keys(problems).length)
 			problems[KINDS.find((kind) => open[kind])!] = form.pickOne;
-		if (askReceived && !state.received && entries.some(({ kind }) => kind !== "shop"))
+		if (
+			!state.received &&
+			needsReceipt(
+				entries.map(({ kind }) => kind),
+				line,
+				purchase.lines,
+			)
+		)
 			problems.received = errors.required;
 		return problems;
 	}
@@ -484,7 +507,7 @@ export function RatingForm({
 				</section>
 			)}
 
-			{askReceived && (
+			{(askReceived || wrong.received) && (
 				<div data-part="received">
 					<label className="flex min-h-11 cursor-pointer items-start gap-3 py-1.5">
 						<input
@@ -499,7 +522,9 @@ export function RatingForm({
 							className={cn(TICK, "mt-0.5")}
 						/>
 						<span className="text-sm">
-							<span className="text-text-primary block font-semibold">{form.received}</span>
+							<span className="text-text-primary block font-semibold">
+								{goods ? form.received : form.receivedOrder}
+							</span>
 							<span id={`${id}-received`} className="text-text-secondary block">
 								{form.receivedHint}
 							</span>
