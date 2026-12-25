@@ -92,7 +92,10 @@ export async function register(): Promise<void> {
 	// the site was simply slow. Settings, not secrets, so the numbers themselves are printed.
 	const { saleorQueueSettings } = await import("./lib/graphql");
 	const queue = saleorQueueSettings();
-	console.log(`[saleor-queue] max_concurrent=${queue.maxConcurrent} min_delay_ms=${queue.minDelayMs}`);
+	console.log(
+		`[saleor-queue] max_concurrent=${queue.maxConcurrent} min_delay_ms=${queue.minDelayMs} ` +
+			`max_waiting=${queue.maxWaiting} max_wait_ms=${queue.maxWaitMs}`,
+	);
 	if (queue.minDelayMs > 0) {
 		console.warn(
 			`[saleor-queue] every Saleor query is held for at least ${queue.minDelayMs} ms whatever ` +

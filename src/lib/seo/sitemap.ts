@@ -346,6 +346,7 @@ async function fetchProductCount(channel: string): Promise<number | null> {
 		variables: { channel },
 		revalidate: REVALIDATE_SECONDS,
 		tags: [sitemapTag(channel)],
+		patient: true,
 	});
 	if (!result.ok) {
 		logUpstreamError("sitemap-product-count", upstreamError(result), { channel });

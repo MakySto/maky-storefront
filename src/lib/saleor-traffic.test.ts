@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	formatTrafficLine,
 	recordSaleorQueueDepth,
+	forgetSaleorQueueShed,
+	recordSaleorQueueShed,
+	saleorQueueShedding,
 	recordSaleorQueueWait,
 	recordSaleorWire,
 	startSaleorTrafficLog,
@@ -77,7 +80,14 @@ describe("saleor traffic", () => {
 				" | queue waited=2(avg 200ms) gave_up=1 max_wait=1500ms peak_waiting=7",
 		);
 		// Taken means emptied: the next minute starts from zero.
-		expect(takeSaleorQueueWaits()).toEqual({ waited: 0, waitMs: 0, maxWaitMs: 0, gaveUp: 0, peakWaiting: 0 });
+		expect(takeSaleorQueueWaits()).toEqual({
+			waited: 0,
+			waitMs: 0,
+			maxWaitMs: 0,
+			gaveUp: 0,
+			peakWaiting: 0,
+			shed: 0,
+		});
 	});
 
 	it("prints the minute in which every request gave up in the queue and none was sent", () => {
@@ -95,6 +105,21 @@ describe("saleor traffic", () => {
 		);
 	});
 
+	it("says how many requests were refused, and prints a minute in which that was all that happened", () => {
+		recordSaleorQueueShed();
+		recordSaleorQueueShed();
+		const line = formatTrafficLine(
+			takeSaleorTraffic(),
+			new Date("2026-12-25T11:00:00Z"),
+			60,
+			takeSaleorQueueWaits(),
+		);
+		expect(line).toBe(
+			"[saleor-traffic] t=2026-12-25T11:00:00.000Z window=60s total=0 failed=0 slow=0" +
+				" | queue waited=0 gave_up=0 max_wait=0ms peak_waiting=0 shed=2",
+		);
+	});
+
 	it("prints a line each interval while there is traffic, from one timer however often it is started", () => {
 		vi.useFakeTimers();
 		const lines: string[] = [];
@@ -108,5 +133,17 @@ describe("saleor traffic", () => {
 		expect(lines).toHaveLength(1);
 		expect(lines[0]).toContain("total=1");
 		stop();
+	});
+});
+
+describe("saleorQueueShedding", () => {
+	it("is true for a few seconds after a read was refused, and only then", () => {
+		forgetSaleorQueueShed();
+		expect(saleorQueueShedding()).toBe(false);
+		recordSaleorQueueShed();
+		expect(saleorQueueShedding()).toBe(true);
+		expect(saleorQueueShedding(15_000, performance.timeOrigin + performance.now() + 14_000)).toBe(true);
+		expect(saleorQueueShedding(15_000, performance.timeOrigin + performance.now() + 16_000)).toBe(false);
+		forgetSaleorQueueShed();
 	});
 });

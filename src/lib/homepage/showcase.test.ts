@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CHANNEL_MAP } from "@/lib/channel-map";
 import { formatPrice } from "@/config/locale";
+import { forgetLastGood } from "@/lib/cache-fault";
 
 /**
  * The homepage's Saleor photos: the hero's lifestyle shot with its market label, and the
@@ -278,7 +279,36 @@ describe("category tile photos", () => {
 	});
 
 	it("throws on a fault rather than caching an empty set of photos", async () => {
+		forgetLastGood();
 		answers.HomeCategoryImages = { ok: false, error: { type: "network", message: "timeout" } };
 		await expect(getHomeCategoryImages(SK)).rejects.toThrow(/category images unavailable/);
+	});
+
+	it("keeps the pictures of the tiles that were good when a later read is refused", async () => {
+		forgetLastGood();
+		answers.HomeCategoryImages = {
+			ok: true,
+			data: {
+				categories: {
+					edges: [
+						{
+							node: {
+								id: "2",
+								slug: "stresne-nosice",
+								backgroundImage: { url: "https://cdn.example/racks.webp" },
+								products: { edges: [] },
+							},
+						},
+					],
+				},
+			},
+		};
+		const good = await getHomeCategoryImages(SK);
+		expect(JSON.stringify(good)).toContain("racks.webp");
+		answers.HomeCategoryImages = {
+			ok: false,
+			error: { type: "network", message: "refused" },
+		};
+		expect(await getHomeCategoryImages(SK)).toEqual(good);
 	});
 });

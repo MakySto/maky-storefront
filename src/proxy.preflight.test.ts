@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PREFLIGHT_PATH } from "./lib/bot-preflight";
 import { INTERNAL_TOKEN_HEADER, internalLoopbackToken } from "./lib/internal-token";
 import { resetRouteExistenceStateForTests } from "./lib/route-existence";
+import { forgetSaleorQueueShed, recordSaleorQueueShed } from "./lib/saleor-traffic";
 import { proxy } from "./proxy";
 
 /**
@@ -314,5 +315,40 @@ describe("with the existence gate armed", () => {
 		const res = await proxy(ask(PRODUCT, GOOGLEBOT));
 		expect(res.status).toBe(200);
 		expect(res.headers.get("x-middleware-rewrite")).toContain("/sk-eur/");
+	});
+});
+
+describe("a crawler on a category, while the queue for Saleor is refusing reads", () => {
+	const CATEGORY = "/sk/stresne-nosice";
+
+	beforeEach(() => forgetSaleorQueueShed());
+	afterEach(() => forgetSaleorQueueShed());
+
+	it("gets 503 and Retry-After, and a visitor gets the page", async () => {
+		recordSaleorQueueShed();
+		network({});
+		const crawler = await proxy(ask(CATEGORY, GOOGLEBOT));
+		expect(crawler.status).toBe(503);
+		expect(crawler.headers.get("retry-after")).toBe("60");
+		expect(crawler.headers.get("cache-control")).toBe("no-store");
+		expect(crawler.headers.get("x-maky-preflight")).toBe("queue-shedding");
+
+		const visitor = await proxy(ask(CATEGORY, CHROME));
+		expect(visitor.status).not.toBe(503);
+	});
+
+	it("gets the page as before when no read has been refused lately", async () => {
+		network({});
+		const res = await proxy(ask(CATEGORY, GOOGLEBOT));
+		expect(res.status).not.toBe(503);
+		expect(res.headers.get("x-maky-preflight")).toBeNull();
+	});
+
+	it("is switched off together with the other crawler preflights", async () => {
+		vi.stubEnv("MAKY_BOT_PREFLIGHT", "off");
+		recordSaleorQueueShed();
+		network({});
+		const res = await proxy(ask(CATEGORY, GOOGLEBOT));
+		expect(res.status).not.toBe(503);
 	});
 });

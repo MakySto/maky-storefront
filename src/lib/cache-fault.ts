@@ -120,6 +120,43 @@ export function valueOrThrow<T>(read: CachedRead<T>): T {
 	return read.value;
 }
 
+const LAST_GOOD = Symbol.for("maky.last-good-reads");
+const lastGoodScope = globalThis as typeof globalThis & {
+	[LAST_GOOD]?: Map<string, unknown>;
+};
+/** What is kept: a few dozen decorations, never one entry per visitor. */
+const LAST_GOOD_MAX_ENTRIES = 200;
+
+/**
+ * Outside the cache: the value, or, when the read faulted, the last value this process was given for `key`.
+ *
+ * For what DECORATES a page and changes rarely (the photo behind the home page's hero, the pictures of its
+ * category tiles). When such a read is refused or times out while Saleor is busy, the entry that held the good
+ * photo is replaced by a fault that is remembered for seconds, and the page loses its photo for as long as
+ * the line is long (2026-12-25: no hero photo on the home page of any market). The answer that was good a minute
+ * ago is a better page than a page without it. It is not for anything a visitor decides on, a price or a stock
+ * line: those throw, as `valueOrThrow` does. With nothing kept it throws too.
+ *
+ * No clock here, on purpose: a render may not read one (`Date.now()` fails the prerender of the page), so a kept
+ * answer has no age. It stands in until the next good read replaces it, which is the next time Saleor answers.
+ */
+export function valueOrLastGood<T>(key: string, read: CachedRead<T>): T {
+	const kept = (lastGoodScope[LAST_GOOD] ??= new Map());
+	if (read.ok) {
+		kept.delete(key);
+		kept.set(key, read.value);
+		while (kept.size > LAST_GOOD_MAX_ENTRIES) kept.delete(kept.keys().next().value as string);
+		return read.value;
+	}
+	if (kept.has(key)) return kept.get(key) as T;
+	throw new Error(read.message);
+}
+
+/** Test seam: forget what was kept. */
+export function forgetLastGood(): void {
+	lastGoodScope[LAST_GOOD]?.clear();
+}
+
 /**
  * For a reader whose body throws deep inside, in code that is not worth rewriting into returns:
  * run it here, inside the cache function, and take what it threw as the fault. Next's own control

@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { answered, faulted, valueOrThrow, type CachedRead } from "@/lib/cache-fault";
+import { answered, faulted, valueOrLastGood, type CachedRead } from "@/lib/cache-fault";
 import { HomeImageryDocument } from "@/gql/graphql";
 import { CHANNEL_MAP } from "@/lib/channel-map";
 import { executePublicGraphQL } from "@/lib/graphql";
@@ -68,7 +68,7 @@ export const SCENERY_CACHE_TAG = "scenery";
  * it is a value that is remembered for seconds only, see `@/lib/cache-fault`.
  */
 export async function getScenery(): Promise<Scenery> {
-	return valueOrThrow(await readScenery());
+	return valueOrLastGood("scenery", await readScenery());
 }
 
 async function readScenery(): Promise<CachedRead<Scenery>> {
