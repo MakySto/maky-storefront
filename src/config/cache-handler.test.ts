@@ -586,8 +586,10 @@ describe("next.config.js and the page cache", () => {
 	it("caps the image cache on disk, and leaves isrFlushToDisk on because that cache depends on it", () => {
 		const configured = production();
 
-		expect(configured.images?.maximumDiskCacheSize).toBeGreaterThanOrEqual(1024 ** 3);
-		expect(configured.images?.maximumDiskCacheSize).toBeLessThanOrEqual(10 * 1024 ** 3);
+		// The floor only guards against a cap that is switched off (0) or lost in a unit slip; it is not a size
+		// anybody needs. The ceiling is what the start-up index costs: Next reads every file before its first image.
+		expect(configured.images?.maximumDiskCacheSize).toBeGreaterThanOrEqual(256 * 1024 ** 2);
+		expect(configured.images?.maximumDiskCacheSize).toBeLessThanOrEqual(1024 ** 3);
 		expect(configured.experimental?.isrFlushToDisk).not.toBe(false);
 	});
 

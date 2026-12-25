@@ -52,8 +52,15 @@ const pageCache = {
  * recently used, which is what it is for; the cache can no longer outgrow it. Do not cap it with
  * `experimental.isrFlushToDisk: false`: the image optimizer only keeps this disk cache while that
  * switch is on (`image-optimizer.js`), so the cap would arrive by switching it off.
+ *
+ * 512 MiB since 2026-12-25, down from 3 GiB. A process reads every file of this cache before it answers its
+ * first image, and the files are small: 273 885 of them (4.2 GB) took 181 s on the box, and the cap would have
+ * been reached within two days, so the wait would have settled near 220 s. 92.5 % of the image and width
+ * pairs asked for in 8 days were asked for once, so what the larger cache held was mostly never read again;
+ * the cost of the smaller one is about 1 200 images a day encoded again. At 512 MiB the index is about
+ * 54 000 files and 36 s (an estimate from the same numbers, to be read on the box).
  */
-const IMAGE_DISK_CACHE_BYTES = 3 * 1024 ** 3;
+const IMAGE_DISK_CACHE_BYTES = 512 * 1024 ** 2;
 
 /**
  * Image hosts for a checkout that runs against a Saleor Cloud instance, which is what `.env.example`

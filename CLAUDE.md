@@ -1005,7 +1005,7 @@ the box) and never removed it. The sitemap names some 238 000 URLs; 19 501 pages
   more than today once both stores are full (up to some 550 MB: the page store counts characters, and V8 keeps a
   string with a letter outside Latin-1, such as the č or ł of the Czech and Polish pages, at two bytes a character).
   The reason for that size is below.
-- **`images.maximumDiskCacheSize`** is 3 GB. The optimised-image cache (`.next/cache/images`) is the other thing a
+- **`images.maximumDiskCacheSize`** is 512 MiB (3 GiB until 2026-12-25: the 273 885 files of a cache that size took 181 s to index at a process's first image, and the cap would have settled the wait near 220 s; 92.5 % of the image and width pairs asked for in 8 days were asked for once, so the larger cache mostly held images nobody asked for again; the first start after the change still reads the old cache once and evicts down to the cap, so the first deploy with it needs `IMAGE_INDEX_WAIT_S=360` or `CARRY_IMAGE_CACHE=0`). The optimised-image cache (`.next/cache/images`) is the other thing a
   server writes; Next's default bound is half of the free disk at the first image request. Checked end to end with
   the cap lowered to 200 KB: 60 image variants that fill 619 KB without a cap left 186 KB in 20 files, and the
   oldest one had to be encoded again.
@@ -1103,8 +1103,8 @@ differ and are accepted:
 - What the live `.next` looked like, measured 2026-10-15 at the deploy and again 57 hours later: `server/app` 897 files
   and 12.4 MB, `cache/fetch-cache` 7 files and 69 KB, unchanged; free disk fell 469 MB in 2.4 days (53 283 to
   52 814 MB) where it had fallen 5 to 8 GB a day. `cache/images` is what still grows, about 380 MB a day (905 MB in
-  24 529 files after 2.4 days); at that rate it reaches its 3 GB (`3 * 1024 ** 3` bytes) in about a week and then
-  evicts the least recently used. If it passes 3.3 GB, `images.maximumDiskCacheSize` is not in force. Until the
+  24 529 files after 2.4 days); at that rate it reached its then cap of 3 GB in about a week and then
+  evicted the least recently used (the cap is 512 MiB, `512 * 1024 ** 2` bytes, since 2026-12-25). If it passes 10 % over the cap, `images.maximumDiskCacheSize` is not in force. Until the
   deploy carried it forward (§13.2) every deploy emptied it, so it rarely got there; now it stays at the cap, and a
   process that starts with it full reads all of it before its first image (15.8 to 26.7 s for 3 GB on a cloud
   machine, not measured on the box): the `images:` line of `/opt/DEPLOYMENTS.log` says what it was on each deploy.
