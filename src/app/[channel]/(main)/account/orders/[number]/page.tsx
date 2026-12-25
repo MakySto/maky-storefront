@@ -2,6 +2,11 @@ import { ReloadAccount } from "@/ui/components/account/reload-account";
 import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { TyreChoiceLine } from "@/ui/components/cart/tyre-choice-line";
 import { formatDate, getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
+import { REVERSE_MAP } from "@/lib/channel-map";
+import { isContactFormServable } from "@/lib/contact/servable";
+import { formatOrderNumber } from "@/lib/order-number";
+import { ContactForm } from "@/ui/components/contact/contact-form";
+import { getCurrentUser } from "../../get-current-user";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ChevronLeft, CreditCard, MapPin, Truck } from "lucide-react";
@@ -65,6 +70,7 @@ export default async function OrderDetailPage({ params }: Props) {
 		notFound();
 	}
 
+	const contactUser = isContactFormServable(REVERSE_MAP[channel]) ? await getCurrentUser() : null;
 	const itemCount = order.lines.reduce((sum, l) => sum + l.quantity, 0);
 	const noteKey = statusNoteKey[order.status];
 	const payment = accountOrderPayment(order);
@@ -90,6 +96,18 @@ export default async function OrderDetailPage({ params }: Props) {
 				</div>
 				<OrderStatusBadge locale={locale} status={order.status} statusDisplay={order.statusDisplay} />
 			</div>
+
+			{contactUser && (
+				<ContactForm
+					channel={channel}
+					context={{
+						kind: "order",
+						order: formatOrderNumber(order.number),
+						name: [contactUser.firstName, contactUser.lastName].filter(Boolean).join(" "),
+						email: contactUser.email,
+					}}
+				/>
+			)}
 
 			<div className="grid gap-6 lg:grid-cols-[1fr_320px]">
 				<div className="space-y-6">

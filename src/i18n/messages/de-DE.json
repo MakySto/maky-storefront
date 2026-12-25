@@ -1378,7 +1378,7 @@
 		"received": "Wir haben Ihre Nachricht erhalten.",
 		"reference": "Vorgangsnummer: {number}",
 		"alreadyReceived": "Diese Nachricht lag uns bereits vor — wir haben sie kein zweites Mal gesendet.",
-		"emailNote": "Die Bestätigung senden wir per E-Mail. Sollte sie ausbleiben, liegt uns Ihre Nachricht dennoch vor — nennen Sie einfach die Vorgangsnummer.",
+		"emailNote": "Bewahren Sie die Vorgangsnummer auf. Auch wenn Sie keine Bestätigung per E-Mail erhalten, müssen Sie die Nachricht nicht erneut senden.",
 		"errorTitle": "Die Nachricht konnte nicht gesendet werden",
 		"unavailable": "Bitte versuchen Sie es in Kürze erneut. Falls Sie bereits gesendet haben, ist die Nachricht möglicherweise gespeichert — legen Sie keine neue an, versuchen Sie es erneut.",
 		"conflict": "Dieser Vorgang existiert bereits mit anderem Inhalt. Bitte beginnen Sie eine neue Nachricht.",
@@ -1397,20 +1397,30 @@
 			"topic:invalid": "Bitte wählen Sie ein Thema.",
 			"order:tooLong": "Die Bestellnummer ist zu lang.",
 			"message:required": "Bitte schreiben Sie eine Nachricht.",
-			"message:tooLong": "Die Nachricht ist zu lang."
+			"message:tooLong": "Die Nachricht ist zu lang.",
+			"product:invalid": "Bitte geben Sie einen Produktlink aus dieser Landesversion von MAKY.STORE ein.",
+			"product:tooLong": "Der Produktlink ist zu lang.",
+			"message:invalid": "Bitte entfernen Sie ungültige Zeichen aus Ihrer Nachricht.",
+			"singleLine": "Bitte verwenden Sie eine Zeile ohne Steuerzeichen."
 		},
 		"topics": {
 			"productAdvice": "Produktberatung",
 			"orderStatus": "Bestellstatus",
 			"shipping": "Versand",
-			"returns": "Rücksendung und Reklamation",
-			"complaint": "Beschwerde",
+			"returns": "Rücksendung",
+			"complaint": "Reklamation",
 			"payment": "Zahlung",
 			"account": "Konto",
 			"businessCooperation": "Geschäftliche Zusammenarbeit",
 			"other": "Sonstiges"
 		},
-		"topic": "Worum geht es?"
+		"topic": "Worum geht es?",
+		"askProduct": "Frage zum Produkt stellen",
+		"askOrder": "Frage zur Bestellung stellen",
+		"product": "Produktlink von MAKY.STORE (optional)",
+		"vehicleHint": "Bei Fragen zur Passform nennen Sie bitte Marke, Modell, Baujahr und Dachtyp Ihres Autos.",
+		"newMessage": "Neue Nachricht",
+		"withdraw": "Widerruf"
 	},
 	"wishlist": {
 		"title": "Favoriten",

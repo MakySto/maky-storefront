@@ -1378,7 +1378,7 @@
 		"received": "Megkaptuk az üzenetét.",
 		"reference": "Ügyszám: {number}",
 		"alreadyReceived": "Ez az üzenet már megvolt — nem küldtük el másodszor.",
-		"emailNote": "A visszaigazolást e-mailben küldjük. Ha nem érkezik meg, az üzenet akkor is megvan — elég megadnia az ügyszámot.",
+		"emailNote": "Őrizze meg az ügyszámot. Akkor sem kell újra elküldenie az üzenetet, ha nem kap visszaigazoló e-mailt.",
 		"errorTitle": "Az üzenetet nem sikerült elküldeni",
 		"unavailable": "Kérjük, próbálja meg később. Ha már küldött, az üzenet lehet, hogy mentve van — ne hozzon létre újat, próbálja újra.",
 		"conflict": "Ez az ügyszám már létezik más tartalommal. Kérjük, kezdjen új üzenetet.",
@@ -1397,20 +1397,30 @@
 			"topic:invalid": "Válasszon témát.",
 			"order:tooLong": "A rendelésszám túl hosszú.",
 			"message:required": "Írjon üzenetet.",
-			"message:tooLong": "Az üzenet túl hosszú."
+			"message:tooLong": "Az üzenet túl hosszú.",
+			"product:invalid": "Adjon meg egy terméklinket a MAKY.STORE ezen országverziójából.",
+			"product:tooLong": "A terméklink túl hosszú.",
+			"message:invalid": "Távolítsa el a nem támogatott karaktereket az üzenetből.",
+			"singleLine": "Egy sorban, vezérlőkarakterek nélkül adja meg."
 		},
 		"topics": {
 			"productAdvice": "Termék-tanácsadás",
 			"orderStatus": "Rendelés állapota",
 			"shipping": "Szállítás",
-			"returns": "Visszaküldés és reklamáció",
-			"complaint": "Panasz",
+			"returns": "Visszaküldés",
+			"complaint": "Reklamáció",
 			"payment": "Fizetés",
 			"account": "Fiók",
 			"businessCooperation": "Üzleti együttműködés",
 			"other": "Egyéb"
 		},
-		"topic": "Miről szól az üzenet"
+		"topic": "Miről szól az üzenet",
+		"askProduct": "Kérdés a termékről",
+		"askOrder": "Kérdés a rendelésről",
+		"product": "MAKY.STORE terméklink (nem kötelező)",
+		"vehicleHint": "Kompatibilitási kérdés esetén adja meg az autó márkáját, modelljét, gyártási évét és tetőtípusát.",
+		"newMessage": "Új üzenet",
+		"withdraw": "Elállás a szerződéstől"
 	},
 	"wishlist": {
 		"title": "Kedvenc termékek",
