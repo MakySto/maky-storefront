@@ -1,7 +1,12 @@
 import { type TypedDocumentString } from "../gql/graphql";
 import { isWriteOperation } from "@/lib/graphql-operation";
 import { saleorWriteDecision } from "@/lib/saleor/write-policy";
-import { recordSaleorQueueDepth, recordSaleorQueueWait, recordSaleorWire } from "@/lib/saleor-traffic";
+import {
+	recordSaleorQueueDepth,
+	recordSaleorQueueShed,
+	recordSaleorQueueWait,
+	recordSaleorWire,
+} from "@/lib/saleor-traffic";
 
 // ============================================================================
 // Result Types - Explicit error handling without exceptions
@@ -151,18 +156,29 @@ class RequestQueue {
 	private activeRequests = 0;
 	private readonly maxConcurrent: number;
 	private readonly minDelayMs: number;
+	private readonly maxWaiting: number;
+	private readonly maxWaitMs: number;
 
 	constructor(
 		maxConcurrent: number = SALEOR_QUEUE_DEFAULTS.maxConcurrent,
 		minDelayMs: number = SALEOR_QUEUE_DEFAULTS.minDelayMs,
+		maxWaiting: number = SALEOR_QUEUE_DEFAULTS.maxWaiting,
+		maxWaitMs: number = SALEOR_QUEUE_DEFAULTS.maxWaitMs,
 	) {
 		this.maxConcurrent = maxConcurrent;
 		this.minDelayMs = minDelayMs;
+		this.maxWaiting = maxWaiting;
+		this.maxWaitMs = maxWaitMs;
 	}
 
-	async enqueue<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+	/**
+	 * `shed`: a read that a visitor is waiting for, which is better refused at once than held for as long
+	 * as the line is. A caller that cannot be refused (a signed-in customer's own action, a walk of the
+	 * catalogue that runs for minutes on purpose) says `shed: false` and waits as it always did.
+	 */
+	async enqueue<T>(fn: () => Promise<T>, signal?: AbortSignal, shed = false): Promise<T> {
 		// The slot is this job's from here on, and `release` gives it back whatever happens below.
-		await this.acquireSlot(signal);
+		await this.acquireSlot(signal, shed);
 
 		try {
 			// The slot can come free in the same tick the deadline passes. Starting the job
@@ -197,26 +213,55 @@ class RequestQueue {
 	 * 43.8 s that way. A caller that gave up leaves the queue at once; one without a deadline
 	 * waits as before.
 	 */
-	private acquireSlot(signal?: AbortSignal): Promise<void> {
+	private acquireSlot(signal: AbortSignal | undefined, shed: boolean): Promise<void> {
 		if (this.activeRequests < this.maxConcurrent) {
 			this.activeRequests++;
 			return Promise.resolve();
 		}
 		if (signal?.aborted) return Promise.reject(new QueueWaitAbort(abortReason(signal)));
+		// The line itself is bounded for a request that may be refused. On 2026-12-25 a robot sent 42 582
+		// requests in ten minutes (about 1 000 is usual), every one of them a cold page with several
+		// Saleor reads, and the line grew to 886 waiting at an average of 30 s while Saleor answered each
+		// read in 0.5 s. The pages came back 200 with grey blocks where the products were. A visitor is
+		// better served by a refusal in a millisecond (the page says "temporarily unavailable" and
+		// remembers it for seconds, `@/lib/cache-fault`) than by a block that stays grey for 30 s.
+		if (shed && this.maxWaiting > 0 && this.queue.length >= this.maxWaiting) {
+			recordSaleorQueueShed();
+			return Promise.reject(
+				new QueueWaitAbort(new Error(`the line for Saleor is full (${this.maxWaiting})`)),
+			);
+		}
 		const waitingSince = performance.now();
 		return new Promise((resolve, reject) => {
-			const onAbort = () => {
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			const leave = () => {
 				const index = this.queue.indexOf(admit);
 				if (index !== -1) this.queue.splice(index, 1);
+				signal?.removeEventListener("abort", onAbort);
+				clearTimeout(timer);
+			};
+			const onAbort = () => {
+				leave();
 				recordSaleorQueueWait(performance.now() - waitingSince, false);
 				reject(new QueueWaitAbort(abortReason(signal!)));
 			};
 			const admit = () => {
 				signal?.removeEventListener("abort", onAbort);
+				clearTimeout(timer);
 				recordSaleorQueueWait(performance.now() - waitingSince, true);
 				resolve();
 			};
 			signal?.addEventListener("abort", onAbort, { once: true });
+			// A read without a deadline of its own is given one for the wait, so that no visitor waits for a
+			// slot longer than this however long the line is. It ends the wait only: a request that has a slot
+			// is never cut off by it.
+			if (shed && this.maxWaitMs > 0) {
+				timer = setTimeout(() => {
+					leave();
+					recordSaleorQueueShed();
+					reject(new QueueWaitAbort(new Error(`no Saleor slot came free in ${this.maxWaitMs} ms`)));
+				}, this.maxWaitMs);
+			}
 			this.queue.push(admit);
 			recordSaleorQueueDepth(this.queue.length);
 		});
@@ -327,7 +372,7 @@ function formatVariablesForLog(variables: Record<string, unknown>): string {
  * They stay configurable, because the numbers belong to this deployment and not to the code:
  * a hosted Saleor with a published rate limit would want the floor back.
  */
-const SALEOR_QUEUE_DEFAULTS = { maxConcurrent: 6, minDelayMs: 0 } as const;
+const SALEOR_QUEUE_DEFAULTS = { maxConcurrent: 6, minDelayMs: 0, maxWaiting: 150, maxWaitMs: 5_000 } as const;
 
 /**
  * A setting that is not a usable number falls back rather than being passed on.
@@ -348,6 +393,11 @@ const SALEOR_QUEUE = {
 		1,
 	),
 	minDelayMs: queueSetting(process.env.SALEOR_MIN_REQUEST_DELAY_MS, SALEOR_QUEUE_DEFAULTS.minDelayMs, 0),
+	// 0 switches the bound off. Six slots at about 0.5 s a read clear 12 reads a second, so 150 waiting is about
+	// 12 s of line and 5 s is what a read may wait whatever the line: a burst of a hundred reads from a restart
+	// or a busy minute fits in both, a flood does not.
+	maxWaiting: queueSetting(process.env.SALEOR_MAX_WAITING_REQUESTS, SALEOR_QUEUE_DEFAULTS.maxWaiting, 0),
+	maxWaitMs: queueSetting(process.env.SALEOR_MAX_QUEUE_WAIT_MS, SALEOR_QUEUE_DEFAULTS.maxWaitMs, 0),
 } as const;
 
 /**
@@ -358,7 +408,12 @@ const SALEOR_QUEUE = {
  * site that is merely slow. That is exactly the class of setting `src/instrumentation.ts`
  * exists to print.
  */
-export function saleorQueueSettings(): { maxConcurrent: number; minDelayMs: number } {
+export function saleorQueueSettings(): {
+	maxConcurrent: number;
+	minDelayMs: number;
+	maxWaiting: number;
+	maxWaitMs: number;
+} {
 	return { ...SALEOR_QUEUE };
 }
 
@@ -373,7 +428,12 @@ export function saleorQueueSettings(): { maxConcurrent: number; minDelayMs: numb
  * bridge that had 3 and 4, 2026-11-28). What the queues do together is in the `[saleor-traffic]`
  * line, which is the place to decide it from.
  */
-const requestQueue = new RequestQueue(SALEOR_QUEUE.maxConcurrent, SALEOR_QUEUE.minDelayMs);
+const requestQueue = new RequestQueue(
+	SALEOR_QUEUE.maxConcurrent,
+	SALEOR_QUEUE.minDelayMs,
+	SALEOR_QUEUE.maxWaiting,
+	SALEOR_QUEUE.maxWaitMs,
+);
 
 function getRetryConfig() {
 	const buildRetries = process.env.NEXT_BUILD_RETRIES;
@@ -666,6 +726,14 @@ type GraphQLOptions<Variables> = {
 	 * a name guessed from the text could pick the wrong one.
 	 */
 	operationName?: string;
+	/**
+	 * A read that may wait for a Saleor slot as long as it takes: a walk of the whole catalogue for a sitemap
+	 * or a feed, which runs for minutes on purpose and has nobody waiting at the other end. Every other public
+	 * read gives up at once when the line for Saleor is full, or after a few seconds in it
+	 * (`SALEOR_QUEUE_DEFAULTS`), and the page it belongs to says "temporarily unavailable". A signed-in
+	 * customer's request is never refused this way, with or without the flag.
+	 */
+	patient?: boolean;
 } & (Variables extends Record<string, never> ? { variables?: never } : { variables: Variables });
 
 type GraphQLResponse<T> = { data: T } | { errors: readonly { message: string }[] };
@@ -677,7 +745,7 @@ async function executeGraphQL<Result, Variables>(
 	operation: TypedDocumentString<Result, Variables>,
 	options: GraphQLOptions<Variables> & { withAuth: boolean },
 ): Promise<GraphQLResult<Result>> {
-	const { variables, headers, cache, revalidate, tags, withAuth, retry, signal } = options;
+	const { variables, headers, cache, revalidate, tags, withAuth, retry, signal, patient } = options;
 	const selectedOperation = options.operationName;
 
 	const operationName =
@@ -727,16 +795,20 @@ async function executeGraphQL<Result, Variables>(
 
 	let fetchResult: FetchResult;
 	try {
-		fetchResult = await requestQueue.enqueue(() => {
-			sentAt = performance.now();
-			return fetchWithRetry(
-				input,
-				withAuth,
-				operationName,
-				variablesForLog,
-				retriesFor(operation.toString(), retry),
-			);
-		}, signal);
+		fetchResult = await requestQueue.enqueue(
+			() => {
+				sentAt = performance.now();
+				return fetchWithRetry(
+					input,
+					withAuth,
+					operationName,
+					variablesForLog,
+					retriesFor(operation.toString(), retry),
+				);
+			},
+			signal,
+			!withAuth && !patient,
+		);
 	} catch (error) {
 		// The queue refused to start an expired job — nothing reached Saleor — or the fetch aborted.
 		if (error instanceof QueueWaitAbort) {
@@ -744,7 +816,12 @@ async function executeGraphQL<Result, Variables>(
 				ok: false,
 				error: {
 					type: "network",
-					message: `${operationName}: deadline exceeded before a Saleor slot came free`,
+					message: `${operationName}: ${
+						error.reason.message.startsWith("the line for Saleor") ||
+						error.reason.message.startsWith("no Saleor slot")
+							? `refused, ${error.reason.message}`
+							: "deadline exceeded before a Saleor slot came free"
+					}`,
 					isRetryable: true,
 					cause: error,
 					queueStarved: true,

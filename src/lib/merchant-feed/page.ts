@@ -53,6 +53,7 @@ export async function readFeedPage(
 			lang: getLocaleConfigByLocale(locale).graphqlLanguageCode,
 		},
 		cache: "no-store",
+		patient: true,
 	});
 	if (!result.ok) {
 		logUpstreamError("merchant-feed", upstreamError(result), { channel, after: after ?? "start" });

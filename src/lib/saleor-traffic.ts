@@ -40,11 +40,20 @@ export interface QueueWaits {
 	gaveUp: number;
 	/** The most requests waiting at one moment in one queue. */
 	peakWaiting: number;
+	/** Requests refused because the line was full or they had waited too long: nothing of them reached Saleor. */
+	shed: number;
 }
 
 const QUEUE_WAITS = Symbol.for("maky.saleor-queue-waits");
 const queueScope = globalThis as typeof globalThis & { [QUEUE_WAITS]?: QueueWaits };
-const noWaits = (): QueueWaits => ({ waited: 0, waitMs: 0, maxWaitMs: 0, gaveUp: 0, peakWaiting: 0 });
+const noWaits = (): QueueWaits => ({
+	waited: 0,
+	waitMs: 0,
+	maxWaitMs: 0,
+	gaveUp: 0,
+	peakWaiting: 0,
+	shed: 0,
+});
 const waits = (): QueueWaits => (queueScope[QUEUE_WAITS] ??= noWaits());
 
 /** One request that had to wait for a slot: given one after `ms` (`admitted`), or gone when its deadline passed. */
@@ -58,6 +67,15 @@ export function recordSaleorQueueWait(ms: number, admitted: boolean): void {
 			entry.gaveUp += 1;
 		}
 		if (ms > entry.maxWaitMs) entry.maxWaitMs = ms;
+	} catch {
+		// A counter must never break a request.
+	}
+}
+
+/** One request refused by a queue that was full or kept it waiting too long. */
+export function recordSaleorQueueShed(): void {
+	try {
+		waits().shed += 1;
 	} catch {
 		// A counter must never break a request.
 	}
@@ -127,14 +145,15 @@ export function formatTrafficLine(
 		slow += entry.slow;
 	}
 	// Requests that all gave up in the queue sent nothing, and that minute is the one to see.
-	const queued = queue && (queue.waited > 0 || queue.gaveUp > 0) ? queue : null;
+	const queued = queue && (queue.waited > 0 || queue.gaveUp > 0 || queue.shed > 0) ? queue : null;
 	if (total === 0 && !queued) return null;
 	const queueNote = queued
 		? ` | queue waited=${queued.waited}` +
 			(queued.waited ? `(avg ${Math.round(queued.waitMs / queued.waited)}ms)` : "") +
 			` gave_up=${queued.gaveUp} max_wait=${Math.round(queued.maxWaitMs)}ms peak_waiting=${
 				queued.peakWaiting
-			}`
+			}` +
+			(queued.shed ? ` shed=${queued.shed}` : "")
 		: "";
 	const ranked = [...taken.entries()].sort((a, b) => b[1].count - a[1].count);
 	const listed = ranked

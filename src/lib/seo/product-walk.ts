@@ -115,6 +115,7 @@ export async function fetchProductPage(
 	const lang = getLocaleConfigByLocale(locale).graphqlLanguageCode;
 	const result = await executePublicGraphQL(SitemapProductsDocument, {
 		variables: { channel, first: probe?.first ?? PAGE_SIZE, after, lang, localized },
+		patient: true,
 		...(probe
 			? { revalidate: REVALIDATE_SECONDS, tags: [sitemapTag(channel)], retry: false, signal: probe.signal }
 			: { cache: "no-store" as const }),

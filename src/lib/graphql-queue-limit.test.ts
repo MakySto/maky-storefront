@@ -75,12 +75,13 @@ function heldSaleor() {
 /** Let the queue hand slots on: its continuations are microtasks, a few turns deep. */
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-const find = (id: string, signal?: AbortSignal) =>
+const find = (id: string, signal?: AbortSignal, patient?: boolean) =>
 	executePublicGraphQL(CheckoutFindDocument, {
 		variables: { id, languageCode: LanguageCodeEnum.Sk },
 		cache: "no-cache",
 		retry: false,
 		signal,
+		patient,
 	});
 
 beforeEach(() => {
@@ -163,6 +164,102 @@ describe("the limit of the Saleor queue", () => {
 		await saleor.drain();
 		expect((await next).every((result) => result.ok)).toBe(true);
 		expect(saleor.state.most).toBe(SLOTS);
+	});
+});
+
+/**
+ * What a flood does to the line (2026-12-25). A robot sent 42 582 requests in ten minutes, each a cold page with
+ * several reads, and the line for Saleor grew to 886 waiting at an average of 30 s while Saleor answered in 0.5 s:
+ * pages came back 200 with grey blocks. A read that may be refused is refused at once when the line is full, and
+ * gives up after a few seconds in it; the refusal is the failure a spent deadline already is (`queueStarved`), which
+ * every page treats as "could not find out", never as an absence.
+ */
+describe("the bound of the Saleor queue", () => {
+	const MAX_WAITING = saleorQueueSettings().maxWaiting;
+	const MAX_WAIT_MS = saleorQueueSettings().maxWaitMs;
+
+	it("refuses a read at once when the line is full, and serves the ones already in it", async () => {
+		const saleor = heldSaleor();
+		const holders = Array.from({ length: SLOTS }, (_, i) => find(`holder-${i}`));
+		const line = Array.from({ length: MAX_WAITING }, (_, i) => find(`line-${i}`));
+		await settle();
+		expect(saleor.state.out).toBe(SLOTS);
+
+		const refused = await find("one-too-many");
+
+		expect(refused.ok).toBe(false);
+		expect(!refused.ok && refused.error).toMatchObject({
+			type: "network",
+			isRetryable: true,
+			queueStarved: true,
+		});
+		expect(!refused.ok && refused.error.message).toContain("refused");
+		expect(saleor.state.order).not.toContain("one-too-many");
+		expect(takeSaleorQueueWaits()).toMatchObject({ shed: 1, peakWaiting: MAX_WAITING });
+
+		// Nobody in the line was lost, and no slot with the one that was refused.
+		await saleor.drain();
+		const results = await Promise.all([...holders, ...line]);
+		expect(results.every((result) => result.ok)).toBe(true);
+		expect(saleor.state.most).toBe(SLOTS);
+	});
+
+	it("lets a read wait no longer than the budget for a slot, and never cuts one that has a slot", async () => {
+		vi.useFakeTimers();
+		try {
+			const saleor = heldSaleor();
+			const holders = Array.from({ length: SLOTS }, (_, i) => find(`holder-${i}`));
+			const impatient = find("waited-too-long");
+			await vi.advanceTimersByTimeAsync(MAX_WAIT_MS - 100);
+			// Still in line: the budget is not over.
+			expect(saleor.state.order).not.toContain("waited-too-long");
+			await vi.advanceTimersByTimeAsync(200);
+
+			const result = await impatient;
+			expect(result.ok).toBe(false);
+			expect(!result.ok && result.error.queueStarved).toBe(true);
+			expect(saleor.state.order).not.toContain("waited-too-long");
+			expect(takeSaleorQueueWaits()).toMatchObject({ shed: 1 });
+
+			// The holders have been on the wire longer than the budget and still get their answer.
+			saleor.answer();
+			expect((await Promise.all(holders)).every((r) => r.ok)).toBe(true);
+			// The timer of a read that was served does not fire later and take a slot with it.
+			const served = find("served");
+			await vi.advanceTimersByTimeAsync(0);
+			saleor.answer();
+			expect((await served).ok).toBe(true);
+			await vi.advanceTimersByTimeAsync(MAX_WAIT_MS * 2);
+			expect(takeSaleorQueueWaits().shed).toBe(0);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("does not refuse a patient read, however long the line or the wait", async () => {
+		vi.useFakeTimers();
+		try {
+			const saleor = heldSaleor();
+			const holders = Array.from({ length: SLOTS }, (_, i) => find(`holder-${i}`));
+			const patient = Array.from({ length: MAX_WAITING + 20 }, (_, i) => find(`walk-${i}`, undefined, true));
+			// Past the budget, short of the 15 s the wire itself may take: the holders still hold their slots.
+			await vi.advanceTimersByTimeAsync(MAX_WAIT_MS * 2);
+			expect(saleor.state.order.filter((id) => id.startsWith("walk-"))).toHaveLength(0);
+			expect(takeSaleorQueueWaits().shed).toBe(0);
+
+			for (
+				let round = 0;
+				round < 1_000 && (saleor.state.out > 0 || saleor.state.sent < SLOTS + patient.length);
+				round += 1
+			) {
+				saleor.answer();
+				await vi.advanceTimersByTimeAsync(0);
+			}
+			const results = await Promise.all([...holders, ...patient]);
+			expect(results.every((result) => result.ok)).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 

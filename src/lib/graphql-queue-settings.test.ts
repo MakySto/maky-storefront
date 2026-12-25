@@ -24,7 +24,12 @@ async function settingsWith(env: Record<string, string | undefined>) {
 	return saleorQueueSettings();
 }
 
-const KEYS = ["SALEOR_MAX_CONCURRENT_REQUESTS", "SALEOR_MIN_REQUEST_DELAY_MS"] as const;
+const KEYS = [
+	"SALEOR_MAX_CONCURRENT_REQUESTS",
+	"SALEOR_MIN_REQUEST_DELAY_MS",
+	"SALEOR_MAX_WAITING_REQUESTS",
+	"SALEOR_MAX_QUEUE_WAIT_MS",
+] as const;
 const saved: Record<string, string | undefined> = {};
 
 beforeEach(() => {
@@ -55,7 +60,7 @@ describe("Saleor request queue settings", () => {
 			SALEOR_MAX_CONCURRENT_REQUESTS: "4",
 			SALEOR_MIN_REQUEST_DELAY_MS: "250",
 		});
-		expect(s).toEqual({ maxConcurrent: 4, minDelayMs: 250 });
+		expect(s).toMatchObject({ maxConcurrent: 4, minDelayMs: 250 });
 	});
 
 	it("accepts an explicit zero delay rather than treating it as unset", async () => {
@@ -85,5 +90,23 @@ describe("Saleor request queue settings", () => {
 			SALEOR_MIN_REQUEST_DELAY_MS: "-5",
 		});
 		expect(s.minDelayMs).toBe(0);
+	});
+
+	it("bounds the line by default, takes explicit values, and lets zero switch the bound off", async () => {
+		const unset = await settingsWith({
+			SALEOR_MAX_WAITING_REQUESTS: undefined,
+			SALEOR_MAX_QUEUE_WAIT_MS: undefined,
+		});
+		expect(unset).toMatchObject({ maxWaiting: 150, maxWaitMs: 5_000 });
+
+		const set = await settingsWith({ SALEOR_MAX_WAITING_REQUESTS: "40", SALEOR_MAX_QUEUE_WAIT_MS: "2000" });
+		expect(set).toMatchObject({ maxWaiting: 40, maxWaitMs: 2_000 });
+
+		const off = await settingsWith({ SALEOR_MAX_WAITING_REQUESTS: "0", SALEOR_MAX_QUEUE_WAIT_MS: "0" });
+		expect(off).toMatchObject({ maxWaiting: 0, maxWaitMs: 0 });
+
+		// A mistyped value falls back to the bound, not to no bound.
+		const bad = await settingsWith({ SALEOR_MAX_WAITING_REQUESTS: "many", SALEOR_MAX_QUEUE_WAIT_MS: "-1" });
+		expect(bad).toMatchObject({ maxWaiting: 150, maxWaitMs: 5_000 });
 	});
 });

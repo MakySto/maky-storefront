@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	formatTrafficLine,
 	recordSaleorQueueDepth,
+	recordSaleorQueueShed,
 	recordSaleorQueueWait,
 	recordSaleorWire,
 	startSaleorTrafficLog,
@@ -77,7 +78,14 @@ describe("saleor traffic", () => {
 				" | queue waited=2(avg 200ms) gave_up=1 max_wait=1500ms peak_waiting=7",
 		);
 		// Taken means emptied: the next minute starts from zero.
-		expect(takeSaleorQueueWaits()).toEqual({ waited: 0, waitMs: 0, maxWaitMs: 0, gaveUp: 0, peakWaiting: 0 });
+		expect(takeSaleorQueueWaits()).toEqual({
+			waited: 0,
+			waitMs: 0,
+			maxWaitMs: 0,
+			gaveUp: 0,
+			peakWaiting: 0,
+			shed: 0,
+		});
 	});
 
 	it("prints the minute in which every request gave up in the queue and none was sent", () => {
@@ -92,6 +100,21 @@ describe("saleor traffic", () => {
 		expect(line).toBe(
 			"[saleor-traffic] t=2026-12-14T07:02:00.000Z window=60s total=0 failed=0 slow=0" +
 				" | queue waited=0 gave_up=1 max_wait=1500ms peak_waiting=4",
+		);
+	});
+
+	it("says how many requests were refused, and prints a minute in which that was all that happened", () => {
+		recordSaleorQueueShed();
+		recordSaleorQueueShed();
+		const line = formatTrafficLine(
+			takeSaleorTraffic(),
+			new Date("2026-12-25T11:00:00Z"),
+			60,
+			takeSaleorQueueWaits(),
+		);
+		expect(line).toBe(
+			"[saleor-traffic] t=2026-12-25T11:00:00.000Z window=60s total=0 failed=0 slow=0" +
+				" | queue waited=0 gave_up=0 max_wait=0ms peak_waiting=0 shed=2",
 		);
 	});
 
