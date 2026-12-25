@@ -1,0 +1,7 @@
+{
+  "ok": false,
+  "error": {
+    "code": "WITHDRAWAL_NOT_FOUND",
+    "message": "No withdrawal is stored for this submission."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "contract": "withdrawal-case-v1",
+  "requestId": "7d0a4f0e-5a55-4f0c-9a0e-3c2c1f6b7a10",
+  "proof": {
+    "kind": "link",
+    "token": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "submissionNumber": "ODS-2026-004821",
+  "action": {
+    "type": "requestPickup",
+    "address": {
+      "street": "Testovacia 12",
+      "city": "Žilina",
+      "zip": "01001"
+    },
+    "phone": "+421 900 000 000",
+    "note": "Strešný box, 190 × 63 × 39 cm.\nDruhé poschodie."
+  }
+}

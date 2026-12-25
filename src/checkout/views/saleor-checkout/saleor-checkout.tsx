@@ -36,7 +36,7 @@ import { marketHref } from "@/lib/channel-map";
  *
  * One responsive order summary. On narrow screens it precedes the form and can be expanded.
  */
-export const SaleorCheckout: FC = () => {
+export const SaleorCheckout: FC<{ invitationChannel: string | null }> = ({ invitationChannel }) => {
 	const t = useTranslations("checkout");
 	const { checkout, fetching: fetchingCheckout } = useCheckout();
 	const { loadState } = useCheckoutData();
@@ -144,6 +144,7 @@ export const SaleorCheckout: FC = () => {
 							{currentStep.id === "INFO" && (
 								<InformationStep
 									checkout={checkout}
+									invitationChannel={invitationChannel}
 									onNext={() => goToStep(isShippingRequired ? "SHIPPING" : "PAYMENT")}
 									onGoToPayment={() => goToStep("PAYMENT")}
 								/>

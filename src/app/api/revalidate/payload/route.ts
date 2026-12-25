@@ -3,6 +3,7 @@ import { type NextRequest } from "next/server";
 import { readBearerToken, verifyPayloadRevalidateSecret } from "@/lib/cms/revalidate-auth";
 import { parseCmsRevalidateEvent, tagsForCmsEvent } from "@/lib/cms/revalidate-event";
 import { revalidationTargets } from "@/lib/cms/revalidate-targets";
+import { expiresAtOnce } from "@/lib/reviews/tags";
 
 /**
  * Cache invalidation for Payload CMS content.
@@ -42,10 +43,13 @@ import { revalidationTargets } from "@/lib/cms/revalidate-targets";
  * targets never widen what is invalidated and never open a market; they only describe.
  */
 
-/** Only ever tags this endpoint derived itself — never a path or tag from the body. */
+/**
+ * Only ever tags this endpoint derived itself — never a path or tag from the body. Ratings and their switches
+ * are the exception to `"max"` (`expiresAtOnce`).
+ */
 function revalidateDerivedTags(tags: readonly string[]): void {
 	for (const tag of tags) {
-		revalidateTag(tag, "max");
+		revalidateTag(tag, expiresAtOnce(tag) ? { expire: 0 } : "max");
 	}
 }
 

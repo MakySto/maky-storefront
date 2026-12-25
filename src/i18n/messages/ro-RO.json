@@ -1368,6 +1368,7 @@
 		"quoteFor": "Ofertă pentru: {product}",
 		"quoteHelp": "Scrieți-ne sau sunați-ne și indicați acest produs.",
 		"quoteMessage": "Bună ziua, aș dori o ofertă pentru produsul: {product}.",
+		"somethingElse": "Vreau să scriu despre altceva",
 		"name": "Nume și prenume",
 		"email": "E-mail",
 		"phone": "Telefon (opțional)",
@@ -1378,7 +1379,7 @@
 		"received": "Am primit mesajul dumneavoastră.",
 		"reference": "Număr de înregistrare: {number}",
 		"alreadyReceived": "Aveam deja acest mesaj — nu l-am trimis a doua oară.",
-		"emailNote": "Confirmarea se trimite prin e-mail. Dacă nu ajunge, mesajul este oricum înregistrat — este suficient să indicați numărul de înregistrare.",
+		"emailNote": "Păstrați numărul de înregistrare. Chiar dacă nu primiți confirmarea prin e-mail, nu trebuie să retrimiteți mesajul.",
 		"errorTitle": "Mesajul nu a putut fi trimis",
 		"unavailable": "Încercați din nou în câteva momente. Dacă ați trimis deja, mesajul poate fi salvat — nu creați unul nou, încercați din nou.",
 		"conflict": "Această înregistrare există deja cu alt conținut. Începeți un mesaj nou.",
@@ -1397,20 +1398,30 @@
 			"topic:invalid": "Alegeți un subiect.",
 			"order:tooLong": "Numărul comenzii este prea lung.",
 			"message:required": "Scrieți un mesaj.",
-			"message:tooLong": "Mesajul este prea lung."
+			"message:tooLong": "Mesajul este prea lung.",
+			"product:invalid": "Introduceți un link către un produs din această versiune a magazinului MAKY.STORE.",
+			"product:tooLong": "Linkul produsului este prea lung.",
+			"message:invalid": "Eliminați caracterele nepermise din mesaj.",
+			"singleLine": "Folosiți un singur rând, fără caractere de control."
 		},
 		"topics": {
 			"productAdvice": "Consiliere despre produs",
 			"orderStatus": "Starea comenzii",
 			"shipping": "Livrare",
-			"returns": "Retururi și reclamații",
+			"returns": "Retur",
 			"complaint": "Reclamație",
 			"payment": "Plată",
 			"account": "Cont",
 			"businessCooperation": "Colaborare comercială",
 			"other": "Altele"
 		},
-		"topic": "Subiectul mesajului"
+		"topic": "Subiectul mesajului",
+		"askProduct": "Întreabă despre produs",
+		"askOrder": "Întreabă despre comandă",
+		"product": "Link către un produs MAKY.STORE (opțional)",
+		"vehicleHint": "Pentru întrebări despre compatibilitate, precizați marca, modelul, anul de fabricație și tipul de plafon al mașinii.",
+		"newMessage": "Mesaj nou",
+		"withdraw": "Retragere din contract"
 	},
 	"wishlist": {
 		"title": "Produse favorite",

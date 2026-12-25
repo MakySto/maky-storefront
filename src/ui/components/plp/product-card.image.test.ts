@@ -30,7 +30,6 @@ const listItem = (thumbnailUrl: string | null, gallery: string[] = []) =>
 		name: "Autochladnička 40 l",
 		slug: "autochladnicka-40-l",
 		isAvailableForPurchase: true,
-		rating: null,
 		created: null,
 		attributes: [],
 		category: null,

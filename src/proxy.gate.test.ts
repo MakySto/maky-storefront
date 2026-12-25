@@ -234,6 +234,10 @@ describe("classifyRoute cannot be made to throw", () => {
 });
 
 describe("real routes are never mistaken for products", () => {
+	// Two of them exist only where ratings are switched on, so they are on here, as they are for a customer.
+	beforeEach(() => vi.stubEnv("MAKY_REVIEWS_MARKETS", "sk"));
+	afterEach(() => vi.unstubAllEnvs());
+
 	// The stub answers `absent`, so a classification regression 404s loudly here
 	// rather than silently passing.
 	for (const segment of [...MARKET_ROOT_SEGMENTS]) {
@@ -249,6 +253,16 @@ describe("real routes are never mistaken for products", () => {
 
 			expect(res.status).not.toBe(404);
 			expect(res.headers.get("x-maky-gate")).toBe("unclassified");
+			expect(mock).not.toHaveBeenCalled();
+		});
+	}
+
+	for (const segment of ["ako-overujeme-hodnotenia", "hodnotenie-obchodu"]) {
+		it(`answers 404 for /sk/${segment} while ratings are off, still without asking Saleor`, async () => {
+			vi.stubEnv("MAKY_REVIEWS_MARKETS", "");
+			const mock = upstream(absent);
+
+			expect((await proxy(req(`/sk/${segment}`))).status).toBe(404);
 			expect(mock).not.toHaveBeenCalled();
 		});
 	}

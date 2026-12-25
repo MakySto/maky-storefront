@@ -1,0 +1,28 @@
+{
+  "request": {
+    "version": 1,
+    "email": "zakaznik1@example.test",
+    "language": "sk",
+    "market": "SK",
+    "mayPublish": true,
+    "product": {
+      "name": "Skúšobný strešný box",
+      "productId": "UHJvZHVjdDplMDc3MDcwZg==",
+      "slug": "skusobny-box-e077070f",
+      "variantId": "UHJvZHVjdFZhcmlhbnQ6ZTA3NzA3MGY="
+    },
+    "question": "Sedí to na moju Octaviu?",
+    "visitor": "visitor-sample-00000001",
+    "fitVersion": "cfm-1"
+  },
+  "response": {
+    "emailConfirmed": false,
+    "ok": true,
+    "question": {
+      "id": "01900000-0000-7000-8000-000000000001",
+      "state": "waiting"
+    },
+    "replayed": false,
+    "version": 1
+  }
+}

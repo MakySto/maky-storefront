@@ -24,6 +24,7 @@
 		"knip": "knip",
 		"prepare": "husky install",
 		"i18n:check": "node scripts/i18n/check-commerce-i18n.mjs && node scripts/i18n/check-locale-matrix.mjs && node scripts/i18n/check-message-parity.mjs",
+		"check:graphql": "node scripts/checks/graphql-documents.mjs",
 		"check:css": "node scripts/checks/css-utilities.mjs",
 		"check:shells": "node scripts/checks/shell-outlining.mjs",
 		"check:nav": "node scripts/checks/nav-links.mjs",

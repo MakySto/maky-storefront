@@ -56,6 +56,7 @@ import { ProductGrid } from "@/ui/components/plp/product-grid";
 import { transformToProductCard } from "@/ui/components/plp/utils";
 import { buildFilterVariables } from "@/ui/components/plp/filter-utils";
 import { baseNamesById } from "@/lib/analytics/base-names";
+import { withRatings } from "@/lib/reviews/cards";
 
 /**
  * The snow-chain shelf's pages by tyre size (`/sk/snehove-retaze/205-60-r16`), by rim (`/sk/snehove-retaze/r16`) and
@@ -166,8 +167,11 @@ async function loadCards(channel: string, locale: string, productIds: readonly s
 	const localized = resolveExactLocaleProducts(nodes, locale);
 	const baseNames = baseNamesById(nodes);
 	return {
-		cards: localized.products.map((product) =>
-			transformToProductCard(product, channel, locale, baseNames.get(product.id)),
+		cards: await withRatings(
+			channel,
+			localized.products.map((product) =>
+				transformToProductCard(product, channel, locale, baseNames.get(product.id)),
+			),
 		),
 		dropped: localized.dropped,
 	};

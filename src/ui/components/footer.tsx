@@ -8,6 +8,8 @@ import { HeaderMarketControls } from "./header/header-market-controls";
 import { CopyrightText } from "./copyright-text";
 import { Logo } from "./shared/logo";
 import { marketHref, REVERSE_MAP } from "@/lib/channel-map";
+import { REVIEW_ROUTES } from "@/lib/reviews/routes";
+import { reviewsState } from "@/lib/reviews/settings";
 import { marketHasRoute } from "@/lib/route-policy";
 import { visibleNavLinks } from "@/lib/cms/availability";
 import { getMarketAssortment, offersFullRange } from "@/lib/market-assortment";
@@ -84,6 +86,28 @@ export function footerLegalLinks(channel: string) {
 async function FooterMarketControls() {
 	await connection();
 	return <HeaderMarketControls markets={liveMarkets()} tone="dark" />;
+}
+
+/**
+ * How customers rate shopping here, and how ratings are checked. Only where ratings are switched on, which is
+ * a setting of the CMS and of this process, so it is asked for on every request and not baked into the shell.
+ */
+async function FooterReviewLinks({ channel }: { channel: string }) {
+	await connection();
+	const reviews = await reviewsState(channel);
+	if (reviews.state !== "on") return null;
+	const { copy } = reviews.market;
+	const links = [
+		...(reviews.capabilities.shop ? [{ href: REVIEW_ROUTES.shop, label: copy.shop.link }] : []),
+		{ href: REVIEW_ROUTES.rules, label: copy.rules.title },
+	];
+	return links.map(({ href, label }) => (
+		<li key={href}>
+			<Link href={marketHref(channel, href)} prefetch={false} className={linkClass}>
+				{label}
+			</Link>
+		</li>
+	));
 }
 
 export async function Footer({ channel }: { channel: string }) {
@@ -165,6 +189,9 @@ export async function Footer({ channel }: { channel: string }) {
 										</Link>
 									</li>
 								))}
+								<Suspense fallback={null}>
+									<FooterReviewLinks channel={channel} />
+								</Suspense>
 							</ul>
 						</div>
 					)}

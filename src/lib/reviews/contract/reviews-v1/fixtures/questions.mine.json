@@ -1,0 +1,38 @@
+{
+  "request": {
+    "version": 1,
+    "actor": {
+      "session": "0000000000000000000000000000000000000000000000000000000000000001",
+      "type": "session"
+    }
+  },
+  "response": {
+    "next": null,
+    "ok": true,
+    "questions": [
+      {
+        "askedAt": "2026-12-23T10:27:26.388Z",
+        "emailConfirmed": true,
+        "id": "01900000-0000-7000-8000-000000000001",
+        "mayPublish": true,
+        "messages": [],
+        "product": {
+          "id": "UHJvZHVjdDo3OTg4YzQ0OQ==",
+          "name": "Skúšobný strešný box",
+          "slug": "skusobny-box-7988c449",
+          "variantId": "UHJvZHVjdFZhcmlhbnQ6Nzk4OGM0NDk=",
+          "variantName": null
+        },
+        "proposal": "Otvára sa box z oboch strán?",
+        "proposalRevision": 1,
+        "publicAnswer": null,
+        "publicQuestion": null,
+        "question": "Dá sa box otvoriť z oboch strán?",
+        "state": "asked-back",
+        "vehicle": null,
+        "version": 2
+      }
+    ],
+    "version": 1
+  }
+}

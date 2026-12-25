@@ -34,6 +34,8 @@ type CheckoutAppProps = {
 	shippingCountries: ShippingCountries;
 	/** Company purchase (MAKY-B2B-V1): two booleans from the server, never a token. */
 	b2bConfig: CheckoutB2bConfig;
+	/** The channel to ask about the box for an e-mail after the delivery; `null` in a market without ratings. */
+	invitationChannel: string | null;
 };
 
 // Installed at module scope, before any payment code can run (upstream pattern) —
@@ -58,6 +60,7 @@ export function CheckoutApp({
 	initialUser,
 	shippingCountries,
 	b2bConfig,
+	invitationChannel,
 }: CheckoutAppProps) {
 	return (
 		<AuthProvider>
@@ -81,7 +84,7 @@ export function CheckoutApp({
 									<Suspense fallback={<CheckoutSkeleton />}>
 										<OrderVerification checkoutId={checkoutId}>
 											<StripeCheckoutCompletionHost />
-											<SaleorCheckout />
+											<SaleorCheckout invitationChannel={invitationChannel} />
 										</OrderVerification>
 									</Suspense>
 								</ErrorBoundary>

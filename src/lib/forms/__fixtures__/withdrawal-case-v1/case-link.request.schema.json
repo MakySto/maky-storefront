@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "case-link.request.schema.json",
+  "title": "MAKY withdrawal case link request",
+  "description": "Body of POST /api/forms/withdrawal/case-link. The answer is always {\"ok\": true} when the status is switched on.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "requestId",
+    "submissionNumber",
+    "email"
+  ],
+  "properties": {
+    "contract": {
+      "const": "withdrawal-case-v1"
+    },
+    "requestId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "submissionNumber": {
+      "type": "string",
+      "pattern": "^ODS-\\d{4}-\\d{6}$"
+    },
+    "email": {
+      "type": "string",
+      "pattern": "^\\S{3,320}$"
+    }
+  }
+}

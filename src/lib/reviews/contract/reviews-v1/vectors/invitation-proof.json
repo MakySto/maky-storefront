@@ -1,0 +1,273 @@
+{
+  "version": 1,
+  "note": "An invitation is planned only when the choice (`maky_review_invitation`) and its proof (`maky_review_invitation_proof`) agree with the order Saleor created from the same checkoutComplete call. `refused` is internal; the customer only gets no invitation.",
+  "recipient": {
+    "email": "Zakaznik.Skusobny@Example.test ",
+    "value": "sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916",
+    "how": "sha256: + SHA-256 of the address without white space, in lower case"
+  },
+  "cases": [
+    {
+      "name": "yes, written with the order",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "at": "2026-12-01T10:00:00.000Z",
+        "notice": "sk-2026-12"
+      }
+    },
+    {
+      "name": "clocks five minutes apart",
+      "order": {
+        "createdAt": "2026-12-01T10:05:00Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "at": "2026-12-01T10:00:00.000Z",
+        "notice": "sk-2026-12"
+      }
+    },
+    {
+      "name": "an old yes of the cart without a proof",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": null,
+      "expected": {
+        "refused": "missing"
+      }
+    },
+    {
+      "name": "empty proof",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "",
+      "expected": {
+        "refused": "missing"
+      }
+    },
+    {
+      "name": "the last choice is no, the old yes stayed",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"no\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": null, \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "state"
+      }
+    },
+    {
+      "name": "the last choice is not known",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"unknown\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": null, \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "state"
+      }
+    },
+    {
+      "name": "proof says yes, the choice is empty",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "choice"
+      }
+    },
+    {
+      "name": "the choice is of another moment",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-11-30T09:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "choice"
+      }
+    },
+    {
+      "name": "the choice is of another wording",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-11\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "choice"
+      }
+    },
+    {
+      "name": "another market",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"CZ\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "market"
+      }
+    },
+    {
+      "name": "an order without a known market",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": null
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "market"
+      }
+    },
+    {
+      "name": "another recipient",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "niekto.iny@example.test",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "recipient"
+      }
+    },
+    {
+      "name": "the recipient was not known",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": null}",
+      "expected": {
+        "refused": "recipient"
+      }
+    },
+    {
+      "name": "an order without an address",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "recipient"
+      }
+    },
+    {
+      "name": "proof of an earlier attempt",
+      "order": {
+        "createdAt": "2026-12-01T10:05:01Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "time"
+      }
+    },
+    {
+      "name": "another purpose",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"newsletter\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "shape"
+      }
+    },
+    {
+      "name": "no completion",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"attempt-1\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "shape"
+      }
+    },
+    {
+      "name": "a field nobody has agreed on",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 1, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\", \"extra\": true}",
+      "expected": {
+        "refused": "shape"
+      }
+    },
+    {
+      "name": "another version",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "{\"version\": 2, \"purpose\": \"review-invitation\", \"state\": \"yes\", \"at\": \"2026-12-01T10:00:00.000Z\", \"completion\": \"01900000-0000-7000-8000-000000000001\", \"notice\": \"sk-2026-12\", \"market\": \"SK\", \"recipient\": \"sha256:d2790bfeffe566be0e39db4755f866d6fae5512bc6e0c01cca90ec3510f70916\"}",
+      "expected": {
+        "refused": "shape"
+      }
+    },
+    {
+      "name": "not JSON",
+      "order": {
+        "createdAt": "2026-12-01T10:00:02Z",
+        "email": "Zakaznik.Skusobny@Example.test ",
+        "market": "SK"
+      },
+      "choice": "{\"version\": 1, \"at\": \"2026-12-01T10:00:00.000Z\", \"notice\": \"sk-2026-12\"}",
+      "proof": "yes",
+      "expected": {
+        "refused": "shape"
+      }
+    }
+  ]
+}

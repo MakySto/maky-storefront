@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "revision": {
+    "header": "X-Maky-Reviews-Revision",
+    "request": "The newest revision the web reads. Without it the CMS answers in 1.1 (compat/schema-1.1.0.json).",
+    "response": "The revision of this answer. Without it the CMS is older than 1.2.",
+    "values": ["1.1", "1.2"]
+  },
+  "signed": {
+    "access/request": {
+      "path": "/api/reviews/v1/access/request",
+      "request": "request.access.request",
+      "response": "response.access.request",
+      "status": 202
+    },
+    "access/exchange": {
+      "path": "/api/reviews/v1/access/exchange",
+      "request": "request.access.exchange",
+      "response": "response.access.exchange",
+      "status": 200
+    },
+    "access/revoke": {
+      "path": "/api/reviews/v1/access/revoke",
+      "request": "request.access.revoke",
+      "response": "response.access.revoke",
+      "status": 200
+    },
+    "unsubscribe": {
+      "path": "/api/reviews/v1/unsubscribe",
+      "request": "request.unsubscribe",
+      "response": "response.unsubscribe",
+      "status": 200
+    },
+    "eligibility": {
+      "path": "/api/reviews/v1/eligibility",
+      "request": "request.eligibility",
+      "response": "response.eligibility",
+      "status": 200
+    },
+    "submissions": {
+      "path": "/api/reviews/v1/submissions",
+      "request": "request.submissions",
+      "response": "response.submissions",
+      "status": 201
+    },
+    "submissions/status": {
+      "path": "/api/reviews/v1/submissions/status",
+      "request": "request.submissions.status",
+      "response": "response.submissions.status",
+      "status": 200
+    },
+    "mine": {
+      "path": "/api/reviews/v1/mine",
+      "request": "request.mine",
+      "response": "response.mine",
+      "status": 200
+    },
+    "mine/update": {
+      "path": "/api/reviews/v1/mine/update",
+      "request": "request.mine.update",
+      "response": "response.mine.update",
+      "status": 200
+    },
+    "mine/withdraw": {
+      "path": "/api/reviews/v1/mine/withdraw",
+      "request": "request.mine.withdraw",
+      "response": "response.mine.withdraw",
+      "status": 200
+    },
+    "mine/accept-proposal": {
+      "path": "/api/reviews/v1/mine/accept-proposal",
+      "request": "request.mine.accept-proposal",
+      "response": "response.mine.accept-proposal",
+      "status": 200
+    },
+    "media": {
+      "path": "/api/reviews/v1/media",
+      "request": "request.media",
+      "response": "response.media",
+      "status": 201
+    },
+    "media/remove": {
+      "path": "/api/reviews/v1/media/remove",
+      "request": "request.media.remove",
+      "response": "response.media.remove",
+      "status": 200
+    },
+    "questions": {
+      "path": "/api/reviews/v1/questions",
+      "request": "request.questions",
+      "response": "response.questions",
+      "status": 201
+    },
+    "questions/mine": {
+      "path": "/api/reviews/v1/questions/mine",
+      "request": "request.questions.mine",
+      "response": "response.questions.mine",
+      "status": 200
+    },
+    "questions/follow-up": {
+      "path": "/api/reviews/v1/questions/follow-up",
+      "request": "request.questions.follow-up",
+      "response": "response.questions.follow-up",
+      "status": 200
+    },
+    "questions/accept-proposal": {
+      "path": "/api/reviews/v1/questions/accept-proposal",
+      "request": "request.questions.accept-proposal",
+      "response": "response.questions.accept-proposal",
+      "status": 200
+    },
+    "questions/withdraw": {
+      "path": "/api/reviews/v1/questions/withdraw",
+      "request": "request.questions.withdraw",
+      "response": "response.questions.withdraw",
+      "status": 200
+    },
+    "questions/buyer-answer": {
+      "path": "/api/reviews/v1/questions/buyer-answer",
+      "request": "request.questions.buyer-answer",
+      "response": "response.questions.buyer-answer",
+      "status": 201
+    },
+    "questions/bases": {
+      "path": "/api/reviews/v1/questions/bases",
+      "request": "request.questions.bases",
+      "response": "response.questions.bases",
+      "status": 200
+    },
+    "questions/basis-changed": {
+      "path": "/api/reviews/v1/questions/basis-changed",
+      "request": "request.questions.basis-changed",
+      "response": "response.questions.basis-changed",
+      "status": 200
+    },
+    "signals/helpful": {
+      "path": "/api/reviews/v1/signals/helpful",
+      "request": "request.signals.helpful",
+      "response": "response.signals.helpful",
+      "status": 200
+    },
+    "reports": {
+      "path": "/api/reviews/v1/reports",
+      "request": "request.reports",
+      "response": "response.reports",
+      "status": 202
+    }
+  },
+  "public": {
+    "summaries": {
+      "method": "POST",
+      "path": "/api/reviews/v1/public/summaries",
+      "request": "public.summaries.request",
+      "response": "public.summaries"
+    },
+    "reviews": {
+      "method": "GET",
+      "path": "/api/reviews/v1/public/reviews",
+      "query": [
+        "market",
+        "subject",
+        "stars",
+        "photos",
+        "vehicle",
+        "sort",
+        "cursor",
+        "limit",
+        "period"
+      ],
+      "response": "public.reviews"
+    },
+    "rated": {
+      "method": "GET",
+      "path": "/api/reviews/v1/public/rated",
+      "query": ["market", "cursor", "limit"],
+      "response": "public.rated"
+    },
+    "shop": {
+      "method": "GET",
+      "path": "/api/reviews/v1/public/shop",
+      "query": ["market"],
+      "response": "public.shop"
+    },
+    "questions": {
+      "method": "GET",
+      "path": "/api/reviews/v1/public/questions",
+      "query": ["market", "subject", "q", "limit", "offset"],
+      "response": "public.questions"
+    },
+    "settings": {
+      "method": "GET",
+      "path": "/api/reviews/v1/public/settings",
+      "query": ["market"],
+      "response": "public.settings"
+    },
+    "changes": {
+      "method": "GET",
+      "path": "/api/reviews/v1/public/changes",
+      "query": ["market", "after", "limit"],
+      "response": "public.changes"
+    },
+    "media": {
+      "method": "GET",
+      "path": "/api/reviews/v1/public/media/:id",
+      "query": ["size"],
+      "response": "image/webp"
+    }
+  },
+  "errors": {
+    "ALREADY_REVIEWED": 409,
+    "AUTH_UNAVAILABLE": 503,
+    "BODY_TOO_LARGE": 413,
+    "CAPABILITY_OFF": 409,
+    "CHOICE_NOT_ALLOWED": 403,
+    "IDEMPOTENCY_CONFLICT": 409,
+    "INTERNAL_ERROR": 500,
+    "INVALID_IDEMPOTENCY_KEY": 400,
+    "INVALID_JSON": 400,
+    "INVALID_REQUEST": 422,
+    "INVALID_SIGNATURE": 401,
+    "INVALID_TIMESTAMP": 401,
+    "LINK_NOT_VALID": 401,
+    "NOT_FOUND": 404,
+    "ORDERS_UNAVAILABLE": 503,
+    "PHOTO_REFUSED": 422,
+    "RECEIPT_NOT_CONFIRMED": 422,
+    "SESSION_ENDED": 401,
+    "STALE_TIMESTAMP": 401,
+    "TOO_LARGE": 413,
+    "TOO_MANY_PHOTOS": 409,
+    "TOO_MANY_REQUESTS": 429,
+    "UNSUPPORTED_MEDIA_TYPE": 415,
+    "VERSION_CONFLICT": 409
+  },
+  "webPaths": {
+    "note": "Paths the CMS writes into e-mails. The storefront must serve them. The secret stands after # so no server log sees it.",
+    "review": "https://maky.store/sk/hodnotenie#<token>[.<encodeURIComponent(lineId)>[.<stars 1 to 5>]]",
+    "question": "https://maky.store/sk/otazka#<token>",
+    "unsubscribe": "https://maky.store/sk/hodnotenie/odhlasenie#<token>",
+    "unsubscribeOneClick": "https://maky.store/api/reviews/unsubscribe/<token>",
+    "publicQuestion": "https://maky.store/sk/<slug>?variant=<variantId>#otazky"
+  }
+}

@@ -11,6 +11,7 @@ import { AccountNav } from "@/ui/components/account/account-nav";
 import { AccountSkeleton } from "@/ui/components/account/account-skeleton";
 import { AccountUnavailable } from "@/ui/components/account/account-unavailable";
 import { AccountProvider } from "@/ui/components/account/account-context";
+import { reviewsMarket } from "@/lib/reviews/markets";
 import { getAccountProfile } from "./get-current-user";
 
 export async function generateMetadata(props: { params: Promise<{ channel: string }> }): Promise<Metadata> {
@@ -26,10 +27,16 @@ export async function generateMetadata(props: { params: Promise<{ channel: strin
 	};
 }
 
-export default function AccountLayout({ children }: { children: ReactNode }) {
+export default function AccountLayout({
+	children,
+	params,
+}: {
+	children: ReactNode;
+	params: Promise<{ channel: string }>;
+}) {
 	return (
 		<Suspense fallback={<AccountSkeleton />}>
-			<AccountShell>{children}</AccountShell>
+			<AccountShell params={params}>{children}</AccountShell>
 		</Suspense>
 	);
 }
@@ -48,7 +55,13 @@ function SignIn() {
 	);
 }
 
-async function AccountShell({ children }: { children: ReactNode }) {
+async function AccountShell({
+	children,
+	params,
+}: {
+	children: ReactNode;
+	params: Promise<{ channel: string }>;
+}) {
 	const { state, user } = await getAccountProfile();
 	if (state === "renew") {
 		return (
@@ -65,12 +78,15 @@ async function AccountShell({ children }: { children: ReactNode }) {
 	if (state === "guest") return <SignIn />;
 	if (!user) return <AccountUnavailable />;
 
+	// Not only while something is switched on: this is also the way back to one's own words.
+	const reviews = reviewsMarket((await params).channel);
+
 	return (
 		<AccountProvider user={user}>
 			<div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
 				<div className="flex flex-col gap-8 md:flex-row">
 					<aside className="shrink-0 md:min-h-[60vh] md:w-52">
-						<AccountNav />
+						<AccountNav reviewsLabel={reviews?.copy.account.nav ?? null} />
 					</aside>
 					<div className="min-w-0 flex-1">{children}</div>
 				</div>

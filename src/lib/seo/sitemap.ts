@@ -23,6 +23,7 @@ import { CHANNEL_MAP, localizeMarketPath } from "@/lib/channel-map";
 import { indexableMarkets } from "@/lib/market-state";
 import { marketHasRoute, ROUTE_POLICY } from "@/lib/route-policy";
 import { cmsRouteAvailable } from "@/lib/cms/availability";
+import { marketWith, reviewsState } from "@/lib/reviews/settings";
 import { indexabilityOf } from "@/lib/catalog-content/publication";
 import { canonicalCatalogPath } from "@/lib/catalog-content/category-aliases";
 import { catalogRedirectTarget } from "@/lib/catalog-content/redirects";
@@ -95,6 +96,12 @@ const STATIC_SUBROUTES: Readonly<Record<string, readonly string[]>> = {
 	"odstupenie-od-zmluvy": ["/odstupenie-od-zmluvy/vzorovy-formular"],
 };
 
+/** The pages of ratings also follow their switches in the CMS, by the same reads as the pages themselves. */
+const REVIEW_PAGES: Readonly<Record<string, (channel: string) => Promise<boolean>>> = {
+	"hodnotenie-obchodu": async (channel) => Boolean(await marketWith(channel, "shop")),
+	"ako-overujeme-hodnotenia": async (channel) => (await reviewsState(channel)).state === "on",
+};
+
 /**
  * Exported for the test, which used to keep its own copy of this logic. A mirror can
  * agree with a stale version of the thing it mirrors, which is how the CMS-availability
@@ -116,6 +123,8 @@ export async function staticPathsFor(market: string): Promise<readonly string[]>
 		if (policy.kind === "cms") {
 			if (!channel || !(await cmsRouteAvailable(channel, policy.segment))) continue;
 		}
+		if (policy.segment in REVIEW_PAGES && !(channel && (await REVIEW_PAGES[policy.segment]!(channel))))
+			continue;
 		paths.push(`/${policy.segment}`);
 		paths.push(...(STATIC_SUBROUTES[policy.segment] ?? []));
 	}

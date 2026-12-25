@@ -7,6 +7,9 @@ export default defineConfig({
 		environment: "node",
 		globalSetup: ["./vitest.global-setup.ts"],
 		setupFiles: ["./vitest.setup.ts"],
+		// The first test of a page also loads the whole page: 3 to 4 s on a free machine, over the default 5 s on a
+		// busy one, where a deploy would then stop on a test that has nothing wrong with it.
+		testTimeout: 20_000,
 		include: ["src/**/*.test.ts"],
 		// The deploy scripts against a box of small programs: real processes, a few minutes. deploy-production.sh
 		// runs `pnpm vitest run` on the live box before every deploy, so these have their own command

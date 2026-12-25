@@ -1,0 +1,24 @@
+{
+  "request": {
+    "version": 1,
+    "cursor": "VUhKdlpIVmpkRlpoY21saGJuUTZNakU1WVdNME9UWT18YmFzZXMtMXxVSEp2WkhWamREb3lNVGxoWXpRNU5nPT0",
+    "limit": 2
+  },
+  "response": {
+    "items": [
+      {
+        "basisVersion": "fit-0123456789ab",
+        "productId": "UHJvZHVjdDoyOGFkMGY4ZA==",
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MjhhZDBmOGQ="
+      },
+      {
+        "basisVersion": "fit-0123456789ab",
+        "productId": "UHJvZHVjdDoyYmMyZGVhNg==",
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MmJjMmRlYTY="
+      }
+    ],
+    "next": "VUhKdlpIVmpkRlpoY21saGJuUTZNbUpqTW1SbFlUWT18Zml0LTAxMjM0NTY3ODlhYnxVSEp2WkhWamREb3lZbU15WkdWaE5nPT0",
+    "ok": true,
+    "version": 1
+  }
+}

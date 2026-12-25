@@ -1,0 +1,39 @@
+{
+  "request": {
+    "market": "SK",
+    "version": 1,
+    "items": [
+      {
+        "component": "part:96d6d2881fcecc890e492bd3b5f10a78",
+        "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRBMFpqSTNZakk9"
+      }
+    ],
+    "surface": "detail"
+  },
+  "response": {
+    "enabled": true,
+    "market": "SK",
+    "ok": true,
+    "version": 1,
+    "items": [
+      {
+        "component": {
+          "subject": "part:96d6d2881fcecc890e492bd3b5f10a78",
+          "mean": 5,
+          "ratingCount": 1,
+          "stars1to5": [0, 0, 0, 0, 1],
+          "textReviewCount": 0
+        },
+        "own": {
+          "mean": 2,
+          "ratingCount": 1,
+          "stars1to5": [0, 1, 0, 0, 0],
+          "textReviewCount": 0
+        },
+        "questionCount": 0,
+        "revision": 2,
+        "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRBMFpqSTNZakk9"
+      }
+    ]
+  }
+}

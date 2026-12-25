@@ -3,7 +3,7 @@
 import { usePathname, useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
-import { LayoutGrid, Receipt, MapPin, Settings, LogOut } from "lucide-react";
+import { LayoutGrid, Receipt, MapPin, MessageSquareText, Settings, LogOut } from "lucide-react";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { cn } from "@/lib/utils";
 import { useSessionWatch } from "@/lib/auth/session-navigation";
@@ -25,7 +25,8 @@ const navItems: ReadonlyArray<{
 	{ href: accountRoutes.settings, label: "settings", icon: Settings },
 ];
 
-export function AccountNav() {
+/** `reviewsLabel` is set only where ratings and questions are switched on; their words are not in the messages. */
+export function AccountNav({ reviewsLabel = null }: { reviewsLabel?: string | null }) {
 	const user = useAccountUser();
 	const t = useTranslations("account");
 	const tAuth = useTranslations("checkout.contactSection");
@@ -48,6 +49,16 @@ export function AccountNav() {
 		user.firstName && user.lastName
 			? `${user.firstName[0]}${user.lastName[0]}`
 			: user.email.slice(0, 2).toUpperCase();
+
+	const items = navItems.map((item) => ({ ...item, text: t(item.label) }));
+	if (reviewsLabel) {
+		items.splice(2, 0, {
+			href: accountRoutes.reviews,
+			label: "reviews",
+			icon: MessageSquareText,
+			text: reviewsLabel,
+		});
+	}
 
 	return (
 		<div className="grid grid-cols-[1fr_auto] items-center gap-x-3 md:flex md:flex-col md:items-stretch">
@@ -83,7 +94,7 @@ export function AccountNav() {
 				aria-label={t("meta.accountTitle")}
 				className="col-span-2 row-start-2 flex gap-1 overflow-x-auto md:flex-col md:gap-0.5"
 			>
-				{navItems.map(({ href, label, icon: Icon, exact }) => {
+				{items.map(({ href, text, icon: Icon, exact }) => {
 					const active = isActive(href, exact);
 					return (
 						<LinkWithChannel
@@ -98,7 +109,7 @@ export function AccountNav() {
 							)}
 						>
 							<Icon className="h-[18px] w-[18px]" strokeWidth={active ? 2 : 1.75} />
-							{t(label)}
+							{text}
 						</LinkWithChannel>
 					);
 				})}

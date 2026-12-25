@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { legalLocaleFor } from "@/lib/legal/locale";
 import { isWithdrawalFormServable, WITHDRAWAL_LOCALE, WITHDRAWAL_MARKET } from "./contract";
+import { servesOnlineFunction } from "./servable";
 import { type WithdrawalCopy } from "./copy-de";
 import { WITHDRAWAL_COPY_EN_CA } from "./copy-en-ca";
 import { WITHDRAWAL_COPY_EN_US } from "./copy-en-us";
@@ -181,10 +182,12 @@ describe("the English form stays unwired while the contract rejects those market
 		// "may submit a notice" have to stay two different questions, and this is where the
 		// difference is enforced.
 		const page = source("src/app/[channel]/(main)/odstupenie-od-zmluvy/page.tsx").replace(/\s+/g, " ");
-		expect(page).toContain('isWithdrawalFormServable() && legalLocaleFor(channel) === "sk"');
+		expect(page).toContain("const formServable = servesOnlineFunction(channel);");
 
 		for (const backendLive of ["true", "false"]) {
 			vi.stubEnv("NODE_ENV", "production");
+			vi.stubEnv("WITHDRAWAL_EXPERIENCE", "returns-v3");
+			vi.stubEnv("WITHDRAWAL_ATTEMPTS_DIR", "/tmp");
 			vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", backendLive);
 			expect(isWithdrawalFormServable(), `interlock with the flag ${backendLive}`).toBe(
 				backendLive === "true",
@@ -192,6 +195,7 @@ describe("the English form stays unwired while the contract rejects those market
 			// …and the second operand of the gate, which the flag cannot influence.
 			for (const channel of ["us-usd", "ca-cad"]) {
 				expect(legalLocaleFor(channel), `${channel} with the flag ${backendLive}`).not.toBe("sk");
+				expect(servesOnlineFunction(channel), `${channel} with the flag ${backendLive}`).toBe(false);
 			}
 		}
 	});

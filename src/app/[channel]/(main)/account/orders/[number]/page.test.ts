@@ -131,6 +131,14 @@ describe("the order in the account", () => {
 		expect(text).toContain("Skúšobná s. r. o.");
 	});
 
+	it("offers no withdrawal from a cancelled order, and keeps it for a partly returned one", async () => {
+		expect((await page(ORDER)).html).toContain('href="/odstupenie-od-zmluvy"');
+		expect((await page({ ...ORDER, status: "PARTIALLY_RETURNED" })).text).toContain("Odstúpiť od zmluvy");
+		const cancelled = await page({ ...ORDER, status: "CANCELED" });
+		expect(cancelled.html).not.toContain("odstupenie-od-zmluvy");
+		expect(cancelled.text).not.toMatch(/odstúp/i);
+	});
+
 	it("links the parcel to its carrier", async () => {
 		const { html } = await page({
 			...ORDER,

@@ -1,0 +1,284 @@
+{
+  "version": 1,
+  "note": "What Payload asks CFM and which answers it takes for a verdict. `unknown` and `unavailable` never publish anything, `does-not-fit` allows only a negative answer.",
+  "now": "2026-12-01T12:00:00Z",
+  "request": {
+    "version": 1,
+    "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+    "vehicle": {
+      "body": "kombi",
+      "generation": "IV",
+      "make": "Demo",
+      "model": "Combi",
+      "other": null,
+      "roof": "integrované pozdĺžniky",
+      "year": 2021
+    }
+  },
+  "cases": [
+    {
+      "name": "it fits",
+      "response": {
+        "version": 1,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2021
+        },
+        "result": "fits",
+        "basisVersion": "fit-0123456789ab",
+        "evidence": 3,
+        "source": "cfm-2026-12-01",
+        "checkedAt": "2026-12-01T11:59:58Z"
+      },
+      "finding": "fits"
+    },
+    {
+      "name": "it does not fit",
+      "response": {
+        "version": 1,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2021
+        },
+        "result": "does-not-fit",
+        "basisVersion": "fit-0123456789ab",
+        "evidence": 3,
+        "source": "cfm-2026-12-01",
+        "checkedAt": "2026-12-01T11:59:58Z"
+      },
+      "finding": "does-not-fit"
+    },
+    {
+      "name": "CFM does not know",
+      "response": {
+        "version": 1,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2021
+        },
+        "result": "unknown",
+        "basisVersion": "fit-e3b0c44298fc",
+        "evidence": 0,
+        "source": "cfm-2026-12-01",
+        "checkedAt": "2026-12-01T11:59:58Z"
+      },
+      "finding": "unknown"
+    },
+    {
+      "name": "a verdict from no rows",
+      "response": {
+        "version": 1,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2021
+        },
+        "result": "fits",
+        "basisVersion": "fit-0123456789ab",
+        "evidence": 0,
+        "source": "cfm-2026-12-01",
+        "checkedAt": "2026-12-01T11:59:58Z"
+      },
+      "finding": "unknown"
+    },
+    {
+      "name": "the digest of no rows",
+      "response": {
+        "version": 1,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2021
+        },
+        "result": "fits",
+        "basisVersion": "fit-e3b0c44298fc",
+        "evidence": 3,
+        "source": "cfm-2026-12-01",
+        "checkedAt": "2026-12-01T11:59:58Z"
+      },
+      "finding": "unknown"
+    },
+    {
+      "name": "a verdict older than 48 hours",
+      "response": {
+        "version": 1,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2021
+        },
+        "result": "fits",
+        "basisVersion": "fit-0123456789ab",
+        "evidence": 3,
+        "source": "cfm-2026-12-01",
+        "checkedAt": "2026-11-29T11:59:59Z"
+      },
+      "finding": "unavailable"
+    },
+    {
+      "name": "a verdict from the future",
+      "response": {
+        "version": 1,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2021
+        },
+        "result": "fits",
+        "basisVersion": "fit-0123456789ab",
+        "evidence": 3,
+        "source": "cfm-2026-12-01",
+        "checkedAt": "2026-12-01T12:06:00Z"
+      },
+      "finding": "unavailable"
+    },
+    {
+      "name": "about another variant",
+      "response": {
+        "version": 1,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6Mg==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2021
+        },
+        "result": "fits",
+        "basisVersion": "fit-0123456789ab",
+        "evidence": 3,
+        "source": "cfm-2026-12-01",
+        "checkedAt": "2026-12-01T11:59:58Z"
+      },
+      "finding": "unavailable"
+    },
+    {
+      "name": "about another car",
+      "response": {
+        "version": 1,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2015
+        },
+        "result": "fits",
+        "basisVersion": "fit-0123456789ab",
+        "evidence": 3,
+        "source": "cfm-2026-12-01",
+        "checkedAt": "2026-12-01T11:59:58Z"
+      },
+      "finding": "unavailable"
+    },
+    {
+      "name": "a word nobody has agreed on",
+      "response": {
+        "version": 1,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2021
+        },
+        "result": "probably",
+        "basisVersion": "fit-0123456789ab",
+        "evidence": 3,
+        "source": "cfm-2026-12-01",
+        "checkedAt": "2026-12-01T11:59:58Z"
+      },
+      "finding": "unavailable"
+    },
+    {
+      "name": "without a source",
+      "response": {
+        "version": 1,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2021
+        },
+        "result": "fits",
+        "basisVersion": "fit-0123456789ab",
+        "evidence": 3,
+        "source": "",
+        "checkedAt": "2026-12-01T11:59:58Z"
+      },
+      "finding": "unavailable"
+    },
+    {
+      "name": "another version",
+      "response": {
+        "version": 2,
+        "variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+        "vehicle": {
+          "body": "kombi",
+          "generation": "IV",
+          "make": "Demo",
+          "model": "Combi",
+          "other": null,
+          "roof": "integrované pozdĺžniky",
+          "year": 2021
+        },
+        "result": "fits",
+        "basisVersion": "fit-0123456789ab",
+        "evidence": 3,
+        "source": "cfm-2026-12-01",
+        "checkedAt": "2026-12-01T11:59:58Z"
+      },
+      "finding": "unavailable"
+    }
+  ]
+}

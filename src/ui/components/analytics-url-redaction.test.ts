@@ -3,7 +3,12 @@ import path from "node:path";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
 
-import { ACCESS_PARAMS, REDACTED_VALUE, analyticsUrlRedactionScript } from "./analytics-url-redaction";
+import {
+	ACCESS_FRAGMENT,
+	ACCESS_PARAMS,
+	REDACTED_VALUE,
+	analyticsUrlRedactionScript,
+} from "./analytics-url-redaction";
 
 /**
  * Runs the exact string the page inlines, in a sandbox that stands in for the browser: a
@@ -48,7 +53,18 @@ function boot(href: string, referrer = "") {
 }
 
 const ORIGIN = "https://maky.store";
-const SECRET_VALUES = ["ORD1", "CHK2", "TOK3", "a@b.example", "pi_4", "pi_4_secret_5", "succeeded", "TXN6"];
+const SECRET_VALUES = [
+	"ORD1",
+	"CHK2",
+	"TOK3",
+	"a@b.example",
+	"pi_4",
+	"pi_4_secret_5",
+	"succeeded",
+	"TXN6",
+	"TGluZTo5==",
+	"Q3Vyc29yOjc=",
+];
 const everyAccessParam = ACCESS_PARAMS.map(
 	(key, i) => `${key}=${encodeURIComponent(SECRET_VALUES[i]!)}`,
 ).join("&");
@@ -57,8 +73,10 @@ describe("analytics URL redaction (inline, before the tag manager)", () => {
 	it("covers every access parameter the storefront puts in a URL", () => {
 		expect([...ACCESS_PARAMS].sort()).toEqual(
 			[
+				"after",
 				"checkout",
 				"email",
+				"line",
 				"order",
 				"payment_intent",
 				"payment_intent_client_secret",
@@ -92,6 +110,24 @@ describe("analytics URL redaction (inline, before the tag manager)", () => {
 				page_referrer: `${ORIGIN}/checkout?checkout=${REDACTED_VALUE}&payment_intent_client_secret=${REDACTED_VALUE}`,
 			},
 		]);
+	});
+
+	it("cuts the key of a withdrawal link out of the address and out of a history change", () => {
+		const page = `${ORIGIN}/sk/odstupenie-od-zmluvy/stav`;
+		const key = "b".repeat(64);
+		const { dataLayer, history, sets } = boot(`${page}#${ACCESS_FRAGMENT}${key}`);
+		expect(sets()).toEqual([{ page_location: `${page}#${ACCESS_FRAGMENT}${REDACTED_VALUE}` }]);
+		history.replaceState(null, "", "/sk/odstupenie-od-zmluvy/stav");
+		const message = {
+			event: "gtm.historyChange-v2",
+			"gtm.oldUrl": `${page}#${ACCESS_FRAGMENT}${key}`,
+			"gtm.oldUrlFragment": `${ACCESS_FRAGMENT}${key}`,
+			"gtm.newUrl": page,
+			"gtm.newUrlFragment": "",
+		};
+		(dataLayer as unknown as { push: (m: unknown) => number }).push(message);
+		expect(sets().at(-1)!.page_location).toBe(page);
+		expect(JSON.stringify([dataLayer, message])).not.toContain(key);
 	});
 
 	it("stays out of the way of an ordinary page", () => {
@@ -129,6 +165,49 @@ describe("analytics URL redaction (inline, before the tag manager)", () => {
 			`${ORIGIN}/checkout?checkout=${REDACTED_VALUE}&step=information`,
 		);
 		for (const set of sets()) expect(JSON.stringify(set)).not.toContain("CHK2");
+	});
+
+	it("keeps the key of an e-mail link out of the address, the fragment and the change of both", () => {
+		const key = "0123456789abcdef".repeat(4);
+		const page = `${ORIGIN}/sk/hodnotenie`;
+		const { sandbox, dataLayer, sets, history } = boot(`${page}#${key}.T3JkZXJMaW5lOjE.4`);
+		expect(sets()).toEqual([{ page_location: `${page}#${REDACTED_VALUE}` }]);
+		history.replaceState(null, "", "/sk/hodnotenie");
+		expect(sets().at(-1)).toEqual({ page_location: page, page_referrer: `${page}#${REDACTED_VALUE}` });
+		(sandbox.dataLayer as { push: (entry: unknown) => void }).push({
+			event: "gtm.historyChange-v2",
+			"gtm.newUrl": page,
+			"gtm.newUrlFragment": "",
+			"gtm.oldUrl": `${page}#${key}`,
+			"gtm.oldUrlFragment": key,
+		});
+		expect(JSON.stringify(dataLayer.map((entry) => ({ ...(entry as object) })))).not.toContain(key);
+		expect(boot(`${ORIGIN}/sk/demo#otazky`).sets()).toEqual([]);
+	});
+
+	it("never says which order: in the path, as the line, on the way back or in a link", () => {
+		const own = (page: string) => `${ORIGIN}/sk/account/${page}`;
+		const line = encodeURIComponent("T3JkZXJMaW5lOjkwMDI==");
+		const rate = own(`hodnotenia/4821?line=${line}&stars=5`);
+		const { sets, history, dataLayer } = boot(rate, own("orders/4821"));
+		expect(sets()).toEqual([
+			{
+				page_location: own(`hodnotenia/${REDACTED_VALUE}?line=${REDACTED_VALUE}&stars=5`),
+				page_referrer: own(`orders/${REDACTED_VALUE}`),
+			},
+		]);
+		history.pushState(null, "", "/sk/account/orders");
+		expect(sets().at(-1)!.page_location).toBe(own("orders"));
+		const message = {
+			event: "gtm.linkClick",
+			"gtm.elementUrl": own("orders/4821"),
+			"gtm.oldUrl": rate,
+			"gtm.newUrl": `${ORIGIN}/sk/kontakt?o=KON-2026-000123`,
+			"gtm.newUrlFragment": "ODS-2026-000045",
+		};
+		(dataLayer as unknown as { push: (m: unknown) => number }).push(message);
+		expect(JSON.stringify([message, sets()])).not.toMatch(/4821|T3JkZXJ|000123|000045/);
+		expect(boot(own("orders"), `${ORIGIN}/sk`).sets()).toEqual([]);
 	});
 
 	it("is inlined into the consent script, ahead of the tag manager", () => {

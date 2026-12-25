@@ -186,6 +186,22 @@ async function retiredProductSlug(market: string, slug: string, channel: string)
 }
 
 /**
+ * A server action of a page with the withdrawal or the contact form, from a browser that has the market cookie.
+ *
+ * Next renders the whole page again when the answer to an action carries a cookie. For a customer
+ * who was signed out while filling the form in, that page is the login, and for one whose contact form
+ * was switched off meanwhile it is a page without a form: it would take the place of the form, of
+ * everything written in it and of the choice to go on by hand.
+ */
+function isLongFormAction(request: NextRequest, market: string, rest: string): boolean {
+	return (
+		request.headers.has("next-action") &&
+		request.cookies.get(COOKIE_NAME)?.value === market &&
+		/^(odstupenie-od-zmluvy|kontakt|account\/orders\/[^/]+)\/?$/.test(rest)
+	);
+}
+
+/**
  * Rewrite a friendly market slug onto its Saleor channel slug.
  *
  * Extracted so that the fail-open path below returns the *same* response the
@@ -238,12 +254,25 @@ function marketRewrite(
 	// One QA visit to /de must not pin a browser to an unfinished market for a
 	// year, nor quietly switch a real customer's checkout language. Navigating
 	// inside a preview market still works: the market comes from the URL.
-	if (isMarketLive(market)) {
+	if (isMarketLive(market) && !isLongFormAction(request, market, rest)) {
 		res.cookies.set(COOKIE_NAME, market, {
 			path: "/",
 			maxAge: COOKIE_MAX_AGE,
 			sameSite: "lax",
 		});
+	}
+	// The reply capability is carried only in a fragment, invisible here.
+	// Keep the isolated document private even when the market is indexable.
+	if (normalizePathname("/" + rest) === "/kontakt/odpoved") {
+		res.headers.set("x-robots-tag", "noindex, follow");
+		res.headers.set("cache-control", "private, no-store");
+		res.headers.set("referrer-policy", "no-referrer");
+		if (process.env.NODE_ENV === "production") {
+			res.headers.set(
+				"content-security-policy",
+				"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+			);
+		}
 	}
 	return res;
 }
@@ -337,6 +366,12 @@ async function route(request: NextRequest) {
 			url.pathname = marketHref(first, rest ? "/" + rest : "");
 			return NextResponse.redirect(url, 301);
 		}
+	}
+
+	// Support emails use the same private path in every market. Keep the fragment
+	// on that document and avoid a permanent redirect to a translated contact URL.
+	if (first && FRIENDLY_SLUGS.has(first) && normalizePathname(pathname) === `/${first}/kontakt/odpoved`) {
+		return marketRewrite(request, first, null);
 	}
 
 	// THE SET OF CATEGORY SLUGS IS LOADED FROM SALEOR -> keep it fresh, never wait for it.

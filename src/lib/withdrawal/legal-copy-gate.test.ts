@@ -54,9 +54,28 @@ describe("the withdrawal legal-copy gate", () => {
 		expect(PRIVACY_NOTICE_VERSION).toBe("privacy-sk-v1");
 	});
 
+	/** The two settings of the notice that is offered; the previous one never is. */
+	const offered = () => {
+		vi.stubEnv("WITHDRAWAL_EXPERIENCE", "returns-v3");
+		vi.stubEnv("WITHDRAWAL_ATTEMPTS_DIR", "/tmp");
+	};
+
+	it.each([undefined, "", "returns-v2"])("offers no form with the experience set to %s", (experience) => {
+		// Its body has to state that the shop collects the goods, which no customer was asked.
+		offered();
+		vi.stubEnv("WITHDRAWAL_EXPERIENCE", experience);
+		for (const mode of ["production", "development"]) {
+			vi.stubEnv("NODE_ENV", mode);
+			vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", "true");
+			expect(isWithdrawalFormServable()).toBe(false);
+			expect(withdrawalBlockReason()).toContain("returns-v2 states a collection");
+		}
+	});
+
 	it("withholds the online function in production until the backend is live", () => {
 		// The storefront flag remains an independent fail-closed interlock even though the
 		// Payload V2 backend is already live.
+		offered();
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", "");
 		expect(isWithdrawalBackendLive()).toBe(false);
@@ -70,6 +89,7 @@ describe("the withdrawal legal-copy gate", () => {
 		// production-mode build — staging and the spare-port verification build included —
 		// so the signed live matrix the release gate demands could not have been run
 		// without first shipping a change to disable the gate.
+		offered();
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", "true");
 		expect(isWithdrawalFormServable()).toBe(true);
@@ -85,12 +105,14 @@ describe("the withdrawal legal-copy gate", () => {
 	});
 
 	it("names the backend flag, not the copy flag, now that the copy is approved", () => {
+		offered();
 		vi.stubEnv("NODE_ENV", "production");
 		vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", "");
 		expect(withdrawalBlockReason()).not.toContain("LEGAL_COPY_APPROVED");
 	});
 
 	it("serves it in development, where the form is meant to be exercised", () => {
+		offered();
 		vi.stubEnv("NODE_ENV", "development");
 		expect(isWithdrawalFormServable()).toBe(true);
 		expect(withdrawalBlockReason()).toBeNull();

@@ -1368,6 +1368,7 @@
 		"quoteFor": "Nabídka pro: {product}",
 		"quoteHelp": "Napište nám nebo zavolejte a uveďte tento produkt.",
 		"quoteMessage": "Dobrý den, prosím o nabídku na produkt: {product}.",
+		"somethingElse": "Chci napsat o něčem jiném",
 		"name": "Jméno a příjmení",
 		"email": "E-mail",
 		"phone": "Telefon (nepovinné)",
@@ -1378,7 +1379,7 @@
 		"received": "Vaši zprávu jsme přijali.",
 		"reference": "Číslo podání: {number}",
 		"alreadyReceived": "Tuto zprávu jsme už měli — neodeslali jsme ji podruhé.",
-		"emailNote": "Potvrzení posíláme e-mailem. Pokud nedorazí, zprávu máme i tak — stačí uvést číslo podání.",
+		"emailNote": "Uschovejte si číslo podání. Pokud vám potvrzení nepřijde e-mailem, zprávu nemusíte posílat znovu.",
 		"errorTitle": "Zprávu se nepodařilo odeslat",
 		"unavailable": "Zkuste to prosím za chvíli. Pokud jste už odesílali, zpráva může být uložena — nezakládejte novou, zkuste to znovu.",
 		"conflict": "Toto podání už existuje s jiným obsahem. Začněte prosím novou zprávu.",
@@ -1397,20 +1398,30 @@
 			"topic:invalid": "Vyberte téma.",
 			"order:tooLong": "Číslo objednávky je příliš dlouhé.",
 			"message:required": "Napište zprávu.",
-			"message:tooLong": "Zpráva je příliš dlouhá."
+			"message:tooLong": "Zpráva je příliš dlouhá.",
+			"product:invalid": "Zadejte odkaz na produkt z této verze obchodu MAKY.STORE.",
+			"product:tooLong": "Odkaz na produkt je příliš dlouhý.",
+			"message:invalid": "Odstraňte ze zprávy nepovolené znaky.",
+			"singleLine": "Použijte jeden řádek bez řídicích znaků."
 		},
 		"topics": {
 			"productAdvice": "Poradenství k produktu",
 			"orderStatus": "Stav objednávky",
 			"shipping": "Doprava",
-			"returns": "Vrácení a reklamace",
-			"complaint": "Stížnost",
+			"returns": "Vrácení zboží",
+			"complaint": "Reklamace",
 			"payment": "Platba",
 			"account": "Účet",
 			"businessCooperation": "Obchodní spolupráce",
 			"other": "Jiné"
 		},
-		"topic": "Čeho se zpráva týká"
+		"topic": "Čeho se zpráva týká",
+		"askProduct": "Zeptat se na produkt",
+		"askOrder": "Zeptat se na objednávku",
+		"product": "Odkaz na produkt z MAKY.STORE (nepovinné)",
+		"vehicleHint": "U dotazů na kompatibilitu uveďte značku, model, rok výroby a typ střechy auta.",
+		"newMessage": "Nová zpráva",
+		"withdraw": "Odstoupení od smlouvy"
 	},
 	"wishlist": {
 		"title": "Oblíbené produkty",

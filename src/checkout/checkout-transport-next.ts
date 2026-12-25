@@ -10,6 +10,7 @@ import {
 } from "@/checkout/lib/actions";
 import type { CheckoutActionResult } from "@/checkout/lib/checkout-action-types";
 import type { CheckoutTransport } from "@/checkout/lib/checkout-transport";
+import { invitationChoiceFor } from "@/checkout/lib/review-invitation-choice";
 import { getCheckoutPaymentLibMessages } from "@/checkout/lib/payment/gateway-messages";
 
 /**
@@ -61,7 +62,10 @@ export const nextCheckoutTransport: CheckoutTransport = {
 	initializeTransaction: (variables, terms) =>
 		initializeCheckoutTransactionAction(variables, undefined, terms),
 	processTransaction: processCheckoutTransactionAction,
-	completeCheckout: (id, freeOrder) => runCheckoutCompleteAction(id, undefined, freeOrder),
-	completeCodCheckout: (id, amount, terms) => runCodCheckoutCompleteAction(id, amount, undefined, terms),
+	// The wish about the invitation goes with the request that places the order (`lib/review-invitation`).
+	completeCheckout: (id, freeOrder) =>
+		runCheckoutCompleteAction(id, undefined, freeOrder, invitationChoiceFor(id)),
+	completeCodCheckout: (id, amount, terms) =>
+		runCodCheckoutCompleteAction(id, amount, undefined, terms, invitationChoiceFor(id)),
 	findPlacedOrder: (id) => findPlacedOrderAction(id),
 };

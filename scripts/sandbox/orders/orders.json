@@ -1,0 +1,203 @@
+{
+	"users": [
+		{
+			"number": 1,
+			"email": "jana@example.test",
+			"firstName": "Jana",
+			"lastName": "Príkladová"
+		},
+		{
+			"number": 2,
+			"email": "eva@example.test",
+			"firstName": "Eva",
+			"lastName": "Ukážková"
+		}
+	],
+	"products": [
+		{
+			"number": 1,
+			"slug": "demo-nosic-skoda-octavia",
+			"name": "Strešný nosič DEMO na Škoda Octavia",
+			"category": 1
+		},
+		{
+			"number": 4,
+			"slug": "demo-snehove-retaze",
+			"name": "Snehové reťaze",
+			"category": 1,
+			"variants": [
+				{
+					"number": 41,
+					"name": "205/55 R16"
+				},
+				{
+					"number": 42,
+					"name": "225/45 R17"
+				}
+			]
+		},
+		{
+			"number": 5,
+			"slug": "demo-stresny-box",
+			"name": "Strešný box",
+			"category": 1,
+			"variants": [
+				{
+					"number": 51,
+					"name": "450 l · čierny"
+				}
+			]
+		}
+	],
+	"orders": [
+		{
+			"number": 4822,
+			"email": "jana@example.test",
+			"customer": 1,
+			"created": "2026-12-20T10:00:00Z",
+			"lines": [
+				{
+					"number": 9001,
+					"product": 5,
+					"variant": 51,
+					"name": "Strešný box",
+					"variantName": "450 l · čierny",
+					"sku": "TEST-BOX",
+					"gross": 249.0
+				}
+			]
+		},
+		{
+			"number": 4821,
+			"email": "jana@example.test",
+			"customer": 1,
+			"created": "2026-12-10T10:00:00Z",
+			"lines": [
+				{
+					"number": 9002,
+					"product": 4,
+					"variant": 41,
+					"name": "Snehové reťaze",
+					"variantName": "205/55 R16",
+					"sku": "TEST-205|CFMP-B-TEST-000000",
+					"quantity": 2,
+					"gross": 99.8,
+					"metadata": {
+						"maky_tyre_size": "205/55 R16",
+						"maky_tyre_mode": "size"
+					}
+				},
+				{
+					"number": 9003,
+					"product": 4,
+					"variant": 42,
+					"name": "Snehové reťaze",
+					"variantName": "225/45 R17",
+					"sku": "TEST-225",
+					"quantity": 1,
+					"gross": 69.9
+				}
+			]
+		},
+		{
+			"number": 4810,
+			"email": "jana@example.test",
+			"customer": 1,
+			"created": "2026-11-10T10:00:00Z",
+			"lines": [
+				{
+					"number": 24810,
+					"product": 4,
+					"variant": 41,
+					"deleted": true,
+					"name": "Snehové reťaze staré",
+					"variantName": "195/65 R15",
+					"sku": "SKU-ZMAZANA",
+					"gross": 59.9
+				}
+			]
+		},
+		{
+			"number": 4809,
+			"email": "jana@example.test",
+			"customer": 1,
+			"created": "2026-11-10T10:00:00Z",
+			"lines": [
+				{
+					"number": 24809,
+					"product": 4,
+					"variant": 41,
+					"name": "Snehové reťaze",
+					"sku": "ROVNAKE-SKU",
+					"quantity": 1,
+					"gross": 49.9,
+					"variantName": "súprava",
+					"metadata": {
+						"maky_tyre_size": "205/55 R16",
+						"maky_tyre_mode": "size"
+					}
+				},
+				{
+					"number": 24899,
+					"product": 4,
+					"variant": 41,
+					"name": "Snehové reťaze",
+					"sku": "ROVNAKE-SKU",
+					"quantity": 1,
+					"gross": 49.9,
+					"variantName": "súprava",
+					"metadata": {
+						"maky_tyre_size": "225/45 R17",
+						"maky_tyre_mode": "size"
+					}
+				}
+			]
+		},
+		{
+			"number": 4808,
+			"email": "jana@example.test",
+			"customer": 1,
+			"created": "2026-10-10T10:00:00Z",
+			"lines": [
+				{
+					"number": 24808,
+					"product": 1,
+					"name": "Strešný nosič 4808",
+					"sku": "TEST-4808",
+					"gross": 106,
+					"returned": true
+				}
+			]
+		},
+		{
+			"number": 4807,
+			"email": "jana@example.test",
+			"customer": 1,
+			"created": "2026-10-10T10:00:00Z",
+			"lines": [
+				{
+					"number": 24807,
+					"product": 1,
+					"name": "Strešný nosič 4807",
+					"sku": "TEST-4807",
+					"gross": 105,
+					"shipped": false
+				}
+			]
+		},
+		{
+			"number": 100,
+			"email": "eva@example.test",
+			"customer": 2,
+			"created": "2026-01-10T10:00:00Z",
+			"lines": [
+				{
+					"number": 9100,
+					"product": 1,
+					"quantity": 1
+				}
+			]
+		}
+	],
+	"total": 121
+}

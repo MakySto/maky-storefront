@@ -2,7 +2,16 @@ import { SPEC_FILTER_PARAMS } from "@/lib/fitment/vehicle-spec-filters";
 import { parseBrandParam } from "@/lib/listing/facet-params";
 
 // Only refinements belong to the filter panel. Keep the vehicle, tyres and sorting.
-const FILTER_KEYS = ["brand", "volume", "price", "categories", "colors", "sizes", ...SPEC_FILTER_PARAMS];
+const FILTER_KEYS = [
+	"brand",
+	"volume",
+	"price",
+	"rating",
+	"categories",
+	"colors",
+	"sizes",
+	...SPEC_FILTER_PARAMS,
+];
 
 export type FilterEdit =
 	| { type: "clear" }
