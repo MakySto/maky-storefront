@@ -175,8 +175,9 @@ describe("the limit of the Saleor queue", () => {
  * every page treats as "could not find out", never as an absence.
  */
 describe("the bound of the Saleor queue", () => {
-	const MAX_WAITING = saleorQueueSettings().maxWaiting;
-	const MAX_WAIT_MS = saleorQueueSettings().maxWaitMs;
+	// `CheckoutFind` is a `page` read: its line holds twice what the setting says (`QueueLane`).
+	const MAX_WAITING = saleorQueueSettings().maxWaiting * 2;
+	const MAX_WAIT_MS = saleorQueueSettings().maxWaitMs * 2;
 
 	it("refuses a read at once when the line is full, and serves the ones already in it", async () => {
 		const saleor = heldSaleor();
@@ -229,7 +230,7 @@ describe("the bound of the Saleor queue", () => {
 			await vi.advanceTimersByTimeAsync(0);
 			saleor.answer();
 			expect((await served).ok).toBe(true);
-			await vi.advanceTimersByTimeAsync(MAX_WAIT_MS * 2);
+			await vi.advanceTimersByTimeAsync(MAX_WAIT_MS + 2_000);
 			expect(takeSaleorQueueWaits().shed).toBe(0);
 		} finally {
 			vi.useRealTimers();
@@ -243,7 +244,7 @@ describe("the bound of the Saleor queue", () => {
 			const holders = Array.from({ length: SLOTS }, (_, i) => find(`holder-${i}`));
 			const patient = Array.from({ length: MAX_WAITING + 20 }, (_, i) => find(`walk-${i}`, undefined, true));
 			// Past the budget, short of the 15 s the wire itself may take: the holders still hold their slots.
-			await vi.advanceTimersByTimeAsync(MAX_WAIT_MS * 2);
+			await vi.advanceTimersByTimeAsync(MAX_WAIT_MS + 2_000);
 			expect(saleor.state.order.filter((id) => id.startsWith("walk-"))).toHaveLength(0);
 			expect(takeSaleorQueueWaits().shed).toBe(0);
 

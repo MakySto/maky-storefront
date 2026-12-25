@@ -151,9 +151,49 @@ export function getUserMessage(error: GraphQLError): string {
 // Request Queue for Rate Limiting
 // ============================================================================
 
+/**
+ * Who is waiting for a slot, in two lines.
+ *
+ * `page`: what a visitor's page is made of, the shelves of the home page, a category, a vehicle, the menu: a few
+ * hundred different reads that every visitor shares, mostly answered from the cache, and that a customer takes
+ * one after the other as they move through the shop.
+ *
+ * `entry`: the read of ONE product (`ProductDetails`, `ProductMarketPresence`). There are tens of thousands of
+ * them, a robot that walks the catalogue asks for each in turn and none of them is in the cache, and it is the
+ * only kind of read that a flood of different addresses can multiply without limit (2026-12-25: 73 718 different
+ * pages from about 312 500). They are served when no page read waits, and in any case one slot in four, so a
+ * product page is never starved, only slower while a flood lasts.
+ *
+ * The queue cannot tell a robot from a customer who opens a product page that is not cached. It can tell what
+ * the read is for, and that is where the line is drawn.
+ */
+export type QueueLane = "page" | "entry";
+
+/** One freed slot in this many goes to a waiting `entry` read even when `page` reads wait (see `QueueLane`). */
+const ENTRY_SHARE_EVERY = 4;
+
+/** Reads of one product by its address or id: the `entry` lane. Everything else is a `page` read. */
+const ENTRY_OPERATIONS: ReadonlySet<string> = new Set(["ProductDetails", "ProductMarketPresence"]);
+
+export function queueLaneFor(operationName: string): QueueLane {
+	return ENTRY_OPERATIONS.has(operationName) ? "entry" : "page";
+}
+
+/** What a caller says about itself when it asks for a slot. */
+type QueueTicket = {
+	signal?: AbortSignal;
+	/** May be refused when the line is full or the wait is long (a public read someone is waiting for). */
+	shed: boolean;
+	lane: QueueLane;
+};
+
 class RequestQueue {
-	private queue: Array<() => void> = [];
+	private readonly lines: Record<QueueLane, Array<() => void>> = { page: [], entry: [] };
+	private servedSincePageEntry = 0;
 	private activeRequests = 0;
+	/** How long a slot is held, a running average of the last reads (`serviceMs`); `null` until it is known. */
+	private slotMs: number | null = null;
+	private slotSamples = 0;
 	private readonly maxConcurrent: number;
 	private readonly minDelayMs: number;
 	private readonly maxWaiting: number;
@@ -176,9 +216,11 @@ class RequestQueue {
 	 * as the line is. A caller that cannot be refused (a signed-in customer's own action, a walk of the
 	 * catalogue that runs for minutes on purpose) says `shed: false` and waits as it always did.
 	 */
-	async enqueue<T>(fn: () => Promise<T>, signal?: AbortSignal, shed = false): Promise<T> {
+	async enqueue<T>(fn: () => Promise<T>, ticket: QueueTicket): Promise<T> {
+		const { signal } = ticket;
 		// The slot is this job's from here on, and `release` gives it back whatever happens below.
-		await this.acquireSlot(signal, shed);
+		await this.acquireSlot(ticket);
+		const granted = performance.now();
 
 		try {
 			// The slot can come free in the same tick the deadline passes. Starting the job
@@ -193,8 +235,31 @@ class RequestQueue {
 			const [result] = await Promise.all([fn(), sleep(this.minDelayMs)]);
 			return result;
 		} finally {
+			this.noteSlotHeld(performance.now() - granted);
 			this.releaseSlot();
 		}
+	}
+
+	private noteSlotHeld(ms: number): void {
+		this.slotSamples += 1;
+		this.slotMs = this.slotMs === null ? ms : this.slotMs + (ms - this.slotMs) * 0.1;
+	}
+
+	/**
+	 * How long a read that joins `lane` now would wait for its slot, by what the last reads have taken
+	 * (Little's law: the line ahead of it, times the time a slot is held, over the slots). `null` while
+	 * there are too few measurements to say, and then only the length of the line limits it.
+	 *
+	 * The `entry` line is served one slot in `ENTRY_SHARE_EVERY` while `page` reads wait, so it drains slower.
+	 */
+	private expectedWaitMs(lane: QueueLane): number | null {
+		if (this.slotMs === null || this.slotSamples < 20) return null;
+		const ahead = this.lines[lane].length + 1;
+		const slotsForLine =
+			lane === "entry" && this.lines.page.length > 0
+				? Math.max(1, this.maxConcurrent / ENTRY_SHARE_EVERY)
+				: this.maxConcurrent;
+		return (ahead * Math.max(this.slotMs, 20)) / slotsForLine;
 	}
 
 	/**
@@ -213,7 +278,13 @@ class RequestQueue {
 	 * 43.8 s that way. A caller that gave up leaves the queue at once; one without a deadline
 	 * waits as before.
 	 */
-	private acquireSlot(signal: AbortSignal | undefined, shed: boolean): Promise<void> {
+	private acquireSlot({ signal, shed, lane }: QueueTicket): Promise<void> {
+		const line = this.lines[lane];
+		// An `entry` line is bounded as the budget says; a `page` line is allowed twice as much, because
+		// what waits there is what the visitor came for.
+		const factor = lane === "page" ? 2 : 1;
+		const maxWaiting = this.maxWaiting * factor;
+		const maxWaitMs = this.maxWaitMs * factor;
 		if (this.activeRequests < this.maxConcurrent) {
 			this.activeRequests++;
 			return Promise.resolve();
@@ -225,18 +296,28 @@ class RequestQueue {
 		// read in 0.5 s. The pages came back 200 with grey blocks where the products were. A visitor is
 		// better served by a refusal in a millisecond (the page says "temporarily unavailable" and
 		// remembers it for seconds, `@/lib/cache-fault`) than by a block that stays grey for 30 s.
-		if (shed && this.maxWaiting > 0 && this.queue.length >= this.maxWaiting) {
+		if (shed && maxWaiting > 0 && line.length >= maxWaiting) {
+			recordSaleorQueueShed();
+			return Promise.reject(new QueueWaitAbort(new Error(`the line for Saleor is full (${maxWaiting})`)));
+		}
+		// A line that cannot drain inside the budget serves nobody: every read in it gives up at the end of
+		// the budget, the last ones just before their turn, and the slots go to reads whose callers have
+		// gone. So a read is refused at the door when the reads ahead of it will not be through in time.
+		const expected = shed && maxWaitMs > 0 ? this.expectedWaitMs(lane) : null;
+		if (expected !== null && expected > maxWaitMs) {
 			recordSaleorQueueShed();
 			return Promise.reject(
-				new QueueWaitAbort(new Error(`the line for Saleor is full (${this.maxWaiting})`)),
+				new QueueWaitAbort(
+					new Error(`the line for Saleor would take ${Math.round(expected)} ms (budget ${maxWaitMs} ms)`),
+				),
 			);
 		}
 		const waitingSince = performance.now();
 		return new Promise((resolve, reject) => {
 			let timer: ReturnType<typeof setTimeout> | undefined;
 			const leave = () => {
-				const index = this.queue.indexOf(admit);
-				if (index !== -1) this.queue.splice(index, 1);
+				const index = line.indexOf(admit);
+				if (index !== -1) line.splice(index, 1);
 				signal?.removeEventListener("abort", onAbort);
 				clearTimeout(timer);
 			};
@@ -255,15 +336,15 @@ class RequestQueue {
 			// A read without a deadline of its own is given one for the wait, so that no visitor waits for a
 			// slot longer than this however long the line is. It ends the wait only: a request that has a slot
 			// is never cut off by it.
-			if (shed && this.maxWaitMs > 0) {
+			if (shed && maxWaitMs > 0) {
 				timer = setTimeout(() => {
 					leave();
 					recordSaleorQueueShed();
-					reject(new QueueWaitAbort(new Error(`no Saleor slot came free in ${this.maxWaitMs} ms`)));
-				}, this.maxWaitMs);
+					reject(new QueueWaitAbort(new Error(`no Saleor slot came free in ${maxWaitMs} ms`)));
+				}, maxWaitMs);
 			}
-			this.queue.push(admit);
-			recordSaleorQueueDepth(this.queue.length);
+			line.push(admit);
+			recordSaleorQueueDepth(this.lines.page.length + this.lines.entry.length);
 		});
 	}
 
@@ -273,9 +354,24 @@ class RequestQueue {
 	 * Only when nobody waits does the slot come free.
 	 */
 	private releaseSlot(): void {
-		const next = this.queue.shift();
+		const next = this.takeNext();
 		if (next) next();
 		else this.activeRequests--;
+	}
+
+	/**
+	 * `page` reads first, one slot in `ENTRY_SHARE_EVERY` to an `entry` read that waits, and every slot to
+	 * whichever line is not empty when the other is. Inside a line, the one that has waited longest.
+	 */
+	private takeNext(): (() => void) | undefined {
+		const { page, entry } = this.lines;
+		if (entry.length > 0 && (page.length === 0 || this.servedSincePageEntry >= ENTRY_SHARE_EVERY - 1)) {
+			this.servedSincePageEntry = 0;
+			return entry.shift();
+		}
+		const next = page.shift();
+		if (next) this.servedSincePageEntry += 1;
+		return next;
 	}
 }
 
@@ -806,8 +902,7 @@ async function executeGraphQL<Result, Variables>(
 					retriesFor(operation.toString(), retry),
 				);
 			},
-			signal,
-			!withAuth && !patient,
+			{ signal, shed: !withAuth && !patient, lane: queueLaneFor(operationName) },
 		);
 	} catch (error) {
 		// The queue refused to start an expired job — nothing reached Saleor — or the fetch aborted.

@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	formatTrafficLine,
 	recordSaleorQueueDepth,
+	forgetSaleorQueueShed,
 	recordSaleorQueueShed,
+	saleorQueueShedding,
 	recordSaleorQueueWait,
 	recordSaleorWire,
 	startSaleorTrafficLog,
@@ -131,5 +133,17 @@ describe("saleor traffic", () => {
 		expect(lines).toHaveLength(1);
 		expect(lines[0]).toContain("total=1");
 		stop();
+	});
+});
+
+describe("saleorQueueShedding", () => {
+	it("is true for a few seconds after a read was refused, and only then", () => {
+		forgetSaleorQueueShed();
+		expect(saleorQueueShedding()).toBe(false);
+		recordSaleorQueueShed();
+		expect(saleorQueueShedding()).toBe(true);
+		expect(saleorQueueShedding(15_000, performance.timeOrigin + performance.now() + 14_000)).toBe(true);
+		expect(saleorQueueShedding(15_000, performance.timeOrigin + performance.now() + 16_000)).toBe(false);
+		forgetSaleorQueueShed();
 	});
 });

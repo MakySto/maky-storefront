@@ -72,13 +72,35 @@ export function recordSaleorQueueWait(ms: number, admitted: boolean): void {
 	}
 }
 
+const SHED_AT = Symbol.for("maky.saleor-queue-shed-at");
+const shedScope = globalThis as typeof globalThis & { [SHED_AT]?: number };
+
+/** The moment as the clock of the process says it, without `Date.now()`, which a render may not read. */
+const epochMs = (): number => performance.timeOrigin + performance.now();
+
 /** One request refused by a queue that was full or kept it waiting too long. */
 export function recordSaleorQueueShed(): void {
 	try {
 		waits().shed += 1;
+		shedScope[SHED_AT] = epochMs();
 	} catch {
 		// A counter must never break a request.
 	}
+}
+
+/**
+ * Whether a queue in this process has refused a read lately. The proxy asks it before it hands a search
+ * engine a page that would be built from refused reads: such a page is `noindex` with a 200, which a search
+ * engine takes for "drop this page", and a 503 with `Retry-After` is what says "come back".
+ */
+export function saleorQueueShedding(windowMs = 15_000, now: number = epochMs()): boolean {
+	const at = shedScope[SHED_AT];
+	return at !== undefined && now - at <= windowMs;
+}
+
+/** Test seam. */
+export function forgetSaleorQueueShed(): void {
+	shedScope[SHED_AT] = undefined;
 }
 
 /** How many requests wait in a queue right now; the line keeps the most it was told. */

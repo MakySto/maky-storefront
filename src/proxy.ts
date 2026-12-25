@@ -49,6 +49,7 @@ import {
 	saleorUnwell,
 } from "./lib/route-existence";
 import { HTML_LIMITED_BOTS } from "./config/html-limited-bots.js";
+import { saleorQueueShedding } from "./lib/saleor-traffic";
 import {
 	describePreflight,
 	isBotPreflightEnabled,
@@ -683,6 +684,16 @@ async function route(request: NextRequest) {
 		HTML_LIMITED_BOTS.test(request.headers.get("user-agent") ?? "")
 	) {
 		const decision = classifyRoute(first, normalizePathname(pathname).split("/").filter(Boolean));
+		// A CRAWLER ON A CATEGORY, WHILE THE QUEUE FOR SALEOR REFUSES READS -> 503, come back later.
+		//
+		// The same defect as the product's, with no read of its own to ask: a category (or a vehicle page below)
+		// built from a refused read is a page with `noindex` and a 200. Only while a queue in this process has
+		// refused a read in the last seconds (`saleorQueueShedding`) and only for the crawlers that are served
+		// the finished page; a visitor is never asked about, and a crawler that comes when the line is short
+		// gets the page as before.
+		if (decision?.family === "category" && saleorQueueShedding()) {
+			return shedding503(gateVerdict);
+		}
 		if (decision?.family === "product") {
 			const answer = await preflightProductOutcome(decision.slug, decision.channel);
 			preflight = describePreflight(answer);
@@ -786,6 +797,13 @@ async function route(request: NextRequest) {
 					return null;
 				}
 			})();
+			if (
+				HTML_LIMITED_BOTS.test(request.headers.get("user-agent") ?? "") &&
+				isBotPreflightEnabled() &&
+				saleorQueueShedding()
+			) {
+				return shedding503(gateVerdict);
+			}
 			if (root !== null && decoded.every((part): part is string => part !== null)) {
 				const answer = await preflightVehiclePage(CHANNEL_MAP[first].saleorSlug, root, decoded);
 				if (answer.verdict === "redirect") {
@@ -904,6 +922,19 @@ function failOpen(request: NextRequest): NextResponse {
  * `await route(...)` — the await is load-bearing. Returning the promise unawaited
  * would let a rejection escape the try block entirely.
  */
+/** What a crawler is told while the queue for Saleor is refusing reads: not now, ask again in a minute. */
+function shedding503(gateVerdict: string | null): NextResponse {
+	return new NextResponse(null, {
+		status: 503,
+		headers: {
+			"retry-after": "60",
+			"cache-control": "no-store",
+			"x-maky-preflight": "queue-shedding",
+			...(gateVerdict ? { "x-maky-gate": gateVerdict } : {}),
+		},
+	});
+}
+
 export async function proxy(request: NextRequest) {
 	try {
 		return await route(request);

@@ -12,13 +12,16 @@ import {
 	answered,
 	faulted,
 	faultedDecoration,
+	forgetLastGood,
 	rememberBriefly,
 	settle,
+	valueOrLastGood,
 	valueOrThrow,
 } from "./cache-fault";
 
 beforeEach(() => {
 	cacheLife.mockReset();
+	forgetLastGood();
 });
 
 describe("answered", () => {
@@ -163,5 +166,20 @@ describe("the cache-fault pattern is version-pinned", () => {
 				`(2) a fault handed out as a value leaves the page at 200, and that (3) cacheLife(FAULT_CACHE_LIFE) ` +
 				`in the fault branch still shortens the entry, before updating this constant. See src/lib/cache-fault.ts.`,
 		).toBe(VERIFIED_AGAINST);
+	});
+});
+
+describe("valueOrLastGood", () => {
+	it("hands out the value and keeps it for the next fault", () => {
+		expect(valueOrLastGood("hero", answered("photo-1"))).toBe("photo-1");
+		expect(valueOrLastGood("hero", { ok: false, message: "queue refused" })).toBe("photo-1");
+		// The newest good answer is the one that is kept.
+		valueOrLastGood("hero", answered("photo-2"));
+		expect(valueOrLastGood("hero", { ok: false, message: "queue refused" })).toBe("photo-2");
+	});
+
+	it("throws a fault when nothing was ever kept for that key, and for another key", () => {
+		valueOrLastGood("hero", answered("photo-1"));
+		expect(() => valueOrLastGood("tiles", { ok: false, message: "unavailable" })).toThrow("unavailable");
 	});
 });

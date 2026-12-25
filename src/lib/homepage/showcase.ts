@@ -1,6 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { runDetached } from "@/lib/async/detached";
-import { answered, faulted, settle, valueOrThrow, type CachedRead } from "@/lib/cache-fault";
+import { answered, faulted, settle, valueOrLastGood, valueOrThrow, type CachedRead } from "@/lib/cache-fault";
 import { HomeCategoryImagesDocument, HomeHeroProductDocument } from "@/gql/graphql";
 import { formatPrice, getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { categoriesFor } from "@/config/categories";
@@ -50,7 +50,10 @@ export async function getHomeCategoryImages(
 		.map(({ slug }) => slug)
 		.filter((slug) => !missing || missing.includes(slug));
 	if (!slugs.length) return {};
-	return valueOrThrow(await readHomeCategoryImages(channel, slugs));
+	return valueOrLastGood(
+		`home-category-images:${channel}:${slugs.join(",")}`,
+		await readHomeCategoryImages(channel, slugs),
+	);
 }
 
 async function readHomeCategoryImages(channel: string, slugs: string[]): Promise<CachedRead<CategoryImages>> {
