@@ -419,6 +419,8 @@ async function handlePost(request: NextRequest, note: RequestNote, receivedAt: n
 					// product can be on are read again.
 					const changed: AnnouncedProduct = {
 						slugs,
+						...(resource.productId ? { id: resource.productId } : {}),
+						...(resource.translationOnly ? { translationOnly: true } : {}),
 						...(categorySlug ? { categorySlug: categoryBaseSlug(channel, categorySlug) } : {}),
 						...(resource.parentCategorySlug
 							? { parentCategorySlug: categoryBaseSlug(channel, resource.parentCategorySlug) }

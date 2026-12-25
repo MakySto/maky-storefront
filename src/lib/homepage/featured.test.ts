@@ -61,7 +61,8 @@ const {
 	prewarmFeaturedShelves,
 	FEATURED_PRODUCTS_LIMIT,
 } = await import("./featured");
-const { MAX_AGE_MS, REFRESH_AFTER_MS, __forgetShelves } = await import("./shelf-store");
+const { MAX_AGE_MS, REFRESH_AFTER_MS, SETTLED_AFTER_MS, __forgetShelves, expireShelf, shelvesTouchedBy } =
+	await import("./shelf-store");
 const { HOMEPAGE_BRAND_SLUGS } = await import("@/lib/brands/catalog");
 
 const SK = CHANNEL_MAP.sk.saleorSlug;
@@ -333,6 +334,37 @@ describe("the market's shelves, where the collection holds nothing the market se
 		vi.useRealTimers();
 	});
 
+	it("shows a product that has moved to another shelf once, as the shelf read last knows it", async () => {
+		const priced = (slug: string, amount: number) =>
+			product("moved", "Nosič lyží", "Thule", {
+				slug,
+				pricing: { priceRange: { start: { gross: { amount, currency: "EUR" } } } },
+			});
+		const shown = async () => {
+			const selection = await getFeaturedSelection(SK, ["stresne-boxy", "nosice-lyzi"]);
+			if (selection?.source !== "shelves") return selection;
+			return selection.shelves.map(({ slug, products }) => [slug, ...products.map((p) => p.slug)]);
+		};
+		vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22, 12) });
+		try {
+			shelves["cat-stresne-boxy"] = shelf([priced("model", 99), product("box", "Strešný box", "Thule")]);
+			expect(await shown()).toEqual([["stresne-boxy", "model", "box"]]);
+
+			// Moved, renamed and dearer, and the notice names neither the old address nor the product's id.
+			vi.setSystemTime(Date.now() + 60_000);
+			shelves["cat-stresne-boxy"] = shelf([product("box", "Strešný box", "Thule")]);
+			shelves["cat-nosice-lyzi"] = shelf([priced("model-new", 149)]);
+			for (const touched of shelvesTouchedBy(SK, { slugs: ["model-new"], categorySlug: "nosice-lyzi" }))
+				expireShelf(SK, touched);
+			expect(await shown()).toEqual([
+				["stresne-boxy", "box"],
+				["nosice-lyzi", "model-new"],
+			]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("leaves the section out when the collection cannot be read", async () => {
 		collection = { ok: false, error: { type: "network", message: "timeout" } };
 		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -396,9 +428,10 @@ describe("reading ahead of the visitors", () => {
 			const shown = await selection;
 			return shown?.source === "shelves" && shown.shelves[0]?.products.map((p) => p.id);
 		};
-		expect(await visit()).toEqual(["old"]);
 		const stop = keepFeaturedShelves();
 		try {
+			await vi.advanceTimersByTimeAsync(SETTLED_AFTER_MS);
+			expect(await visit()).toEqual(["old"]);
 			shelves["cat-nosice-lyzi"] = shelf([product("new", "Nosič lyží", "Thule")]);
 			await vi.advanceTimersByTimeAsync(REFRESH_AFTER_MS + 60_000);
 			expect(reads()).toHaveLength(2);

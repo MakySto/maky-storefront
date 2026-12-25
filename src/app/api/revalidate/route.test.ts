@@ -524,7 +524,12 @@ describe("the homepage's products, kept in the process (`@/lib/homepage/shelf-st
 	const SHELVES = ["stresne-boxy", "nosice-bicyklov", "autochladnicky"];
 	const answer = (slug: string): { ok: true; value: ShelfAnswer } => ({
 		ok: true,
-		value: { products: [], candidates: new Set([`${slug}-1`]), categories: new Set([slug]) },
+		value: {
+			products: [],
+			candidates: new Set([`${slug}-1`]),
+			ids: new Set([`id-${slug}-1`]),
+			categories: new Set([slug]),
+		},
 	});
 	const read = vi.fn(async (_channel: string, slug: string) => answer(slug));
 	/** The shelves that a visitor would have to wait for, as `market/shelf`. */
@@ -566,6 +571,28 @@ describe("the homepage's products, kept in the process (`@/lib/homepage/shelf-st
 		await post(productIn({ slug: "thule-nosice", parent: { slug: "stresne-nosice" } }));
 		await post(productIn({ slug: "stresne-nosice" }));
 		expect(expired()).toEqual([]);
+	});
+
+	it("finds the shelf a product was moved from by its id, where its address has changed as well", async () => {
+		const { product } = productIn({ slug: "autochladnicky" }, undefined, "renamed");
+		await post({ __typename: "ProductUpdated", product: { ...product, id: "id-stresne-boxy-1" } });
+		expect(expired()).toEqual([
+			"sk-eur/stresne-boxy",
+			"sk-eur/autochladnicky",
+			"at-eur/stresne-boxy",
+			"at-eur/autochladnicky",
+		]);
+	});
+
+	it("expires only the shelf that holds a translated product, and none for any other translation", async () => {
+		const translated = (slug: string) => ({
+			__typename: "TranslationUpdated",
+			translation: { __typename: "ProductTranslation", translatableContent: { slug } },
+		});
+		await post(translated("some-roof-rack"));
+		expect(expired()).toEqual([]);
+		await post(translated("nosice-bicyklov-1"));
+		expect(expired()).toEqual(["sk-eur/nosice-bicyklov", "at-eur/nosice-bicyklov"]);
 	});
 
 	it("expires all of the market's shelves for a product it cannot place, and for a category", async () => {

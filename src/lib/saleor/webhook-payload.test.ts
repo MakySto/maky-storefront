@@ -114,6 +114,7 @@ describe("parseWebhookPayload", () => {
 			expect(parseWebhookPayload({ __typename: "ProductUpdated", issuedAt: "x", product })).toEqual({
 				kind: "product",
 				slug: "n60012",
+				productId: "UHJvZHVjdDox",
 				categorySlug: "stresne-nosice",
 				parentCategorySlug: "auto-moto",
 				collectionSlugs: ["thule"],
@@ -179,7 +180,7 @@ describe("parseWebhookPayload", () => {
 						translatableContent: { productId: "UHJvZHVjdDox", slug: "n60012" },
 					},
 				}),
-			).toMatchObject({ kind: "product", slug: "n60012" });
+			).toMatchObject({ kind: "product", slug: "n60012", productId: "UHJvZHVjdDox" });
 			expect(
 				parseWebhookPayload({
 					translation: {
