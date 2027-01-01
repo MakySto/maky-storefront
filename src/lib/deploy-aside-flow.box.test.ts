@@ -2389,7 +2389,10 @@ describe("deploy-production.sh, the optimised images: carried from the displaced
 			expect(existsSync(join(w.app, ".next/cache/images")), "nothing was moved into the new build").toBe(
 				false,
 			);
-			expect(count(run.lines, /^image index built/), "and so nothing was there to wait for").toBe(0);
+			// The first image the gate asks for finds an empty cache: nothing was there to wait for.
+			expect(run.lines.filter((line) => /^image index built/.test(line))).toEqual([
+				expect.stringMatching(IMAGE_INDEX(w.ports.canonical, "app", 0)),
+			]);
 			expect(plain(run.out)).not.toContain("=== image cache ===");
 			// What stayed with the snapshot is slimmed out of it after the commit point, as it always was.
 			const [snapshot] = snapshots(w);
@@ -2418,7 +2421,9 @@ describe("deploy-production.sh, the optimised images: carried from the displaced
 			expect(run.code, run.out).toBe(0);
 			expect(plain(run.out)).toContain("the optimised images stay with the snapshot (CARRY_IMAGE_CACHE=0)");
 			expect(existsSync(join(w.app, ".next/cache/images"))).toBe(false);
-			expect(count(run.lines, /^image index built/)).toBe(0);
+			expect(run.lines.filter((line) => /^image index built/.test(line))).toEqual([
+				expect.stringMatching(IMAGE_INDEX(w.ports.canonical, "app", 0)),
+			]);
 			const [snapshot] = snapshots(w);
 			expectSlimSnapshot(w, snapshot, buildOnly);
 			expect(readFileSync(w.env.DEPLOY_LOG!, "utf8")).toContain(
