@@ -196,6 +196,46 @@ describe('getGalleryImages never publishes the grey "no image" GIF', () => {
 			);
 		});
 
+		it("takes the truest picture first, then the best role, then the gallery order", () => {
+			const exact = (role: string) => ({ cfm_photo_role: role });
+			const other = (role: string) => ({ ...exact(role), cfm_illustrative: "true" });
+			// From the best to the last resort. Every picture is put before all the better ones and still loses.
+			const order = [
+				exact("card"),
+				exact("main"),
+				exact("gallery"),
+				exact("scene"),
+				other("card"),
+				other("main"),
+				other("gallery"),
+				other("scene"),
+				exact("drawing"),
+			].map((rows, index) => marked(index + 1, rows));
+			for (let best = 0; best < order.length; best++) {
+				const media = order
+					.slice(best)
+					.map((item, index, all) => ({ ...item, sortOrder: all.length - index }));
+				expect(published(media)[0], JSON.stringify(order[best]!.metadata)).toBe(order[best]!.url);
+				expect(published(media)).toHaveLength(media.length);
+			}
+		});
+
+		it("counts a picture without a role, or with a word it does not know, by its place in the gallery", () => {
+			for (const rows of [{}, { cfm_photo_role: "" }, { cfm_photo_role: "poster" }] as Record<
+				string,
+				string
+			>[]) {
+				const media = [marked(1, rows), marked(2, { cfm_photo_role: "gallery" }), marked(3, {})];
+				expect(published(media)).toEqual([1, 2, 3].map((id) => image(id).url));
+				const [first] = getGalleryImages({ media, variants: [{}] }, null);
+				expect(first).not.toHaveProperty("role");
+			}
+			// `"false"` and an empty value say the same as no mark at all.
+			for (const value of ["false", "", "FALSE"]) {
+				expect(published([marked(1, { cfm_illustrative: value }), image(2)])[0]).toBe(image(1).url);
+			}
+		});
+
 		it("keeps the illustrative pictures of a product that has no other", () => {
 			const media = [marked(1, { cfm_illustrative: "true" }), marked(2, { cfm_illustrative: "true" })];
 			expect(published(media)).toEqual([image(1).url, image(2).url]);

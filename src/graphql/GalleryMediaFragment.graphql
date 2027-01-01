@@ -9,8 +9,9 @@ fragment GalleryMedia on ProductMedia {
 	# The stored file identifies placeholders even before a thumbnail exists.
 	# Only the active lightbox image loads it.
 	url(size: 0)
-	# CFM's public facts about the picture: whether it only illustrates the system (`cfm_illustrative`), and
-	# the address it came from (`cfm_source_url`), by which the description's photographs are found too.
+	# CFM's public facts about the picture (`PRODUCT_PHOTO_V1`): whether it only illustrates the system
+	# (`cfm_illustrative`), what it is for (`cfm_photo_role`), and today's address of the file
+	# (`cfm_source_url`) and its previous ones (`cfm_previous_source_urls`), by which the description finds it.
 	metadata {
 		key
 		value

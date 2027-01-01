@@ -93,7 +93,7 @@ describe("the description's photographs and the gallery", () => {
 		});
 
 		it("is found by its current address when the list cannot be read", () => {
-			for (const broken of ["", "nie je JSON", "{}", "[1, null]", JSON.stringify(CFM)]) {
+			for (const broken of ["", "[]", "nie je JSON", "{}", "[1, null]", JSON.stringify(CFM)]) {
 				expect([...galleryPhotoMap([replaced(broken)]).keys()]).toEqual([NEW]);
 			}
 		});
