@@ -175,6 +175,8 @@
 		"productDescription": "Descripción del producto",
 		"imageCounter": "Imagen {current} de {total}",
 		"illustrativeImage": "Imagen ilustrativa",
+		"zoomIn": "Ampliar la imagen",
+		"zoomOut": "Reducir la imagen",
 		"trustPaymentTitle": "Pago seguro",
 		"trustPaymentText": "Conexión cifrada",
 		"trustShippingTitle": "Envío",

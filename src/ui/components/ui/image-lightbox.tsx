@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { X, ChevronLeft, ChevronRight } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
+import { usePhotoZoom } from "@/ui/components/ui/use-photo-zoom";
 
 export interface LightboxImage {
 	/**
@@ -83,6 +85,14 @@ export function imageSwipeStep(deltaX: number, deltaY: number) {
 	return deltaX < 0 ? 1 : -1;
 }
 
+/** How far one arrow key moves an enlarged photograph. */
+const ARROW_STEPS: Record<string, [number, number]> = {
+	ArrowLeft: [80, 0],
+	ArrowRight: [-80, 0],
+	ArrowUp: [0, 80],
+	ArrowDown: [0, -80],
+};
+
 const controlClass =
 	"bg-surface-card text-text-primary border-border-default hover:text-brand hover:border-brand focus-visible:ring-ring pointer-events-auto inline-flex size-11 shrink-0 items-center justify-center rounded-full border shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden";
 
@@ -98,8 +108,13 @@ export function ImageLightbox({
 	const t = useTranslations("product");
 	const [currentIndex, setCurrentIndex] = React.useState(initialIndex);
 	const dialogRef = React.useRef<HTMLDialogElement>(null);
-	const touchStart = React.useRef<{ x: number; y: number } | null>(null);
+	const [originalShown, setOriginalShown] = React.useState(false);
 	const hasMultiple = images.length > 1;
+	const stageRef = React.useRef<HTMLDivElement>(null);
+	const zoom = usePhotoZoom(stageRef, (deltaX, deltaY) => {
+		const step = hasMultiple ? imageSwipeStep(deltaX, deltaY) : 0;
+		if (step) move(step);
+	});
 
 	React.useLayoutEffect(() => {
 		const dialog = dialogRef.current;
@@ -125,9 +140,16 @@ export function ImageLightbox({
 		dialogRef.current?.close();
 		onClose(currentIndex);
 	};
-	const move = (step: number) => {
-		setCurrentIndex((i) => (i + step + images.length) % images.length);
-	};
+	// Every photograph opens at its fitted size, whatever was done with the one before it.
+	function show(index: number) {
+		if (index === currentIndex) return;
+		zoom.reset();
+		setOriginalShown(false);
+		setCurrentIndex(index);
+	}
+	function move(step: number) {
+		show((currentIndex + step + images.length) % images.length);
+	}
 
 	function handleKeyDown(event: React.KeyboardEvent<HTMLDialogElement>) {
 		if (event.altKey || event.metaKey || event.ctrlKey) return;
@@ -141,35 +163,27 @@ export function ImageLightbox({
 				(event.shiftKey ? last : first).focus();
 			}
 		}
+		if (zoom.zoomed && event.key in ARROW_STEPS) {
+			event.preventDefault();
+			zoom.moveBy(...ARROW_STEPS[event.key]);
+			return;
+		}
 		if (!hasMultiple || (event.key !== "ArrowRight" && event.key !== "ArrowLeft")) return;
 		event.preventDefault();
 		move(event.key === "ArrowRight" ? 1 : -1);
 	}
 
-	// Do not intercept pinch zoom or swipes that pan an already magnified image.
-	function startSwipe(event: React.TouchEvent) {
-		const finger = event.touches[0];
-		touchStart.current =
-			hasMultiple && event.touches.length === 1 && (window.visualViewport?.scale ?? 1) <= 1
-				? { x: finger.clientX, y: finger.clientY }
-				: null;
-	}
-	function endSwipe(event: React.TouchEvent) {
-		const start = touchStart.current;
-		touchStart.current = null;
-		if (!start || event.touches.length || (window.visualViewport?.scale ?? 1) > 1) return;
-		const finger = event.changedTouches[0];
-		const step = imageSwipeStep(finger.clientX - start.x, finger.clientY - start.y);
-		if (step) move(step);
-	}
-
 	const image = images[currentIndex];
-	const stageProps = {
+	const storedFile = image.originalUrl ?? image.url;
+	const pictureProps = {
 		alt: imageAlt(image, productName, currentIndex),
 		fill: true,
 		className: "object-contain",
 		sizes: "(min-width: 1600px) 1600px, 100vw",
+		draggable: false,
+		onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => zoom.noteStagePicture(event.currentTarget),
 	};
+	const zoomLabel = zoom.zoomed ? t("zoomOut") : t("zoomIn");
 
 	return (
 		<dialog
@@ -202,6 +216,19 @@ export function ImageLightbox({
 					<p className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug font-semibold sm:text-base">
 						{productName}
 					</p>
+					<button
+						type="button"
+						onClick={() => zoom.toggle()}
+						className={controlClass}
+						aria-label={zoomLabel}
+						title={zoomLabel}
+					>
+						{zoom.zoomed ? (
+							<ZoomOut className="size-5" aria-hidden="true" />
+						) : (
+							<ZoomIn className="size-5" aria-hidden="true" />
+						)}
+					</button>
 					<button type="button" onClick={close} className={controlClass} aria-label={closeLabel}>
 						<X className="size-5" aria-hidden="true" />
 					</button>
@@ -209,21 +236,51 @@ export function ImageLightbox({
 
 				<div className="relative flex min-h-0 flex-1 flex-col gap-3">
 					<div
-						className="bg-surface-card border-border-subtle relative min-h-0 flex-1 overflow-hidden rounded-sm border"
-						onTouchStart={startSwipe}
-						onTouchEnd={endSwipe}
-						onTouchCancel={() => {
-							touchStart.current = null;
-						}}
+						ref={stageRef}
+						{...zoom.stageProps}
+						data-zoomed={zoom.zoomed || undefined}
+						className={cn(
+							"bg-surface-card border-border-subtle relative min-h-0 flex-1 overflow-hidden rounded-sm border select-none",
+							zoom.dragging ? "cursor-grabbing" : zoom.zoomed ? "cursor-grab" : "cursor-zoom-in",
+						)}
 					>
-						<ResilientProductImage
-							{...stageProps}
-							src={image.originalUrl ?? image.url}
-							fallback={image.originalUrl && <ResilientProductImage {...stageProps} src={image.url} />}
-							priority
-						/>
+						<div
+							style={zoom.photoStyle}
+							className={cn(
+								"absolute inset-0",
+								!zoom.dragging && "transition-transform duration-200 ease-out motion-reduce:transition-none",
+							)}
+						>
+							<div className={cn("absolute inset-0", originalShown && "opacity-0")}>
+								<ResilientProductImage
+									{...pictureProps}
+									src={storedFile}
+									fallback={image.originalUrl && <ResilientProductImage {...pictureProps} src={image.url} />}
+									priority
+								/>
+							</div>
+							{/* The stored file itself, straight from the image storage: only for a customer who zooms in,
+							    and only when it has more to show. Until it arrives, and if it never does, the picture
+							    under it is the same photograph. */}
+							{zoom.originalWanted && (
+								<Image
+									key={storedFile}
+									src={storedFile}
+									alt=""
+									fill
+									unoptimized
+									loading="eager"
+									draggable={false}
+									onLoad={(event) => {
+										zoom.noteOriginal(event.currentTarget);
+										setOriginalShown(true);
+									}}
+									className={cn("object-contain", !originalShown && "opacity-0")}
+								/>
+							)}
+						</div>
 						{image.illustrative && (
-							<span className="bg-surface-card/95 text-text-secondary absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs font-medium shadow-xs">
+							<span className="bg-surface-card/95 text-text-secondary pointer-events-none absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs font-medium shadow-xs">
 								{t("illustrativeImage")}
 							</span>
 						)}
@@ -255,7 +312,7 @@ export function ImageLightbox({
 							<button
 								key={imageKey(img, index)}
 								type="button"
-								onClick={() => setCurrentIndex(index)}
+								onClick={() => show(index)}
 								tabIndex={currentIndex === index ? 0 : -1}
 								aria-label={imageNavigationLabel(img, productName, index)}
 								aria-current={currentIndex === index ? "true" : undefined}

@@ -175,6 +175,8 @@
 		"productDescription": "Popis produktu",
 		"imageCounter": "Obrázok {current} z {total}",
 		"illustrativeImage": "Ilustračné zobrazenie",
+		"zoomIn": "Priblížiť fotku",
+		"zoomOut": "Oddialiť fotku",
 		"trustPaymentTitle": "Bezpečná platba",
 		"trustPaymentText": "Šifrované spojenie",
 		"trustShippingTitle": "Doprava",

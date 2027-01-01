@@ -175,6 +175,8 @@
 		"productDescription": "Descrierea produsului",
 		"imageCounter": "Imaginea {current} din {total}",
 		"illustrativeImage": "Imagine ilustrativă",
+		"zoomIn": "Mărește imaginea",
+		"zoomOut": "Micșorează imaginea",
 		"trustPaymentTitle": "Plată securizată",
 		"trustPaymentText": "Conexiune criptată",
 		"trustShippingTitle": "Livrare",
