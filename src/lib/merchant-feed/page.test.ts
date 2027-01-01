@@ -91,6 +91,23 @@ describe("readFeedPage", () => {
 		expect(result.page.pageInfo).toEqual({ hasNextPage: true, endCursor: "c1" });
 	});
 
+	it("asks for what CFM says about a picture, of the product and of a variant", async () => {
+		const van = {
+			id: "van",
+			url: "https://media.maky.store/van.jpg",
+			type: "IMAGE",
+			sortOrder: 0,
+			alt: "",
+			metadata: [{ key: "cfm_illustrative", value: "true" }],
+		};
+		const rack = { ...van, id: "rack", url: "https://media.maky.store/rack.jpg", sortOrder: 1, metadata: [] };
+		executePublicGraphQL.mockResolvedValue(answer([node({ media: [van, rack] })]));
+		const result = await readFeedPage("sk", null);
+		const document = String(executePublicGraphQL.mock.calls[0]![0]);
+		expect(document).toMatch(/fragment GalleryMedia on ProductMedia \{[^}]*metadata \{\s*key\s*value/);
+		expect(result.ok && result.page.items[0]!.imageLink).toBe(rack.url);
+	});
+
 	it("passes the cursor on and holds the step size inside the limit", async () => {
 		executePublicGraphQL.mockResolvedValue(answer([]));
 		await readFeedPage("sk", "abc", 5000);

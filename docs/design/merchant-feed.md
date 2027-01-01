@@ -48,7 +48,7 @@ market, the shop the presentation. The feed stores nothing and is no second cata
 | `id`                                  | Saleor's variant id. Unique, the same in every market, never shown. Not the visible code: several products may share one (`lib/product-code.ts`).                    |
 | `title`, `link`                       | The product's name and URL in the market's language (the translated slug abroad).                                                                                    |
 | `description`                         | The description as plain text, at most 5 000 characters; else the short description; else the name.                                                                  |
-| `image_link`, `additional_image_link` | The gallery, in its order, without the "no image" placeholder. Up to ten further pictures.                                                                           |
+| `image_link`, `additional_image_link` | What the page's structured data and share image state (`publishedImageUrls`): the product before an illustrative picture, each photograph once. Up to ten more.      |
 | `price`, `sale_price`                 | The channel's gross price. With a discount, the price before it and the current one.                                                                                 |
 | `availability`                        | `in_stock`, `out_of_stock` or `backorder`, by the page's own `availabilityOf`.                                                                                       |
 | `availability_date`                   | For `backorder` only: the day of the run plus the longest wait the badge names, in working days (10 in the EU markets, 14 in the US and Canada, `DELIVERY_REGIONS`). |

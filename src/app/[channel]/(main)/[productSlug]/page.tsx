@@ -23,7 +23,7 @@ import { productSubtitle } from "@/lib/product-subtitle";
 import { productHref } from "@/lib/product-url";
 import { loadProductTrail } from "@/lib/product-trail.server";
 import { Breadcrumbs } from "@/ui/components/breadcrumbs";
-import { getGalleryImages, publishedImageUrl } from "@/ui/components/pdp/gallery-images";
+import { getGalleryImages, publishedImageUrls } from "@/ui/components/pdp/gallery-images";
 import { PdpVehicleApplications } from "@/ui/components/fitment/pdp-vehicle-applications";
 import { ProductHighlights } from "@/ui/components/pdp/product-highlights";
 import { cn } from "@/lib/utils";
@@ -110,11 +110,10 @@ export async function generateMetadata(props: {
 	// CFM's `seoDescription` is printed as it was sent; only the name, standing in for it, is trimmed.
 	const hasSeoDescription = Boolean(product.seoDescription?.trim());
 	const description = product.seoDescription || product.name;
-	// The gallery's first image, which already falls back to the thumbnail — and already
+	// The picture Google gets as the main one, from the gallery, which already falls back to the thumbnail — and already
 	// leaves the "no image" placeholder out. A second `|| product.thumbnail?.url` here would
 	// put the placeholder straight back as the share image.
-	const cover = getGalleryImages(product, null)[0];
-	const ogImage = cover && publishedImageUrl(cover);
+	const ogImage = publishedImageUrls(getGalleryImages(product, null))[0];
 	const priceAmount = product.pricing?.priceRange?.start?.gross?.amount;
 	const priceCurrency = product.pricing?.priceRange?.start?.gross?.currency;
 

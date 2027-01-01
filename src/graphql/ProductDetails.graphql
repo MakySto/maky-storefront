@@ -33,11 +33,6 @@ query ProductDetails(
 		}
 		media {
 			...GalleryMedia
-			# CFM leaves the address a gallery photo came from here (`cfm_source_url`); the description's photographs are found by it.
-			metadata {
-				key
-				value
-			}
 		}
 		category {
 			id
