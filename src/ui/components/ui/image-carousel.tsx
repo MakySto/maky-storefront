@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Images, Maximize2 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { galleryPhotoLoader } from "@/lib/gallery-photo-loader";
 import { cn } from "@/lib/utils";
 import {
 	Carousel,
@@ -27,7 +28,9 @@ import { ResilientProductImage } from "@/ui/components/ui/resilient-product-imag
 
 export type { LightboxImage as ImageCarouselImage };
 
-const PREVIEW_SIZES = "(min-width: 1440px) 700px, (min-width: 1024px) 55vw, 100vw";
+// The frame is the screen less 34 px. 90vw rather than that exact number: a phone 430 or 440 px wide then takes
+// the 1200 px candidate, as the smaller ones do, not the 1920 px one for the last 1.5 %.
+const PREVIEW_SIZES = "(min-width: 1440px) 700px, (min-width: 1024px) 55vw, 90vw";
 // Match the rail below (5/8/6/8 columns), including gaps and the thumbnail inset.
 // The preview and lightbox keep their own full-size candidates.
 const THUMBNAIL_SIZES =
@@ -54,6 +57,42 @@ export function ImageCarousel(props: ImageCarouselProps) {
 	// A new photo set starts with a fresh Embla instance and thumbnail selection.
 	const signature = props.images.map((image) => image.url).join("|");
 	return <PhotoCarousel key={signature} {...props} />;
+}
+
+/** One photograph on the canvas. Where the stored file cannot be had, the rendition stands in at every width. */
+function PreviewPhoto({
+	image,
+	alt,
+	sizes,
+	first,
+}: {
+	image: LightboxImage;
+	alt: string;
+	sizes: string;
+	first: boolean;
+}) {
+	const props = {
+		src: image.url,
+		alt,
+		fill: true,
+		className: cn("object-contain", first && "mix-blend-multiply"),
+		// Full width until the PDP splits at lg; ~696px at max-w-page.
+		sizes,
+		priority: first,
+		// `priority` only emits the preload link and drops `loading="lazy"` — in Next 16 it does NOT imply a
+		// priority hint, so the request still started at Chrome priority Low behind the fonts and the JS chunks.
+		// next/image threads `fetchPriority` into both ReactDOM.preload() and the <img>, so this one prop covers
+		// the preload and the element.
+		fetchPriority: first ? ("high" as const) : undefined,
+	};
+	if (!image.originalUrl) return <ResilientProductImage {...props} />;
+	return (
+		<ResilientProductImage
+			{...props}
+			loader={galleryPhotoLoader(image.originalUrl)}
+			fallback={<ResilientProductImage {...props} />}
+		/>
+	);
 }
 
 function PhotoCarousel({
@@ -153,21 +192,11 @@ function PhotoCarousel({
 										{/* Every slide keeps its photograph and its alt text in the HTML, for search engines.
 										    A distant slide asks for the rail's own candidate, and past the rail's first
 										    screen it stays lazy, so it adds no download on arrival. */}
-										<ResilientProductImage
-											src={image.url}
+										<PreviewPhoto
+											image={image}
 											alt={imageAlt(image, productName, index)}
-											fill
-											className={cn("object-contain", index === 0 && "mix-blend-multiply")}
-											// Full width until the PDP splits at lg; ~696px at max-w-page.
 											sizes={photoSizes(index)}
-											priority={index === 0}
-											// `priority` only emits the preload link and drops
-											// `loading="lazy"` — in Next 16 it does NOT imply a priority
-											// hint, so the request still started at Chrome priority Low
-											// behind the fonts and the JS chunks. next/image threads
-											// `fetchPriority` into both ReactDOM.preload() and the <img>,
-											// so this one prop covers the preload and the element.
-											fetchPriority={index === 0 ? "high" : undefined}
+											first={index === 0}
 										/>
 									</button>
 								</CarouselItem>

@@ -6,7 +6,7 @@ import { ProductGallery } from "./product-gallery";
 
 vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
 
-it("renders and preloads previews without requesting originals before zoom", () => {
+it("renders and preloads previews, and asks for a stored file only as the optimizer's widest candidate", () => {
 	const images = [1, 2].map((id) => ({
 		url: `/preview-${id}.webp`,
 		originalUrl: `/original-${id}.jpg`,
@@ -16,7 +16,13 @@ it("renders and preloads previews without requesting originals before zoom", () 
 
 	expect(html).toContain("preview-1.webp");
 	expect(html).toContain("preview-2.webp");
-	expect(html).not.toContain("original-");
+	// The stored file itself can be megabytes: it is loaded by the lightbox, when a customer zooms in.
+	expect(html).not.toContain('="/original-');
+	const fromStored = [...html.matchAll(/url=%2Foriginal-\d\.jpg&amp;w=(\d+)/g)].map((match) =>
+		Number(match[1]),
+	);
+	expect(fromStored.length).toBeGreaterThan(0);
+	expect(Math.min(...fromStored)).toBeGreaterThan(1200);
 });
 
 it("makes one photograph and one corresponding thumbnail tabbable in a long gallery", () => {
