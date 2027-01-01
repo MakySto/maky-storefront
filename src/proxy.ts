@@ -16,6 +16,7 @@ import { isKnownAbsentBrand } from "./lib/brands/stocked-slugs";
 import { resolveLegacyProductSlug } from "./lib/product-redirects";
 import { legacyRootRedirectTarget } from "./lib/legacy-root-redirects";
 import { orderConfirmationHandoff } from "./lib/order-confirmation-handoff";
+import { retiredImageWidthRedirect } from "./lib/retired-image-widths";
 import { marketSlugRedirect, sameCfmProduct } from "./lib/market-slug-redirects";
 import { marketLanguageCode } from "./config/market-language";
 import { catalogRedirectTarget } from "./lib/catalog-content/redirects";
@@ -287,6 +288,9 @@ function isCmsPreviewPage(request: NextRequest): boolean {
  * request first.
  */
 async function route(request: NextRequest) {
+	const retiredImageWidth = retiredImageWidthRedirect(request);
+	if (retiredImageWidth) return retiredImageWidth;
+
 	const { pathname } = request.nextUrl;
 	const segments = pathname.split("/").filter(Boolean);
 	const first = segments[0];
@@ -964,5 +968,13 @@ export const config = {
 	// Static files and root metadata routes are now recognised inside `proxy()`
 	// from a generated list instead. That costs one Set lookup on requests that
 	// used to skip the proxy entirely, and buys a gate with no hole in it.
-	matcher: ["/((?!api/|_next/).*)"],
+	matcher: [
+		"/((?!api/|_next/).*)",
+		// The one thing under `_next` the proxy sees: a picture in a width the shop no longer offers
+		// (`lib/retired-image-widths.ts`). Next reads this list at build time, so the widths are written out.
+		{
+			source: "/_next/image",
+			has: [{ type: "query", key: "w", value: "(32|48|96|750|828|1080|2048|3840)" }],
+		},
+	],
 };

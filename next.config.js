@@ -63,6 +63,27 @@ const pageCache = {
 const IMAGE_DISK_CACHE_BYTES = 512 * 1024 ** 2;
 
 /**
+ * The widths a picture is offered in: seven for the whole shop (owner, 2027-01-01), where Next's defaults are
+ * fifteen. Measured on the live shop, 24 to 31 December 2026: three quarters of the 48 645 pictures customers
+ * loaded were 384 px or less, and 2048 and 3840 together were asked for 122 times. The gallery's source is
+ * 1024 px wide and the optimizer never enlarges, so the five widths above that were the same picture stored
+ * five times (397 of 399 photographs compared).
+ *
+ * - The LARGEST one is also the plain `src` of every picture, which is what robots fetch. At 3840 that was
+ *   88 518 files and 1 964 MB of the 3 071 MB in the cache, and with 3000 px photographs it would hand each
+ *   robot the whole photograph. Nothing above 1920: the home page's photo is 1280 CSS px wide on a desktop.
+ * - 1200 and not 1080: a phone with a 390 px screen at 3x asks for 1170 px. At 1080 it would take the 1920 file.
+ * - 64 is what `deploy-production.sh` asks the live process for (IMAGE_INDEX_PROBE); 256, 640 and 1200 are
+ *   written into `content-products.ts`, `video-embed.ts` and `editorjs.ts`, and 1200 and 1920 into
+ *   `warm-home-hero.py`. The optimizer answers 400 to any other width; an address with one of the eight that
+ *   went is redirected (`src/lib/retired-image-widths.ts`).
+ * - The full photograph is not one of them: the gallery's zoom loads the stored file itself, when a customer
+ *   zooms in (`use-photo-zoom.ts`).
+ */
+const IMAGE_SIZES = [64, 128, 256, 384];
+const DEVICE_SIZES = [640, 1200, 1920];
+
+/**
  * Image hosts for a checkout that runs against a Saleor Cloud instance, which is what `.env.example`
  * points a new one at: development and the Dockerfile's standalone build admit them. The live shop
  * does not (2026-12-18). Its Saleor is self-hosted, so they matched none of its images (nginx log of
@@ -129,6 +150,8 @@ const config = {
 		// so the worst case is a WebP where an AVIF was wanted.
 		formats: ["image/avif", "image/webp"],
 		maximumDiskCacheSize: IMAGE_DISK_CACHE_BYTES,
+		deviceSizes: DEVICE_SIZES,
+		imageSizes: IMAGE_SIZES,
 		remotePatterns: [
 			{
 				// Payload public media CDN — the runtime parser enforces the same origin.
@@ -177,7 +200,7 @@ const config = {
 			// 91 043 from https://cdn.maky.store/thumbnails, 282 from Saleor's
 			// https://api.maky.store/thumbnail fallback, 81 local — nothing else. Both hosts
 			// are listed above, and `next-image-allowlist.test.ts` checks them through Next's
-			// own 400 path, with every width those logged URLs use.
+			// own 400 path.
 			//
 			// Why this is not the July outage again (fixed in 58fa984, 2026-07-31): then, removing the wildcard
 			// returned 400 '"url" parameter is not allowed' for every cdn.maky.store image

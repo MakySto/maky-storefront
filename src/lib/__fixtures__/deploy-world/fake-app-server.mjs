@@ -127,7 +127,7 @@ function html() {
 		)
 		.join("\n");
 	const hero = fs.existsSync(path.join(world, "ctl", "hero"))
-		? '<link rel="preload" as="image" fetchPriority="high" imageSrcSet="/_next/image?url=https%3A%2F%2Fcdn.maky.store%2Fhero.png&amp;w=828&amp;q=75 828w, /_next/image?url=https%3A%2F%2Fcdn.maky.store%2Fhero.png&amp;w=1200&amp;q=75 1200w">'
+		? '<link rel="preload" as="image" fetchPriority="high" imageSrcSet="/_next/image?url=https%3A%2F%2Fcdn.maky.store%2Fhero.png&amp;w=1200&amp;q=75 1200w, /_next/image?url=https%3A%2F%2Fcdn.maky.store%2Fhero.png&amp;w=1920&amp;q=75 1920w">'
 		: "";
 	return `<!doctype html><html><head>${links}${hero}</head><body>${"<p>storefront</p>".repeat(
 		120,
@@ -227,7 +227,7 @@ const server = http.createServer((req, res) => {
 				res.on("close", () => clearInterval(drip));
 				return;
 			}
-			if (width === "828") return send(503, "text/plain", "offline");
+			if (width === "1200") return send(503, "text/plain", "offline");
 			try {
 				const entry = path.join(cwd, ".next", "cache", "images", `hero-${width}`);
 				fs.mkdirSync(entry, { recursive: true });

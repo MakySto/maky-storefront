@@ -20,23 +20,23 @@ def hint(*items):
 class HeroTests(unittest.TestCase):
     def test_mobile_then_desktop_from_the_published_set(self):
         for url in ["https://cdn.maky.store/photo.png", "https://cms-media.maky.store/media/hero.avif?v=2"]:
-            small, large = image(828, url), image(1200, url)
+            small, large = image(1200, url), image(1920, url)
             html = '<link as="image" rel="preload" href="/logo.webp">' + hint(
-                large + " 1200w", image(1920) + " 1920w", small + " 828w", small + " 828w")
-            self.assertEqual(helper["candidates"](html), [(828, small), (1200, large)])
+                large + " 1920w", image(640) + " 640w", small + " 1200w", small + " 1200w")
+            self.assertEqual(helper["candidates"](html), [(1200, small), (1920, large)])
 
     def test_no_guessing_or_unrelated_requests(self):
-        valid = hint(image(828) + " 828w")
-        for html in ["", "</head>" + valid, valid.replace("high", "low"), hint(image(828) + " 1200w"),
-                     hint("/other 828w"), hint("https://cdn.maky.store" + image(828) + " 828w"),
-                     hint(image(828, "http://localhost/photo") + " 828w"),
-                     hint(image(828, "https://cdn.maky.store.example.org/photo") + " 828w"),
-                     hint(image(828) + "&w=1200 828w"), hint(image(828).replace("q=75", "q=60") + " 828w")]:
+        valid = hint(image(1200) + " 1200w")
+        for html in ["", "</head>" + valid, valid.replace("high", "low"), hint(image(1200) + " 1920w"),
+                     hint("/other 1200w"), hint("https://cdn.maky.store" + image(1200) + " 1200w"),
+                     hint(image(1200, "http://localhost/photo") + " 1200w"),
+                     hint(image(1200, "https://cdn.maky.store.example.org/photo") + " 1200w"),
+                     hint(image(1200) + "&w=1920 1200w"), hint(image(1200).replace("q=75", "q=60") + " 1200w")]:
             self.assertEqual(helper["candidates"](html), [], html)
 
     @patch("http.client.HTTPConnection")
     def test_loopback_only_and_no_redirects(self, connect):
-        html = hint(image(828) + " 828w")
+        html = hint(image(1200) + " 1200w")
         for host in ["https://maky.store", "http://localhost:3000/path", "http://127.0.0.1:3000@other"]:
             helper["prime"](host, html)
         connect.assert_not_called()
@@ -45,7 +45,7 @@ class HeroTests(unittest.TestCase):
         helper["prime"]("http://127.0.0.1:3000", html)
         connect.assert_called_once_with("127.0.0.1", 3000, timeout=3)
         conn.request.assert_called_once()
-        self.assertEqual(conn.request.call_args.args, ("GET", image(828)))
+        self.assertEqual(conn.request.call_args.args, ("GET", image(1200)))
         self.assertIn("image/avif", conn.request.call_args.kwargs["headers"]["Accept"])
         conn.close.assert_called_once()
 
@@ -53,7 +53,7 @@ class HeroTests(unittest.TestCase):
     def test_timeout_stops_the_batch(self, connect):
         conn = connect.return_value
         conn.getresponse.side_effect = TimeoutError()
-        helper["prime"]("http://localhost:3000", hint(image(828) + " 828w", image(1200) + " 1200w"))
+        helper["prime"]("http://localhost:3000", hint(image(1200) + " 1200w", image(1920) + " 1920w"))
         conn.request.assert_called_once()
         conn.close.assert_called_once()
 

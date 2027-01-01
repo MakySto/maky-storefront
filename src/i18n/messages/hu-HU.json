@@ -175,6 +175,8 @@
 		"productDescription": "Termékleírás",
 		"imageCounter": "{current}. kép / {total}",
 		"illustrativeImage": "Illusztráció",
+		"zoomIn": "Kép nagyítása",
+		"zoomOut": "Kép kicsinyítése",
 		"trustPaymentTitle": "Biztonságos fizetés",
 		"trustPaymentText": "Titkosított kapcsolat",
 		"trustShippingTitle": "Szállítás",
