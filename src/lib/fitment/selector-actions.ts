@@ -16,6 +16,8 @@
  * for why that distinction is the whole point.
  */
 
+import { newestPicture, smallGenerationPicture, type VehiclePicture } from "@/lib/vehicle-media/released";
+
 import { loadFitmentDataset } from "./provider";
 import { type FitmentApplication, vehicleNodeName } from "./contract";
 import {
@@ -60,6 +62,8 @@ export async function loadSelectorStep(input: {
 	 * Absent, every name is the dataset's own `name`, exactly as before.
 	 */
 	language?: string;
+	/** The market whose approved photos go with the step. Absent, the step is words only. */
+	market?: string;
 }): Promise<SelectorStep> {
 	const { dataset, status } = await loadFitmentDataset();
 	if (!dataset) return { ...EMPTY_STEP, isFixture: status.isFixture };
@@ -76,7 +80,12 @@ export async function loadSelectorStep(input: {
 		generation: null,
 		qualifiers: null,
 		monthDecides: false,
+		pictures: null,
 	} satisfies SelectorStep;
+
+	const { market } = input;
+	const pictureOf = ({ id }: { id: string }) =>
+		market && language ? smallGenerationPicture(id, { market, language }) : null;
 
 	const make = input.makeId ? dataset.makes.find((m) => m.id === input.makeId) : undefined;
 	if (!make) return base;
@@ -89,7 +98,15 @@ export async function loadSelectorStep(input: {
 
 	const model = input.modelId ? dataset.models.find((m) => m.id === input.modelId) : undefined;
 	// A stale modelId under a freshly chosen make must not leak through as a valid step.
-	if (!model || model.makeId !== make.id) return { ...base, models };
+	if (!model || model.makeId !== make.id) {
+		const pictures = byId(models, ({ id }) =>
+			newestPicture(
+				dataset.generations.filter(({ modelId }) => modelId === id),
+				pictureOf,
+			),
+		);
+		return { ...base, models, pictures };
+	}
 
 	const generations = dataset.generations.filter((g) => g.modelId === model.id);
 	const years = yearsForModel(generations);
@@ -108,7 +125,16 @@ export async function loadSelectorStep(input: {
 		const chosen = input.generationId
 			? resolution.candidates.find((c) => c.id === input.generationId)
 			: undefined;
-		if (!chosen) return { ...base, models, years, generationCandidates: resolution.candidates };
+		if (!chosen) {
+			const { candidates } = resolution;
+			return {
+				...base,
+				models,
+				years,
+				generationCandidates: candidates,
+				pictures: byId(candidates, pictureOf),
+			};
+		}
 		generation = chosen;
 	}
 
@@ -119,7 +145,20 @@ export async function loadSelectorStep(input: {
 		generation,
 		qualifiers: qualifiersFor(dataset.applications, generation, input.year),
 		monthDecides: monthDecidesFor(dataset.applications, generation.id, input.year),
+		pictures: byId([generation], pictureOf),
 	};
+}
+
+/** The pictures of the cars that have one, or `null` when none of them has. */
+function byId<T extends { id: string }>(
+	cars: readonly T[],
+	pictureOf: (car: T) => VehiclePicture | null,
+): Record<string, VehiclePicture> | null {
+	const found = cars.flatMap((car): [string, VehiclePicture][] => {
+		const picture = pictureOf(car);
+		return picture ? [[car.id, picture]] : [];
+	});
+	return found.length > 0 ? Object.fromEntries(found) : null;
 }
 
 function qualifiersFor(

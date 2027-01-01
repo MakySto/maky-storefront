@@ -4,8 +4,10 @@ import { Car } from "lucide-react";
 import { getLocaleFromChannel } from "@/config/locale";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { fullVehicleName } from "@/lib/fitment/vehicle-name";
+import type { VehiclePicture } from "@/lib/vehicle-media/released";
 import { cn } from "@/lib/utils";
 import { VehicleSelectorLauncher } from "./vehicle-selector-launcher";
+import { VehicleThumb } from "./vehicle-thumb";
 
 /**
  * The configurator's header: which car we are shopping for. Nothing more.
@@ -25,6 +27,7 @@ export async function VehicleSummary({
 	generationName,
 	year,
 	qualifiers,
+	picture = null,
 	isDemo,
 	className,
 }: {
@@ -35,6 +38,7 @@ export async function VehicleSummary({
 	year: number | null;
 	/** Already-translated qualifier labels, e.g. ["Kombi", "Integrované lyžiny"]. */
 	qualifiers: string[];
+	picture?: VehiclePicture | null;
 	isDemo: boolean;
 	className?: string;
 }) {
@@ -51,7 +55,11 @@ export async function VehicleSummary({
 			aria-label={t("yourVehicle")}
 		>
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-				<Car className="text-text-tertiary h-5 w-5 shrink-0" aria-hidden="true" />
+				{picture ? (
+					<VehicleThumb picture={picture} sizes="(min-width: 640px) 128px, 80px" className="w-20 sm:w-32" />
+				) : (
+					<Car className="text-text-tertiary h-5 w-5 shrink-0" aria-hidden="true" />
+				)}
 				{/*
 				 * A floor, not `min-w-0`. With no width of its own this column took whatever the
 				 * launcher left over, so wherever the actions still fitted beside it the row never

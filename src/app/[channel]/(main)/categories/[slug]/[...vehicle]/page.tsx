@@ -53,7 +53,13 @@ import {
 } from "@/lib/fitment/vehicle-view";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
 import { fullVehicleName } from "@/lib/fitment/vehicle-name";
-import { vehiclePicture, type VehiclePicture } from "@/lib/vehicle-media/released";
+import {
+	narrowPicture,
+	newestPicture,
+	vehiclePicture,
+	type VehiclePicture,
+} from "@/lib/vehicle-media/released";
+import { PhotoAuthorsLink } from "@/ui/components/vehicle/photo-authors-link";
 import { addressView, cardFits, pageSelection, settleView } from "@/lib/fitment/vehicle-page-fit";
 import { type BreadcrumbItem } from "@/ui/components/breadcrumbs";
 import { ContentBlocks } from "@/ui/components/catalog/content-blocks";
@@ -471,6 +477,24 @@ async function VehiclePage({ params, searchParams }: Params) {
 		return picture ? [[id, picture]] : [];
 	});
 	const pictures = pictured.length > 0 ? Object.fromEntries(pictured) : undefined;
+	// Only a model a visitor can open: one without a page in this language answers 404. Its picture is the newest
+	// generation's that has one, without the files no tile is wide enough for.
+	const models = (node.kind === "make" ? children : []).flatMap((child) => {
+		if (!child.page) return [];
+		const generations = (dataset?.generations ?? []).filter(({ modelId }) => modelId === child.vehicleId);
+		const picture = newestPicture(generations, ({ id }) =>
+			pictureOf(channel, { vehicleId: id, kind: "generation" }),
+		);
+		return [
+			{
+				id: child.vehicleId,
+				href: tileHref(channel, child),
+				name: nodeLabel(child),
+				facts: modelFacts(generations),
+				picture: picture && narrowPicture(picture, 640),
+			},
+		];
+	});
 	// The cover shows the one generation the page is about. Where it asks which one, the cards do.
 	const cover = pictureOf(channel, offersFor ?? node);
 	const links: CoverLink[] = [];
@@ -538,26 +562,7 @@ async function VehiclePage({ params, searchParams }: Params) {
 						{t("catalog.previewNotice")}
 					</p>
 				)}
-				{node.kind === "make" ? (
-					<ModelTiles
-						channel={channel}
-						models={children.flatMap((child) =>
-							// Only a model a visitor can open: one without a page in this language answers 404.
-							child.page
-								? [
-										{
-											id: child.vehicleId,
-											href: tileHref(channel, child),
-											name: nodeLabel(child),
-											facts: modelFacts(
-												(dataset?.generations ?? []).filter(({ modelId }) => modelId === child.vehicleId),
-											),
-										},
-									]
-								: [],
-						)}
-					/>
-				) : null}
+				<ModelTiles channel={channel} models={models} />
 				{asks ? (
 					// The picker reads the year from the address, which the prerendered shell does not know: it
 					// holds the same cards without one.
@@ -595,16 +600,11 @@ async function VehiclePage({ params, searchParams }: Params) {
 						</div>
 					</section>
 				) : null}
-				{/* Next to the photos the licences ask for a way to their authors, not for the names (owner, 2026-12-22). */}
-				{[cover, ...pictured.map(([, picture]) => picture)].some((picture) => picture?.credited) ? (
-					<p className="mt-10 text-sm">
-						<Link
-							href={marketHref(channel, "/autori-fotiek")}
-							prefetch={false}
-							className="text-text-secondary focus-visible:ring-ring -my-3 inline-block rounded-xs py-3 underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-hidden"
-						>
-							{t("photoCredits.title")}
-						</Link>
+				{[cover, ...pictured.map(([, picture]) => picture), ...models.map(({ picture }) => picture)].some(
+					(picture) => picture?.credited,
+				) ? (
+					<p className="mt-10">
+						<PhotoAuthorsLink href={marketHref(channel, "/autori-fotiek")} label={t("photoCredits.title")} />
 					</p>
 				) : null}
 			</div>

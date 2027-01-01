@@ -1,5 +1,6 @@
 import { type BodyType, type GlassRoof, type RoofHeight, type RoofType } from "./contract";
 import { type GenerationCandidate } from "./selector-plan";
+import type { VehiclePicture } from "@/lib/vehicle-media/released";
 
 /**
  * Types and constants for the vehicle selector.
@@ -64,6 +65,12 @@ export type SelectorStep = {
 	 * month-precise, in which case the month is not worth a question.
 	 */
 	monthDecides: boolean;
+	/**
+	 * The photos of the cars THIS step shows, by model or generation id: of the models while one is being chosen (each
+	 * by its newest generation), of the generations a year names, or of the one it settled on. Only for a caller that
+	 * gave its market, and only the cars that have one.
+	 */
+	pictures: Record<string, VehiclePicture> | null;
 	/** True when the dataset is committed test data rather than a CFM export. */
 	isFixture: boolean;
 	/** True when there is no dataset at all. The UI must say so, not render an empty list. */
@@ -78,6 +85,7 @@ export const EMPTY_STEP: SelectorStep = {
 	generation: null,
 	qualifiers: null,
 	monthDecides: false,
+	pictures: null,
 	isFixture: false,
 	unavailable: true,
 };

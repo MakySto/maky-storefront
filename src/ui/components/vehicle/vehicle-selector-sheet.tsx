@@ -54,6 +54,7 @@ import {
 	type VehicleSelection,
 } from "@/lib/fitment/contract";
 import { loadSelectorStep } from "@/lib/fitment/selector-actions";
+import { vehicleNameParts } from "@/lib/fitment/vehicle-name";
 import { loadRoofGuidePath } from "@/lib/fitment/roof-guide-action";
 import {
 	type MonthAnswer,
@@ -73,8 +74,11 @@ import {
 import { loadVehiclePagePath } from "@/lib/catalog-content/vehicle-page-action";
 import { REVERSE_MAP } from "@/lib/channel-map";
 import { afterTyreSize } from "@/lib/tyre-size/after-size";
+import type { VehiclePicture } from "@/lib/vehicle-media/released";
+import { PhotoAuthorsLink } from "./photo-authors-link";
 import { RoofQuestion } from "./roof-question";
 import { TyreSizeTab, useTyreSelector } from "./tyre-size-tab";
+import { VehicleThumb } from "./vehicle-thumb";
 
 export type VehicleDraft = Draft;
 
@@ -156,6 +160,7 @@ export function VehicleSelectorSheet({
 	// Save failures come from the garage action, so they read from the garage namespace.
 	const tg = useTranslations("garage");
 	const tt = useTranslations("tyreSize");
+	const tp = useTranslations("photoCredits");
 	const locale = useLocale();
 	const router = useRouter();
 	const pathname = usePathname();
@@ -193,6 +198,7 @@ export function VehicleSelectorSheet({
 					generationId: next.generationId,
 					// The names CFM states for this language (`displayNames`), falling back to `name`.
 					language,
+					market: channel && (REVERSE_MAP[channel] ?? channel),
 				});
 				setStep(result);
 				// The guide link belongs to the roof question, so it is asked for when that question first
@@ -552,6 +558,7 @@ export function VehicleSelectorSheet({
 									<Breadcrumb
 										draft={draft}
 										generationName={generation?.name ?? null}
+										picture={generation ? step.pictures?.[generation.id] ?? null : null}
 										onBack={goBack}
 										backLabel={t("selector.back")}
 									/>
@@ -580,7 +587,11 @@ export function VehicleSelectorSheet({
 												<OptionList
 													legend={t("selector.chooseModel")}
 													searchable
-													options={(step.models ?? []).map((m) => ({ key: m.id, label: m.name }))}
+													options={(step.models ?? []).map((m) => ({
+														key: m.id,
+														label: m.name,
+														picture: step.pictures?.[m.id],
+													}))}
 													onPick={(key, label) => pickModel(key, label)}
 													emptyLabel={t("selector.emptyStep")}
 												/>
@@ -610,7 +621,10 @@ export function VehicleSelectorSheet({
 													options={step.generationCandidates.map((g) => ({
 														key: g.id,
 														label: candidateLabel(g, t, step.generationCandidates ?? []),
+														picture: step.pictures?.[g.id],
 													}))}
+													// The two look different, and that is how the owner tells them apart.
+													largePictures
 													onPick={(key) => pickGenerationCandidate(key)}
 													emptyLabel={t("selector.emptyStep")}
 												/>
@@ -722,6 +736,14 @@ export function VehicleSelectorSheet({
 													}
 													emptyLabel={t("selector.emptyStep")}
 													columns
+												/>
+											)}
+
+											{Object.values(step.pictures ?? {}).some(({ credited }) => credited) && (
+												<PhotoAuthorsLink
+													href="/autori-fotiek"
+													label={tp("title")}
+													onClick={() => onOpenChange(false)}
 												/>
 											)}
 										</>
@@ -884,22 +906,21 @@ function RoofChoice({ label, active, onClick }: { label: string; active: boolean
 function Breadcrumb({
 	draft,
 	generationName,
+	picture,
 	onBack,
 	backLabel,
 }: {
 	draft: Draft;
 	/** The DERIVED generation, shown only once the year has actually settled one. */
 	generationName: string | null;
+	/** That generation's photo: the shopper sees whether it is their car before answering for it. */
+	picture: VehiclePicture | null;
 	onBack: () => void;
 	backLabel: string;
 }) {
 	// Year before generation, matching the order the questions were asked.
-	const parts = [
-		draft.makeName,
-		draft.modelName,
-		draft.year ? String(draft.year) : null,
-		generationName,
-	].filter(Boolean);
+	const [make, model, generation] = vehicleNameParts(draft.makeName, draft.modelName, generationName);
+	const parts = [make, model, draft.year ? String(draft.year) : "", generation].filter(Boolean);
 	if (parts.length === 0) return null;
 	return (
 		<div className="border-border-subtle flex items-center gap-3 border-b pb-2">
@@ -913,9 +934,10 @@ function Breadcrumb({
 				<ChevronLeft className="h-4 w-4" aria-hidden="true" />
 				{backLabel}
 			</Button>
-			<p className="text-text-secondary min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
+			<p className="text-text-secondary min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">
 				{parts.join(" · ")}
 			</p>
+			{picture && <VehicleThumb picture={picture} sizes="96px" loading="eager" className="w-24" />}
 		</div>
 	);
 }
@@ -930,10 +952,12 @@ function OptionList({
 	columns = false,
 	searchable = false,
 	advances = searchable,
+	largePictures = false,
 }: {
 	legend: string;
 	hint?: string;
-	options: { key: string; label: string }[];
+	/** Once one option has a picture, every option keeps the same place for it. */
+	options: { key: string; label: string; picture?: VehiclePicture }[];
 	onPick: (key: string, label: string) => void;
 	emptyLabel: string;
 	selected?: string;
@@ -942,10 +966,12 @@ function OptionList({
 	searchable?: boolean;
 	/** The answer opens the next question instead of remaining selected on this one. */
 	advances?: boolean;
+	largePictures?: boolean;
 }) {
 	const common = useTranslations("common");
 	const locale = useLocale();
 	const [query, setQuery] = useState("");
+	const pictured = options.some(({ picture }) => picture);
 	const showSearch = searchable && options.length > 8;
 	const needle = showSearch ? foldText(query.trim(), locale) : "";
 	const visible = needle ? options.filter(({ label }) => foldText(label, locale).includes(needle)) : options;
@@ -996,7 +1022,18 @@ function OptionList({
 								selected === option.key && "border-brand text-brand bg-surface-primary font-semibold",
 							)}
 						>
-							{option.label}
+							{pictured ? (
+								<span className="flex min-w-0 items-center gap-3">
+									<VehicleThumb
+										picture={option.picture ?? null}
+										sizes={largePictures ? "128px" : "72px"}
+										className={largePictures ? "w-32" : "w-18"}
+									/>
+									{option.label}
+								</span>
+							) : (
+								option.label
+							)}
 							{advances && !columns && (
 								<ChevronRight className="text-text-tertiary size-4 shrink-0" aria-hidden />
 							)}

@@ -35,9 +35,12 @@ export function generationSuffix(make: Name, model: Name, generation: Name): str
  * CFM already writes with its maker ("Renault Laguna" under RENAULT) is not given the maker again.
  */
 export function fullVehicleName(make: Name, model: Name, generation?: Name): string {
+	return vehicleNameParts(make, model, generation).filter(Boolean).join(" ");
+}
+
+/** The same make, model and generation for a place that puts something between them; an empty part is not said. */
+export function vehicleNameParts(make: Name, model: Name, generation?: Name): [string, string, string] {
 	const maker = make?.trim() ?? "";
 	const car = model?.trim() ?? "";
-	return [beginsWith(car, maker) ? "" : maker, car, generationSuffix(make, model, generation)]
-		.filter(Boolean)
-		.join(" ");
+	return [beginsWith(car, maker) ? "" : maker, car, generationSuffix(make, model, generation)];
 }

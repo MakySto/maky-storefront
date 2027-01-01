@@ -20,7 +20,9 @@ import { removeVehicle, setActiveVehicle } from "@/lib/garage/actions";
 import { ROOF_LABEL_KEY, variantLabelKey } from "@/ui/components/fitment/verdict-presentation";
 import { type VariantDetail, vehicleDisplayName } from "@/lib/garage/label";
 import { type RoofType } from "@/lib/fitment/contract";
+import type { VehiclePicture } from "@/lib/vehicle-media/released";
 import { ChooseGeneration } from "./choose-generation";
+import { VehicleThumb } from "./vehicle-thumb";
 
 export type GarageListVehicle = {
 	makeName: string | null;
@@ -31,6 +33,7 @@ export type GarageListVehicle = {
 	/** The glass-roof / roof-height questions the car's generation asks, with the answers given. */
 	variants?: VariantDetail[];
 	unresolved: boolean;
+	picture?: VehiclePicture | null;
 	/** The car's generation was merged by CFM and the year does not settle which remains. */
 	choose?: { makeId: string; modelId: string; options: string[] } | null;
 };
@@ -71,7 +74,15 @@ export function GarageList({
 							isActive && "border-action-primary bg-surface-muted",
 						)}
 					>
-						<Car className="text-text-tertiary h-5 w-5 shrink-0" aria-hidden="true" />
+						{vehicle.picture ? (
+							<VehicleThumb
+								picture={vehicle.picture}
+								sizes="(min-width: 640px) 128px, 80px"
+								className="w-20 sm:w-32"
+							/>
+						) : (
+							<Car className="text-text-tertiary h-5 w-5 shrink-0" aria-hidden="true" />
+						)}
 
 						{/*
 						 * A floor, not `min-w-0` — the flaw `in-use-vehicle` and `vehicle-summary` had. A
