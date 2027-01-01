@@ -1,0 +1,25 @@
+{
+  "request": {
+    "version": 1,
+    "actor": {
+      "session": "0000000000000000000000000000000000000000000000000000000000000001",
+      "type": "session"
+    },
+    "expectedVersion": 3,
+    "id": "01900000-0000-7000-8000-000000000001"
+  },
+  "response": {
+    "ok": true,
+    "result": {
+      "id": "01900000-0000-7000-8000-000000000001",
+      "kind": "product",
+      "photos": 0,
+      "rating": "counted",
+      "signature": "approved",
+      "text": "approved",
+      "vehicle": "approved",
+      "version": 4
+    },
+    "version": 1
+  }
+}

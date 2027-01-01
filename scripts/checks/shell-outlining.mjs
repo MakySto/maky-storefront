@@ -39,6 +39,8 @@ import { fileURLToPath } from "node:url";
 const MAIN = '<main class="flex-1">';
 /** A shell of one concrete market channel (`sk-eur.html`, `sk-eur/...`), not `[channel]`. */
 const MARKET_SHELL = /^[a-z]{2}-[a-z]{3}(\.html$|\/)/;
+/** The reply page of a contact case: its own root layout (`src/app/(support)`), no shop header and no footer. */
+const OWN_LAYOUT = /^[a-z]{2}-[a-z]{3}\/kontakt\/odpoved\.html$/;
 const ANY_REVEAL_CALL = /\$R[A-Z]{1,3}\(/g;
 const RC_CALL = /^\$RC\("B:([0-9a-f]+)","S:([0-9a-f]+)"\)/;
 
@@ -71,7 +73,7 @@ export function inspectShell({ rel, html, meta }) {
 	const main = html.indexOf(MAIN);
 	const footer = main < 0 ? -1 : html.indexOf("<footer", main);
 	const hasLayout = main >= 0 && footer >= 0;
-	if (MARKET_SHELL.test(rel) && !redirect && !hasLayout) {
+	if (MARKET_SHELL.test(rel) && !OWN_LAYOUT.test(rel) && !redirect && !hasLayout) {
 		fail("U", `market shell without the ${MAIN} … <footer layout`);
 	}
 	if (main >= 0 && footer < 0) fail("U", `${MAIN} without a <footer> after it`);

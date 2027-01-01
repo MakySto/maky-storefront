@@ -7,6 +7,7 @@ import { productHref } from "@/lib/product-url";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
 import { attachSetFacts } from "@/lib/fitment/card-facts";
 import { ProductGrid } from "@/ui/components/plp/product-grid";
+import { withRatings } from "@/lib/reviews/cards";
 
 interface SearchResultsProps {
 	products: SearchProduct[];
@@ -32,7 +33,7 @@ export async function SearchResults({ products, channel }: SearchResultsProps) {
 	if (cards.length === products.length) {
 		return (
 			<ProductGrid
-				products={await attachSetFacts(cards, getLocaleFromChannel(channel))}
+				products={await withRatings(channel, await attachSetFacts(cards, getLocaleFromChannel(channel)))}
 				columns="full"
 				list={SEARCH_LIST}
 			/>

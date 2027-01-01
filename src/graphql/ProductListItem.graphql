@@ -12,9 +12,6 @@ fragment ProductListItem on Product {
 		seoDescription
 	}
 	created
-	# Saleor's own review score. Null across the whole catalogue today — there is
-	# no review system — so the card renders stars only when it is populated.
-	rating
 	attributes {
 		attribute {
 			name

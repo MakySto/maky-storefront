@@ -1,0 +1,34 @@
+{
+  "id": "withdrawal-notice-v3",
+  "version": 3,
+  "revision": "3.0.0",
+  "status": "candidate",
+  "endpoints": {
+    "create": "POST /api/forms/withdrawal",
+    "status": "POST /api/forms/withdrawal/status"
+  },
+  "schemas": {
+    "request": "request.schema.json",
+    "statusRequest": "status.request.schema.json",
+    "accepted": "accepted.response.schema.json"
+  },
+  "hashAlgorithm": "sha256",
+  "artifacts": {
+    "README.md": "65abcbf27646d1d168c1e561d2294560e5e03445d53abd2776f7b91a9d6226ff",
+    "accepted.response.schema.json": "a0926fb336a39798d1119baf678f5f56f5923106224e63a3072689bd1fec6ed1",
+    "fixtures/account-selected-items.request.json": "03f95902e6e4901d727ae6e15dd72a11bca1f4d706b3be39733ddc072c905fe0",
+    "fixtures/account-whole-order-over-100-lines.request.json": "4a5c14547005e43e23c90d6e2f110e0f13799af2e67b59232f555edaba75b2b7",
+    "fixtures/account-whole-order.request.json": "58af5b9418a2001e4e1f145a318f74e1aa2a951d2484c36556ab635aa3a89bb5",
+    "fixtures/confirmation-pending.503.json": "28a9ca4588eafd5604d7145a6377af32ab7b585e71588d946963a3b2d3dd34e4",
+    "fixtures/conflict.409.json": "1e69658ae0f189d036c6d801fd8083fd64575e60c1bfe0b7131f2f563d2a55d4",
+    "fixtures/created.201.json": "196442498cdf2d5299f009fac48d70a466785b95810ed97e14c43d7f43a75077",
+    "fixtures/duplicate.200.json": "4114f841c24a3d5f8f187e5ea851115e570db56a9a7ec194f8fb7235e3cf1e77",
+    "fixtures/guest-selected-items.request.json": "52c5e9508e933a6a4bdc54ab157aca10184bf2680da7314f282027e96ec3798b",
+    "fixtures/guest-whole-order.request.json": "a97ee0ae4b394a96883bb696e268ae430fa03b38ccb472f3641cdd586fb89b95",
+    "fixtures/not-found.404.json": "f2d0d0433ea4717cb45d7d090d1e9b3cb45853597cdfbf59628f913d4d85aafe",
+    "fixtures/not-ready.503.json": "7e982451661d457574dff955424601c19c06d3875e4cdda4d54ab147abb4c106",
+    "fixtures/status.request.json": "c7e6536b64ca3525505666178b719d19e55fb5533f6795e4dbd8ea0cd33987aa",
+    "request.schema.json": "03e30426775007c1e9cdf9f1235fe49bdee733c493edb3af7809f0236c6cb1f1",
+    "status.request.schema.json": "47d72d012a2bd26e44ae8984ca942662f98407ca33cbb58985270516766e2c67"
+  }
+}

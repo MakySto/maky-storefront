@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { legalLocaleFor } from "@/lib/legal/locale";
 import { isWithdrawalFormServable, WITHDRAWAL_LOCALE, WITHDRAWAL_MARKET } from "./contract";
+import { servesOnlineFunction } from "./servable";
 import { type WithdrawalCopy } from "./copy-de";
 import { WITHDRAWAL_COPY_ES } from "./copy-es";
 import { WITHDRAWAL_COPY_RO } from "./copy-ro";
@@ -141,10 +142,12 @@ describe("the Spanish and Romanian form stays unwired while the contract rejects
 		// process where the backend is fully live — so turning the flag on for Slovakia can
 		// never quietly open Spain or Romania as a side effect.
 		const page = source("src/app/[channel]/(main)/odstupenie-od-zmluvy/page.tsx").replace(/\s+/g, " ");
-		expect(page).toContain('isWithdrawalFormServable() && legalLocaleFor(channel) === "sk"');
+		expect(page).toContain("const formServable = servesOnlineFunction(channel);");
 
 		for (const backendLive of ["true", "false"]) {
 			vi.stubEnv("NODE_ENV", "production");
+			vi.stubEnv("WITHDRAWAL_EXPERIENCE", "returns-v3");
+			vi.stubEnv("WITHDRAWAL_ATTEMPTS_DIR", "/tmp");
 			vi.stubEnv("WITHDRAWAL_BACKEND_LIVE", backendLive);
 			expect(isWithdrawalFormServable(), `interlock with the flag ${backendLive}`).toBe(
 				backendLive === "true",
@@ -152,6 +155,7 @@ describe("the Spanish and Romanian form stays unwired while the contract rejects
 			// …and the second operand of the gate, which the flag cannot influence.
 			for (const channel of ["es-eur", "ro-ron"]) {
 				expect(legalLocaleFor(channel), `${channel} with the flag ${backendLive}`).not.toBe("sk");
+				expect(servesOnlineFunction(channel), `${channel} with the flag ${backendLive}`).toBe(false);
 			}
 		}
 	});

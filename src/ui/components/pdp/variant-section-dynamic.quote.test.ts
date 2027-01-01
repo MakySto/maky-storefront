@@ -42,6 +42,8 @@ type Product = Parameters<typeof VariantSectionDynamic>[0]["product"];
 
 const NAME = "PRO-USER CoolZ 83 l";
 const REFERENCE = `${NAME} (TK20410)`;
+/** The slug and the code, so that the visitor is not asked for them again. */
+const DETAILS = "&slug=pro-user-coolz-83-l&code=TK20410";
 
 const gross = { gross: { amount: 549, currency: "USD" } };
 
@@ -169,7 +171,7 @@ describe("a product that cannot be ordered in the market", () => {
 			const tree = await section(row.saleorSlug, productOf({ purchasable: false }));
 			const props = purchaseProps(tree);
 			expect(props.quoteHref, market).toBe(
-				`${marketHref(market, "/kontakt")}#quote=${encodeURIComponent(REFERENCE)}`,
+				`${marketHref(market, "/kontakt")}#quote=${encodeURIComponent(REFERENCE)}${DETAILS}`,
 			);
 			expect(props.disabled, market).toBe(true);
 			expect(props.disabledReason, market).toBe("unavailable");
@@ -198,7 +200,7 @@ describe("a product that cannot be ordered in the market", () => {
 		const props = purchaseProps(
 			await section(CHANNEL_MAP.us.saleorSlug, productOf({ purchasable: false, variantName: "Black" })),
 		);
-		expect(props.quoteHref).toBe(`/us/contact#quote=${encodeURIComponent(NAME)}`);
+		expect(props.quoteHref).toBe(`/us/contact#quote=${encodeURIComponent(NAME)}&slug=pro-user-coolz-83-l`);
 	});
 });
 

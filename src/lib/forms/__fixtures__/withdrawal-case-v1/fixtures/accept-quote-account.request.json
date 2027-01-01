@@ -1,0 +1,14 @@
+{
+  "contract": "withdrawal-case-v1",
+  "requestId": "7d0a4f0e-5a55-4f0c-9a0e-3c2c1f6b7a10",
+  "proof": {
+    "kind": "account",
+    "saleorOrderId": "T3JkZXI6dGVzdC00ODIx"
+  },
+  "submissionNumber": "ODS-2026-004821",
+  "action": {
+    "type": "decideQuote",
+    "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "decision": "accepted"
+  }
+}

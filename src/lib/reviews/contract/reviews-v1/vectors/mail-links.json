@@ -1,0 +1,357 @@
+{
+  "version": 1,
+  "note": "Links the CMS really writes into letters (recorded from src/reviews/mailTexts.ts) and fragments nobody has written. The raw fragment is split at the dots into one to three parts, the line is decoded exactly once. When only the line or the stars are wrong, the link still opens the whole purchase; without a readable token the page offers a new link. The token itself, and whether the line belongs to the purchase, is decided by the CMS (access/exchange, eligibility): an unknown line opens the whole purchase as well, without stars filled in.",
+  "links": [
+    {
+      "name": "the whole purchase",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    },
+    {
+      "name": "no padding, no stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA",
+        "stars": null
+      }
+    },
+    {
+      "name": "no padding, 1 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA.1",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA",
+        "stars": 1
+      }
+    },
+    {
+      "name": "no padding, 2 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA.2",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA",
+        "stars": 2
+      }
+    },
+    {
+      "name": "no padding, 3 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA.3",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA",
+        "stars": 3
+      }
+    },
+    {
+      "name": "no padding, 4 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA.4",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA",
+        "stars": 4
+      }
+    },
+    {
+      "name": "no padding, 5 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA.5",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDA",
+        "stars": 5
+      }
+    },
+    {
+      "name": "one =, no stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ%3D",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ=",
+        "stars": null
+      }
+    },
+    {
+      "name": "one =, 1 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ%3D.1",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ=",
+        "stars": 1
+      }
+    },
+    {
+      "name": "one =, 2 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ%3D.2",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ=",
+        "stars": 2
+      }
+    },
+    {
+      "name": "one =, 3 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ%3D.3",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ=",
+        "stars": 3
+      }
+    },
+    {
+      "name": "one =, 4 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ%3D.4",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ=",
+        "stars": 4
+      }
+    },
+    {
+      "name": "one =, 5 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ%3D.5",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjAxOTAwMDAwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwMQ=",
+        "stars": 5
+      }
+    },
+    {
+      "name": "two ==, no stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE3MDQ1Mg%3D%3D",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjE3MDQ1Mg==",
+        "stars": null
+      }
+    },
+    {
+      "name": "two ==, 1 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE3MDQ1Mg%3D%3D.1",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjE3MDQ1Mg==",
+        "stars": 1
+      }
+    },
+    {
+      "name": "two ==, 2 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE3MDQ1Mg%3D%3D.2",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjE3MDQ1Mg==",
+        "stars": 2
+      }
+    },
+    {
+      "name": "two ==, 3 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE3MDQ1Mg%3D%3D.3",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjE3MDQ1Mg==",
+        "stars": 3
+      }
+    },
+    {
+      "name": "two ==, 4 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE3MDQ1Mg%3D%3D.4",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjE3MDQ1Mg==",
+        "stars": 4
+      }
+    },
+    {
+      "name": "two ==, 5 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE3MDQ1Mg%3D%3D.5",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3JkZXJMaW5lOjE3MDQ1Mg==",
+        "stars": 5
+      }
+    },
+    {
+      "name": "+ and / inside, no stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3Jk%2BXJM%2FW5lOj4%2FPw%3D%3D",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3Jk+XJM/W5lOj4/Pw==",
+        "stars": null
+      }
+    },
+    {
+      "name": "+ and / inside, 1 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3Jk%2BXJM%2FW5lOj4%2FPw%3D%3D.1",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3Jk+XJM/W5lOj4/Pw==",
+        "stars": 1
+      }
+    },
+    {
+      "name": "+ and / inside, 2 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3Jk%2BXJM%2FW5lOj4%2FPw%3D%3D.2",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3Jk+XJM/W5lOj4/Pw==",
+        "stars": 2
+      }
+    },
+    {
+      "name": "+ and / inside, 3 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3Jk%2BXJM%2FW5lOj4%2FPw%3D%3D.3",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3Jk+XJM/W5lOj4/Pw==",
+        "stars": 3
+      }
+    },
+    {
+      "name": "+ and / inside, 4 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3Jk%2BXJM%2FW5lOj4%2FPw%3D%3D.4",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3Jk+XJM/W5lOj4/Pw==",
+        "stars": 4
+      }
+    },
+    {
+      "name": "+ and / inside, 5 stars",
+      "url": "https://maky.store/sk/hodnotenie#0000000000000000000000000000000000000000000000000000000000000001.T3Jk%2BXJM%2FW5lOj4%2FPw%3D%3D.5",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": "T3Jk+XJM/W5lOj4/Pw==",
+        "stars": 5
+      }
+    }
+  ],
+  "fragments": [
+    {
+      "name": "empty",
+      "fragment": "",
+      "reads": null
+    },
+    {
+      "name": "no token",
+      "fragment": ".T3JkZXJMaW5lOjE%3D.5",
+      "reads": null
+    },
+    {
+      "name": "a token cut short",
+      "fragment": "0000000000000000000000000000000000000000",
+      "reads": null
+    },
+    {
+      "name": "a token in capitals",
+      "fragment": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "reads": null
+    },
+    {
+      "name": "something else behind #",
+      "fragment": "recenzie",
+      "reads": null
+    },
+    {
+      "name": "a dot at the end",
+      "fragment": "0000000000000000000000000000000000000000000000000000000000000001.",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    },
+    {
+      "name": "stars without a line",
+      "fragment": "0000000000000000000000000000000000000000000000000000000000000001..5",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    },
+    {
+      "name": "four parts",
+      "fragment": "0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE%3D.5.1",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    },
+    {
+      "name": "a line with a dot inside",
+      "fragment": "0000000000000000000000000000000000000000000000000000000000000001.T3Jk.ZXJM.5",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    },
+    {
+      "name": "an encoded dot in the line",
+      "fragment": "0000000000000000000000000000000000000000000000000000000000000001.T3Jk%2EZXJM.5",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    },
+    {
+      "name": "broken encoding",
+      "fragment": "0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE%3.5",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    },
+    {
+      "name": "encoded twice",
+      "fragment": "0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE%253D.5",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    },
+    {
+      "name": "zero stars",
+      "fragment": "0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE%3D.0",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    },
+    {
+      "name": "six stars",
+      "fragment": "0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE%3D.6",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    },
+    {
+      "name": "stars with something behind",
+      "fragment": "0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE%3D.5x",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    },
+    {
+      "name": "two digits",
+      "fragment": "0000000000000000000000000000000000000000000000000000000000000001.T3JkZXJMaW5lOjE%3D.05",
+      "reads": {
+        "token": "0000000000000000000000000000000000000000000000000000000000000001",
+        "lineId": null,
+        "stars": null
+      }
+    }
+  ]
+}

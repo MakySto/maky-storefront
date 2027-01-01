@@ -9,8 +9,8 @@
  *
  * `MAKY_LIVE_MARKETS` decides which markets Google may index; a misreading shows up
  * as a market missing from search results, or in them too early. The withdrawal line
- * covers the § 20a online function, where the quiet failure is a form that is offered
- * with no transport behind it.
+ * covers the § 20a online function, where the quiet failure is a page that answers 200
+ * without its form.
  *
  * Names, verdicts and counts only. No line here prints a value it read, and the
  * helpers it calls are written to return names rather than settings for that reason.
@@ -57,34 +57,44 @@ export async function register(): Promise<void> {
 	// Same read-back for the § 20a online function. It has two independent
 	// preconditions and each one fails quietly on its own: the interlock decides
 	// whether the form is OFFERED, the four transport settings decide whether a
-	// submitted notice can be STORED. A build with the interlock on and the
-	// transport unconfigured renders a working-looking form that refuses every
-	// submission — the one combination nobody would notice from the outside, on
-	// the one page where a customer is exercising a statutory right.
+	// submitted notice can be STORED. With either one missing the page stays up
+	// without the form, at HTTP 200, and nobody would notice that from the outside
+	// on the one page where a customer is exercising a statutory right.
 	//
 	// Names only, never values. `missingFormsSettings()` exists precisely so that
 	// nothing here is ever tempted to print the Cloudflare Access pair or the HMAC
 	// secret, and `transport=` reports readiness rather than what it read.
-	const { isWithdrawalFormServable, withdrawalBlockReason } = await import("./lib/withdrawal/contract");
+	const { withdrawalAttemptsDir, withdrawalCasesOn, withdrawalExperience } = await import(
+		"./lib/withdrawal/contract"
+	);
+	const { attemptStoreReady } = await import("./lib/withdrawal/notice/attempt-store");
+	const { onlineFunctionProblem } = await import("./lib/withdrawal/servable");
 	const { missingFormsSettings } = await import("./lib/forms/env");
 
-	const servable = isWithdrawalFormServable();
+	// The notice of `returns-v3` is kept on the disk before it is sent, so this comes first: it makes
+	// the directory. The directory outlives the switch, because attempts confirmed before it was turned
+	// back still end here.
+	const experience = withdrawalExperience();
+	const attemptsReady = await attemptStoreReady();
+	// Not during a build, which reads the same settings and must not send anybody's notice. And started
+	// even when the directory cannot be used now: it may come back, and until then the reports say so.
+	if (!building && withdrawalAttemptsDir()) {
+		const { startAttemptRecovery } = await import("./lib/withdrawal/notice/recovery");
+		startAttemptRecovery();
+	}
+
+	const problem = onlineFunctionProblem();
 	const missing = missingFormsSettings();
 	console.log(
-		`[withdrawal] form=${servable ? "on" : "off"} ` +
+		`[withdrawal] form=${problem === null ? "on" : "off"} ` +
 			`transport=${missing.length === 0 ? "configured" : "incomplete"} ` +
 			`missing=${missing.join(",")}`,
 	);
-
-	if (!servable) {
-		console.warn(`[withdrawal] online-function-off — ${withdrawalBlockReason()}`);
-	} else if (missing.length > 0) {
-		console.error(
-			`[withdrawal] the form is being offered but the forms transport is not configured: ` +
-				`${missing.join(", ")} unset. Every submission will fail closed and tell the customer ` +
-				`the notice was not recorded. Set them in the runtime environment and restart.`,
-		);
-	}
+	console.log(
+		`[withdrawal] experience=${experience ?? "unknown"} attempts=${attemptsReady ? "ready" : "unusable"} ` +
+			`cases=${withdrawalCasesOn() ? "on" : "off"}`,
+	);
+	if (problem !== null) console.warn(`[withdrawal] online-function-off — ${problem}`);
 
 	// How hard we are willing to lean on Saleor. Its quiet failure is the one that hid the
 	// longest: a 200 ms floor under every query cost a flat ~170 ms of idle wait on every
@@ -223,5 +233,12 @@ export async function register(): Promise<void> {
 	if (!building) {
 		const { startReleaseSync } = await import("./lib/catalog-release/sync");
 		startReleaseSync();
+	}
+
+	// What has changed in the ratings and questions of the CMS, asked once a minute, because an event of the CMS can
+	// get lost (src/lib/reviews/watch.ts). Asks nobody while no market has them switched on.
+	if (!building) {
+		const { startReviewsWatch } = await import("./lib/reviews/watch-timer");
+		startReviewsWatch();
 	}
 }

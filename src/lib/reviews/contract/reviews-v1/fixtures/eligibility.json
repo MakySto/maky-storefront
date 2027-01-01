@@ -1,0 +1,307 @@
+{
+  "request": {
+    "version": 1,
+    "actor": {
+      "customerId": "VXNlcjox",
+      "email": "two-orders@example.test",
+      "instance": "saleor.example.test",
+      "orders": [
+        {
+          "channel": "sk-eur",
+          "customerId": "VXNlcjox",
+          "deliveries": [
+            {
+              "at": "2026-11-30T10:00:00Z",
+              "lineId": "T3JkZXJMaW5lOmRl1",
+              "parcel": "P-1",
+              "quantity": 1,
+              "source": "fake-carrier"
+            }
+          ],
+          "email": "two-orders@example.test",
+          "fulfillments": [
+            {
+              "lines": [
+                {
+                  "lineId": "T3JkZXJMaW5lOmRl1",
+                  "quantity": 1
+                }
+              ],
+              "status": "FULFILLED"
+            }
+          ],
+          "id": "T3JkZXI6ZGUwNGYyN2IxMg==",
+          "instance": "saleor.example.test",
+          "invitation": null,
+          "lines": [
+            {
+              "category": "stresne-nosice",
+              "composition": "{\"version\":1,\"versions\":[{\"components\":[{\"id\":\"P-8dbe9147\",\"lengthMm\":1200,\"maker\":\"DEMO\",\"quantity\":2,\"revision\":1,\"role\":\"bars\",\"label\":\"DEMO P-8dbe9147\"},{\"id\":\"feet\",\"maker\":\"DEMO\",\"quantity\":4,\"revision\":1,\"role\":\"feet\"}],\"source\":\"test-1\",\"validFrom\":\"2020-01-01T00:00:00Z\",\"validTo\":null}]}",
+              "id": "T3JkZXJMaW5lOmRl1",
+              "imageUrl": null,
+              "name": "Skúšobná zostava pre Škoda Octavia",
+              "productId": "UHJvZHVjdDpkZTA0ZjI3YjEw",
+              "quantity": 1,
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRBMFpqSTNZakV3",
+              "variantName": null,
+              "vehicle": "Škoda Octavia"
+            }
+          ],
+          "number": "1455025813",
+          "placedAt": "2026-11-25T10:00:00Z",
+          "replaces": null,
+          "status": "FULFILLED"
+        },
+        {
+          "channel": "sk-eur",
+          "customerId": "VXNlcjox",
+          "deliveries": [
+            {
+              "at": "2026-11-30T10:00:00Z",
+              "lineId": "T3JkZXJMaW5lOmRl2",
+              "parcel": "P-1",
+              "quantity": 1,
+              "source": "fake-carrier"
+            }
+          ],
+          "email": "two-orders@example.test",
+          "fulfillments": [
+            {
+              "lines": [
+                {
+                  "lineId": "T3JkZXJMaW5lOmRl2",
+                  "quantity": 1
+                }
+              ],
+              "status": "FULFILLED"
+            }
+          ],
+          "id": "T3JkZXI6ZGUwNGYyN2IxNA==",
+          "instance": "saleor.example.test",
+          "invitation": null,
+          "lines": [
+            {
+              "category": "stresne-nosice",
+              "composition": "{\"version\":1,\"versions\":[{\"components\":[{\"id\":\"P-8dbe9147\",\"lengthMm\":1200,\"maker\":\"DEMO\",\"quantity\":2,\"revision\":1,\"role\":\"bars\",\"label\":\"DEMO P-8dbe9147\"},{\"id\":\"feet\",\"maker\":\"DEMO\",\"quantity\":4,\"revision\":1,\"role\":\"feet\"}],\"source\":\"test-1\",\"validFrom\":\"2020-01-01T00:00:00Z\",\"validTo\":null}]}",
+              "id": "T3JkZXJMaW5lOmRl2",
+              "imageUrl": null,
+              "name": "Skúšobná zostava pre Škoda Octavia",
+              "productId": "UHJvZHVjdDpkZTA0ZjI3YjEw",
+              "quantity": 1,
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRBMFpqSTNZakV3",
+              "variantName": null,
+              "vehicle": "Škoda Octavia"
+            }
+          ],
+          "number": "1455025815",
+          "placedAt": "2026-11-25T10:00:00Z",
+          "replaces": null,
+          "status": "FULFILLED"
+        }
+      ],
+      "type": "account"
+    }
+  },
+  "response": {
+    "ok": true,
+    "purchases": [
+      {
+        "lines": [
+          {
+            "deliveredAt": "2026-11-30T10:00:00Z",
+            "dictionary": {
+              "id": "roof-rack/1",
+              "questions": [
+                {
+                  "id": "fit",
+                  "label": "Ako sedela zostava na aute?",
+                  "options": [
+                    {
+                      "id": "exact",
+                      "label": "Presne"
+                    },
+                    {
+                      "id": "adjusted",
+                      "label": "Po úprave"
+                    },
+                    {
+                      "id": "poor",
+                      "label": "Nesedela"
+                    }
+                  ]
+                },
+                {
+                  "id": "mounting",
+                  "label": "Aká bola montáž?",
+                  "options": [
+                    {
+                      "id": "easy",
+                      "label": "Ľahká"
+                    },
+                    {
+                      "id": "fair",
+                      "label": "Primeraná"
+                    },
+                    {
+                      "id": "hard",
+                      "label": "Náročná"
+                    }
+                  ]
+                },
+                {
+                  "id": "noise",
+                  "label": "Ako ste vnímali hluk pri jazde?",
+                  "options": [
+                    {
+                      "id": "none",
+                      "label": "Nepočuť"
+                    },
+                    {
+                      "id": "some",
+                      "label": "Trochu"
+                    },
+                    {
+                      "id": "loud",
+                      "label": "Výrazný"
+                    }
+                  ]
+                }
+              ]
+            },
+            "id": "T3JkZXJMaW5lOmRl1",
+            "imageUrl": null,
+            "name": "Skúšobná zostava pre Škoda Octavia",
+            "part": {
+              "label": "DEMO P-8dbe9147",
+              "choice": "sample0.00000000000000000000000000000001",
+              "existing": null,
+              "reason": "ok"
+            },
+            "product": {
+              "choice": "sample0.00000000000000000000000000000002",
+              "existing": null,
+              "reason": "ok"
+            },
+            "productId": "UHJvZHVjdDpkZTA0ZjI3YjEw",
+            "quantity": 1,
+            "returned": false,
+            "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRBMFpqSTNZakV3",
+            "variantName": null,
+            "vehicle": "Škoda Octavia"
+          }
+        ],
+        "market": "SK",
+        "order": {
+          "id": "T3JkZXI6ZGUwNGYyN2IxMg==",
+          "number": "1455025813",
+          "placedAt": "2026-11-25T10:00:00Z"
+        },
+        "photos": true,
+        "shop": {
+          "choice": "sample0.00000000000000000000000000000003",
+          "existing": null,
+          "reason": "ok"
+        }
+      },
+      {
+        "lines": [
+          {
+            "deliveredAt": "2026-11-30T10:00:00Z",
+            "dictionary": {
+              "id": "roof-rack/1",
+              "questions": [
+                {
+                  "id": "fit",
+                  "label": "Ako sedela zostava na aute?",
+                  "options": [
+                    {
+                      "id": "exact",
+                      "label": "Presne"
+                    },
+                    {
+                      "id": "adjusted",
+                      "label": "Po úprave"
+                    },
+                    {
+                      "id": "poor",
+                      "label": "Nesedela"
+                    }
+                  ]
+                },
+                {
+                  "id": "mounting",
+                  "label": "Aká bola montáž?",
+                  "options": [
+                    {
+                      "id": "easy",
+                      "label": "Ľahká"
+                    },
+                    {
+                      "id": "fair",
+                      "label": "Primeraná"
+                    },
+                    {
+                      "id": "hard",
+                      "label": "Náročná"
+                    }
+                  ]
+                },
+                {
+                  "id": "noise",
+                  "label": "Ako ste vnímali hluk pri jazde?",
+                  "options": [
+                    {
+                      "id": "none",
+                      "label": "Nepočuť"
+                    },
+                    {
+                      "id": "some",
+                      "label": "Trochu"
+                    },
+                    {
+                      "id": "loud",
+                      "label": "Výrazný"
+                    }
+                  ]
+                }
+              ]
+            },
+            "id": "T3JkZXJMaW5lOmRl2",
+            "imageUrl": null,
+            "name": "Skúšobná zostava pre Škoda Octavia",
+            "part": {
+              "label": "DEMO P-8dbe9147",
+              "choice": "sample0.00000000000000000000000000000004",
+              "existing": null,
+              "reason": "ok"
+            },
+            "product": {
+              "choice": "sample0.00000000000000000000000000000005",
+              "existing": null,
+              "reason": "ok"
+            },
+            "productId": "UHJvZHVjdDpkZTA0ZjI3YjEw",
+            "quantity": 1,
+            "returned": false,
+            "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBrWlRBMFpqSTNZakV3",
+            "variantName": null,
+            "vehicle": "Škoda Octavia"
+          }
+        ],
+        "market": "SK",
+        "order": {
+          "id": "T3JkZXI6ZGUwNGYyN2IxNA==",
+          "number": "1455025815",
+          "placedAt": "2026-11-25T10:00:00Z"
+        },
+        "photos": true,
+        "shop": {
+          "choice": "sample0.00000000000000000000000000000006",
+          "existing": null,
+          "reason": "ok"
+        }
+      }
+    ],
+    "version": 1
+  }
+}

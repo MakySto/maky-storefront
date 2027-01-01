@@ -1,0 +1,11 @@
+{
+  "response": {
+    "error": {
+      "code": "PHOTO_REFUSED",
+      "field": "data",
+      "reference": "dfbb4414a0"
+    },
+    "ok": false,
+    "version": 1
+  }
+}

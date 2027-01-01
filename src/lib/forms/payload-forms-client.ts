@@ -284,6 +284,34 @@ export function newSubmissionId(): string {
 export async function submitContactToPayload(
 	submission: ContactSubmission,
 ): Promise<FormsOutcome<ContactAccepted>> {
+	return postContact(submission, CONTACT_ENDPOINT, (body, status) => {
+		const accepted = parseContactAccepted(body, status === 200);
+		return accepted?.submissionId === submission.submissionId ? accepted : null;
+	});
+}
+
+const FOLLOW_UP_ENDPOINT = "/api/contact-requests/follow-up";
+
+export interface ContactFollowUp {
+	readonly submissionId: string;
+	readonly market: string;
+	readonly message: string;
+	readonly token: string;
+}
+
+/** A fresh reply and an exact replay have the same acknowledgement. */
+export async function submitFollowUpToPayload(submission: ContactFollowUp): Promise<FormsOutcome<true>> {
+	return postContact<true>(submission, FOLLOW_UP_ENDPOINT, (body, status) =>
+		status === 200 && (body as { ok?: unknown } | null)?.ok === true ? true : null,
+	);
+}
+
+/** Keep both Contact operations on the same signed, server-only transport. */
+async function postContact<T>(
+	submission: ContactSubmission | ContactFollowUp,
+	endpoint: typeof CONTACT_ENDPOINT | typeof FOLLOW_UP_ENDPOINT,
+	parse: (body: unknown, status: number) => T | null,
+): Promise<FormsOutcome<T>> {
 	const connection = readFormsConnection();
 	if (!connection) {
 		const missing = missingFormsSettings();
@@ -305,7 +333,7 @@ export async function submitContactToPayload(
 
 	let response: Response;
 	try {
-		response = await fetch(`${connection.baseUrl}${CONTACT_ENDPOINT}`, {
+		response = await fetch(`${connection.baseUrl}${endpoint}`, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
@@ -365,7 +393,7 @@ export async function submitContactToPayload(
 			});
 			return { status: "unavailable", reason: "unexpected successful HTTP status" };
 		}
-		const accepted = parseContactAccepted(body, response.status === 200);
+		const accepted = parse(body, response.status);
 		if (!accepted) {
 			logForms("error", "contract-violation", {
 				submissionId: submission.submissionId,

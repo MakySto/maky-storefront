@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "case.response.schema.json",
+  "title": "MAKY withdrawal case answer",
+  "description": "Answer 200. Codes and facts only; every sentence is written in the storefront. An account that owns the order but never withdrew from it gets an empty list.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ok",
+    "cases"
+  ],
+  "properties": {
+    "ok": {
+      "const": true
+    },
+    "cases": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    }
+  },
+  "$defs": {
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "submissionNumber",
+        "orderNumber",
+        "sentAt",
+        "receivedAt",
+        "updatedAt",
+        "status",
+        "next",
+        "returnBy",
+        "goods",
+        "pickup",
+        "payments"
+      ],
+      "properties": {
+        "submissionNumber": {
+          "type": "string",
+          "pattern": "^ODS-\\d{4}-\\d{6}$"
+        },
+        "orderNumber": {
+          "type": "string"
+        },
+        "sentAt": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+            }
+          ]
+        },
+        "receivedAt": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+        },
+        "updatedAt": {
+          "description": "The last change a customer can see. Internal notes do not move it.",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+        },
+        "status": {
+          "enum": [
+            "received",
+            "underReview",
+            "returnExpected",
+            "goodsReceived",
+            "refundPending",
+            "refunded",
+            "rejected",
+            "closed"
+          ]
+        },
+        "next": {
+          "enum": [
+            "answerQuote",
+            "contact",
+            "handOver",
+            "nothing",
+            "sendGoods",
+            "waitForBooking",
+            "waitForCheck",
+            "waitForGoods",
+            "waitForRefund"
+          ]
+        },
+        "returnBy": {
+          "description": "The last day to send the goods; null for an older notice without a proven time of sending.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          ]
+        },
+        "goods": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dispatchedOn",
+            "receivedOn",
+            "lines"
+          ],
+          "properties": {
+            "dispatchedOn": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              ]
+            },
+            "receivedOn": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              ]
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "quantity",
+                  "received"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "quantity": {
+                    "description": "0 when the customer did not say how many.",
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "received": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "pickup": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "open",
+            "state",
+            "quote",
+            "booking"
+          ],
+          "properties": {
+            "open": {
+              "type": "boolean"
+            },
+            "state": {
+              "enum": [
+                "none",
+                "requested",
+                "quoted",
+                "expired",
+                "declined",
+                "accepted",
+                "booked"
+              ]
+            },
+            "quote": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/quote"
+                }
+              ]
+            },
+            "booking": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "carrier",
+                    "carrierReference",
+                    "collectOn"
+                  ],
+                  "properties": {
+                    "carrier": {
+                      "type": "string"
+                    },
+                    "carrierReference": {
+                      "type": "string"
+                    },
+                    "collectOn": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "payments": {
+          "description": "Finished payments of this case with a proof. An empty list is not a zero.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "amountMinor",
+              "currency",
+              "paidAt"
+            ],
+            "properties": {
+              "amountMinor": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "paidAt": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "quote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "amountMinor",
+        "currency",
+        "collectFrom",
+        "collectTo",
+        "validUntil",
+        "decidedAt",
+        "digest",
+        "version",
+        "terms"
+      ],
+      "properties": {
+        "amountMinor": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "collectFrom": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "collectTo": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "validUntil": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+        },
+        "decidedAt": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+            }
+          ]
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "terms": {
+          "description": "Exactly what the customer agrees to. Shown as it is.",
+          "type": "string",
+          "pattern": "^[\\s\\S]+$"
+        }
+      }
+    }
+  }
+}

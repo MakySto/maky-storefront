@@ -81,6 +81,8 @@ import {
 } from "@/checkout/lib/payment/providers/stripe";
 import type { PromoCodeRemoval } from "@/checkout/lib/promo-code";
 import { NEWSLETTER_CONSENT_KEY } from "@/checkout/lib/newsletter-consent";
+import type { ReviewInvitationChoice } from "@/checkout/lib/review-invitation";
+import { invitationMetadata } from "@/checkout/lib/server/review-invitation-record";
 import { fetchCheckoutOnServer } from "@/checkout/lib/server/fetch-checkout";
 import {
 	addPromoCodeOnServer,
@@ -659,6 +661,7 @@ export async function runCheckoutCompleteAction(
 	checkoutId: string,
 	localeSlug?: string,
 	freeOrder?: PaymentTerms,
+	invitation?: ReviewInvitationChoice | null,
 ): Promise<CheckoutCompleteActionResult> {
 	let live = await fetchCheckoutOnServer(checkoutId, localeSlug);
 
@@ -731,7 +734,7 @@ export async function runCheckoutCompleteAction(
 		return { ok: false, error: t("checkout.payment.completeBlockedNoNewPayment") };
 	}
 
-	return completeCheckoutOnSaleor(checkoutId, localeSlug);
+	return completeCheckoutOnSaleor(checkoutId, localeSlug, invitationMetadata(latest, invitation));
 }
 
 /**
@@ -745,6 +748,7 @@ export async function runCodCheckoutCompleteAction(
 	expectedAmount: number,
 	localeSlug?: string,
 	terms?: PaymentTerms,
+	invitation?: ReviewInvitationChoice | null,
 ): Promise<CheckoutCompleteActionResult> {
 	const preflight = await runPaymentPreflight(
 		{ checkoutId, expectedAmount },
@@ -788,16 +792,17 @@ export async function runCodCheckoutCompleteAction(
 		};
 	}
 
-	return completeCheckoutOnSaleor(checkoutId, localeSlug);
+	return completeCheckoutOnSaleor(checkoutId, localeSlug, invitationMetadata(preflight.checkout, invitation));
 }
 
 /** `checkoutComplete` itself and what follows it; the callers above decide whether it may run. */
 async function completeCheckoutOnSaleor(
 	checkoutId: string,
 	localeSlug?: string,
+	metadata?: ReturnType<typeof invitationMetadata>,
 ): Promise<CheckoutCompleteActionResult> {
 	const result = await executePublicGraphQL(completeDoc, {
-		variables: { checkoutId },
+		variables: { checkoutId, ...(metadata ? { metadata } : {}) },
 		cache: "no-cache",
 	});
 

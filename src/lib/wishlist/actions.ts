@@ -8,6 +8,7 @@ import { resolveExactLocaleProducts } from "@/lib/saleor/exact-locale";
 import { transformToProductCard } from "@/ui/components/plp/utils";
 import type { ProductCardData } from "@/ui/components/plp/product-card";
 import { WISHLIST_MAX, isWishlistProductId } from "./ids";
+import { withRatings } from "@/lib/reviews/cards";
 
 /**
  * The cards for the favourites page, in the order the shopper saved them.
@@ -42,7 +43,10 @@ export async function loadWishlistProducts(
 	const nodes = result.data.products?.edges.map(({ node }) => node) ?? [];
 	const { products } = resolveExactLocaleProducts(nodes, locale);
 	const order = new Map(wanted.map((id, index) => [id, index]));
-	return products
-		.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-		.map((product) => transformToProductCard(product, channel, locale));
+	return withRatings(
+		channel,
+		products
+			.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+			.map((product) => transformToProductCard(product, channel, locale)),
+	);
 }

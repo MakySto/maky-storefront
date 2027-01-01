@@ -47,6 +47,13 @@ const page = ({ header = hole("a"), main = "<h1>Obsah</h1>", after = reveal("a",
 	`<html><body><header>${header}</header><main class="flex-1">${main}</main><footer>f</footer>${after}</body></html>`;
 
 describe("pnpm check:shells", () => {
+	it("knows the reply page of a contact case, which has no shop layout, and no other page like it", () => {
+		const bare = { html: "<html><body><main><h1>Odpoveď</h1></main></body></html>" };
+		const shop = { html: page(), meta: postponed(11) };
+		expect(run({ "sk-eur.html": shop, "sk-eur/kontakt/odpoved.html": bare }).code).toBe(0);
+		expect(run({ "sk-eur.html": shop, "sk-eur/kontakt.html": bare }).code).toBe(1);
+	});
+
 	it("passes a market shell whose outlined ids are all below nextSegmentId", () => {
 		const r = run({ "sk-eur.html": { html: page(), meta: postponed(12) } });
 		expect(r.out).toContain("1 shells checked (1 market): 0 failure(s)");

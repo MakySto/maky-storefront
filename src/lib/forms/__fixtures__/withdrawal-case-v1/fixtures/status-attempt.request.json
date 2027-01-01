@@ -1,0 +1,11 @@
+{
+  "contract": "withdrawal-case-v1",
+  "requestId": "7d0a4f0e-5a55-4f0c-9a0e-3c2c1f6b7a10",
+  "proof": {
+    "kind": "attempt",
+    "submissionId": "0190f5a4-7c1e-7c3a-9f3b-0d1e2f3a4b5c",
+    "requestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "submissionNumber": null,
+  "action": null
+}

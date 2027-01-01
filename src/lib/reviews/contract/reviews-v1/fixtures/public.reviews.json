@@ -1,0 +1,54 @@
+{
+  "request": {
+    "market": "SK",
+    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWlRJMk0ySXlOakV6"
+  },
+  "response": {
+    "market": "SK",
+    "ok": true,
+    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWlRJMk0ySXlOakV6",
+    "version": 1,
+    "answers": [],
+    "enabled": true,
+    "next": null,
+    "reviews": [
+      {
+        "answers": [],
+        "aspects": {},
+        "author": "Peter K.",
+        "editedAt": null,
+        "helpful": 0,
+        "id": "01900000-0000-7000-8000-000000000001",
+        "kind": "product",
+        "language": "sk",
+        "photos": [],
+        "product": {
+          "id": "UHJvZHVjdDo3ZTI2M2IyNjEz",
+          "name": "Skúšobný strešný nosič pre Škoda Octavia",
+          "variantId": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRG8zWlRJMk0ySXlOakV6",
+          "variantName": null
+        },
+        "publishedAt": "2026-12-23T10:27:09.527Z",
+        "reply": null,
+        "stars": 4,
+        "text": "Volajte •••, montáž bola rýchla.",
+        "translation": null,
+        "vehicle": "Škoda Octavia",
+        "verifiedPurchase": true
+      }
+    ],
+    "summary": {
+      "mean": 4,
+      "ratingCount": 1,
+      "stars1to5": [0, 0, 0, 1, 0],
+      "textReviewCount": 1
+    },
+    "total": 1,
+    "vehicles": [
+      {
+        "name": "Škoda Octavia",
+        "votes": 1
+      }
+    ]
+  }
+}

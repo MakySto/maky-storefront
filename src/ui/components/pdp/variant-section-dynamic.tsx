@@ -13,8 +13,12 @@ import { Download } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { getLocaleFromChannel } from "@/config/locale";
 import { baseSlugOfCategory, categoryUrlFor } from "@/config/category-routes";
+import { shelfFitmentKind } from "@/config/fitment-shelves";
 import { TYRE_SHELF_SLUG } from "@/config/tyre-shelves";
-import { marketHref } from "@/lib/channel-map";
+import { marketHref, REVERSE_MAP } from "@/lib/channel-map";
+import { isContactFormServable } from "@/lib/contact/servable";
+import { productSlug } from "@/lib/contact/validate";
+import { ContactForm } from "@/ui/components/contact/contact-form";
 import { AddToCart } from "./add-to-cart";
 import { VariantSelectionSection } from "./variant-selection";
 import { StickyBar } from "./sticky-bar";
@@ -25,9 +29,9 @@ import { addVariantToCart } from "@/ui/components/plp/actions";
 import type { AddToCartResult } from "@/ui/components/plp/add-to-cart-result";
 import { CartForm } from "@/ui/components/plp/cart-form";
 import { AvailabilityBadge } from "@/ui/components/product/availability-badge";
-import { StarRating } from "@/ui/components/product/star-rating";
 import { WishlistButton } from "@/ui/components/wishlist/wishlist-button";
-import { reviewSummaryFor } from "@/lib/reviews/summary";
+import { reviewedProduct } from "@/lib/reviews/subject";
+import { RatingLine } from "@/ui/components/reviews/rating-line";
 import { PdpCompatibility } from "@/ui/components/fitment/pdp-compatibility";
 import { saleorSlugFor } from "@/config/category-routes";
 import { getShelfCodes } from "@/lib/listing/shelf-codes";
@@ -259,9 +263,14 @@ export async function VariantSectionDynamic({
 
 	// A product the shop shows but cannot sell in this market offers a quote instead of a buy button: the link
 	// opens the contact page with the product (its name and public code) in the URL's fragment.
+	const quoted = {
+		slug: product.slug,
+		code: productCode,
+		car: shelfFitmentKind(baseSlugOfCategory(channel, product.category) ?? "") !== null,
+	};
 	const quoteHref = isPurchasable
 		? undefined
-		: quoteRequestHref(channel, quoteReferenceFor(product.name, productCode));
+		: quoteRequestHref(channel, quoteReferenceFor(product.name, productCode), quoted);
 
 	// A category that asks for a quote instead of a price, where this market does not sell the product
 	// (`config/quote-only.ts`): the page shows no price, and the link above stands alone.
@@ -269,8 +278,6 @@ export async function VariantSectionDynamic({
 		isPurchasable,
 		categorySlug: baseSlugOfCategory(channel, product.category),
 	});
-
-	const reviewSummary = reviewSummaryFor(product);
 
 	// Server action for adding to cart. `useActionState` shape, so <CartForm> can
 	// render what actually happened instead of the outcome reaching a log only.
@@ -418,15 +425,13 @@ export async function VariantSectionDynamic({
 				/>
 			</div>
 
-			{/* Stars only when the catalogue carries a rating — Saleor's own `Product.rating`, null
-			    across the whole catalogue today (`lib/reviews`). Nothing is drawn for no rating. */}
-			{reviewSummary && (
-				<StarRating
-					rating={reviewSummary.average}
-					count={reviewSummary.count}
-					className="order-3 mt-3 [&_svg]:h-4 [&_svg]:w-4"
-				/>
-			)}
+			{/* What buyers of this exact variant gave it. In a boundary of its own (`RatingLine`), so the price
+			    and the button never wait for it; nothing at all in a market without ratings. */}
+			<RatingLine
+				channel={channel}
+				product={reviewedProduct(product, channel, selectedVariantID)}
+				className="order-3 mt-3"
+			/>
 
 			{/* Codes and documents follow the summary. On phones the buy controls come first. */}
 			<div className="order-7 mt-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 empty:hidden lg:order-3 lg:mt-4">
@@ -519,7 +524,7 @@ export async function VariantSectionDynamic({
 									"size" in tyreView ? tyreView.size : null,
 								),
 							),
-							contact: quoteRequestHref(channel, quoteReferenceFor(product.name, productCode)),
+							contact: quoteRequestHref(channel, quoteReferenceFor(product.name, productCode), quoted),
 						}}
 					>
 						{purchase}
@@ -528,6 +533,24 @@ export async function VariantSectionDynamic({
 					purchase
 				)}
 			</CartForm>
+
+			{/* A product without a buy button already asks for a quote above: one way to write to us is enough. */}
+			{isPurchasable &&
+				isContactFormServable(REVERSE_MAP[channel]) &&
+				productSlug(product.slug, REVERSE_MAP[channel]) && (
+					<div className="order-6 mt-4">
+						<ContactForm
+							channel={channel}
+							context={{
+								kind: "product",
+								name: product.name,
+								slug: product.slug,
+								variant: publicProductCode(selectedVariant),
+								car: quoted.car,
+							}}
+						/>
+					</div>
+				)}
 
 			{/* Purchase terms stay outside the form. */}
 			{isPurchasable ? (

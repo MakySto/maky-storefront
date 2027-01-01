@@ -1,3 +1,4 @@
+import { reviewEventTags } from "@/lib/reviews/tags";
 import { cmsCollectionTag, cmsGlobalTag, cmsPageTag } from "./cache-tags";
 import { isMarketCode, isPayloadLocale, type MarketCode, type PayloadLocale } from "./markets";
 
@@ -80,6 +81,8 @@ export interface CmsRevalidateEventV2 {
 		readonly current: CmsRouteIdentity | null;
 	};
 	readonly dependents: readonly CmsEventDependent[];
+	/** Only for `entitySlug: "reviews"`: whose numbers changed, as tags (`lib/reviews/tags.ts`). */
+	readonly reviewTags?: readonly string[];
 }
 
 export interface CmsRevalidateEvent {
@@ -161,6 +164,7 @@ function readV2(raw: Record<string, unknown>): CmsRevalidateEventV2 {
 		locales: readLocales(raw.locales),
 		routes: { previous: readRoute(routes.previous), current: readRoute(routes.current) },
 		dependents: readDependents(raw.dependents),
+		...(raw.entitySlug === "reviews" ? { reviewTags: reviewEventTags(raw.reviews) } : {}),
 	};
 }
 
@@ -253,6 +257,7 @@ export function tagsForCmsEvent(event: CmsRevalidateEvent): string[] {
 		}
 
 		for (const dependent of event.v2?.dependents ?? []) tags.push(...dependentTags(dependent));
+		tags.push(...(event.v2?.reviewTags ?? []));
 	}
 
 	return [...new Set(tags.filter((tag): tag is string => tag !== null))];

@@ -25,7 +25,7 @@ import {
 	SheetCloseButton,
 } from "@/ui/components/ui/sheet";
 
-export type SortOption = "featured" | "newest" | "price_asc" | "price_desc";
+export type SortOption = "featured" | "newest" | "price_asc" | "price_desc" | "rating";
 
 export interface FilterOption {
 	name: string;

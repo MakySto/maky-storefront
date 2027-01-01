@@ -35,6 +35,7 @@ import { getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { resolveExactLocaleCollection, resolveExactLocaleProducts } from "@/lib/saleor/exact-locale";
 import { lookupBySlug } from "@/lib/saleor/slug-lookup";
 import { baseNamesById } from "@/lib/analytics/base-names";
+import { withRatings } from "@/lib/reviews/cards";
 
 type Collection = NonNullable<ProductListByCollectionQuery["collection"]>;
 
@@ -249,8 +250,11 @@ async function CollectionProducts({
 	);
 	// The base names, for the list events of the measurement (`lib/analytics/base-names.ts`).
 	const baseNames = baseNamesById(products.edges.map((edge) => edge.node));
-	const productCards = localized.products.map((product) =>
-		transformToProductCard(product, params.channel, locale, baseNames.get(product.id)),
+	const productCards = await withRatings(
+		params.channel,
+		localized.products.map((product) =>
+			transformToProductCard(product, params.channel, locale, baseNames.get(product.id)),
+		),
 	);
 
 	return (

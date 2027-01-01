@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "note": "Display: one decimal, a half up, from the exact mean. bestRated: (points + m*C) / (votes + m) with C = 4 and m = 10; ties by votes, then id; without votes last.",
+  "summaries": [
+    {
+      "stars1to5": [0, 0, 0, 0, 0],
+      "ratingCount": 0,
+      "mean": null,
+      "display": {
+        "sk": null,
+        "en": null
+      },
+      "atLeast4": false
+    },
+    {
+      "stars1to5": [0, 1, 0, 0, 0],
+      "ratingCount": 1,
+      "mean": 2.0,
+      "display": {
+        "sk": "2,0",
+        "en": "2.0"
+      },
+      "atLeast4": false
+    },
+    {
+      "stars1to5": [0, 0, 1, 1, 2],
+      "ratingCount": 4,
+      "mean": 4.25,
+      "display": {
+        "sk": "4,3",
+        "en": "4.3"
+      },
+      "atLeast4": true
+    },
+    {
+      "stars1to5": [0, 0, 0, 0, 1],
+      "ratingCount": 1,
+      "mean": 5.0,
+      "display": {
+        "sk": "5,0",
+        "en": "5.0"
+      },
+      "atLeast4": true
+    },
+    {
+      "stars1to5": [0, 0, 2, 22, 26],
+      "ratingCount": 50,
+      "mean": 4.48,
+      "display": {
+        "sk": "4,5",
+        "en": "4.5"
+      },
+      "atLeast4": true
+    },
+    {
+      "stars1to5": [0, 0, 1, 24, 0],
+      "ratingCount": 25,
+      "mean": 3.96,
+      "display": {
+        "sk": "4,0",
+        "en": "4.0"
+      },
+      "atLeast4": false
+    },
+    {
+      "stars1to5": [1, 0, 0, 0, 0],
+      "ratingCount": 1,
+      "mean": 1.0,
+      "display": {
+        "sk": "1,0",
+        "en": "1.0"
+      },
+      "atLeast4": false
+    },
+    {
+      "stars1to5": [0, 0, 0, 5, 45],
+      "ratingCount": 50,
+      "mean": 4.9,
+      "display": {
+        "sk": "4,9",
+        "en": "4.9"
+      },
+      "atLeast4": true
+    },
+    {
+      "stars1to5": [1, 1, 1, 1, 1],
+      "ratingCount": 5,
+      "mean": 3.0,
+      "display": {
+        "sk": "3,0",
+        "en": "3.0"
+      },
+      "atLeast4": false
+    },
+    {
+      "stars1to5": [0, 0, 0, 19, 1],
+      "ratingCount": 20,
+      "mean": 4.05,
+      "display": {
+        "sk": "4,1",
+        "en": "4.1"
+      },
+      "atLeast4": true
+    },
+    {
+      "stars1to5": [0, 0, 3, 17, 0],
+      "ratingCount": 20,
+      "mean": 3.85,
+      "display": {
+        "sk": "3,9",
+        "en": "3.9"
+      },
+      "atLeast4": false
+    },
+    {
+      "stars1to5": [0, 0, 0, 20, 20],
+      "ratingCount": 40,
+      "mean": 4.5,
+      "display": {
+        "sk": "4,5",
+        "en": "4.5"
+      },
+      "atLeast4": true
+    }
+  ],
+  "bestRated": {
+    "C": 4,
+    "m": 10,
+    "subjects": [
+      {
+        "id": "a-one-five",
+        "stars1to5": [0, 0, 0, 0, 1]
+      },
+      {
+        "id": "b-fifty-4.6",
+        "stars1to5": [0, 0, 0, 20, 30]
+      },
+      {
+        "id": "c-none",
+        "stars1to5": [0, 0, 0, 0, 0]
+      },
+      {
+        "id": "d-one-one",
+        "stars1to5": [1, 0, 0, 0, 0]
+      },
+      {
+        "id": "e-none",
+        "stars1to5": [0, 0, 0, 0, 0]
+      },
+      {
+        "id": "f-one-five",
+        "stars1to5": [0, 0, 0, 0, 1]
+      },
+      {
+        "id": "g-ten-fours",
+        "stars1to5": [0, 0, 0, 10, 0]
+      },
+      {
+        "id": "h-twenty-fours",
+        "stars1to5": [0, 0, 0, 20, 0]
+      }
+    ],
+    "order": [
+      "b-fifty-4.6",
+      "a-one-five",
+      "f-one-five",
+      "h-twenty-fours",
+      "g-ten-fours",
+      "d-one-one",
+      "c-none",
+      "e-none"
+    ]
+  }
+}

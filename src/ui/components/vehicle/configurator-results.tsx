@@ -381,7 +381,11 @@ export function ConfiguratorResults({
 											) : quoteOnly ? (
 												// The purchase colour, as on the product page: this is the one action here.
 												<Link
-													href={quoteRequestHref(channel, quoteReferenceFor(offer.name))}
+													href={quoteRequestHref(
+														channel,
+														quoteReferenceFor(offer.name),
+														offer.slug ? { slug: offer.slug, car: true } : undefined,
+													)}
 													className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex h-10 flex-1 items-center justify-center rounded-md px-3 text-sm font-medium transition-colors"
 												>
 													{tProduct("requestQuote")}

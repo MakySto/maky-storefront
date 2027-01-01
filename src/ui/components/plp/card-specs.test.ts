@@ -154,7 +154,6 @@ describe("buildCardSpecs", () => {
 				name: "Dachkorb Nordrive Kargo",
 				slug: "dachkorb-nordrive-kargo",
 				isAvailableForPurchase: true,
-				rating: null,
 				created: null,
 				attributes: german,
 				category: { id, name: "Kargo", slug },

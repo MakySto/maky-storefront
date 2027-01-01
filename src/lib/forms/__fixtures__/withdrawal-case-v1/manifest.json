@@ -1,0 +1,32 @@
+{
+  "id": "withdrawal-case-v1",
+  "version": 1,
+  "revision": "1.0.0",
+  "status": "candidate",
+  "endpoints": {
+    "case": "POST /api/forms/withdrawal/case",
+    "link": "POST /api/forms/withdrawal/case-link"
+  },
+  "schemas": {
+    "caseRequest": "case.request.schema.json",
+    "caseResponse": "case.response.schema.json",
+    "linkRequest": "case-link.request.schema.json"
+  },
+  "hashAlgorithm": "sha256",
+  "artifacts": {
+    "README.md": "c326042882bc619b9c2541efc3ac0aecad0bab8b3e42b661044efadd05e97e21",
+    "case-link.request.schema.json": "e451e9a4b8d4197169e1d3921fa8dec103d6732dc7f67c15ec4704bd0eb1b6d6",
+    "case.request.schema.json": "5c504c896c40e35b9fbb88bd2056ccb8fa497ce7bf310d9e65bf9f365da03f4b",
+    "case.response.schema.json": "19d4854ecda687337a1c286e5dae64fe0ddb23a3209470e976f8d09c7067d43c",
+    "fixtures/accept-quote-account.request.json": "76f7da1a6e7341f0ff9cd01b2b5b1d91a8429fef31038bdd3211b8a4893630c7",
+    "fixtures/account-without-case.200.json": "334b17316b201777ebf6eae29bf06a3220cde832f947868af95fa83b722a6195",
+    "fixtures/booked.200.json": "3911bc68ad112cc331a7fc42053b141f39305a555f31a522d41920060ad2771b",
+    "fixtures/case-link.request.json": "0ff18d1dffab7cc2cd6228be6e7b70722ec74ac5a4b69ca60cc1ec5b0783b395",
+    "fixtures/not-found.404.json": "9637cda8db4862176d63bf847ab60d19ea69d2cf8a05d867be79d927b91ab199",
+    "fixtures/quoted.200.json": "1ffbecff73cd713e6c6185f732e0f66b23e6eff919667f764b393ea32f387e4c",
+    "fixtures/refunded.200.json": "0a3add743064028b8c0cc23bb570faa673c0638f002d98a132f60dbf26780668",
+    "fixtures/request-pickup-link.request.json": "c25ffb5e2b59aad19e5473060c8a63b7a33527384c98bfbfb7927bb94a35add1",
+    "fixtures/status-account.request.json": "c8d2ea6a388ccc910284d5d1b40e2bfb04d5c2c60e8255b332ed17ff4801dab5",
+    "fixtures/status-attempt.request.json": "270c2a1f8185d74df95afef6dd6e90864b5c447bc39035c313fcb416a80731ba"
+  }
+}

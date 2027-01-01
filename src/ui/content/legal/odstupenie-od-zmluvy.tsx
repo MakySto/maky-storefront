@@ -20,6 +20,8 @@ export interface WithdrawalBodyProps {
 	readonly channel: string;
 	/** The online function, already gated by the caller. `null` when it is not served. */
 	readonly form: ReactNode;
+	/** The online function stands above this text instead of inside it (Slovak `returns-v3`). */
+	readonly formAbove?: boolean;
 	readonly modelFormHref: string;
 }
 
@@ -37,7 +39,8 @@ function ReturnAddress({ country = "Slovenská republika" }: { country?: string 
 	);
 }
 
-export function Sk({ channel, form, modelFormHref }: WithdrawalBodyProps) {
+export function Sk({ channel, form, formAbove = false, modelFormHref }: WithdrawalBodyProps) {
+	const online = formAbove || Boolean(form);
 	return (
 		<>
 			<p>
@@ -52,9 +55,9 @@ export function Sk({ channel, form, modelFormHref }: WithdrawalBodyProps) {
 
 			{form}
 
-			<h2>{form ? "Odstúpenie e-mailom alebo poštou" : "Ako odstúpenie oznámiť"}</h2>
+			<h2>{online ? "Odstúpenie e-mailom alebo poštou" : "Ako odstúpenie oznámiť"}</h2>
 			<p>
-				{form ? "Online formulár nie je jedinou možnosťou. Napíšte" : "Napíšte"} na <Mail /> alebo pošlite
+				{online ? "Online formulár nie je jedinou možnosťou. Napíšte" : "Napíšte"} na <Mail /> alebo pošlite
 				jednoznačné oznámenie na adresu{" "}
 				<strong>
 					{companyInfo.legalName}, {companyInfo.returnAddress}

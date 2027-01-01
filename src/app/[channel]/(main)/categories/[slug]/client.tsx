@@ -19,6 +19,7 @@ import {
 } from "@/ui/components/plp";
 import { applyListingFilters, editListingFilters } from "@/ui/components/plp/listing-filter-params";
 import type { SpecFilterGroup } from "@/ui/components/plp/listing-filter-panel";
+import type { ListingRatings } from "@/ui/components/plp/listing-toolbar";
 import { Pagination } from "@/ui/components/pagination";
 import type { ItemList } from "@/ui/components/plp/item-list-measurement";
 
@@ -59,6 +60,10 @@ interface CategoryPageClientProps {
 	itemList?: ItemList | null;
 	/** The parameter filters over the car's sets, worded and counted on the server; empty = none. */
 	specFilters?: readonly SpecFilterGroup[];
+	/** The order and the filter by the buyers' ratings, worded; absent where the server cannot offer them. */
+	ratings?: ListingRatings | null;
+	/** Said instead, when the address asks for that order or filter and the server cannot do it now. */
+	ratingsNotice?: string;
 }
 
 function PaginationSkeleton() {
@@ -89,6 +94,8 @@ export function CategoryPageClient({
 	volumeFacets = [],
 	itemList = null,
 	specFilters = [],
+	ratings = null,
+	ratingsNotice,
 }: CategoryPageClientProps) {
 	const t = useTranslations("plp");
 	const router = useRouter();
@@ -130,6 +137,7 @@ export function CategoryPageClient({
 		// Reuse that resolved value for the chip, including its currency.
 		priceFilter: deferredPrices && displayed.has("price") ? use(deferredPrices) : priceFilter,
 		controls: displayed,
+		ratings: ratings !== null,
 		onNavigate: applyFilters,
 	});
 
@@ -154,6 +162,9 @@ export function CategoryPageClient({
 				value: brandFacets.find((brand) => brand.slug === slug)?.name ?? slug,
 			})),
 			...(selectedVolume ? [{ key: "volume", label: t("volume"), value: volumeLabel(selectedVolume) }] : []),
+			...(ratings && displayed.get("rating") === "4"
+				? [{ key: "rating", label: ratings.filter, value: ratings.fourUp }]
+				: []),
 			...specFilters.flatMap((group) =>
 				group.options
 					.filter((option) =>
@@ -170,6 +181,7 @@ export function CategoryPageClient({
 			selectedBrands,
 			selectedVolume,
 			brandFacets,
+			ratings,
 			t,
 			volumeLabel,
 		],
@@ -180,7 +192,7 @@ export function CategoryPageClient({
 			if (key === "brand") {
 				const slug = brandFacets.find((brand) => brand.name === value)?.slug ?? value;
 				applyFilters(editListingFilters(query, { type: "brand", slug }));
-			} else if (key === "volume" || specFilters.some((group) => group.param === key)) {
+			} else if (key === "volume" || key === "rating" || specFilters.some((group) => group.param === key)) {
 				applyFilters(editListingFilters(query, { type: "set", key, value: null }));
 			} else {
 				removeBaseFilter(key, value);
@@ -209,6 +221,7 @@ export function CategoryPageClient({
 		priceRanges.length > 0 ||
 		brandFacets.length > 0 ||
 		volumeFacets.length > 0 ||
+		ratings !== null ||
 		specFilters.length > 0;
 	const panel = hasPanel
 		? {
@@ -221,6 +234,7 @@ export function CategoryPageClient({
 				brands: brandFacets,
 				volumes: volumeFacets.map((facet) => ({ ...facet, label: volumeLabel(facet.value) })),
 				specFilters,
+				rating: ratings && { title: ratings.filter, label: ratings.fourUp },
 				activeCount: activeFilters.length,
 				hideSpecCounts: pending,
 			}
@@ -252,6 +266,8 @@ export function CategoryPageClient({
 						activeFilters={activeFilters}
 						onRemoveFilter={handleRemoveFilter}
 						panel={panel}
+						ratings={ratings}
+						ratingsNotice={ratingsNotice}
 					/>
 					<div aria-busy={pending} className={pending ? "opacity-60" : undefined}>
 						{filteredProducts.length > 0 ? (

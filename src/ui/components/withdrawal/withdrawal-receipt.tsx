@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { type WithdrawalReceipt } from "@/app/[channel]/(main)/odstupenie-od-zmluvy/actions";
 
-function downloadHTML(html: string, filename: string): void {
+export function downloadHTML(html: string, filename: string): void {
 	const blob = new Blob([html], { type: "text/html;charset=utf-8" });
 	const url = URL.createObjectURL(blob);
 	const anchor = document.createElement("a");
@@ -12,7 +12,8 @@ function downloadHTML(html: string, filename: string): void {
 	document.body.appendChild(anchor);
 	anchor.click();
 	anchor.remove();
-	URL.revokeObjectURL(url);
+	// Safari reads the address only after this task has ended.
+	setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /**

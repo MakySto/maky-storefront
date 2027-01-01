@@ -1,0 +1,31 @@
+{
+  "request": {
+    "version": 1,
+    "actor": {
+      "session": "0000000000000000000000000000000000000000000000000000000000000001",
+      "type": "session"
+    },
+    "submission": "01900000-0000-7000-8000-000000000001"
+  },
+  "response": {
+    "help": {
+      "state": "accepted"
+    },
+    "ok": true,
+    "replayed": true,
+    "results": [
+      {
+        "id": "01900000-0000-7000-8000-000000000002",
+        "kind": "product",
+        "photos": 0,
+        "rating": "counted",
+        "signature": "none",
+        "text": "waiting",
+        "vehicle": "none",
+        "version": 1
+      }
+    ],
+    "submission": "01900000-0000-7000-8000-000000000001",
+    "version": 1
+  }
+}

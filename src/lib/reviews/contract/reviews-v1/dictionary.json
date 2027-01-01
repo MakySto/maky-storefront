@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "note": "Dictionary → question → options. The web words them in its own language; a stored answer keeps its dictionary.",
+  "dictionaries": {
+    "roof-rack/1": {
+      "fit": ["exact", "adjusted", "poor"],
+      "mounting": ["easy", "fair", "hard"],
+      "noise": ["none", "some", "loud"]
+    },
+    "roof-box/1": {
+      "fixing": ["easy", "fair", "hard"],
+      "opening": ["well", "fair", "badly"],
+      "space": ["good", "fair", "poor"]
+    },
+    "bike-carrier/1": {
+      "mounting": ["easy", "fair", "hard"],
+      "loading": ["easy", "fair", "hard"],
+      "storing": ["easy", "fair", "hard"]
+    },
+    "snow-chains/1": {
+      "size": ["exact", "tight", "loose"],
+      "fitting": ["easy", "fair", "hard"],
+      "manual": ["clear", "fair", "unclear"]
+    },
+    "car-fridge/1": {
+      "noise": ["quiet", "some", "loud"],
+      "space": ["good", "fair", "poor"],
+      "carrying": ["easy", "fair", "hard"]
+    }
+  }
+}

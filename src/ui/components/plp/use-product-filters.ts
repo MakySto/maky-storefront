@@ -20,7 +20,8 @@ import { priceBandFormatter, priceRangeLabel, type PriceFilter } from "./price-r
 /** The orders the listing offers; anything else in the URL reads as the default one. */
 const SORT_OPTIONS: readonly SortOption[] = ["featured", "newest", "price_asc", "price_desc"];
 
-function listingSort(value: string | null): SortOption {
+function listingSort(value: string | null, ratings: boolean): SortOption {
+	if (ratings && value === "rating") return value;
 	return SORT_OPTIONS.find((option) => option === value) ?? "featured";
 }
 
@@ -41,6 +42,8 @@ interface UseProductFiltersOptions {
 	 * filter is not offered: there is no honest band to offer.
 	 */
 	priceFilter?: PriceFilter | null;
+	/** The server can order this listing by the buyers' ratings; otherwise `?sort=rating` is the default order. */
+	ratings?: boolean;
 }
 
 interface UseProductFiltersResult {
@@ -85,6 +88,7 @@ export function useProductFilters({
 	resolvedCategories = [],
 	enableCategoryFilter = false,
 	priceFilter = null,
+	ratings = false,
 	controls,
 	onNavigate,
 }: UseProductFiltersOptions): UseProductFiltersResult {
@@ -108,10 +112,10 @@ export function useProductFilters({
 		[searchParams],
 	);
 	const selectedPriceRange = (controls ?? searchParams).get("price") || null;
-	const sortValue = listingSort((controls ?? searchParams).get("sort"));
+	const sortValue = listingSort((controls ?? searchParams).get("sort"), ratings);
 	// The page still belongs to the previous query until the server returns. Sorting
 	// just those twelve cards now would show the wrong set and emit false analytics.
-	const committedSort = listingSort(searchParams.get("sort"));
+	const committedSort = listingSort(searchParams.get("sort"), ratings);
 
 	// Update URL with new filters (triggers server re-fetch for server-side filters)
 	const updateFilters = useCallback(

@@ -1,0 +1,11 @@
+{
+  "response": {
+    "error": {
+      "code": "CAPABILITY_OFF",
+      "field": "entries[0]",
+      "reference": "c52ddd62c5"
+    },
+    "ok": false,
+    "version": 1
+  }
+}

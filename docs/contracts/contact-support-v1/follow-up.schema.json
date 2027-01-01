@@ -1,0 +1,36 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "follow-up.schema.json",
+	"title": "Contact support v1 customer follow-up",
+	"x-endpoint": "POST /api/contact-requests/follow-up",
+	"x-successStatus": 200,
+	"x-successBody": { "ok": true },
+	"type": "object",
+	"required": ["submissionId", "market", "token", "message"],
+	"additionalProperties": false,
+	"properties": {
+		"submissionId": {
+			"type": "string",
+			"pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+		},
+		"market": {
+			"enum": ["SK", "CZ", "PL", "HU", "RO", "AT", "DE", "IT", "FR", "ES", "US", "CA"]
+		},
+		"token": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+		"message": {
+			"type": "string",
+			"maxLength": 10000,
+			"pattern": "^(?=[\\s\\S]*\\S)[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]*$",
+			"x-lengthUnit": "utf16-code-units",
+			"x-normalization": "trim-required"
+		}
+	},
+	"examples": [
+		{
+			"submissionId": "c1aa2c1f-221a-4286-9795-f90e107ebdee",
+			"market": "SK",
+			"token": "0000000000000000000000000000000000000000000000000000000000000000",
+			"message": "Ďakujem za pomoc."
+		}
+	]
+}

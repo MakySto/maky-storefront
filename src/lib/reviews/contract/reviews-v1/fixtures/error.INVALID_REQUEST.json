@@ -1,0 +1,11 @@
+{
+  "response": {
+    "error": {
+      "code": "INVALID_REQUEST",
+      "field": "rights",
+      "reference": "3472ea3f71"
+    },
+    "ok": false,
+    "version": 1
+  }
+}

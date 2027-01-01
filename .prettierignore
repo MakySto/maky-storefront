@@ -30,6 +30,8 @@ src/lib/cms/__fixtures__/provider-v3/
 # changes the bytes and breaks the digests — which is exactly what this hook did to
 # thirteen vendored CMS fixtures on the first attempt at the same pattern.
 src/lib/forms/__fixtures__/forms-backend-v1/
+src/lib/forms/__fixtures__/withdrawal-notice-v3/
+src/lib/forms/__fixtures__/withdrawal-case-v1/
 
 # CFM fitment datasets delivered verbatim. A dataset carries two hashes: the SEMANTIC
 # datasetHash, which is computed over a canonical form and so survives reformatting, and
@@ -80,3 +82,8 @@ src/lib/photo-alt/data/
 # The vehicle-picture example (maky.vehicle-media/1) is CFM's own output, copied in verbatim; its SHA-256 is pinned by
 # src/lib/vehicle-media/contract.test.ts and by the producer's contract test. Reformatting changes the bytes.
 src/lib/vehicle-media/fixtures/
+
+# The reviews-v1 contract pack. Authored by MakySto/maky-cms (docs/contracts/reviews-v1) and copied in verbatim;
+# its manifest.json records a SHA-256 for every file, and src/lib/reviews/contract/contract.test.ts recomputes them.
+# Reformatting changes the bytes and breaks the digests.
+src/lib/reviews/contract/reviews-v1/

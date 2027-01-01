@@ -27,6 +27,7 @@ const SETTINGS_BUTTON_CLASS =
  * cookie), the Saleor auth pair from `src/lib/auth/constants.ts`, and `maky-consent`
  * from `CookieConsent`, which is localStorage rather than a cookie and is listed as such
  * because the consent rules follow the purpose, not the storage technology.
+ * The online withdrawal exists only for Slovakia, so its entries are in `SLOVAK_WITHDRAWAL`.
  *
  * Purposes are per language; names, kinds and lifetimes are not translated because they
  * are what the reader will literally see in their browser's storage inspector.
@@ -191,6 +192,28 @@ const NECESSARY = [
 	},
 ] as const;
 
+/** Written by `src/lib/withdrawal` once a customer uses the form or opens the status of a notice. */
+const SLOVAK_WITHDRAWAL = [
+	{
+		name: "maky_withdrawal",
+		kind: "Cookie",
+		purpose: "Vzniká pri kontrole odstúpenia od zmluvy. Umožní vám dohľadať vlastné oznámenie.",
+		life: "30 dní",
+	},
+	{
+		name: "maky_withdrawal_case",
+		kind: "Cookie",
+		purpose: "Vzniká po otvorení odkazu na stav odstúpenia, ktorý ste dostali e-mailom.",
+		life: "24 hodín",
+	},
+	{
+		name: "maky-withdrawal:<adresa stránky>",
+		kind: "sessionStorage",
+		purpose: "Po obnovení stránky vám znova ukáže potvrdenie odstúpenia v tej istej karte.",
+		life: "Do zatvorenia karty",
+	},
+] as const;
+
 const TABLE_HEADS = {
 	sk: ["Názov", "Typ", "Účel", "Platnosť"],
 	cs: ["Název", "Typ", "Účel", "Platnost"],
@@ -228,6 +251,15 @@ function InventoryTable({
 							<td>{row.life[lang]}</td>
 						</tr>
 					))}
+					{lang === "sk" &&
+						SLOVAK_WITHDRAWAL.map((row) => (
+							<tr key={row.name}>
+								<td>{row.name}</td>
+								<td>{row.kind}</td>
+								<td>{row.purpose}</td>
+								<td>{row.life}</td>
+							</tr>
+						))}
 				</tbody>
 			</table>
 		</div>

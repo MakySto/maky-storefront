@@ -1,0 +1,28 @@
+# Every quarter of an hour: can a customer still start a withdrawal on the Slovak page?
+#
+# Run by maky-withdrawal-check.timer. Installed by a person on the web server, not by the deploy:
+# merging a change to this file changes nothing there. It only reads the public page. It sends no
+# notice, turns nothing on and reads nothing from .env. See docs/WITHDRAWAL_NOTICE_V3.md.
+#
+#   sudo install -m 644 scripts/ops/systemd/maky-withdrawal-check.service scripts/ops/systemd/maky-withdrawal-check.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now maky-withdrawal-check.timer
+#   journalctl -u maky-withdrawal-check.service --since "-1 day"
+#   systemctl --failed                                              # a missing form fails the unit
+[Unit]
+Description=Check that the Slovak withdrawal form is offered on maky.store
+Documentation=file:///opt/storefront/docs/WITHDRAWAL_NOTICE_V3.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/opt/storefront
+# Not while a deploy runs; the next quarter looks again.
+ExecCondition=/usr/bin/flock -n /run/lock/maky-storefront-deploy.lock -c true
+ExecStart=/usr/bin/env node scripts/checks/withdrawal.mjs
+TimeoutStartSec=90
+Nice=10
+MemoryMax=200M

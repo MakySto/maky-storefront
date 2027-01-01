@@ -1,0 +1,11 @@
+{
+  "response": {
+    "error": {
+      "code": "NOT_FOUND",
+      "field": "photos",
+      "reference": "bf486d2cd2"
+    },
+    "ok": false,
+    "version": 1
+  }
+}

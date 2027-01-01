@@ -407,8 +407,10 @@ mutation checkoutRemovePromoCode(
 	}
 }
 
-mutation checkoutComplete($checkoutId: ID!) {
-	checkoutComplete(id: $checkoutId) {
+# `metadata` is what the order says about the invitation to rate it (`lib/review-invitation`): written by the same
+# request that places the order, so it can neither be lost on its own nor be older than the order.
+mutation checkoutComplete($checkoutId: ID!, $metadata: [MetadataInput!]) {
+	checkoutComplete(id: $checkoutId, metadata: $metadata) {
 		errors {
 			...CheckoutErrorFragment
 		}

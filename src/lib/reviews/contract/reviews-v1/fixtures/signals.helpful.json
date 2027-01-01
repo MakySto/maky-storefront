@@ -1,0 +1,14 @@
+{
+  "request": {
+    "version": 1,
+    "active": true,
+    "id": "01900000-0000-7000-8000-000000000001",
+    "type": "review",
+    "visitor": "visitor-sample-00000001"
+  },
+  "response": {
+    "helpful": 1,
+    "ok": true,
+    "version": 1
+  }
+}

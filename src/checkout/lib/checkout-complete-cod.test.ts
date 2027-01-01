@@ -361,3 +361,37 @@ describe("runCodCheckoutCompleteAction", () => {
 		expect(completions()).toHaveLength(0);
 	});
 });
+
+describe("the wish about the invitation goes with the order", () => {
+	const sent = { state: "yes", notice: "sk-2026-12", email: "jana@example.test" } as const;
+	const held = { ...checkout({ total: 100, on: COD.id }), email: "jana@example.test" };
+	const metadata = () =>
+		(completions()[0]?.[1] as { variables: { metadata?: Array<{ key: string; value: string }> } }).variables
+			.metadata;
+	afterEach(() => vi.unstubAllEnvs());
+
+	it("in the same request, for cash on delivery", async () => {
+		vi.stubEnv("MAKY_REVIEWS_MARKETS", "sk");
+		saleorHolds(held);
+		expect((await runCodCheckoutCompleteAction(ID, 100, undefined, undefined, sent)).ok).toBe(true);
+		expect(completions()).toHaveLength(1);
+		expect(metadata()?.map(({ key }) => key)).toEqual([
+			"maky_review_invitation",
+			"maky_review_invitation_proof",
+		]);
+		expect(metadata()?.[0]?.value).toContain('"version":1');
+	});
+
+	it("and for a card, where no choice still writes over an older yes", async () => {
+		vi.stubEnv("MAKY_REVIEWS_MARKETS", "sk");
+		saleorHolds({ ...held, ...checkout({ total: 100, on: BASE.id, authorizeStatus: "FULL" }) });
+		expect((await runCheckoutCompleteAction(ID)).ok).toBe(true);
+		expect(metadata()?.[0]).toEqual({ key: "maky_review_invitation", value: "" });
+	});
+
+	it("and nothing is written in a market without ratings", async () => {
+		saleorHolds(held);
+		expect((await runCodCheckoutCompleteAction(ID, 100, undefined, undefined, sent)).ok).toBe(true);
+		expect(metadata()).toBeUndefined();
+	});
+});

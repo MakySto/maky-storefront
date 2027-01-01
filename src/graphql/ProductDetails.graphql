@@ -68,7 +68,6 @@ query ProductDetails(
 				}
 			}
 		}
-		rating
 		attributes {
 			values {
 				name
@@ -99,6 +98,9 @@ query ProductDetails(
 		}
 		variants {
 			...VariantDetails
+			# What a set is made of, version by version (JSON text, written by CFM). `lib/reviews/parts.ts` reads from it
+			# whether two sets have the same bars; it never reaches the browser.
+			composition: metafield(key: "maky_composition")
 		}
 		pricing {
 			priceRange {

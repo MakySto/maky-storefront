@@ -1,0 +1,35 @@
+# Which of the rated products a listing holds, after every other filter, and how many products its
+# groups have in all (asked once, with the first hundred): what "best rated" and "4 and more" need before the result is cut into pages.
+# See `src/lib/listing/rated-listing.ts`. Read-only.
+query RatedCategoryProducts(
+	$slug: String!
+	$channel: String!
+	$ratedFilter: ProductFilterInput!
+	$allFilter: ProductFilterInput
+	$mainFilter: ProductFilterInput
+	$accessoriesFilter: ProductFilterInput
+	$withTotals: Boolean!
+) {
+	category(slug: $slug) {
+		rated: products(first: 100, channel: $channel, filter: $ratedFilter) {
+			totalCount
+			edges {
+				node {
+					id
+					variants {
+						id
+					}
+				}
+			}
+		}
+		all: products(first: 1, channel: $channel, filter: $allFilter) @include(if: $withTotals) {
+			totalCount
+		}
+		main: products(first: 1, channel: $channel, filter: $mainFilter) @include(if: $withTotals) {
+			totalCount
+		}
+		accessories: products(first: 1, channel: $channel, filter: $accessoriesFilter) @include(if: $withTotals) {
+			totalCount
+		}
+	}
+}

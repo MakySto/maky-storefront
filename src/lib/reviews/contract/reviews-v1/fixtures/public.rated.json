@@ -1,0 +1,29 @@
+{
+  "request": {
+    "limit": 2,
+    "market": "SK",
+    "cursor": "ce1a98bd9d9b76db.2"
+  },
+  "response": {
+    "market": "SK",
+    "ok": true,
+    "version": 1,
+    "enabled": true,
+    "items": [
+      {
+        "product": "UHJvZHVjdDpiYjdlNjFlNTIw",
+        "stars1to5": [0, 0, 0, 0, 2],
+        "variant": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBpWWpkbE5qRmxOVEl3"
+      },
+      {
+        "product": "UHJvZHVjdDpmOWE5NjdiYzIw",
+        "stars1to5": [0, 0, 0, 0, 2],
+        "variant": "UHJvZHVjdFZhcmlhbnQ6VUhKdlpIVmpkRHBtT1dFNU5qZGlZekl3"
+      }
+    ],
+    "next": "ce1a98bd9d9b76db.4",
+    "revision": "ce1a98bd9d9b76db",
+    "state": "complete",
+    "total": 183
+  }
+}

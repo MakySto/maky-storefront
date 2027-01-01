@@ -6,6 +6,7 @@ import { CatalogueVitals } from "./catalogue-vitals";
 import { isDraftModeEnabled } from "@/lib/cms/preview-session";
 import { CONSENT_MAX_AGE_MS, CONSENT_STORAGE_KEY } from "@/lib/consent/stored-consent";
 import { analyticsUrlRedactionScript } from "./analytics-url-redaction";
+import { cloudflareAnalyticsScript } from "./cloudflare-analytics";
 
 // Keep the full face available for names and catalogue copy outside the Latin subset.
 // Only the second face supplies the metric-adjusted system fallback, after both Geist faces.
@@ -48,9 +49,9 @@ const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
 const CF_WEB_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN;
 
 /**
- * The `<html>` document every root layout renders.
+ * The `<html>` document for the two public roots. Private reply links have their own analytics-free root.
  *
- * There are two root layouts, and that is what lets `lang` be true. `<html>` can only be
+ * There are two public root layouts, and that is what lets `lang` be true. `<html>` can only be
  * emitted by a root layout, and a root layout at `app/` has no `params` — `[channel]` sits
  * below it — so a single root could only ever hardcode one language. It hardcoded `sk`, and
  * all twelve markets were served `lang="sk"`; a client effect corrected it after hydration,
@@ -178,11 +179,11 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 			) : null}
 
 			{CF_WEB_ANALYTICS_TOKEN ? (
+				// eslint-disable-next-line @next/next/no-before-interactive-script-outside-document -- as above
 				<Script
 					id="cf-web-analytics"
-					src="https://static.cloudflareinsights.com/beacon.min.js"
-					strategy="afterInteractive"
-					data-cf-beacon={JSON.stringify({ token: CF_WEB_ANALYTICS_TOKEN })}
+					strategy="beforeInteractive"
+					dangerouslySetInnerHTML={{ __html: cloudflareAnalyticsScript(CF_WEB_ANALYTICS_TOKEN) }}
 				/>
 			) : null}
 		</>

@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "case.request.schema.json",
+  "title": "MAKY withdrawal case request",
+  "description": "Body of POST /api/forms/withdrawal/case. Every key is required and unknown keys are refused. submissionNumber may be null only without an action or when the proof itself names one case (attempt, link).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "requestId",
+    "proof",
+    "submissionNumber",
+    "action"
+  ],
+  "properties": {
+    "contract": {
+      "const": "withdrawal-case-v1"
+    },
+    "requestId": {
+      "description": "Identity of one answer of the customer. A repeat of the same answer sends the same id. Equal to the signed submission id header.",
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "proof": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/attempt"
+        },
+        {
+          "$ref": "#/$defs/account"
+        },
+        {
+          "$ref": "#/$defs/link"
+        }
+      ]
+    },
+    "submissionNumber": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^ODS-\\d{4}-\\d{6}$"
+        }
+      ]
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/requestPickup"
+        },
+        {
+          "$ref": "#/$defs/decideQuote"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "submissionId",
+        "requestSha256"
+      ],
+      "properties": {
+        "kind": {
+          "const": "attempt"
+        },
+        "submissionId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "requestSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "saleorOrderId"
+      ],
+      "properties": {
+        "kind": {
+          "const": "account"
+        },
+        "saleorOrderId": {
+          "description": "Verified by the storefront in Saleor for the signed-in customer, on this request.",
+          "type": "string",
+          "pattern": "^\\S{1,256}$"
+        }
+      }
+    },
+    "link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "token"
+      ],
+      "properties": {
+        "kind": {
+          "const": "link"
+        },
+        "token": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "requestPickup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "address",
+        "note",
+        "phone"
+      ],
+      "properties": {
+        "type": {
+          "const": "requestPickup"
+        },
+        "address": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "street",
+            "city",
+            "zip"
+          ],
+          "properties": {
+            "street": {
+              "type": "string",
+              "pattern": "^(?!\\s)[^\\p{Cc}\\p{Cs}\\p{Zl}\\p{Zp}]{1,120}(?<!\\s)$"
+            },
+            "city": {
+              "type": "string",
+              "pattern": "^(?!\\s)[^\\p{Cc}\\p{Cs}\\p{Zl}\\p{Zp}]{1,80}(?<!\\s)$"
+            },
+            "zip": {
+              "type": "string",
+              "pattern": "^\\d{5}$"
+            }
+          }
+        },
+        "note": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{1,1000}$"
+            }
+          ]
+        },
+        "phone": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\+?[\\d\\s()/-]{6,32}$"
+            }
+          ]
+        }
+      }
+    },
+    "decideQuote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "digest",
+        "decision"
+      ],
+      "properties": {
+        "type": {
+          "const": "decideQuote"
+        },
+        "digest": {
+          "description": "The digest of the offer the customer sees.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "decision": {
+          "enum": [
+            "accepted",
+            "declined"
+          ]
+        }
+      }
+    }
+  }
+}

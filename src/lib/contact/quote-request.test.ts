@@ -5,6 +5,7 @@ import {
 	cleanQuoteReference,
 	quoteReferenceFor,
 	quoteReferenceFromFragment,
+	quoteRequestFromFragment,
 	quoteRequestHref,
 } from "./quote-request";
 
@@ -162,6 +163,26 @@ describe("quoteReferenceFromFragment", () => {
 		expect(() => quoteReferenceFromFragment("#quote=%E0%A4%A")).not.toThrow();
 		expect(() => quoteReferenceFromFragment("#quote=%")).not.toThrow();
 		expect(quoteReferenceFromFragment("#quote=100%")).toBe("100%");
+	});
+});
+
+describe("quoteRequestFromFragment", () => {
+	it("brings the product back whole", () => {
+		const href = quoteRequestHref(US, FRIDGE, { slug: "coolz-83", code: "TK20410", car: false });
+		expect(quoteRequestFromFragment(fragmentOf(href))).toEqual({
+			reference: FRIDGE,
+			slug: "coolz-83",
+			code: "TK20410",
+			car: false,
+		});
+	});
+
+	it("leaves out a slug or a code that somebody wrote by hand", () => {
+		const read = quoteRequestFromFragment(
+			"#quote=X&slug=https%3A%2F%2Fexample.test%2Fx&code=a%20b%3Cscript%3E&car=yes",
+		);
+		expect(read).toEqual({ reference: "X", slug: null, code: null, car: false });
+		expect(quoteRequestFromFragment("#slug=coolz-83")).toBeNull();
 	});
 });
 

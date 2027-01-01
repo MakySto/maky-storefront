@@ -1,9 +1,9 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { checkRateLimit } from "@/lib/auth/auth-rate-limit";
-import { hasAuthSession } from "@/lib/auth/has-auth-session";
+import { contactIdentity } from "@/lib/contact/account";
+import { isContactFormServable } from "@/lib/contact/servable";
 import { CHANNEL_MAP, REVERSE_MAP } from "@/lib/channel-map";
 import { validateContact, type ContactErrors, type ContactField } from "@/lib/contact/validate";
 import {
@@ -71,11 +71,6 @@ function clientIp(headerBag: Headers): string {
 	return headerBag.get("x-real-ip") ?? "unknown";
 }
 
-/** One id per form attempt, generated when the page renders and kept across retries. */
-export async function newContactSubmissionId(): Promise<string> {
-	return randomUUID();
-}
-
 export async function submitContactAction(
 	_previous: ContactFormState,
 	formData: FormData,
@@ -86,7 +81,12 @@ export async function submitContactAction(
 
 	// An unknown channel cannot be attributed to a market, so there is nothing to file
 	// the message against. Not a validation error the customer can fix.
-	if (!market || !locale || !isAllowedMarketLocale(market, locale)) {
+	if (
+		!market ||
+		!locale ||
+		!isContactFormServable(REVERSE_MAP[channel]) ||
+		!isAllowedMarketLocale(market, locale)
+	) {
 		return { status: "failed", kind: "notConfigured" };
 	}
 
@@ -97,13 +97,15 @@ export async function submitContactAction(
 		phone: String(formData.get("phone") ?? ""),
 		topic: String(formData.get("topic") ?? ""),
 		order: String(formData.get("order") ?? ""),
+		product: String(formData.get("product") ?? ""),
+		variant: String(formData.get("variant") ?? ""),
 		message: String(formData.get("message") ?? ""),
 	};
 
 	// Rate limit before validation, so a flood of invalid submissions is as cheap to
 	// refuse as a flood of valid ones. Two buckets: the address is the one an abuser
 	// varies last, the IP the one they vary first.
-	const emailKey = input.email.trim().toLowerCase();
+	const emailKey = input.email.trim().toLowerCase().slice(0, 254);
 	const ipCheck = checkRateLimit(`contact:ip:${clientIp(headerBag)}`, {
 		limit: 12,
 		windowMs: 15 * 60 * 1000,
@@ -122,7 +124,7 @@ export async function submitContactAction(
 		};
 	}
 
-	const validated = validateContact(input);
+	const validated = validateContact(input, market);
 	if (!validated.ok) {
 		return { status: "invalid", errors: validated.errors, focus: validated.focus };
 	}
@@ -136,7 +138,7 @@ export async function submitContactAction(
 
 	const submission: ContactSubmission = {
 		submissionId,
-		source: (await hasAuthSession()) ? "account" : "guest",
+		...(await contactIdentity(validated.value.email, validated.value.order)),
 		market,
 		locale,
 		customer: {
@@ -145,7 +147,7 @@ export async function submitContactAction(
 			phone: validated.value.phone,
 		},
 		topic: validated.value.topic,
-		order: validated.value.order,
+		...(validated.value.product ? { product: validated.value.product } : {}),
 		message: validated.value.message,
 		privacyNoticeVersion: PRIVACY_NOTICE_VERSION,
 	};

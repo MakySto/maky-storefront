@@ -46,9 +46,13 @@ describe("QuoteRequestNotice on the server", () => {
 		expect(() => render("sk-SK")).not.toThrow();
 	});
 
-	it("is the slot of /kontakt above the approved copy, and the form is not offered by it", () => {
+	it("stands in the place of the form, above the approved copy of /kontakt", () => {
 		const page = readFileSync(path.join(process.cwd(), "src/app/[channel]/(main)/kontakt/page.tsx"), "utf8");
-		expect(page).toContain("Before: QuoteRequestNotice");
-		expect(page).toContain("After: ContactSection");
+		// Contact support 4.1 moved the form from below the approved copy to right under the heading. Which of
+		// the two the section shows is in contact-section.test.ts.
+		const before = page.slice(page.indexOf("Before:"), page.indexOf("copy:"));
+		expect(before).toContain("<ContactSection channel={channel} />");
+		expect(page).not.toContain("<QuoteRequestNotice");
+		expect(page).not.toContain("After:");
 	});
 });

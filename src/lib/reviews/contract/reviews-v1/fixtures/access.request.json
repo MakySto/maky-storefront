@@ -1,0 +1,13 @@
+{
+  "request": {
+    "version": 1,
+    "email": "moved@example.test",
+    "market": "SK",
+    "orderNumber": "1455025823"
+  },
+  "response": {
+    "ok": true,
+    "state": "accepted",
+    "version": 1
+  }
+}

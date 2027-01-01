@@ -1,0 +1,39 @@
+{
+  "request": {
+    "market": "SK",
+    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6ZTA3NzA3MGY="
+  },
+  "response": {
+    "market": "SK",
+    "ok": true,
+    "subject": "variant:UHJvZHVjdFZhcmlhbnQ6ZTA3NzA3MGY=",
+    "version": 1,
+    "enabled": true,
+    "questions": [
+      {
+        "answeredAt": "2026-12-23T10:27:28.668Z",
+        "answers": [
+          {
+            "basis": {
+              "checkedAt": "2026-12-23T10:27:28.684Z",
+              "result": "fits",
+              "source": "CFM test-1",
+              "variantId": "UHJvZHVjdFZhcmlhbnQ6ZTA3NzA3MGY=",
+              "vehicle": "Škoda Octavia IV, 2021, liftback, pozdĺžniky",
+              "version": "cfm-1"
+            },
+            "by": "maky",
+            "class": "fit",
+            "helpful": 0,
+            "id": "01900000-0000-7000-8000-000000000001",
+            "text": "Áno, na Octaviu IV s pozdĺžnikmi sedí."
+          }
+        ],
+        "id": "01900000-0000-7000-8000-000000000002",
+        "language": "sk",
+        "question": "Sedí to na moju Octaviu?"
+      }
+    ],
+    "total": 1
+  }
+}

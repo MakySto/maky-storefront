@@ -6,6 +6,7 @@ import {
 	type WithdrawalScope,
 	type WithdrawalSource,
 } from "./contract";
+import { parseQuantity } from "./quantity";
 
 /**
  * Authoritative server-side validation of a withdrawal notice.
@@ -49,6 +50,8 @@ export interface FieldError {
 	readonly field: WithdrawalField;
 	/** Stable code — the UI owns the wording, this owns the meaning. */
 	readonly code: string;
+	/** Position of the item row the error belongs to, when it belongs to one. */
+	readonly row?: number;
 }
 
 export interface ValidatedInput {
@@ -85,7 +88,7 @@ export interface RawWithdrawalInput {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** Exact `maky-form-email-v1` pattern enforced by the Payload forms boundary. */
-const EMAIL_RE =
+export const EMAIL_RE =
 	/^(?!.*\.\.)[\w!#$%&'*+/=?^`{|}~-](?:[\w!#$%&'*+/=?^`{|}~.-]*[\w!#$%&'*+/=?^`{|}~-])?@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i;
 
 /**
@@ -104,13 +107,13 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/g;
 // Same, minus \n and \t, which are meaningful in a multi-line field.
 const CONTROL_CHARS_KEEP_BREAKS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
 
-function clean(value: unknown): string {
+export function clean(value: unknown): string {
 	if (typeof value !== "string") return "";
 	return value.replace(CONTROL_CHARS, " ").replace(/\s+/g, " ").trim();
 }
 
 /** Same, but line breaks survive — a note or an item description may be multi-line. */
-function cleanMultiline(value: unknown): string {
+export function cleanMultiline(value: unknown): string {
 	if (typeof value !== "string") return "";
 	return value
 		.replace(CONTROL_CHARS_KEEP_BREAKS, " ")
@@ -172,8 +175,19 @@ export function normalizeWithdrawalPhone(raw: unknown): PhoneNormalization {
 	return { ok: true, value: trimmed };
 }
 
+/**
+ * The item rows, all of them or none.
+ *
+ * A row that cannot be used is reported with its position. It is never skipped, shortened or
+ * corrected: the customer typed it because it is part of what they are withdrawing from, and a
+ * notice without it would be a different notice.
+ */
 function parseItems(raw: unknown, errors: FieldError[]): WithdrawalItem[] {
-	if (!Array.isArray(raw)) return [];
+	if (raw === undefined || raw === null) return [];
+	if (!Array.isArray(raw)) {
+		errors.push({ field: "items", code: "unreadable" });
+		return [];
+	}
 
 	if (raw.length > WITHDRAWAL_LIMITS.items) {
 		errors.push({ field: "items", code: "tooMany" });
@@ -181,34 +195,33 @@ function parseItems(raw: unknown, errors: FieldError[]): WithdrawalItem[] {
 	}
 
 	const items: WithdrawalItem[] = [];
-	for (const entry of raw) {
-		if (typeof entry !== "object" || entry === null) continue;
+	raw.forEach((entry: unknown, row) => {
+		if (typeof entry !== "object" || entry === null) {
+			errors.push({ field: "items", code: "unreadable", row });
+			return;
+		}
 		const record = entry as Record<string, unknown>;
 
-		const productName = cleanMultiline(record.productName).slice(0, WITHDRAWAL_LIMITS.productName);
-		if (productName.length === 0) continue;
+		const productName = cleanMultiline(record.productName);
+		if (productName.length === 0) errors.push({ field: "items", code: "nameRequired", row });
+		else if (productName.length > WITHDRAWAL_LIMITS.productName) {
+			errors.push({ field: "items", code: "nameTooLong", row });
+		}
 
-		const rawQuantity = typeof record.quantity === "number" ? record.quantity : Number(record.quantity);
-		if (!Number.isInteger(rawQuantity) || rawQuantity < 1) {
-			errors.push({ field: "items", code: "invalidQuantity" });
-			continue;
-		}
-		if (rawQuantity > WITHDRAWAL_LIMITS.quantityPerItem) {
-			errors.push({ field: "items", code: "invalidQuantity" });
-			continue;
-		}
+		const quantity = parseQuantity(record.quantity);
+		if (!quantity.ok) errors.push({ field: "items", code: "invalidQuantity", row });
+
+		const sku = clean(record.sku);
+		if (sku.length > WITHDRAWAL_LIMITS.sku) errors.push({ field: "items", code: "skuTooLong", row });
 
 		const orderLineId = clean(record.orderLineId);
-		const sku = clean(record.sku);
 		items.push({
-			orderLineId: orderLineId.length > 0 ? orderLineId.slice(0, 128) : null,
+			orderLineId: orderLineId.length > 0 ? orderLineId : null,
 			productName,
-			// Optional and hand-typed. Account-mode lines never carry one, because the
-			// order query does not request `sku` — see WithdrawalItem.sku.
-			sku: sku.length > 0 ? sku.slice(0, 128) : null,
-			quantity: rawQuantity,
+			sku: sku.length > 0 ? sku : null,
+			quantity: quantity.ok ? quantity.value : 0,
 		});
-	}
+	});
 
 	return items;
 }
@@ -229,11 +242,15 @@ export function validateWithdrawal(raw: RawWithdrawalInput): ValidationResult {
 	// Ownership is proven separately, server-side, against the session.
 	const source: WithdrawalSource = raw.source === "account" ? "account" : "guest";
 
-	const name = clean(raw.name).slice(0, WITHDRAWAL_LIMITS.name);
+	// Too long is refused, never cut. A cut e-mail address is somebody else's address, and a cut
+	// name or order number is not what the customer wrote.
+	const name = clean(raw.name);
 	if (name.length === 0) errors.push({ field: "customerName", code: "required" });
+	else if (name.length > WITHDRAWAL_LIMITS.name) errors.push({ field: "customerName", code: "tooLong" });
 
-	const email = clean(raw.email).slice(0, WITHDRAWAL_LIMITS.email);
+	const email = clean(raw.email);
 	if (email.length === 0) errors.push({ field: "customerEmail", code: "required" });
+	else if (email.length > WITHDRAWAL_LIMITS.email) errors.push({ field: "customerEmail", code: "tooLong" });
 	else if (!EMAIL_RE.test(email)) errors.push({ field: "customerEmail", code: "invalid" });
 
 	// Optional, and never a condition of submitting.
@@ -244,8 +261,11 @@ export function validateWithdrawal(raw: RawWithdrawalInput): ValidationResult {
 	// The contract identifier. An order number is the usual one, but any identifier the
 	// customer can give is accepted — the point is that the contract is identifiable,
 	// not that it matches a row we can find today.
-	const orderNumber = clean(raw.orderNumber).slice(0, WITHDRAWAL_LIMITS.orderNumber);
+	const orderNumber = clean(raw.orderNumber);
 	if (orderNumber.length === 0) errors.push({ field: "orderNumber", code: "required" });
+	else if (orderNumber.length > WITHDRAWAL_LIMITS.orderNumber) {
+		errors.push({ field: "orderNumber", code: "tooLong" });
+	}
 
 	const scope: WithdrawalScope | null =
 		raw.scope === "wholeOrder" || raw.scope === "selectedItems" ? raw.scope : null;
@@ -254,13 +274,13 @@ export function validateWithdrawal(raw: RawWithdrawalInput): ValidationResult {
 	const items = parseItems(raw.items, errors);
 	// Partial withdrawal has to say what it covers, otherwise the record is meaningless.
 	// Whole-order withdrawal needs no item list at all.
-	if (scope === "selectedItems" && items.length === 0) {
+	if (scope === "selectedItems" && items.length === 0 && !errors.some((error) => error.field === "items")) {
 		errors.push({ field: "items", code: "required" });
 	}
 
 	const noteRaw = cleanMultiline(raw.note);
 	if (noteRaw.length > WITHDRAWAL_LIMITS.note) errors.push({ field: "note", code: "tooLong" });
-	const note = noteRaw.length > 0 ? noteRaw.slice(0, WITHDRAWAL_LIMITS.note) : null;
+	const note = noteRaw.length > 0 ? noteRaw : null;
 
 	if (errors.length > 0) return { ok: false, errors };
 

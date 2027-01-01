@@ -1,0 +1,60 @@
+# What a rating needs to know about the signed-in customer's own orders, and nothing else: no address, price or
+# payment is read. The customer's own token is enough; no permission over other people's orders exists here.
+query ReviewOrders($first: Int!, $after: String, $where: CustomerOrderWhereInput) {
+	me {
+		id
+		email
+		orders(first: $first, after: $after, where: $where) {
+			pageInfo {
+				hasNextPage
+				endCursor
+			}
+			edges {
+				node {
+					id
+					number
+					created
+					status
+					userEmail
+					origin
+					original
+					channel {
+						slug
+					}
+					invitation: metafield(key: "maky_review_invitation")
+					lines {
+						id
+						quantity
+						productName
+						translatedProductName
+						variantName
+						translatedVariantName
+						vehicle: metafield(key: "maky_vehicle")
+						thumbnail(size: 256, format: WEBP) {
+							url
+						}
+						variant {
+							id
+							composition: metafield(key: "maky_composition")
+							product {
+								id
+								category {
+									slug
+								}
+							}
+						}
+					}
+					fulfillments {
+						status
+						lines {
+							quantity
+							orderLine {
+								id
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,3372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cms.maky.store/contracts/reviews-v1/schema.json",
+  "title": "MAKY.STORE reviews and questions, version 1",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "secret": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The secret of a link or of a session. Never in a URL query, a log or analytics."
+    },
+    "market": {
+      "type": "string",
+      "enum": ["SK", "CZ", "PL", "HU", "RO", "AT", "DE", "IT", "FR", "ES", "US", "CA"]
+    },
+    "language": {
+      "type": "string",
+      "enum": ["sk", "cs", "pl", "hu", "ro", "de", "it", "fr", "es", "en"]
+    },
+    "instant": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}"
+    },
+    "saleorId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/_-]{4,120}={0,2}$"
+    },
+    "email": {
+      "type": "string",
+      "pattern": "^[^\\s@]+@[^\\s@]+$"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^(?:shop|variant:[A-Za-z0-9+/_=-]{4,120}|part:[0-9a-f]{32})$",
+      "description": "What a rating belongs to. The three kinds never add up."
+    },
+    "choice": {
+      "type": "string",
+      "pattern": "^[0-9a-z]{6,12}\\.[0-9a-f]{32}$",
+      "description": "What `eligibility` issued for one target. Bound to one person, valid for two hours."
+    },
+    "visitor": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{16,128}$",
+      "description": "A random id of one browser. The CMS keeps only its keyed digest."
+    },
+    "stars": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "stars1to5": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 5,
+      "maxItems": 5,
+      "description": "Votes for 1, 2, 3, 4 and 5 stars. Every other number comes from it."
+    },
+    "partState": {
+      "type": "string",
+      "enum": ["none", "waiting", "approved", "returned", "rejected"]
+    },
+    "ratingState": {
+      "type": "string",
+      "enum": ["counted", "held", "withdrawn"]
+    },
+    "reviewKind": {
+      "type": "string",
+      "enum": ["product", "part", "shop"]
+    },
+    "questionState": {
+      "type": "string",
+      "enum": ["waiting", "asked-back", "answered", "published", "closed", "withdrawn"]
+    },
+    "decisionReason": {
+      "type": "string",
+      "enum": [
+        "personal-data",
+        "photo-rights",
+        "advertising",
+        "abuse",
+        "dangerous-advice",
+        "fraud",
+        "duplicate",
+        "off-topic"
+      ]
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reading",
+        "submissions",
+        "shop",
+        "questions",
+        "parts",
+        "photos",
+        "invitations",
+        "reminder",
+        "sorting",
+        "seo",
+        "export",
+        "translations",
+        "community"
+      ],
+      "properties": {
+        "reading": {
+          "type": "boolean"
+        },
+        "submissions": {
+          "type": "boolean"
+        },
+        "shop": {
+          "type": "boolean"
+        },
+        "questions": {
+          "type": "boolean"
+        },
+        "parts": {
+          "type": "boolean"
+        },
+        "photos": {
+          "type": "boolean"
+        },
+        "invitations": {
+          "type": "boolean"
+        },
+        "reminder": {
+          "type": "boolean"
+        },
+        "sorting": {
+          "type": "boolean"
+        },
+        "seo": {
+          "type": "boolean"
+        },
+        "export": {
+          "type": "boolean"
+        },
+        "translations": {
+          "type": "boolean"
+        },
+        "community": {
+          "type": "boolean"
+        }
+      }
+    },
+    "aspects": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selection": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/stars"
+            }
+          ]
+        },
+        "delivery": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/stars"
+            }
+          ]
+        },
+        "packaging": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/stars"
+            }
+          ]
+        },
+        "communication": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/stars"
+            }
+          ]
+        }
+      },
+      "description": "Shop only. Never part of the shop stars."
+    },
+    "answers": {
+      "type": "object",
+      "description": "Question id → option id of the dictionary. At most three; an unknown pair is refused.",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "summary": {
+      "type": "object",
+      "description": "The exact mean, or null without a vote. The web rounds for display only.",
+      "additionalProperties": false,
+      "required": ["mean", "ratingCount", "stars1to5", "textReviewCount"],
+      "properties": {
+        "mean": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 5
+            }
+          ]
+        },
+        "ratingCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stars1to5": {
+          "$ref": "#/$defs/stars1to5"
+        },
+        "textReviewCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "dictionary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "questions"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z-]+/\\d+$"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "options"],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "label"],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "minItems": 2,
+                "maxItems": 5
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 3
+        }
+      }
+    },
+    "orderLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "composition",
+        "id",
+        "imageUrl",
+        "name",
+        "productId",
+        "quantity",
+        "variantId",
+        "variantName",
+        "vehicle"
+      ],
+      "properties": {
+        "category": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{1,80}$"
+            }
+          ]
+        },
+        "composition": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{1,20000}$",
+              "description": "The raw `maky_composition` document of the variant."
+            }
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/_:.=-]{1,120}$"
+        },
+        "imageUrl": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{1,500}$"
+            }
+          ]
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[\\s\\S]{1,300}$"
+        },
+        "productId": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9+/_:.=-]{1,120}$"
+            }
+          ]
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "variantId": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9+/_:.=-]{1,120}$"
+            }
+          ]
+        },
+        "variantName": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{1,300}$"
+            }
+          ]
+        },
+        "vehicle": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{1,120}$"
+            }
+          ]
+        }
+      }
+    },
+    "orderFacts": {
+      "type": "object",
+      "description": "The little of an order a rating needs. No address, price or payment.",
+      "additionalProperties": false,
+      "required": [
+        "channel",
+        "customerId",
+        "deliveries",
+        "email",
+        "fulfillments",
+        "id",
+        "instance",
+        "invitation",
+        "lines",
+        "number",
+        "placedAt",
+        "replaces",
+        "status"
+      ],
+      "properties": {
+        "channel": {
+          "type": "string",
+          "pattern": "^[a-z]{2}-[a-z]{3}$"
+        },
+        "customerId": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9+/_:.=-]{1,120}$"
+            }
+          ]
+        },
+        "deliveries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "lineId", "source"],
+            "properties": {
+              "at": {
+                "$ref": "#/$defs/instant"
+              },
+              "lineId": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "pattern": "^[\\s\\S]{1,80}$"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 200
+        },
+        "email": {
+          "$ref": "#/$defs/email"
+        },
+        "fulfillments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lines", "status"],
+            "properties": {
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["lineId", "quantity"],
+                  "properties": {
+                    "lineId": {
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    }
+                  }
+                },
+                "minItems": 0,
+                "maxItems": 200
+              },
+              "status": {
+                "type": "string",
+                "pattern": "^[A-Z_]{1,40}$"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/_:.=-]{1,120}$"
+        },
+        "instance": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/_:.=-]{1,120}$",
+          "description": "Host of the Saleor instance; the same number can exist in two of them."
+        },
+        "invitation": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "description": "Only when the customer ticked the box in the checkout.",
+              "additionalProperties": false,
+              "required": ["at", "notice"],
+              "properties": {
+                "at": {
+                  "$ref": "#/$defs/instant"
+                },
+                "notice": {
+                  "type": "string",
+                  "pattern": "^[\\s\\S]{1,40}$"
+                }
+              }
+            }
+          ]
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/orderLine"
+          },
+          "minItems": 0,
+          "maxItems": 200
+        },
+        "number": {
+          "type": "string",
+          "pattern": "^[\\s\\S]{1,40}$"
+        },
+        "placedAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "replaces": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9+/_:.=-]{1,120}$"
+            }
+          ]
+        },
+        "status": {
+          "type": "string",
+          "pattern": "^[A-Z_]{1,40}$"
+        }
+      }
+    },
+    "composition": {
+      "type": "object",
+      "description": "Saleor variant metafield `maky_composition`, written by CFM.",
+      "additionalProperties": false,
+      "required": ["version", "versions"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["components", "source", "validFrom", "validTo"],
+            "properties": {
+              "components": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "maker", "quantity", "revision", "role"],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[^|\\u0000-\\u001f\\u007f]{1,80}$"
+                    },
+                    "label": {
+                      "type": "string",
+                      "pattern": "^[^|\\u0000-\\u001f\\u007f]{1,80}$"
+                    },
+                    "lengthMm": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 10000
+                        }
+                      ]
+                    },
+                    "maker": {
+                      "type": "string",
+                      "pattern": "^[^|\\u0000-\\u001f\\u007f]{1,80}$"
+                    },
+                    "quantity": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 99
+                    },
+                    "revision": {
+                      "oneOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^[^|\\u0000-\\u001f\\u007f]{1,80}$"
+                        }
+                      ]
+                    },
+                    "role": {
+                      "type": "string",
+                      "pattern": "^[^|\\u0000-\\u001f\\u007f]{1,80}$",
+                      "description": "`bars`, `bars-front`, `bars-rear`, `feet`, `kit`, …"
+                    }
+                  }
+                },
+                "minItems": 1
+              },
+              "source": {
+                "type": "string",
+                "pattern": "^[^|\\u0000-\\u001f\\u007f]{1,80}$",
+                "description": "Version of the CFM export that states it."
+              },
+              "validFrom": {
+                "$ref": "#/$defs/instant"
+              },
+              "validTo": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/instant"
+                  }
+                ]
+              }
+            }
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "description": "Saleor order private metafield `maky_delivery`, written by the carrier integration.",
+      "additionalProperties": false,
+      "required": ["version", "lines"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "lineId", "source"],
+            "properties": {
+              "at": {
+                "$ref": "#/$defs/instant"
+              },
+              "lineId": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "pattern": "^[\\s\\S]{1,80}$"
+              }
+            }
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "invitationChoice": {
+      "type": "object",
+      "description": "Saleor order metafield `maky_review_invitation`, written by the checkout only for a ticked box.",
+      "additionalProperties": false,
+      "required": ["version", "at", "notice"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "at": {
+          "$ref": "#/$defs/instant"
+        },
+        "notice": {
+          "type": "string",
+          "pattern": "^[\\s\\S]{1,40}$",
+          "description": "Version of the wording next to the box."
+        }
+      }
+    },
+    "actor": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "A guest who opened the link from an e-mail.",
+          "additionalProperties": false,
+          "required": ["type", "session"],
+          "properties": {
+            "type": {
+              "const": "session"
+            },
+            "session": {
+              "$ref": "#/$defs/secret"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A signed-in customer. The web server vouches for the identity and sends facts of their own orders.",
+          "additionalProperties": false,
+          "required": ["type", "customerId", "email", "instance", "orders"],
+          "properties": {
+            "type": {
+              "const": "account"
+            },
+            "customerId": {
+              "$ref": "#/$defs/saleorId"
+            },
+            "email": {
+              "$ref": "#/$defs/email"
+            },
+            "instance": {
+              "type": "string",
+              "pattern": "^[a-z0-9.:-]{1,120}$"
+            },
+            "orders": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/orderFacts"
+              },
+              "minItems": 0,
+              "maxItems": 20
+            }
+          }
+        }
+      ]
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stars"],
+      "properties": {
+        "stars": {
+          "$ref": "#/$defs/stars"
+        },
+        "text": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{0,5000}$"
+            }
+          ]
+        },
+        "signature": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{0,40}$"
+            }
+          ]
+        },
+        "vehicle": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{0,80}$"
+            }
+          ]
+        },
+        "answers": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/answers"
+            }
+          ]
+        },
+        "aspects": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/aspects"
+            }
+          ]
+        },
+        "photos": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/uuid"
+              },
+              "minItems": 0,
+              "maxItems": 5
+            }
+          ]
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["choice", "stars"],
+      "properties": {
+        "choice": {
+          "$ref": "#/$defs/choice"
+        },
+        "stars": {
+          "$ref": "#/$defs/stars"
+        },
+        "text": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{0,5000}$"
+            }
+          ]
+        },
+        "signature": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{0,40}$"
+            }
+          ]
+        },
+        "vehicle": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{0,80}$"
+            }
+          ]
+        },
+        "answers": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/answers"
+            }
+          ]
+        },
+        "aspects": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/aspects"
+            }
+          ]
+        },
+        "photos": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/uuid"
+              },
+              "minItems": 0,
+              "maxItems": 5
+            }
+          ]
+        }
+      }
+    },
+    "partResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "photos", "rating", "signature", "text", "vehicle", "version"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "kind": {
+          "$ref": "#/$defs/reviewKind"
+        },
+        "photos": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Photos of this rating, whether they wait for a check or are on the web."
+        },
+        "rating": {
+          "$ref": "#/$defs/ratingState"
+        },
+        "signature": {
+          "$ref": "#/$defs/partState"
+        },
+        "text": {
+          "$ref": "#/$defs/partState"
+        },
+        "vehicle": {
+          "$ref": "#/$defs/partState"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "ownReview": {
+      "type": "object",
+      "description": "For the author only.",
+      "additionalProperties": false,
+      "required": [
+        "answers",
+        "aspects",
+        "decisions",
+        "editedAt",
+        "id",
+        "kind",
+        "partLabel",
+        "photos",
+        "product",
+        "proposal",
+        "publicText",
+        "rating",
+        "reply",
+        "signature",
+        "stars",
+        "states",
+        "submittedAt",
+        "text",
+        "vehicle",
+        "version"
+      ],
+      "properties": {
+        "answers": {
+          "$ref": "#/$defs/answers"
+        },
+        "aspects": {
+          "$ref": "#/$defs/aspects"
+        },
+        "decisions": {
+          "type": "object",
+          "description": "Part (`text`, `signature`, `vehicle` or a photo id) → why it was not published.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "note", "reason"],
+            "properties": {
+              "at": {
+                "$ref": "#/$defs/instant"
+              },
+              "note": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "reason": {
+                "$ref": "#/$defs/decisionReason"
+              }
+            }
+          }
+        },
+        "editedAt": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/instant"
+            }
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "kind": {
+          "$ref": "#/$defs/reviewKind"
+        },
+        "partLabel": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "photos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "preview", "state"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/uuid"
+              },
+              "preview": {
+                "type": "string",
+                "pattern": "^data:image/"
+              },
+              "state": {
+                "type": "string",
+                "enum": ["draft", "waiting", "approved", "rejected", "returned"]
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 5
+        },
+        "product": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "imageUrl", "name", "variantId", "variantName"],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "imageUrl": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "variantId": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "variantName": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "proposal": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "publicText": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "rating": {
+          "$ref": "#/$defs/ratingState"
+        },
+        "reply": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["at", "text"],
+              "properties": {
+                "at": {
+                  "$ref": "#/$defs/instant"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "signature": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "stars": {
+          "$ref": "#/$defs/stars"
+        },
+        "states": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["signature", "text", "vehicle"],
+          "properties": {
+            "signature": {
+              "$ref": "#/$defs/partState"
+            },
+            "text": {
+              "$ref": "#/$defs/partState"
+            },
+            "vehicle": {
+              "$ref": "#/$defs/partState"
+            }
+          }
+        },
+        "submittedAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "text": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "vehicle": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["choice", "existing", "reason"],
+      "properties": {
+        "choice": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/choice"
+            }
+          ]
+        },
+        "existing": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/ownReview"
+            }
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/optionReason"
+        }
+      }
+    },
+    "optionReason": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "cancelled",
+        "not-received",
+        "no-variant",
+        "no-composition",
+        "same-as-product",
+        "replacement",
+        "replacement-differs",
+        "other-access",
+        "capability-off"
+      ]
+    },
+    "purchase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lines", "market", "order", "photos", "shop"],
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "deliveredAt",
+              "dictionary",
+              "id",
+              "imageUrl",
+              "name",
+              "part",
+              "product",
+              "productId",
+              "quantity",
+              "returned",
+              "variantId",
+              "variantName",
+              "vehicle"
+            ],
+            "properties": {
+              "deliveredAt": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/instant"
+                  }
+                ]
+              },
+              "dictionary": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/dictionary"
+                  }
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "imageUrl": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "part": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["label", "choice", "existing", "reason"],
+                "properties": {
+                  "label": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "choice": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/choice"
+                      }
+                    ]
+                  },
+                  "existing": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/$defs/ownReview"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "$ref": "#/$defs/optionReason"
+                  }
+                }
+              },
+              "product": {
+                "$ref": "#/$defs/option"
+              },
+              "productId": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "returned": {
+                "type": "boolean"
+              },
+              "variantId": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "variantName": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "vehicle": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "order": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "number", "placedAt"],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "number": {
+              "type": "string"
+            },
+            "placedAt": {
+              "$ref": "#/$defs/instant"
+            }
+          }
+        },
+        "photos": {
+          "type": "boolean"
+        },
+        "shop": {
+          "$ref": "#/$defs/option"
+        }
+      }
+    },
+    "ownQuestion": {
+      "type": "object",
+      "description": "For the author only.",
+      "additionalProperties": false,
+      "required": [
+        "askedAt",
+        "emailConfirmed",
+        "id",
+        "mayPublish",
+        "messages",
+        "product",
+        "proposal",
+        "publicAnswer",
+        "publicQuestion",
+        "question",
+        "state",
+        "vehicle",
+        "version"
+      ],
+      "properties": {
+        "askedAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "emailConfirmed": {
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "mayPublish": {
+          "type": "boolean"
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "from", "text"],
+            "properties": {
+              "at": {
+                "$ref": "#/$defs/instant"
+              },
+              "from": {
+                "type": "string",
+                "enum": ["customer", "team"]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "product": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "name", "slug", "variantId", "variantName"],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "slug": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "variantId": {
+              "type": "string"
+            },
+            "variantName": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        "proposal": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "publicAnswer": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "publicQuestion": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "question": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/questionState"
+        },
+        "vehicle": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "basis": {
+      "type": "object",
+      "description": "Set for an answer about fit. The web hides the answer when the CFM version it serves differs.",
+      "additionalProperties": false,
+      "required": ["variantId", "vehicle", "version"],
+      "properties": {
+        "variantId": {
+          "type": "string"
+        },
+        "vehicle": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "publicReview": {
+      "type": "object",
+      "description": "`translation` is `text` by a machine in the language of the market, or null. It never stands without the original.",
+      "additionalProperties": false,
+      "required": [
+        "answers",
+        "aspects",
+        "author",
+        "editedAt",
+        "helpful",
+        "id",
+        "kind",
+        "language",
+        "photos",
+        "product",
+        "publishedAt",
+        "reply",
+        "stars",
+        "text",
+        "translation",
+        "vehicle",
+        "verifiedPurchase"
+      ],
+      "properties": {
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["dictionary", "option", "question"],
+            "properties": {
+              "dictionary": {
+                "type": "string"
+              },
+              "option": {
+                "type": "string"
+              },
+              "question": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "aspects": {
+          "$ref": "#/$defs/aspects"
+        },
+        "author": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "editedAt": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/instant"
+            }
+          ]
+        },
+        "helpful": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "kind": {
+          "$ref": "#/$defs/reviewKind"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "photos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["alt", "height", "id", "width"],
+            "properties": {
+              "alt": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "id": {
+                "$ref": "#/$defs/uuid"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 5
+        },
+        "product": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name", "variantId", "variantName"],
+              "properties": {
+                "id": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "variantId": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "variantName": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "publishedAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "reply": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["at", "text"],
+              "properties": {
+                "at": {
+                  "$ref": "#/$defs/instant"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "stars": {
+          "$ref": "#/$defs/stars"
+        },
+        "text": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "translation": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "vehicle": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "verifiedPurchase": {
+          "const": true
+        }
+      }
+    },
+    "publicQuestion": {
+      "type": "object",
+      "description": "One checked pair. The first answer is always ours.",
+      "additionalProperties": false,
+      "required": ["answeredAt", "answers", "id", "language", "question"],
+      "properties": {
+        "answeredAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["basis", "by", "helpful", "id", "text"],
+            "properties": {
+              "basis": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/basis"
+                  }
+                ]
+              },
+              "by": {
+                "type": "string",
+                "enum": ["maky", "buyer"]
+              },
+              "helpful": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "id": {
+                "$ref": "#/$defs/uuid"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "question": {
+          "type": "string"
+        }
+      }
+    },
+    "request.access.request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "email", "market", "orderNumber"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "email": {
+          "$ref": "#/$defs/email"
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "orderNumber": {
+          "type": "string",
+          "pattern": "^\\s*(?:#|[Oo][Rr][Dd][- ]?)?\\d{1,12}\\s*$"
+        },
+        "visitor": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/visitor"
+            }
+          ]
+        }
+      }
+    },
+    "response.access.request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "state"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "state": {
+          "const": "accepted"
+        }
+      }
+    },
+    "request.access.exchange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "expects", "token"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "expects": {
+          "type": "string",
+          "enum": ["review", "question"]
+        },
+        "token": {
+          "$ref": "#/$defs/secret"
+        }
+      }
+    },
+    "response.access.exchange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "expiresAt", "session"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "session": {
+          "$ref": "#/$defs/secret"
+        }
+      }
+    },
+    "request.access.revoke": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "session"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "session": {
+          "$ref": "#/$defs/secret"
+        }
+      }
+    },
+    "response.access.revoke": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        }
+      }
+    },
+    "request.unsubscribe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "token"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "token": {
+          "type": "string",
+          "pattern": "^[\\s\\S]{1,120}$"
+        }
+      }
+    },
+    "response.unsubscribe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        }
+      }
+    },
+    "request.eligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        }
+      }
+    },
+    "response.eligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "purchases"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "purchases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/purchase"
+          }
+        }
+      }
+    },
+    "request.submissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor", "entries", "language"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          },
+          "minItems": 1,
+          "maxItems": 10
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "privateHelp": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["requested"],
+              "properties": {
+                "requested": {
+                  "type": "boolean"
+                },
+                "message": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^[\\s\\S]{0,5000}$"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "received": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      }
+    },
+    "response.submissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "help", "replayed", "results", "submission"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "help": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["state"],
+              "properties": {
+                "state": {
+                  "const": "accepted"
+                }
+              }
+            }
+          ]
+        },
+        "replayed": {
+          "type": "boolean"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/partResult"
+          }
+        },
+        "submission": {
+          "$ref": "#/$defs/uuid"
+        }
+      }
+    },
+    "request.submissions.status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor", "submission"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "submission": {
+          "$ref": "#/$defs/uuid"
+        }
+      }
+    },
+    "response.submissions.status": {
+      "$ref": "#/$defs/response.submissions"
+    },
+    "request.mine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        }
+      }
+    },
+    "response.mine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "reviews"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "reviews": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ownReview"
+          }
+        }
+      }
+    },
+    "request.mine.update": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor", "id", "expectedVersion", "content"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "content": {
+          "$ref": "#/$defs/content"
+        }
+      }
+    },
+    "response.mine.update": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "replayed", "result"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "replayed": {
+          "type": "boolean"
+        },
+        "result": {
+          "$ref": "#/$defs/partResult"
+        }
+      }
+    },
+    "request.mine.withdraw": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor", "id"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        }
+      }
+    },
+    "response.mine.withdraw": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "result"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/partResult"
+        }
+      }
+    },
+    "request.mine.accept-proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor", "id", "expectedVersion"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "response.mine.accept-proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "result"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/partResult"
+        }
+      }
+    },
+    "request.media": {
+      "type": "object",
+      "description": "Exactly one of `choice` (new rating) and `id` (own rating).",
+      "additionalProperties": false,
+      "required": ["version", "actor", "data", "rights"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "choice": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/choice"
+            }
+          ]
+        },
+        "id": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/uuid"
+            }
+          ]
+        },
+        "data": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+          "description": "JPEG, PNG or WebP in base64, at most 8 MB."
+        },
+        "rights": {
+          "const": true
+        }
+      }
+    },
+    "response.media": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "photo"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "photo": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "preview"],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "preview": {
+              "type": "string",
+              "pattern": "^data:image/"
+            }
+          }
+        }
+      }
+    },
+    "request.media.remove": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor", "id"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        }
+      }
+    },
+    "response.media.remove": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        }
+      }
+    },
+    "request.questions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "email", "language", "market", "product", "question"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/actor"
+            }
+          ]
+        },
+        "email": {
+          "$ref": "#/$defs/email"
+        },
+        "fitVersion": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[^\\n]{1,80}$"
+            }
+          ]
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "mayPublish": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        },
+        "product": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "productId", "variantId"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[^\\n]{1,300}$"
+            },
+            "productId": {
+              "$ref": "#/$defs/saleorId"
+            },
+            "slug": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]{1,200}$"
+                }
+              ]
+            },
+            "variantId": {
+              "$ref": "#/$defs/saleorId"
+            },
+            "variantName": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[\\s\\S]{0,300}$"
+                }
+              ]
+            }
+          }
+        },
+        "question": {
+          "type": "string",
+          "pattern": "^(?=[\\s\\S]*\\S)[\\s\\S]{1,2000}$"
+        },
+        "vehicle": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{0,80}$"
+            }
+          ]
+        },
+        "visitor": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/visitor"
+            }
+          ]
+        }
+      }
+    },
+    "response.questions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "emailConfirmed", "question", "replayed"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "emailConfirmed": {
+          "type": "boolean"
+        },
+        "question": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "state"],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/uuid"
+            },
+            "state": {
+              "$ref": "#/$defs/questionState"
+            }
+          }
+        },
+        "replayed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "request.questions.mine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        }
+      }
+    },
+    "response.questions.mine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "questions"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ownQuestion"
+          }
+        }
+      }
+    },
+    "request.questions.follow-up": {
+      "type": "object",
+      "description": "At least one of `text` and `mayPublish`.",
+      "additionalProperties": false,
+      "required": ["version", "actor", "id"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "text": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{0,2000}$"
+            }
+          ]
+        },
+        "mayPublish": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      }
+    },
+    "response.questions.follow-up": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "questions"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ownQuestion"
+          }
+        }
+      }
+    },
+    "request.questions.accept-proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor", "id"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        }
+      }
+    },
+    "response.questions.accept-proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "questions"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ownQuestion"
+          }
+        }
+      }
+    },
+    "request.questions.withdraw": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor", "id"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        }
+      }
+    },
+    "response.questions.withdraw": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "questions"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ownQuestion"
+          }
+        }
+      }
+    },
+    "request.questions.buyer-answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "actor", "id", "text"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "^(?=[\\s\\S]*\\S)[\\s\\S]{1,2000}$"
+        }
+      }
+    },
+    "response.questions.buyer-answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "state"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "state": {
+          "const": "waiting"
+        }
+      }
+    },
+    "request.questions.basis-changed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "basisVersion", "variantId"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "basisVersion": {
+          "type": "string",
+          "pattern": "^[^\\n]{1,80}$"
+        },
+        "variantId": {
+          "$ref": "#/$defs/saleorId"
+        }
+      }
+    },
+    "response.questions.basis-changed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "hidden"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "hidden": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "request.signals.helpful": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "type", "id", "active", "visitor"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "actor": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/actor"
+            }
+          ]
+        },
+        "type": {
+          "type": "string",
+          "enum": ["review", "answer"]
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "visitor": {
+          "$ref": "#/$defs/visitor"
+        }
+      }
+    },
+    "response.signals.helpful": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "helpful"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "helpful": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "request.reports": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "type", "id", "reason", "visitor"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": ["review", "answer"]
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "note": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[\\s\\S]{0,1000}$"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["personal-data", "untrue", "abuse", "dangerous", "other"]
+        },
+        "visitor": {
+          "$ref": "#/$defs/visitor"
+        }
+      }
+    },
+    "response.reports": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "state"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "state": {
+          "const": "accepted"
+        }
+      }
+    },
+    "public.summaries.request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "market", "items"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["subject"],
+            "properties": {
+              "subject": {
+                "$ref": "#/$defs/subject"
+              },
+              "component": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/subject"
+                  }
+                ]
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 60
+        }
+      }
+    },
+    "public.summaries": {
+      "type": "object",
+      "description": "In the order asked for. An unrated subject has zeros and a null mean. `enabled` is about ratings; `questionCount` follows the questions switch.",
+      "additionalProperties": false,
+      "required": ["version", "ok", "enabled", "market", "items"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["component", "own", "questionCount", "revision", "subject"],
+            "properties": {
+              "component": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["subject", "mean", "ratingCount", "stars1to5", "textReviewCount"],
+                    "properties": {
+                      "subject": {
+                        "$ref": "#/$defs/subject"
+                      },
+                      "mean": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 5
+                          }
+                        ]
+                      },
+                      "ratingCount": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "stars1to5": {
+                        "$ref": "#/$defs/stars1to5"
+                      },
+                      "textReviewCount": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                ]
+              },
+              "own": {
+                "$ref": "#/$defs/summary"
+              },
+              "questionCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "subject": {
+                "$ref": "#/$defs/subject"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 60
+        }
+      }
+    },
+    "public.reviews": {
+      "type": "object",
+      "description": "`summary` never changes with a filter; `total` does.",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "ok",
+        "answers",
+        "enabled",
+        "market",
+        "next",
+        "reviews",
+        "subject",
+        "summary",
+        "total",
+        "vehicles"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["dictionary", "options", "question", "total"],
+            "properties": {
+              "dictionary": {
+                "type": "string"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["option", "votes"],
+                  "properties": {
+                    "option": {
+                      "type": "string"
+                    },
+                    "votes": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              },
+              "question": {
+                "type": "string"
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "next": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,400}$"
+            }
+          ]
+        },
+        "reviews": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/publicReview"
+          },
+          "minItems": 0,
+          "maxItems": 50
+        },
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "summary": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/summary"
+            }
+          ]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vehicles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "votes"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "votes": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 20
+        }
+      }
+    },
+    "public.rated": {
+      "type": "object",
+      "description": "Every rated product of the market, the best rated first, by vectors/rating-maths.json. Without `enabled` the order and the filter must not be offered.",
+      "additionalProperties": false,
+      "required": ["version", "ok", "enabled", "market", "items"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["product", "stars1to5", "variant"],
+            "properties": {
+              "product": {
+                "$ref": "#/$defs/saleorId"
+              },
+              "stars1to5": {
+                "$ref": "#/$defs/stars1to5"
+              },
+              "variant": {
+                "$ref": "#/$defs/saleorId"
+              }
+            }
+          },
+          "minItems": 0,
+          "maxItems": 2000
+        }
+      }
+    },
+    "public.shop": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "ok", "enabled", "market"],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "ok": {
+              "const": true
+            },
+            "enabled": {
+              "const": false
+            },
+            "market": {
+              "$ref": "#/$defs/market"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "The last twelve calendar months: after `from`, up to `to`.",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "ok",
+            "enabled",
+            "market",
+            "aspects",
+            "expiresAt",
+            "from",
+            "summary",
+            "to"
+          ],
+          "properties": {
+            "version": {
+              "const": 1
+            },
+            "ok": {
+              "const": true
+            },
+            "enabled": {
+              "const": true
+            },
+            "market": {
+              "$ref": "#/$defs/market"
+            },
+            "aspects": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["aspect", "mean", "ratingCount"],
+                "properties": {
+                  "aspect": {
+                    "type": "string",
+                    "enum": ["selection", "delivery", "packaging", "communication"]
+                  },
+                  "mean": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 5
+                  },
+                  "ratingCount": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "minItems": 0,
+              "maxItems": 4
+            },
+            "expiresAt": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/instant"
+                }
+              ]
+            },
+            "from": {
+              "$ref": "#/$defs/instant"
+            },
+            "summary": {
+              "$ref": "#/$defs/summary"
+            },
+            "to": {
+              "$ref": "#/$defs/instant"
+            }
+          }
+        }
+      ]
+    },
+    "public.questions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "enabled", "market", "questions", "subject", "total"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/publicQuestion"
+          },
+          "minItems": 0,
+          "maxItems": 50
+        },
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "public.settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "capabilities", "market"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": true
+        },
+        "capabilities": {
+          "$ref": "#/$defs/capabilities"
+        },
+        "market": {
+          "$ref": "#/$defs/market"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ok", "error"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "reference"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Z_]+$"
+            },
+            "field": {
+              "type": "string"
+            },
+            "reference": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{10}$"
+            }
+          }
+        }
+      }
+    },
+    "eventScope": {
+      "type": "object",
+      "description": "The `reviews` part of the web event (storefront-cms-v3, `entitySlug: \"reviews\"`).",
+      "additionalProperties": false,
+      "required": ["market", "questions", "subjects", "urgent"],
+      "properties": {
+        "market": {
+          "$ref": "#/$defs/market"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subject"
+          }
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subject"
+          }
+        },
+        "urgent": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,197 @@
+{
+	"version": 1,
+	"note": "The version an answer about fit stands on. Rows of the product without `applicationId`, `products` narrowed to the variant, each as canonical JSON (keys by code point, no white space, UTF-8), sorted, joined by a line feed: `fit-` + the first 12 hex digits of SHA-256. No row, no version.",
+	"productId": "UHJvZHVjdDox",
+	"variantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+	"cases": [
+		{
+			"name": "two rows",
+			"rows": [
+				{
+					"applicationId": "b-2",
+					"make": "Škoda",
+					"model": "Octavia",
+					"yearFrom": 2020,
+					"yearTo": null,
+					"roofType": "integrované pozdĺžniky",
+					"confidence": 0.95,
+					"products": [
+						{
+							"role": "set",
+							"saleorProductId": "UHJvZHVjdDox",
+							"saleorVariantId": "UHJvZHVjdFZhcmlhbnQ6OQ==",
+							"sku": "DEMO-9"
+						},
+						{
+							"role": "set",
+							"saleorProductId": "UHJvZHVjdDox",
+							"saleorVariantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+							"sku": "DEMO-1"
+						}
+					]
+				},
+				{
+					"applicationId": "a-1",
+					"make": "Škoda",
+					"model": "Octavia",
+					"yearFrom": 2013,
+					"yearTo": 2020,
+					"roofType": "holá strecha",
+					"confidence": 1,
+					"products": [
+						{
+							"role": "set",
+							"saleorProductId": "UHJvZHVjdDox",
+							"saleorVariantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+							"sku": "DEMO-1"
+						}
+					]
+				}
+			],
+			"version": "fit-1a3741ed32b6"
+		},
+		{
+			"name": "the same rows in another order",
+			"rows": [
+				{
+					"applicationId": "a-1",
+					"make": "Škoda",
+					"model": "Octavia",
+					"yearFrom": 2013,
+					"yearTo": 2020,
+					"roofType": "holá strecha",
+					"confidence": 1,
+					"products": [
+						{
+							"role": "set",
+							"saleorProductId": "UHJvZHVjdDox",
+							"saleorVariantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+							"sku": "DEMO-1"
+						}
+					]
+				},
+				{
+					"applicationId": "b-2",
+					"make": "Škoda",
+					"model": "Octavia",
+					"yearFrom": 2020,
+					"yearTo": null,
+					"roofType": "integrované pozdĺžniky",
+					"confidence": 0.95,
+					"products": [
+						{
+							"role": "set",
+							"saleorProductId": "UHJvZHVjdDox",
+							"saleorVariantId": "UHJvZHVjdFZhcmlhbnQ6OQ==",
+							"sku": "DEMO-9"
+						},
+						{
+							"role": "set",
+							"saleorProductId": "UHJvZHVjdDox",
+							"saleorVariantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+							"sku": "DEMO-1"
+						}
+					]
+				}
+			],
+			"version": "fit-1a3741ed32b6"
+		},
+		{
+			"name": "one row alone",
+			"rows": [
+				{
+					"applicationId": "a-1",
+					"make": "Škoda",
+					"model": "Octavia",
+					"yearFrom": 2013,
+					"yearTo": 2020,
+					"roofType": "holá strecha",
+					"confidence": 1,
+					"products": [
+						{
+							"role": "set",
+							"saleorProductId": "UHJvZHVjdDox",
+							"saleorVariantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+							"sku": "DEMO-1"
+						}
+					]
+				}
+			],
+			"version": "fit-c3a044be3024"
+		},
+		{
+			"name": "a number changed",
+			"rows": [
+				{
+					"applicationId": "b-2",
+					"make": "Škoda",
+					"model": "Octavia",
+					"yearFrom": 2020,
+					"yearTo": null,
+					"roofType": "integrované pozdĺžniky",
+					"confidence": 0.9,
+					"products": [
+						{
+							"role": "set",
+							"saleorProductId": "UHJvZHVjdDox",
+							"saleorVariantId": "UHJvZHVjdFZhcmlhbnQ6OQ==",
+							"sku": "DEMO-9"
+						},
+						{
+							"role": "set",
+							"saleorProductId": "UHJvZHVjdDox",
+							"saleorVariantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+							"sku": "DEMO-1"
+						}
+					]
+				},
+				{
+					"applicationId": "a-1",
+					"make": "Škoda",
+					"model": "Octavia",
+					"yearFrom": 2013,
+					"yearTo": 2020,
+					"roofType": "holá strecha",
+					"confidence": 1,
+					"products": [
+						{
+							"role": "set",
+							"saleorProductId": "UHJvZHVjdDox",
+							"saleorVariantId": "UHJvZHVjdFZhcmlhbnQ6MQ==",
+							"sku": "DEMO-1"
+						}
+					]
+				}
+			],
+			"version": "fit-e46b0e75a139"
+		},
+		{
+			"name": "only another variant of the product",
+			"rows": [
+				{
+					"applicationId": "a-1",
+					"make": "Škoda",
+					"model": "Octavia",
+					"yearFrom": 2013,
+					"yearTo": 2020,
+					"roofType": "holá strecha",
+					"confidence": 1,
+					"products": [
+						{
+							"role": "set",
+							"saleorProductId": "UHJvZHVjdDox",
+							"saleorVariantId": "UHJvZHVjdFZhcmlhbnQ6OQ==",
+							"sku": "DEMO-1"
+						}
+					]
+				}
+			],
+			"version": null
+		},
+		{
+			"name": "no rows",
+			"rows": [],
+			"version": null
+		}
+	]
+}

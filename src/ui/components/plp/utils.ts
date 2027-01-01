@@ -279,7 +279,6 @@ export function transformToProductCard(
 		quantityAvailable: soleVariant?.quantityAvailable ?? null,
 		trackInventory: soleVariant?.trackInventory ?? null,
 		availabilityMode: soleVariant?.metafield ?? null,
-		rating: product.rating ?? null,
 		price: startPrice?.amount ?? 0,
 		compareAtPrice: isSale ? undiscountedStartPrice?.amount : null,
 		currency: startPrice?.currency ?? localeConfig.fallbackCurrency,
