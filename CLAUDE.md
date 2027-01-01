@@ -570,6 +570,16 @@ anything longer is cut off after six seconds with the warning `optional hero ima
 stops the gate. `MAKY_HERO_PREWARM=0` leaves the step out for one run. It warms two sizes of one photo of the
 Slovak home page, which is all the bridge has; every other image is the next paragraph's.
 
+**The gate asks for a picture in every width** (`gate_images`, 2027-01-01). Pages and their scripts can all answer 200
+while no picture does: that is what the rollback of 2027-01-01 left live for six minutes. So on the bridge and again on
+the live process one small picture of our own (`IMAGE_INDEX_PROBE`, no other host involved) is asked for in every width
+the gated pages name and in all fifteen the shop has ever offered (`IMAGE_WIDTHS_EVER`), because open pages and Google
+Images keep the old ones. Each has to be a picture, at once or after one redirect (`src/lib/retired-image-widths.ts`);
+width 100, which was never offered, has to be a 400. A width that is retired stays in that list and gets its redirect. A
+restored build is asked the same about the widths of its own home page before customers go back to it: refused, they stay
+on the bridge and the run ends with `71` and what to check out. A process that is still indexing its image cache answers
+none for a while; that is a warning and never a rollback.
+
 **The optimised images go from the displaced build into the new one.** Until this was added every deploy started
 the live process without them, so every image of every market was fetched and encoded again on its first request,
 AVIF first, for hours. An entry of `.next/cache/images` is named after the image's address, width, quality and
@@ -833,7 +843,7 @@ What differs from a plain restart, and is accepted:
 ### 13.2.2 Changing the deploy scripts
 
 `deploy-production.sh` and `nginx-upstream.sh` have a regression suite that runs them for real:
-`pnpm test:deploy-box`, about ten minutes (114 cases). It is not part of `pnpm vitest run`, which the deploy
+`pnpm test:deploy-box`, about ten minutes (117 cases). It is not part of `pnpm vitest run`, which the deploy
 preflight runs on the live box before every deploy.
 
 The suite builds a whole box in a temporary directory (`src/lib/__fixtures__/deploy-world`): a git
@@ -880,6 +890,11 @@ refused, and every rollback after a swap put the image back, with the home photo
 The restored build has two more: the fixture's app reads `next.config.js` from the directory it is started in, as
 `next start` does, and says in every answer which one it has, so the cases see the old build come back with its own
 configuration and the checkout at its commit, and a change somebody made in the checkout meanwhile left alone.
+
+The image widths have three: the fixture keeps what the optimizer allows in `next.config.js` and what the pages ask for,
+with the redirects, in the build, so a release with fewer widths passes on the bridge and on the live process and a
+rollback from it answers all the old ones; a build that refuses a width of its pages or of an open page, or takes any
+width, reaches no customer; and a restored build left beside the new configuration keeps customers on the bridge.
 
 The bridge without a catalogue walk and the hand-back have their own cases: the bridge is given no sitemap warm-up
 over an `.env` that holds production's values and runs the queue `.env` gives (read back from its boot line), the
