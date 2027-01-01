@@ -19,6 +19,13 @@ import { isPlaceholderProductImage } from "@/lib/product-image";
  */
 export const GALLERY_SOURCE_KEY = "cfm_source_url";
 
+/**
+ * The addresses the same photograph had before CFM replaced its file with a better one, as a JSON array. The
+ * gallery and the description are published separately, so for a while, or for good where the text is not
+ * published again, the text still names the old file. Optional: without it only the current address counts.
+ */
+export const GALLERY_PREVIOUS_SOURCES_KEY = "cfm_previous_source_urls";
+
 /** Where Saleor serves its own media: the two hosts `next.config.js` already knows. Anything else is not taken. */
 const SALEOR_MEDIA = /^https:\/\/(?:cdn|api)\.maky\.store\/[^\s"'<>?#]+$/;
 
@@ -39,20 +46,36 @@ const MAX_ALT_LENGTH = 300;
 
 type GalleryPhoto = { copy: string; alt: string | null };
 
+function previousSources(metadata: readonly MetadataRow[] | null | undefined): string[] {
+	const value = metadata?.find((row) => row.key === GALLERY_PREVIOUS_SOURCES_KEY)?.value;
+	if (!value) return [];
+	try {
+		const list: unknown = JSON.parse(value);
+		return Array.isArray(list)
+			? list.flatMap((url) => (typeof url === "string" && url.trim() ? [url.trim()] : []))
+			: [];
+	} catch {
+		return [];
+	}
+}
+
 /** The gallery's photographs by the address CFM took them from: Saleor's copy and the alt CFM wrote. */
 function galleryPhotos(media: readonly PhotoSourceMedia[] | null | undefined): Map<string, GalleryPhoto> {
 	const photos = new Map<string, GalleryPhoto>();
+	const earlier: [string, GalleryPhoto][] = [];
 	for (const item of media ?? []) {
 		const copy = item.photo ?? "";
 		if (item.type !== "IMAGE" || isPlaceholderProductImage(item.url) || !SALEOR_MEDIA.test(copy)) continue;
+		const alt = (item.alt ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_ALT_LENGTH).trim();
+		const photo = { copy, alt: alt || null };
 		const source = item.metadata?.find((row) => row.key === GALLERY_SOURCE_KEY)?.value.trim();
 		// First item wins: Saleor hands the media in gallery order, and two items that claim one
 		// source are the same photograph.
-		if (source && !photos.has(source)) {
-			const alt = (item.alt ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_ALT_LENGTH).trim();
-			photos.set(source, { copy, alt: alt || null });
-		}
+		if (source && !photos.has(source)) photos.set(source, photo);
+		for (const previous of previousSources(item.metadata)) earlier.push([previous, photo]);
 	}
+	// An address some photograph has now is that photograph's, whatever another one used to have.
+	for (const [source, photo] of earlier) if (!photos.has(source)) photos.set(source, photo);
 	return photos;
 }
 
