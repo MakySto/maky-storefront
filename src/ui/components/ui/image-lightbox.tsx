@@ -3,7 +3,7 @@
 import * as React from "react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Minus, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
 import { usePhotoZoom } from "@/ui/components/ui/use-photo-zoom";
@@ -96,6 +96,15 @@ const ARROW_STEPS: Record<string, [number, number]> = {
 const controlClass =
 	"bg-surface-card text-text-primary border-border-default hover:text-brand hover:border-brand focus-visible:ring-ring pointer-events-auto inline-flex size-11 shrink-0 items-center justify-center rounded-full border shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden";
 
+/** `aria-disabled`, not `disabled`: a button that has done its last step must not drop the keyboard's focus. */
+const zoomControlClass = cn(
+	controlClass,
+	"aria-disabled:hover:text-text-primary aria-disabled:hover:border-border-default aria-disabled:cursor-default aria-disabled:opacity-50",
+);
+
+const noteClass =
+	"bg-surface-card/95 text-text-secondary pointer-events-none absolute left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium shadow-xs";
+
 export function ImageLightbox({
 	images,
 	productName,
@@ -108,7 +117,8 @@ export function ImageLightbox({
 	const t = useTranslations("product");
 	const [currentIndex, setCurrentIndex] = React.useState(initialIndex);
 	const dialogRef = React.useRef<HTMLDialogElement>(null);
-	const [originalShown, setOriginalShown] = React.useState(false);
+	const [original, setOriginal] = React.useState<"waiting" | "shown" | "failed">("waiting");
+	const originalShown = original === "shown";
 	const hasMultiple = images.length > 1;
 	const stageRef = React.useRef<HTMLDivElement>(null);
 	const zoom = usePhotoZoom(stageRef, (deltaX, deltaY) => {
@@ -144,7 +154,7 @@ export function ImageLightbox({
 	function show(index: number) {
 		if (index === currentIndex) return;
 		zoom.reset();
-		setOriginalShown(false);
+		setOriginal("waiting");
 		setCurrentIndex(index);
 	}
 	function move(step: number) {
@@ -183,7 +193,6 @@ export function ImageLightbox({
 		draggable: false,
 		onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => zoom.noteStagePicture(event.currentTarget),
 	};
-	const zoomLabel = zoom.zoomed ? t("zoomOut") : t("zoomIn");
 
 	return (
 		<dialog
@@ -216,19 +225,6 @@ export function ImageLightbox({
 					<p className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug font-semibold sm:text-base">
 						{productName}
 					</p>
-					<button
-						type="button"
-						onClick={() => zoom.toggle()}
-						className={controlClass}
-						aria-label={zoomLabel}
-						title={zoomLabel}
-					>
-						{zoom.zoomed ? (
-							<ZoomOut className="size-5" aria-hidden="true" />
-						) : (
-							<ZoomIn className="size-5" aria-hidden="true" />
-						)}
-					</button>
 					<button type="button" onClick={close} className={controlClass} aria-label={closeLabel}>
 						<X className="size-5" aria-hidden="true" />
 					</button>
@@ -273,34 +269,82 @@ export function ImageLightbox({
 									draggable={false}
 									onLoad={(event) => {
 										zoom.noteOriginal(event.currentTarget);
-										setOriginalShown(true);
+										setOriginal("shown");
 									}}
+									onError={() => setOriginal("failed")}
 									className={cn("object-contain", !originalShown && "opacity-0")}
 								/>
 							)}
 						</div>
-						{image.illustrative && (
-							<span className="bg-surface-card/95 text-text-secondary pointer-events-none absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs font-medium shadow-xs">
-								{t("illustrativeImage")}
+						{zoom.zoomed && zoom.originalWanted && original === "waiting" && (
+							// Only for a customer who would otherwise wonder whether the blur is all there is.
+							<span className={cn(noteClass, "animate-in fade-in fill-mode-backwards top-3 delay-500")}>
+								<Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+								{t("zoomLoading")}
 							</span>
+						)}
+						{image.illustrative && (
+							<span className={cn(noteClass, "bottom-3")}>{t("illustrativeImage")}</span>
 						)}
 					</div>
 
-					{hasMultiple && (
-						<div className="pointer-events-none flex items-center justify-center gap-5 md:absolute md:inset-x-5 md:top-1/2 md:-translate-y-1/2 md:justify-between">
+					{/* One row under the photograph on a phone; on a wider screen the arrows stand at its sides and the
+					    zoom in its corner. */}
+					<div className="flex flex-wrap items-center justify-between gap-2 md:contents">
+						{hasMultiple && (
+							<div className="pointer-events-none flex gap-2 md:absolute md:inset-x-5 md:top-1/2 md:-translate-y-1/2 md:justify-between">
+								<button
+									type="button"
+									className={controlClass}
+									onClick={() => move(-1)}
+									aria-label={previousLabel}
+								>
+									<ChevronLeft className="size-5" aria-hidden="true" />
+								</button>
+								<button type="button" className={controlClass} onClick={() => move(1)} aria-label={nextLabel}>
+									<ChevronRight className="size-5" aria-hidden="true" />
+								</button>
+							</div>
+						)}
+						<div
+							className={cn(
+								"flex gap-2 md:absolute md:right-5 md:bottom-5",
+								!hasMultiple && "mx-auto md:mx-0",
+							)}
+						>
 							<button
 								type="button"
-								className={controlClass}
-								onClick={() => move(-1)}
-								aria-label={previousLabel}
+								className={zoomControlClass}
+								onClick={zoom.further}
+								aria-disabled={!zoom.zoomed}
+								aria-label={t("zoomOut")}
+								title={t("zoomOut")}
 							>
-								<ChevronLeft className="size-5" aria-hidden="true" />
+								<Minus className="size-5" aria-hidden="true" />
 							</button>
-							<button type="button" className={controlClass} onClick={() => move(1)} aria-label={nextLabel}>
-								<ChevronRight className="size-5" aria-hidden="true" />
+							<button
+								type="button"
+								className={zoomControlClass}
+								onClick={zoom.closer}
+								aria-disabled={!zoom.canGoCloser}
+								aria-label={t("zoomIn")}
+								title={t("zoomIn")}
+							>
+								<Plus className="size-5" aria-hidden="true" />
+							</button>
+							<button
+								type="button"
+								className={cn(zoomControlClass, "w-auto px-4 text-sm font-semibold")}
+								onClick={zoom.fit}
+								aria-disabled={!zoom.zoomed}
+							>
+								{t("zoomWhole")}
 							</button>
 						</div>
-					)}
+						<span className="sr-only" aria-live="polite">
+							{zoom.zoomed && !zoom.dragging && t("zoomLevel", { percent: Math.round(zoom.scale * 100) })}
+						</span>
+					</div>
 				</div>
 
 				{hasMultiple && (

@@ -176,16 +176,25 @@ export const BANNER_SCENERY: Readonly<Partial<Record<string, SceneryPhoto>>> = {
 	"nosice-lyzi": TILE_SCENERY["nosice-lyzi"],
 };
 
+/** Every placement with its configured photo. One photo can stand in several. */
+export function sceneryPlacements(): { placement: string; photo: SceneryPhoto }[] {
+	const bySlug = (prefix: string, config: Readonly<Partial<Record<string, SceneryPhoto>>>) =>
+		Object.entries(config).flatMap(([slug, photo]) =>
+			photo ? [{ placement: `${prefix}-${slug}`, photo }] : [],
+		);
+	return [
+		...Object.entries(HERO_SCENERY).map(([key, hero]) => ({
+			placement: `home-hero-${key}`,
+			photo: hero.photo,
+		})),
+		{ placement: "winter-band", photo: WINTER_BAND_SCENERY },
+		{ placement: "advice", photo: ADVICE_SCENERY },
+		...bySlug("tile", TILE_SCENERY),
+		...bySlug("banner", BANNER_SCENERY),
+	];
+}
+
 /** Every product whose gallery the scenery reads, for one query. */
 export function sceneryProductIds(): string[] {
-	const photos = [
-		...Object.values(HERO_SCENERY).map((hero) => hero.photo),
-		WINTER_BAND_SCENERY,
-		ADVICE_SCENERY,
-		...Object.values(TILE_SCENERY),
-		...Object.values(BANNER_SCENERY),
-	];
-	return [
-		...new Set(photos.filter((photo): photo is SceneryPhoto => Boolean(photo)).map((p) => p.productId)),
-	];
+	return [...new Set(sceneryPlacements().map(({ photo }) => photo.productId))];
 }

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("./client", () => ({ fetchCmsPage: vi.fn() }));
 
+const { parseBlock } = await import("./blocks");
 const { sceneryFromBlocks } = await import("./scenery");
 const { mergeScenery } = await import("@/lib/homepage/scenery");
 
@@ -22,6 +23,7 @@ const media = (url: string, focal: { focalX: number; focalY: number } = { focalX
 	...focal,
 });
 const common = { id: null, blockName: null, markets: null };
+const centre = { position: "50% 50%", mobilePosition: "50% 50%" };
 
 describe("CMS scenery", () => {
 	it("places each photo by its anchor ID, the first one winning", () => {
@@ -66,11 +68,55 @@ describe("CMS scenery", () => {
 			},
 		]);
 		expect(scenery).toEqual({
-			hero: { url: "https://m/hero.jpg", position: "50% 50%" },
-			advice: { url: "https://m/advice.jpg", position: "50% 50%" },
-			tiles: { "stresne-nosice": { url: "https://m/racks.jpg", position: "50% 50%" } },
+			hero: { url: "https://m/hero.jpg", ...centre },
+			advice: { url: "https://m/advice.jpg", ...centre },
+			tiles: { "stresne-nosice": { url: "https://m/racks.jpg", ...centre } },
 			// The focal point travels with the photo (pages contract v3 §2).
-			banners: { "stresne-boxy": { url: "https://m/boxes.jpg", position: "72.5% 20%" } },
+			banners: {
+				"stresne-boxy": { url: "https://m/boxes.jpg", position: "72.5% 20%", mobilePosition: "72.5% 20%" },
+			},
+		});
+	});
+
+	describe("a focal point of the placement's own", () => {
+		const placed = (focalPoint: unknown) => {
+			const raw = {
+				id: "018f1000-0000-7000-8000-000000000103",
+				alt: "Strešný box na aute",
+				url: "https://cms-media.maky.store/media/provider-v3/box.webp",
+				mimeType: "image/webp",
+				focalX: 40,
+				focalY: 30,
+			};
+			const block = parseBlock({ blockType: "image", anchorId: "home-hero", media: raw, focalPoint }, 0);
+			if (!block.ok) throw new Error(block.reason);
+			const { position, mobilePosition } = sceneryFromBlocks([block.block]).hero!;
+			return [position, mobilePosition];
+		};
+
+		it("crops a wide screen and a phone each its own way", () => {
+			expect(placed({ desktop: { x: 50, y: 60 }, mobile: { x: 62, y: 58.5 } })).toEqual([
+				"50% 60%",
+				"62% 58.5%",
+			]);
+		});
+
+		it("leaves the other screen to the picture's focal point, and a page from before it to it alone", () => {
+			expect(placed({ mobile: { x: 62, y: 58 } })).toEqual(["40% 30%", "62% 58%"]);
+			expect(placed(undefined)).toEqual(["40% 30%", "40% 30%"]);
+		});
+
+		it("is not used when half filled in or out of range, and never costs the picture", () => {
+			for (const point of [
+				{ x: 10 },
+				{ x: 10, y: null },
+				{ x: 10, y: 101 },
+				{ x: "10", y: 10 },
+				"10 10",
+				null,
+			]) {
+				expect(placed({ desktop: point, mobile: point })).toEqual(["40% 30%", "40% 30%"]);
+			}
 		});
 	});
 
@@ -114,17 +160,17 @@ describe("CMS scenery", () => {
 				banners: {},
 			},
 			{
-				hero: { url: "https://m/hero.jpg", position: "30% 65%" },
+				hero: { url: "https://m/hero.jpg", position: "30% 65%", mobilePosition: "62% 58%" },
 				advice: null,
-				tiles: { "stresne-nosice": { url: "https://m/racks.jpg", position: "50% 50%" } },
+				tiles: { "stresne-nosice": { url: "https://m/racks.jpg", ...centre } },
 				banners: {},
 			},
 		);
-		// The editor's focal point, on every screen — never a hard-coded centre.
+		// The editor's focal points — never a hard-coded centre.
 		expect(merged?.hero).toEqual({
 			url: "https://m/hero.jpg",
 			position: "30% 65%",
-			mobilePosition: "30% 65%",
+			mobilePosition: "62% 58%",
 			source: "cms",
 		});
 		expect(merged?.heroes.roofBox?.source).toBe("saleor");

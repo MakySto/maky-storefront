@@ -161,6 +161,20 @@ function withNewConfiguration(w: World): string {
 	w.commitFiles({ "next.config.js": "the new configuration\n" });
 	return live;
 }
+/**
+ * The release of 2027-01-01: the live build asks for its images in the widths of old and has no redirects, the
+ * commit being deployed offers seven and redirects the others. Returns what the new build has compiled in.
+ */
+const OLD_WIDTHS = [64, 96, 384, 750, 828, 1080, 1920, 3840];
+const NEW_WIDTHS = [64, 128, 256, 384, 640, 1200, 1920];
+const RETIRED = "32>64,48>64,96>128,750>1200,828>1200,1080>1200,2048>1920,3840>1920";
+function withFewerWidths(w: World): string {
+	w.commitFiles({ "next.config.js": "every width\n" });
+	writeFileSync(join(w.app, ".next/MAKY_DEPLOY_META"), `git_sha=${head(w)}\nbuild_id=old-build\n`);
+	writeFileSync(join(w.app, ".next/FAKE_BEHAVIOR"), `asks=${OLD_WIDTHS.join(",")}\n`);
+	w.commitFiles({ "next.config.js": `widths: ${NEW_WIDTHS.join(" ")}\n` });
+	return `asks=${NEW_WIDTHS.join(",")}\nretired=${RETIRED}\n`;
+}
 const pm2 = (w: World, ...args: string[]) => spawnSync("pm2", args, { env: w.env, encoding: "utf8" });
 const count = (lines: string[], pattern: RegExp) => lines.filter((line) => pattern.test(line)).length;
 
@@ -1947,6 +1961,91 @@ describe("deploy-production.sh, restart: nginx not prepared", () => {
 	);
 
 	it(
+		"deploys a build with fewer image widths, each retired one redirected, and brings the old widths back with the old build",
+		async () => {
+			const w = await bridgeWorld();
+			const build = withFewerWidths(w);
+			w.setCtl("next-behavior", build);
+			const good = await deployUnderLoad(w, ["-m", "x"]);
+			expect(good.code, good.out).toBe(0);
+			const checked =
+				"images: 15 widths answered (7 of them asked for by these pages), an unknown one refused";
+			expect(plain(good.out).split(checked), "on the bridge, and on the live process").toHaveLength(3);
+
+			const again = await bridgeWorld();
+			again.setCtl("next-behavior", `${withFewerWidths(again)}css404in=app\n`);
+			const back = await deployUnderLoad(again, ["-m", "x"]);
+			expect(back.code, back.out).toBe(1);
+			inOrder(
+				plain(back.out).split("\n"),
+				/restoring \.next\.rollback-/,
+				/the restored build answers its images in all 8 widths its home page asks for/,
+				/previous build is back up/,
+			);
+			expect(upstreamState(again)).toBe("canonical-only");
+			for (const width of OLD_WIDTHS) {
+				const image = `${again.canonicalUrl}/_next/image?url=%2Flogo.png&w=${width}&q=75`;
+				expect((await fetch(image)).status, `w=${width}`).toBe(200);
+			}
+		},
+		SLOW * 2,
+	);
+
+	it(
+		"sends nobody to a build that refuses a width: its own pages', one of an open page, or that answers any at all",
+		async () => {
+			for (const [behaviour, widths, message] of [
+				[
+					`asks=640,1200\nretired=${RETIRED}\n`,
+					"64 128 256 384 1200 1920",
+					"the pages ask for images in width 640",
+				],
+				[`asks=${NEW_WIDTHS.join(",")}\n`, NEW_WIDTHS.join(" "), "width 32 is asked for by pages open from"],
+				[
+					`asks=640\nretired=${RETIRED}\n`,
+					`${NEW_WIDTHS.join(" ")} 100`,
+					"an image in width 100, which the shop never offers, should be refused",
+				],
+			]) {
+				const w = await bridgeWorld();
+				w.commitFiles({ "next.config.js": `widths: ${widths}\n` });
+				const before = liveTree(w);
+				w.setCtl("next-behavior", behaviour);
+				const run = await deployUnderLoad(w, ["-m", "x"]);
+				expect(run.code, run.out).toBe(1);
+				expect(run.out).toContain(message);
+				expectLiveSiteUntouched(w, before, run);
+			}
+		},
+		SLOW * 3,
+	);
+
+	it(
+		"keeps customers on the bridge when the restored build is refused its own images",
+		async () => {
+			const w = await bridgeWorld();
+			w.setCtl("next-behavior", `${withFewerWidths(w)}css404in=app\n`);
+			const running = deployUnderLoad(w, ["-m", "x"]);
+			while (w.indexOf(PM2_STOP_LIVE) < 0) await new Promise((resolve) => setTimeout(resolve, 20));
+			// Somebody is working in the checkout, so the old build comes back beside the new configuration.
+			writeFileSync(join(w.app, "next.config.js"), `widths: ${[...NEW_WIDTHS].reverse().join(" ")}\n`);
+			const run = await running;
+
+			expect(run.code, run.out).toBe(71);
+			const out = plain(run.out);
+			expect(out).toContain(
+				"THE RESTORED BUILD RUNS WITHOUT ITS IMAGES: its home page asks for them in width 96",
+			);
+			expect(out).toContain("customers are on the bridge");
+			expect(out).not.toContain("previous build is back up");
+			expect(upstreamState(w)).toBe("bridge-primary");
+			expect(w.pm2(BRIDGE_APP)).toBe("online");
+			expect(run.customers.failures, JSON.stringify(run.customers.failures)).toEqual([]);
+		},
+		SLOW,
+	);
+
+	it(
 		"does not overwrite a change somebody made in the checkout meanwhile: the old build starts and the message says so",
 		async () => {
 			const w = await plainWorld();
@@ -2290,7 +2389,10 @@ describe("deploy-production.sh, the optimised images: carried from the displaced
 			expect(existsSync(join(w.app, ".next/cache/images")), "nothing was moved into the new build").toBe(
 				false,
 			);
-			expect(count(run.lines, /^image index built/), "and so nothing was there to wait for").toBe(0);
+			// The first image the gate asks for finds an empty cache: nothing was there to wait for.
+			expect(run.lines.filter((line) => /^image index built/.test(line))).toEqual([
+				expect.stringMatching(IMAGE_INDEX(w.ports.canonical, "app", 0)),
+			]);
 			expect(plain(run.out)).not.toContain("=== image cache ===");
 			// What stayed with the snapshot is slimmed out of it after the commit point, as it always was.
 			const [snapshot] = snapshots(w);
@@ -2319,7 +2421,9 @@ describe("deploy-production.sh, the optimised images: carried from the displaced
 			expect(run.code, run.out).toBe(0);
 			expect(plain(run.out)).toContain("the optimised images stay with the snapshot (CARRY_IMAGE_CACHE=0)");
 			expect(existsSync(join(w.app, ".next/cache/images"))).toBe(false);
-			expect(count(run.lines, /^image index built/)).toBe(0);
+			expect(run.lines.filter((line) => /^image index built/.test(line))).toEqual([
+				expect.stringMatching(IMAGE_INDEX(w.ports.canonical, "app", 0)),
+			]);
 			const [snapshot] = snapshots(w);
 			expectSlimSnapshot(w, snapshot, buildOnly);
 			expect(readFileSync(w.env.DEPLOY_LOG!, "utf8")).toContain(
