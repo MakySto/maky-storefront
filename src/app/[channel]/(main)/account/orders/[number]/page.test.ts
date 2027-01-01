@@ -58,6 +58,7 @@ const line = {
 };
 const ORDER = {
 	id: "order-1",
+	channel: { slug: "sk-eur" },
 	number: "111",
 	created: "2026-11-20T10:00:00Z",
 	status: "UNCONFIRMED",
@@ -175,6 +176,16 @@ describe("the order in the account", () => {
 			],
 		});
 		expect(html).toContain('href="https://tandt.posta.sk/zasielky/ZB123456789SK"');
+	});
+
+	it("opens the withdrawal for this very order, or the market's own page where there is no form", async () => {
+		const slovak = await page(ORDER);
+		expect(slovak.html).toContain('href="#odstupenie"');
+		expect(slovak.html).not.toContain('href="/odstupenie-od-zmluvy"');
+
+		const german = await page({ ...ORDER, channel: { slug: "de-eur" } }, "de-eur");
+		expect(german.html).toContain('href="/odstupenie-od-zmluvy"');
+		expect(german.html).not.toContain('href="#odstupenie"');
 	});
 
 	it.each(Object.keys(LOCALE_MAP))("has every word in %s", async (locale) => {

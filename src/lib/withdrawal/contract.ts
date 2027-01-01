@@ -52,9 +52,8 @@ export interface WithdrawalItem {
 	readonly orderLineId: string | null;
 	readonly productName: string;
 	/**
-	 * Optional for manually entered items. Account lines keep it `null` because the
-	 * current Saleor order query does not request `sku`; `orderLineId` plus
-	 * `productName` identify those items.
+	 * For an account line, the SKU the order recorded. For a manual row, whatever the customer
+	 * typed: a description, never a reference anything is looked up by.
 	 */
 	readonly sku: string | null;
 	readonly quantity: number;
@@ -137,8 +136,11 @@ export const WITHDRAWAL_LIMITS = {
 	note: 2_000,
 	customerStatement: 2_000,
 	productName: 300,
+	sku: 128,
 	items: 100,
 	quantityPerItem: 999,
+	/** Payload's ceiling for one line of the whole-order overview. */
+	customerOrderItemQuantity: 10_000,
 	/** Payload rejects above 64 KiB, so the same ceiling is checked before sending. */
 	bodyBytes: 64 * 1024,
 } as const;

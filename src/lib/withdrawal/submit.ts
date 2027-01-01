@@ -68,22 +68,12 @@ export interface SubmitDeps {
 	 * body — the client may claim any order it likes and the claim is worthless.
 	 */
 	readonly verifiedOrder?: { saleorOrderId: string | null; saleorCustomerId: string | null };
-	/** Whole-order lines from the server-verified Saleor order, never from hidden form input. */
-	readonly customerOrderItems?: readonly WithdrawalCustomerOrderItem[];
-}
-
-function customerSafeOrderItems(
-	items: readonly WithdrawalCustomerOrderItem[] | undefined,
-): WithdrawalCustomerOrderItem[] {
-	return (items ?? []).slice(0, 100).flatMap((item) => {
-		const name = item.name
-			.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
-			.replace(/\s+/g, " ")
-			.trim()
-			.slice(0, 300);
-		if (!name || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) return [];
-		return [{ name, quantity: Math.min(item.quantity, 10_000) }];
-	});
+	/**
+	 * Whole-order lines from the server-verified Saleor order, never from hidden form input.
+	 * Complete or absent: `verifyOrderSelection` returns `null` when the contract cannot carry
+	 * every line, and a notice then goes without the overview instead of with a part of it.
+	 */
+	readonly customerOrderItems?: readonly WithdrawalCustomerOrderItem[] | null;
 }
 
 export async function submitWithdrawal(
@@ -102,9 +92,7 @@ export async function submitWithdrawal(
 		experienceVersion: "returns-v2",
 		customerStatement: withdrawalCustomerStatement(input.orderNumber, input.scope),
 		customerOrderItems:
-			input.scope === "wholeOrder" && deps.verifiedOrder
-				? customerSafeOrderItems(deps.customerOrderItems)
-				: [],
+			input.scope === "wholeOrder" && deps.verifiedOrder ? deps.customerOrderItems ?? [] : [],
 		returnMethod: "merchantPickup",
 		source: input.source,
 		market: WITHDRAWAL_MARKET,

@@ -1,0 +1,80 @@
+# The signed-in customer's own orders, for the withdrawal form. Two queries on purpose: the picker gets only
+# what it prints, and the lines of an order are read when that one order is opened.
+#
+# `me.orders` is scoped to the session by Saleor. An id sent by a browser is therefore only a search term:
+# somebody else's order returns no edge, exactly like an order that does not exist.
+fragment WithdrawalOrderLine on OrderLine {
+	id
+	quantity
+	productName
+	variantName
+	productSku
+	productVariantId
+	translatedProductName
+	translatedVariantName
+	metadata {
+		key
+		value
+	}
+	# The line's picture (`linePhoto`), the same as in the order detail: the variant only names which of the
+	# product's photographs are its own. Nothing else here is read from the live variant, which may be gone: a
+	# line without a picture can be withdrawn from like any other.
+	variant {
+		id
+		media {
+			id
+		}
+		product {
+			id
+			media {
+				id
+				url(size: 128, format: WEBP)
+				alt
+				...PhotoFacts
+			}
+		}
+	}
+}
+
+query WithdrawalOrder($id: ID!) {
+	me {
+		id
+		orders(first: 1, where: { ids: [$id] }) {
+			edges {
+				node {
+					id
+					number
+					created
+					channel {
+						slug
+					}
+					lines {
+						...WithdrawalOrderLine
+					}
+				}
+			}
+		}
+	}
+}
+
+query WithdrawalOrderChoices($first: Int!, $after: String) {
+	me {
+		id
+		orders(first: $first, after: $after) {
+			pageInfo {
+				hasNextPage
+				endCursor
+			}
+			edges {
+				node {
+					id
+					number
+					created
+					channel {
+						slug
+					}
+				}
+			}
+		}
+	}
+}

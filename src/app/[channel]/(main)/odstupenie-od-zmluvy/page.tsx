@@ -6,16 +6,20 @@ import { formatPageTitle } from "@/config/brand";
 import { companyInfo } from "@/config/company";
 import { hasAuthSession } from "@/lib/auth/has-auth-session";
 import { newSubmissionId } from "@/lib/forms/payload-forms-client";
-import { loadOwnedOrders, type OwnedOrder } from "@/lib/withdrawal/account-orders";
-import { isWithdrawalFormServable, withdrawalBlockReason } from "@/lib/withdrawal/contract";
-import { normalizeWithdrawalPhone } from "@/lib/withdrawal/validate";
+import { loadOwnedOrderChoices, type OwnedOrderChoices } from "@/lib/withdrawal/account-orders";
+import { withdrawalPrefill, type WithdrawalPrefill } from "@/lib/withdrawal/prefill";
+import { onlineFunctionProblem, servesOnlineFunction } from "@/lib/withdrawal/servable";
 import { legalLocaleFor, type LegalLocale } from "@/lib/legal/locale";
 import { buildLanguageAlternates } from "@/lib/seo/hreflang";
 import { LegalPage } from "@/ui/components/legal/legal-page";
 import { Ca, Cs, De, DeAt, Es, Fr, Hu, It, Pl, Ro, Sk, Us } from "@/ui/content/legal/odstupenie-od-zmluvy";
 import { WithdrawalForm } from "@/ui/components/withdrawal/withdrawal-form";
-import { getCurrentUser, type AccountUser } from "../account/get-current-user";
-import { submitWithdrawalAction } from "./actions";
+import { getCurrentUser } from "../account/get-current-user";
+import {
+	loadWithdrawalOrderAction,
+	loadWithdrawalOrderChoicesAction,
+	submitWithdrawalAction,
+} from "./actions";
 import { marketOpenGraph } from "@/lib/seo/metadata";
 import { Suspense } from "react";
 import { RouteLoading } from "@/ui/components/route-loading";
@@ -221,20 +225,6 @@ const META: Readonly<Record<LegalLocale, WithdrawalMeta>> = {
 	},
 };
 
-/**
- * Whether the online function is served for this market.
- *
- * Two independent conditions, and both are load-bearing. The interlock is operational —
- * it says the Payload backend is ready. The locale check is contractual: Returns V2 pins
- * `market: "SK"` and `locale: "sk"` as literal types, so a notice submitted from any
- * other market is rejected by the endpoint that stores it. Rendering the form on /cz
- * would offer a Czech customer a button that cannot produce a record — which is the one
- * outcome this whole feature exists to prevent.
- */
-function servesOnlineFunction(channel: string): boolean {
-	return isWithdrawalFormServable() && legalLocaleFor(channel) === "sk";
-}
-
 export async function generateMetadata(props: { params: Promise<{ channel: string }> }): Promise<Metadata> {
 	const { channel } = await props.params;
 	const locale = legalLocaleFor(channel);
@@ -259,37 +249,6 @@ export async function generateMetadata(props: { params: Promise<{ channel: strin
 		alternates: { canonical: marketHref(channel, PATH), ...(languages && { languages }) },
 		openGraph: marketOpenGraph(channel, marketHref(channel, PATH)),
 	};
-}
-
-/**
- * A phone to offer as a default, from data this page already fetched.
- *
- * `CurrentUserProfile` — the query the account area runs, reused here — already returns
- * the customer's saved addresses, and `AddressDetails` already includes `phone`. So this
- * costs nothing and needs no change to a Saleor document, which would have required
- * sign-off (CLAUDE.md §10) and would not have been worth it for a convenience default.
- *
- * The default billing address wins, then the shipping one, then any address that has a
- * number at all. Anything the wire contract would refuse is dropped rather than offered:
- * prefilling a value the server will reject would hand the customer an error they did not
- * cause, on a field they never filled in.
- */
-function prefillPhone(user: AccountUser): string | null {
-	const addresses = user.addresses ?? [];
-	const withId = (id: string | undefined) =>
-		id ? addresses.find((address) => address?.id === id) : undefined;
-
-	const candidates = [
-		withId(user.defaultBillingAddress?.id),
-		withId(user.defaultShippingAddress?.id),
-		...addresses,
-	];
-
-	for (const candidate of candidates) {
-		const normalized = normalizeWithdrawalPhone(candidate?.phone);
-		if (normalized.ok && normalized.value) return normalized.value;
-	}
-	return null;
 }
 
 /**
@@ -327,25 +286,21 @@ async function WithdrawalPage(props: { params: Promise<{ channel: string }> }) {
 	if (!formServable) {
 		console.error(
 			"[withdrawal] online-function-off",
-			JSON.stringify({ path: PATH, reason: withdrawalBlockReason() }),
+			JSON.stringify({ path: PATH, reason: onlineFunctionProblem() }),
 		);
 	}
 
 	// Account mode is a convenience and nothing more. Both of these staying empty is a
 	// perfectly good outcome — requiring a session would make registration a condition
 	// of exercising the right, which it must never be.
-	let prefill: { name: string; email: string; phone: string | null } | null = null;
-	let orders: OwnedOrder[] = [];
+	let prefill: WithdrawalPrefill | null = null;
+	let choices: OwnedOrderChoices = { orders: [], next: null };
 
-	if (await hasAuthSession()) {
-		const [user, ownedOrders] = await Promise.all([getCurrentUser(), loadOwnedOrders()]);
+	if (formServable && (await hasAuthSession())) {
+		const [user, owned] = await Promise.all([getCurrentUser(), loadOwnedOrderChoices(channel)]);
 		if (user) {
-			prefill = {
-				name: [user.firstName, user.lastName].filter(Boolean).join(" ").trim(),
-				email: user.email,
-				phone: prefillPhone(user),
-			};
-			orders = ownedOrders;
+			prefill = withdrawalPrefill(user);
+			choices = owned;
 		}
 	}
 
@@ -384,7 +339,10 @@ async function WithdrawalPage(props: { params: Promise<{ channel: string }> }) {
 				submissionId={newSubmissionId()}
 				action={submitWithdrawalAction.bind(null, channel)}
 				prefill={prefill}
-				orders={orders}
+				orders={choices.orders}
+				nextOrders={choices.next}
+				loadOrder={loadWithdrawalOrderAction.bind(null, channel)}
+				loadOrders={loadWithdrawalOrderChoicesAction.bind(null, channel)}
 				alternatives={alternatives}
 				modelFormHref={modelFormHref}
 			/>

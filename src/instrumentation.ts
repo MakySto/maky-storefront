@@ -65,10 +65,11 @@ export async function register(): Promise<void> {
 	// Names only, never values. `missingFormsSettings()` exists precisely so that
 	// nothing here is ever tempted to print the Cloudflare Access pair or the HMAC
 	// secret, and `transport=` reports readiness rather than what it read.
-	const { isWithdrawalFormServable, withdrawalBlockReason } = await import("./lib/withdrawal/contract");
+	const { onlineFunctionProblem } = await import("./lib/withdrawal/servable");
 	const { missingFormsSettings } = await import("./lib/forms/env");
 
-	const servable = isWithdrawalFormServable();
+	const problem = onlineFunctionProblem();
+	const servable = problem === null;
 	const missing = missingFormsSettings();
 	console.log(
 		`[withdrawal] form=${servable ? "on" : "off"} ` +
@@ -77,7 +78,7 @@ export async function register(): Promise<void> {
 	);
 
 	if (!servable) {
-		console.warn(`[withdrawal] online-function-off — ${withdrawalBlockReason()}`);
+		console.warn(`[withdrawal] online-function-off — ${problem}`);
 	} else if (missing.length > 0) {
 		console.error(
 			`[withdrawal] the form is being offered but the forms transport is not configured: ` +

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { legalLocaleFor } from "@/lib/legal/locale";
 import { WITHDRAWAL_LOCALE, WITHDRAWAL_MARKET } from "./contract";
+import { servesOnlineFunction } from "./servable";
 import { WITHDRAWAL_COPY_DE, WITHDRAWAL_COPY_DE_AT, type WithdrawalCopy } from "./copy-de";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -69,9 +70,13 @@ describe("the German form stays unwired while the contract rejects its markets",
 		const page = source("src/app/[channel]/(main)/odstupenie-od-zmluvy/page.tsx").replace(/\s+/g, " ");
 		// The gate is `legalLocaleFor(channel) === "sk"`, so adding German legal copy —
 		// which this thread did — must not have opened the form to it.
-		expect(page).toContain('legalLocaleFor(channel) === "sk"');
-		expect(legalLocaleFor("de-eur")).not.toBe("sk");
-		expect(legalLocaleFor("at-eur")).not.toBe("sk");
+		expect(page).toContain("const formServable = servesOnlineFunction(channel);");
+		for (const channel of ["de-eur", "at-eur"]) {
+			expect(legalLocaleFor(channel)).not.toBe("sk");
+			// Outside production the interlock is open, so this is the market check alone.
+			expect(servesOnlineFunction(channel), channel).toBe(false);
+		}
+		expect(servesOnlineFunction("sk-eur")).toBe(true);
 	});
 
 	it("is not imported by any component yet", () => {

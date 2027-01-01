@@ -1,14 +1,29 @@
 "use client";
 
-import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import {
+	type OrderProblem,
 	type WithdrawalFormState,
 	type WithdrawalReceipt,
 } from "@/app/[channel]/(main)/odstupenie-od-zmluvy/actions";
 import { formatOrderNumber } from "@/lib/order-number";
-import { type OwnedOrder } from "@/lib/withdrawal/account-orders";
-import { WITHDRAWAL_LIMITS, withdrawalCustomerStatement } from "@/lib/withdrawal/contract";
+import {
+	type OwnedOrder,
+	type OwnedOrderChoice,
+	type OwnedOrderChoices,
+} from "@/lib/withdrawal/account-orders";
+import { withdrawalCustomerStatement, type WithdrawalScope } from "@/lib/withdrawal/contract";
+import {
+	emptyManualRow,
+	manualRowProblems,
+	selectedLines,
+	selectionProblems,
+	type LineSelection,
+	type ManualRow,
+} from "@/lib/withdrawal/selection";
+import { buttonSecondary, Field, inputBase, invalidRing } from "./withdrawal-field";
+import { ManualItemRows, OrderLinePicker } from "./withdrawal-items";
 import { WithdrawalReceiptPanel } from "./withdrawal-receipt";
 
 /**
@@ -25,6 +40,13 @@ import { WithdrawalReceiptPanel } from "./withdrawal-receipt";
  * a guest without structured rows simply could not make a partial withdrawal — a right
  * the law gives them regardless of whether they have an account.
  *
+ * ## The order comes from where the customer came from
+ *
+ * `entryOrder` is the order whose detail the form was opened on, verified by the server.
+ * Without it nothing is chosen, not even when the customer has a single order, and the
+ * scope is never chosen at all. This form used to start with `orders[0]` and "the whole
+ * order", so a customer who came from an older order withdrew from the newest one.
+ *
  * The result is rendered from action state rather than by navigating to a success URL.
  * A URL would put a submission number and, in any careless version, the notice itself
  * into browser history, referrers and any shared link.
@@ -39,72 +61,19 @@ export interface WithdrawalFormProps {
 		readonly email: string;
 		readonly phone: string | null;
 	} | null;
-	readonly orders: readonly OwnedOrder[];
+	/** The verified order this form was opened from, with its lines. */
+	readonly entryOrder?: OwnedOrder | null;
+	/** Numbers and dates to choose from. The lines of an order are read when it is chosen. */
+	readonly orders: readonly OwnedOrderChoice[];
+	readonly nextOrders?: string | null;
+	readonly loadOrder?: (orderId: string) => Promise<OwnedOrder | null>;
+	readonly loadOrders?: (after: string | null) => Promise<OwnedOrderChoices>;
 	readonly alternatives: { readonly email: string; readonly postalAddress: string };
 	readonly modelFormHref: string;
 }
 
+const NONE = "";
 const MANUAL = "__manual__";
-
-interface ManualItem {
-	readonly key: string;
-	productName: string;
-	quantity: number;
-	sku: string;
-}
-
-const inputBase =
-	"border-border-default bg-surface-primary text-text-primary focus-visible:ring-focus-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none";
-const invalidRing = "border-status-danger";
-const buttonSecondary =
-	"border-border-default bg-surface-primary text-text-primary hover:bg-surface-muted focus-visible:ring-focus-ring inline-flex min-h-11 items-center rounded-md border px-4 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none";
-
-function Field({
-	id,
-	label,
-	hint,
-	error,
-	required,
-	children,
-}: {
-	id: string;
-	label: string;
-	hint?: string;
-	error?: string;
-	required?: boolean;
-	children: (describedBy: string | undefined, invalid: boolean) => React.ReactNode;
-}) {
-	const hintId = `${id}-hint`;
-	const errorId = `${id}-error`;
-	const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
-
-	return (
-		<div className="space-y-1.5">
-			{/* Persistent label, never a placeholder standing in for one. */}
-			<label htmlFor={id} className="text-text-primary block text-sm font-medium">
-				{label}
-				{required ? (
-					<span className="text-status-danger ml-0.5" aria-hidden="true">
-						*
-					</span>
-				) : (
-					<span className="text-text-tertiary ml-1 font-normal">(nepovinné)</span>
-				)}
-			</label>
-			{hint ? (
-				<p id={hintId} className="text-text-tertiary text-xs">
-					{hint}
-				</p>
-			) : null}
-			{children(describedBy, Boolean(error))}
-			{error ? (
-				<p id={errorId} className="text-status-danger text-xs font-medium">
-					{error}
-				</p>
-			) : null}
-		</div>
-	);
-}
 
 function SubmitButton({ retry }: { retry: boolean }) {
 	// useFormStatus is the double-click guard. It is a courtesy only — the authoritative
@@ -137,11 +106,37 @@ const FAILURE_TEXT: Record<string, { title: string; body: string }> = {
 	},
 };
 
+const ORDER_PROBLEM_TEXT: Record<OrderProblem, { title: string; body: string }> = {
+	order: {
+		title: "Objednávku sa nepodarilo overiť vo vašom účte.",
+		body: "Vyberte ju znova alebo pokračujte ručne. Nič sme neodoslali.",
+	},
+	selection: {
+		title: "Vybrané položky nezodpovedajú objednávke.",
+		body: "Skontrolujte položky a počty a odošlite odstúpenie znova. Nič sme neodoslali.",
+	},
+	unavailable: {
+		title: "Vašu objednávku teraz nevieme overiť.",
+		body: "Prihlásenie mohlo vypršať alebo služba neodpovedá. Skúste to znova alebo pokračujte ručne. Nič sme neodoslali.",
+	},
+};
+
+const orderDate = (iso: string): string => {
+	const date = new Date(iso);
+	return Number.isNaN(date.getTime())
+		? ""
+		: new Intl.DateTimeFormat("sk-SK", { dateStyle: "medium", timeZone: "Europe/Bratislava" }).format(date);
+};
+
 export function WithdrawalForm({
 	submissionId,
 	action,
 	prefill,
+	entryOrder = null,
 	orders,
+	nextOrders = null,
+	loadOrder,
+	loadOrders,
 	alternatives,
 	modelFormHref,
 }: WithdrawalFormProps) {
@@ -149,22 +144,82 @@ export function WithdrawalForm({
 	const baseId = useId();
 	const formRef = useRef<HTMLFormElement>(null);
 
-	const [selectedOrderId, setSelectedOrderId] = useState<string>(orders[0]?.id ?? MANUAL);
-	const [scope, setScope] = useState<"wholeOrder" | "selectedItems">("wholeOrder");
-	const [manualOrderNumber, setManualOrderNumber] = useState("");
-	const [lineQuantities, setLineQuantities] = useState<Record<string, number>>({});
-	const [manualItems, setManualItems] = useState<ManualItem[]>([
-		{ key: "m0", productName: "", quantity: 1, sku: "" },
-	]);
-	const manualCounter = useRef(1);
+	// Every field is controlled. React resets the uncontrolled ones of a form when its action
+	// returns, and a customer who has to correct one field must not lose the others.
+	const [name, setName] = useState(prefill?.name ?? "");
+	const [email, setEmail] = useState(prefill?.email ?? "");
+	const [phone, setPhone] = useState(prefill?.phone ?? "");
+	const [note, setNote] = useState("");
 
-	const selectedOrder = useMemo(
-		() => orders.find((order) => order.id === selectedOrderId) ?? null,
-		[orders, selectedOrderId],
-	);
+	const [choice, setChoice] = useState<string>(entryOrder?.id ?? NONE);
+	const [selectedOrder, setSelectedOrder] = useState<OwnedOrder | null>(entryOrder);
+	const [choices, setChoices] = useState({ orders, next: nextOrders });
+	const [orderUnavailable, setOrderUnavailable] = useState(false);
+	const [loadingOrder, startLoading] = useTransition();
+	const latestChoice = useRef(choice);
+
+	const [scope, setScope] = useState<WithdrawalScope | "">("");
+	const [selection, setSelection] = useState<LineSelection>({});
+	const [manualOrderNumber, setManualOrderNumber] = useState("");
+	const [manualItems, setManualItems] = useState<ManualRow[]>(() => [emptyManualRow("m0")]);
+	const manualCounter = useRef(1);
+	const [rowsChecked, setRowsChecked] = useState(false);
+
+	const manual = !selectedOrder && (choice === MANUAL || (orders.length === 0 && !entryOrder));
 	const orderNumber = selectedOrder ? formatOrderNumber(selectedOrder.number) : manualOrderNumber;
 	const statementOrderNumber = orderNumber.trim() || "[číslo objednávky]";
-	const customerStatement = withdrawalCustomerStatement(statementOrderNumber, scope);
+	const customerStatement = scope ? withdrawalCustomerStatement(statementOrderNumber, scope) : null;
+
+	/** A different order is a different notice: its lines and quantities do not carry over. */
+	function chooseOrder(orderId: string): void {
+		latestChoice.current = orderId;
+		setChoice(orderId);
+		setSelectedOrder(null);
+		setSelection({});
+		setRowsChecked(false);
+		setScope("");
+		setOrderUnavailable(false);
+		if (orderId === NONE || orderId === MANUAL || !loadOrder) return;
+		startLoading(async () => {
+			const order = await loadOrder(orderId).catch(() => null);
+			if (latestChoice.current !== orderId) return;
+			setSelectedOrder(order);
+			setOrderUnavailable(order === null);
+		});
+	}
+
+	function loadMoreOrders(after: string | null): void {
+		if (!loadOrders) return;
+		startLoading(async () => {
+			const page = await loadOrders(after).catch(() => null);
+			if (page) setChoices((now) => ({ orders: [...now.orders, ...page.orders], next: page.next }));
+		});
+	}
+
+	/**
+	 * Continue by hand with what is already on the screen. The description and the counts stay,
+	 * the internal ids do not, and the customer sees the manual version before sending it.
+	 */
+	function continueManually(): void {
+		if (selectedOrder) {
+			setManualOrderNumber(formatOrderNumber(selectedOrder.number));
+			const rows = selectedOrder.lines
+				.filter((line) => line.id in selection)
+				.map((line) => ({
+					key: `m${manualCounter.current++}`,
+					productName: line.productName,
+					quantity: selection[line.id] ?? "",
+					sku: line.sku ?? "",
+				}));
+			if (rows.length > 0) setManualItems(rows);
+		}
+		latestChoice.current = MANUAL;
+		setChoice(MANUAL);
+		setSelectedOrder(null);
+		setSelection({});
+		setRowsChecked(false);
+		setOrderUnavailable(false);
+	}
 
 	const errors = state.status === "invalid" ? state.errors : undefined;
 
@@ -182,36 +237,48 @@ export function WithdrawalForm({
 
 	const id = (name: string) => `${baseId}-${name}`;
 
-	// Account lines when an owned order is selected; hand-typed rows otherwise. Both
-	// produce the same shape, because the backend contract is the same either way.
+	// Account lines when an owned order is selected; hand-typed rows otherwise. Every row goes
+	// out as it stands: an unfinished one is for the customer to finish or remove, not for this
+	// line to leave out.
 	const itemsPayload =
 		scope !== "selectedItems"
 			? "[]"
 			: selectedOrder
-				? JSON.stringify(
-						selectedOrder.lines
-							.filter((line) => (lineQuantities[line.id] ?? 0) > 0)
-							.map((line) => ({
-								orderLineId: line.id,
-								productName: line.productName,
-								quantity: lineQuantities[line.id] ?? 0,
-							})),
-					)
+				? JSON.stringify(selectedLines(selection, selectedOrder.lines))
 				: JSON.stringify(
-						manualItems
-							.filter((item) => item.productName.trim().length > 0)
-							.map((item) => ({
-								orderLineId: null,
-								productName: item.productName.trim(),
-								// Optional. Sent when the customer typed one, `null` otherwise —
-								// account lines have no SKU in this contract.
-								sku: item.sku.trim() || null,
-								quantity: item.quantity,
-							})),
+						manualItems.map((item) => ({
+							productName: item.productName,
+							quantity: item.quantity,
+							sku: item.sku.trim() || null,
+						})),
 					);
 
+	// Problems of single rows, shown next to them after the first attempt and gone once corrected.
+	// The server checks everything again.
+	const lineProblems =
+		scope === "selectedItems" && selectedOrder ? selectionProblems(selection, selectedOrder.lines) : {};
+	const rowProblems = scope === "selectedItems" && !selectedOrder ? manualRowProblems(manualItems) : {};
+
+	function checkRows(event: React.FormEvent<HTMLFormElement>): void {
+		setRowsChecked(true);
+		if (Object.keys(lineProblems).length === 0 && Object.keys(rowProblems).length === 0) return;
+		event.preventDefault();
+		const form = event.currentTarget;
+		requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+	}
+
 	return (
-		<form ref={formRef} action={formAction} noValidate className="space-y-6">
+		<form
+			ref={formRef}
+			action={formAction}
+			onSubmit={checkRows}
+			// Enter in a text field must not give a legal notice. Only the button does.
+			onKeyDown={(event) => {
+				if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+			}}
+			noValidate
+			className="space-y-6"
+		>
 			<input type="hidden" name="submissionId" value={submissionId} />
 			<input type="hidden" name="scope" value={scope} />
 			<input type="hidden" name="items" value={itemsPayload} />
@@ -231,6 +298,8 @@ export function WithdrawalForm({
 				{state.status === "invalid" ? "Formulár obsahuje chyby. Skontrolujte označené polia." : null}
 				{state.status === "failed" ? "Odstúpenie sa nepodarilo odoslať." : null}
 				{state.status === "blocked" ? "Odoslanie bolo dočasne zablokované." : null}
+				{state.status === "orderProblem" ? ORDER_PROBLEM_TEXT[state.problem].title : null}
+				{loadingOrder ? "Načítavam položky objednávky." : null}
 				{state.status === "confirmationPending"
 					? "Stav podania sa zatiaľ nepodarilo potvrdiť. Zopakujte overenie bez zmeny údajov."
 					: null}
@@ -242,6 +311,18 @@ export function WithdrawalForm({
 					<p className="mt-1">
 						Údaje nemeňte a odošlite formulár znova. Overíme rovnaké podanie; nové podanie nevytvoríme.
 					</p>
+				</div>
+			) : null}
+
+			{state.status === "orderProblem" ? (
+				<div className="border-status-warning bg-status-warning-bg text-text-primary rounded-md border p-4 text-sm">
+					<p className="font-semibold">{ORDER_PROBLEM_TEXT[state.problem].title}</p>
+					<p className="mt-1">{ORDER_PROBLEM_TEXT[state.problem].body}</p>
+					{selectedOrder ? (
+						<button type="button" onClick={continueManually} className={`${buttonSecondary} mt-3`}>
+							Pokračovať ručne
+						</button>
+					) : null}
 				</div>
 			) : null}
 
@@ -287,8 +368,8 @@ export function WithdrawalForm({
 							data-field="customerName"
 							type="text"
 							autoComplete="name"
-							defaultValue={prefill?.name ?? ""}
-							maxLength={120}
+							value={name}
+							onChange={(event) => setName(event.target.value)}
 							aria-required="true"
 							aria-invalid={invalid || undefined}
 							aria-describedby={describedBy}
@@ -311,8 +392,8 @@ export function WithdrawalForm({
 							data-field="customerEmail"
 							type="email"
 							autoComplete="email"
-							defaultValue={prefill?.email ?? ""}
-							maxLength={254}
+							value={email}
+							onChange={(event) => setEmail(event.target.value)}
 							aria-required="true"
 							aria-invalid={invalid || undefined}
 							aria-describedby={describedBy}
@@ -335,12 +416,8 @@ export function WithdrawalForm({
 							type="tel"
 							autoComplete="tel"
 							inputMode="tel"
-							defaultValue={prefill?.phone ?? ""}
-							// The browser counts UTF-16 code units and the contract counts
-							// Unicode code points, so this is the stricter of the two for
-							// astral input. That is the safe direction, and it is only a
-							// typing guard — the server decides.
-							maxLength={32}
+							value={phone}
+							onChange={(event) => setPhone(event.target.value)}
 							aria-invalid={invalid || undefined}
 							aria-describedby={describedBy}
 							className={`${inputBase} ${invalid ? invalidRing : ""}`}
@@ -354,67 +431,103 @@ export function WithdrawalForm({
 					Ktorej objednávky sa odstúpenie týka
 				</legend>
 
-				{orders.length > 0 ? (
+				{entryOrder && choice === entryOrder.id ? (
+					<div className="border-border-default bg-surface-card flex flex-wrap items-center justify-between gap-3 rounded-md border p-4 text-sm">
+						<p>
+							<strong className="text-text-primary">{formatOrderNumber(entryOrder.number)}</strong>
+							<span className="text-text-secondary"> z {orderDate(entryOrder.createdAt)}</span>
+						</p>
+						<button
+							type="button"
+							onClick={() => {
+								chooseOrder(NONE);
+								if (choices.orders.length === 0) loadMoreOrders(null);
+							}}
+							className={buttonSecondary}
+						>
+							Zmeniť objednávku
+						</button>
+					</div>
+				) : orders.length > 0 || entryOrder ? (
 					<Field
 						id={id("order")}
 						label="Objednávka"
 						required
-						hint="Ak vašu objednávku nevidíte v zozname, vyberte poslednú možnosť a číslo zadajte ručne."
+						hint="Ak objednávku v zozname nevidíte, vyberte poslednú možnosť a opíšte ju ručne."
+						error={
+							orderUnavailable
+								? "Položky objednávky sa nepodarilo načítať. Vyberte ju znova alebo ju opíšte ručne."
+								: undefined
+						}
 					>
-						{(describedBy) => (
-							<select
-								id={id("order")}
-								data-field="orderSelect"
-								value={selectedOrderId}
-								onChange={(event) => {
-									setSelectedOrderId(event.target.value);
-									setLineQuantities({});
-								}}
-								aria-describedby={describedBy}
-								className={inputBase}
-							>
-								{orders.map((order) => (
-									<option key={order.id} value={order.id}>
-										{`Objednávka ${formatOrderNumber(order.number)}`}
-									</option>
-								))}
-								<option value={MANUAL}>Moja objednávka tu nie je — zadám číslo ručne</option>
-							</select>
+						{(describedBy, invalid) => (
+							<div className="space-y-2">
+								<select
+									id={id("order")}
+									data-field="orderNumber"
+									value={choice}
+									onChange={(event) => chooseOrder(event.target.value)}
+									aria-describedby={describedBy}
+									aria-invalid={invalid || undefined}
+									className={inputBase}
+								>
+									<option value={NONE}>Vyberte objednávku</option>
+									{entryOrder && !choices.orders.some((order) => order.id === entryOrder.id) ? (
+										<option value={entryOrder.id}>
+											{`${formatOrderNumber(entryOrder.number)} z ${orderDate(entryOrder.createdAt)}`}
+										</option>
+									) : null}
+									{choices.orders.map((order) => (
+										<option key={order.id} value={order.id}>
+											{`${formatOrderNumber(order.number)} z ${orderDate(order.createdAt)}`}
+										</option>
+									))}
+									<option value={MANUAL}>Moja objednávka tu nie je, opíšem ju ručne</option>
+								</select>
+								{choices.next && loadOrders ? (
+									<button
+										type="button"
+										disabled={loadingOrder}
+										onClick={() => loadMoreOrders(choices.next)}
+										className={buttonSecondary}
+									>
+										Zobraziť staršie objednávky
+									</button>
+								) : null}
+							</div>
 						)}
 					</Field>
 				) : null}
 
-				{/* Always reachable: the manual identifier is what makes the guest mode and
-				    the "order not listed" fallback the same code path. */}
-				<Field
-					id={id("orderNumber")}
-					label="Číslo objednávky alebo iné označenie zmluvy"
-					required={!selectedOrder}
-					hint={
-						selectedOrder
-							? "Predvyplnené z vybranej objednávky."
-							: "Nájdete ho v potvrdzovacom e-maile. Ak si ním nie ste istí, uveďte, čo viete — oznámenie prijmeme aj tak."
-					}
-					error={errors?.orderNumber}
-				>
-					{(describedBy, invalid) => (
-						<input
-							id={id("orderNumber")}
-							name="orderNumber"
-							data-field="orderNumber"
-							type="text"
-							maxLength={128}
-							readOnly={Boolean(selectedOrder)}
-							value={orderNumber}
-							onChange={(event) => setManualOrderNumber(event.target.value)}
-							aria-invalid={invalid || undefined}
-							aria-describedby={describedBy}
-							className={`${inputBase} ${invalid ? invalidRing : ""} ${
-								selectedOrder ? "bg-surface-muted" : ""
-							}`}
-						/>
-					)}
-				</Field>
+				{selectedOrder ? <input type="hidden" name="orderNumber" value={orderNumber} /> : null}
+
+				{manual ? (
+					<Field
+						id={id("orderNumber")}
+						label="Číslo objednávky alebo iné označenie zmluvy"
+						required
+						hint="Nájdete ho v potvrdzovacom e-maile. Ak si ním nie ste istí, uveďte, čo viete. Oznámenie prijmeme aj tak."
+						error={errors?.orderNumber}
+					>
+						{(describedBy, invalid) => (
+							<input
+								id={id("orderNumber")}
+								name="orderNumber"
+								data-field="orderNumber"
+								type="text"
+								autoComplete="off"
+								value={manualOrderNumber}
+								onChange={(event) => setManualOrderNumber(event.target.value)}
+								aria-required="true"
+								aria-invalid={invalid || undefined}
+								aria-describedby={describedBy}
+								className={`${inputBase} ${invalid ? invalidRing : ""}`}
+							/>
+						)}
+					</Field>
+				) : errors?.orderNumber && !selectedOrder ? (
+					<p className="text-status-danger text-xs font-medium">Vyberte objednávku alebo ju opíšte ručne.</p>
+				) : null}
 			</fieldset>
 
 			<fieldset className="space-y-3">
@@ -446,156 +559,26 @@ export function WithdrawalForm({
 					<span>Odstupujem len od vybraných položiek</span>
 				</label>
 
+				{errors?.items ? <p className="text-status-danger text-xs font-medium">{errors.items}</p> : null}
+
 				{scope === "selectedItems" && selectedOrder ? (
-					<div className="border-border-default space-y-3 rounded-md border p-4">
-						{errors?.items ? <p className="text-status-danger text-xs font-medium">{errors.items}</p> : null}
-						{selectedOrder.lines.map((line) => {
-							const quantity = lineQuantities[line.id] ?? 0;
-							return (
-								<div key={line.id} className="flex flex-wrap items-center gap-3 text-sm">
-									<label className="flex flex-1 items-center gap-3">
-										<input
-											type="checkbox"
-											checked={quantity > 0}
-											onChange={(event) =>
-												setLineQuantities((current) => ({
-													...current,
-													[line.id]: event.target.checked ? line.quantity : 0,
-												}))
-											}
-										/>
-										<span>{line.productName}</span>
-									</label>
-									<label className="flex items-center gap-2">
-										<span className="text-text-tertiary text-xs">Počet</span>
-										<input
-											type="number"
-											min={1}
-											max={line.quantity}
-											value={quantity > 0 ? quantity : 1}
-											disabled={quantity === 0}
-											onChange={(event) =>
-												setLineQuantities((current) => ({
-													...current,
-													[line.id]: Math.min(line.quantity, Math.max(1, Number(event.target.value) || 1)),
-												}))
-											}
-											className="border-border-default w-20 rounded-md border px-2 py-1 text-sm"
-											aria-label={`Počet kusov — ${line.productName}`}
-										/>
-									</label>
-								</div>
-							);
-						})}
-					</div>
+					<OrderLinePicker
+						lines={selectedOrder.lines}
+						selection={selection}
+						problems={rowsChecked ? lineProblems : {}}
+						onChange={setSelection}
+					/>
 				) : null}
 
 				{/* Manual rows. Reachable without an account, because a partial withdrawal
 				    is a right that does not depend on having one. */}
-				{scope === "selectedItems" && !selectedOrder ? (
-					<div className="border-border-default space-y-4 rounded-md border p-4" data-testid="manual-items">
-						<p className="text-text-tertiary text-xs">
-							Uveďte tovar, ktorého sa odstúpenie týka. Stačí názov a počet kusov.
-						</p>
-						{errors?.items ? <p className="text-status-danger text-xs font-medium">{errors.items}</p> : null}
-
-						{manualItems.map((item, index) => (
-							<div key={item.key} className="grid gap-3 sm:grid-cols-[1fr_5rem_7rem_auto] sm:items-end">
-								<Field id={id(`item-name-${item.key}`)} label={`Tovar ${index + 1}`} required>
-									{() => (
-										<input
-											id={id(`item-name-${item.key}`)}
-											data-field="items"
-											type="text"
-											maxLength={300}
-											value={item.productName}
-											onChange={(event) =>
-												setManualItems((current) =>
-													current.map((row) =>
-														row.key === item.key ? { ...row, productName: event.target.value } : row,
-													),
-												)
-											}
-											className={inputBase}
-										/>
-									)}
-								</Field>
-
-								<Field id={id(`item-qty-${item.key}`)} label="Počet" required>
-									{() => (
-										<input
-											id={id(`item-qty-${item.key}`)}
-											type="number"
-											min={1}
-											max={999}
-											value={item.quantity}
-											onChange={(event) =>
-												setManualItems((current) =>
-													current.map((row) =>
-														row.key === item.key
-															? { ...row, quantity: Math.max(1, Number(event.target.value) || 1) }
-															: row,
-													),
-												)
-											}
-											className={inputBase}
-										/>
-									)}
-								</Field>
-
-								<Field id={id(`item-sku-${item.key}`)} label="Kód (SKU)">
-									{() => (
-										<input
-											id={id(`item-sku-${item.key}`)}
-											type="text"
-											maxLength={128}
-											value={item.sku}
-											onChange={(event) =>
-												setManualItems((current) =>
-													current.map((row) =>
-														row.key === item.key ? { ...row, sku: event.target.value } : row,
-													),
-												)
-											}
-											className={inputBase}
-										/>
-									)}
-								</Field>
-
-								<button
-									type="button"
-									onClick={() =>
-										setManualItems((current) =>
-											current.length > 1 ? current.filter((row) => row.key !== item.key) : current,
-										)
-									}
-									disabled={manualItems.length === 1}
-									className={`${buttonSecondary} disabled:opacity-50`}
-									aria-label={`Odstrániť položku ${index + 1}`}
-								>
-									Odstrániť
-								</button>
-							</div>
-						))}
-
-						<button
-							type="button"
-							onClick={() =>
-								setManualItems((current) =>
-									current.length >= WITHDRAWAL_LIMITS.items
-										? current
-										: [
-												...current,
-												{ key: `m${manualCounter.current++}`, productName: "", quantity: 1, sku: "" },
-											],
-								)
-							}
-							disabled={manualItems.length >= WITHDRAWAL_LIMITS.items}
-							className={`${buttonSecondary} disabled:opacity-50`}
-						>
-							Pridať ďalšiu položku
-						</button>
-					</div>
+				{scope === "selectedItems" && manual ? (
+					<ManualItemRows
+						rows={manualItems}
+						problems={rowsChecked ? rowProblems : {}}
+						onChange={setManualItems}
+						nextKey={() => `m${manualCounter.current++}`}
+					/>
 				) : null}
 			</fieldset>
 
@@ -611,7 +594,8 @@ export function WithdrawalForm({
 						name="note"
 						data-field="note"
 						rows={4}
-						maxLength={2000}
+						value={note}
+						onChange={(event) => setNote(event.target.value)}
 						aria-invalid={invalid || undefined}
 						aria-describedby={describedBy}
 						className={`${inputBase} ${invalid ? invalidRing : ""}`}
@@ -646,7 +630,7 @@ export function WithdrawalForm({
 					Vaše oznámenie
 				</h3>
 				<p className="border-border-default bg-surface-primary text-text-primary rounded-md border p-4 text-sm font-medium">
-					{customerStatement}
+					{customerStatement ?? "Znenie doplníme, keď vyberiete rozsah odstúpenia."}
 				</p>
 				<p className="text-text-tertiary text-xs">
 					Odoslaním potvrdíte toto presné znenie. Uložíme ho bez prepisovania do potvrdenia.
