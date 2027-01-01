@@ -64,7 +64,9 @@ Left out of the feed, and counted by reason in every run:
 
 - `untranslated`: abroad, a product without its whole translation. It has no page either.
 - `not-purchasable`: the market shows the product and does not sell it (a quote button, or none).
-- `no-price`, `no-image`: nothing to state; Google refuses an item without a picture.
+- `no-price`, `no-image`: nothing to state; Google refuses an item without a picture. A photograph CFM has hidden
+  is none. The route still hands out the offers of a product that is on sale without a picture, beside the feed's
+  items (`unpictured`), for rule 4 of the Merchant API below.
 - `no-brand`: Google requires the brand. On 15 November no set, no Kargo basket and no SnowDrive chain
   had a manufacturer in Saleor, so the first feed will be small. CFM is writing the manufacturer, the
   EANs and the weights; a product enters the feed the night after it has a manufacturer.
@@ -132,7 +134,9 @@ from the guides; nothing of it was tried on the account):
    a value the feed has caught up with is sent once more.
 3. Only a difference is sent, and only for a product the feed names: the supplemental source cannot add
    a product. A product new since the feed waits for the next feed.
-4. A product the walk no longer finds is told `out_of_stock` when two runs in a row missed it.
+4. A product the walk no longer finds is told `out_of_stock` when two runs in a row missed it. A product that only
+   has no picture to show now is not such a product: it is on sale, so its price and availability are told like any
+   other's, and the next feed leaves it out.
 5. A walk that did not reach the end sends nothing. More than a quarter of the feed differing at once
    sends nothing without `--force`.
 6. Before sending, it reads the account and refuses unless the feed's source exists and exactly one

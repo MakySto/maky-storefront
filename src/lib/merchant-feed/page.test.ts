@@ -27,7 +27,6 @@ const node = (over: Record<string, unknown> = {}) => ({
 	seoTitle: null,
 	seoDescription: null,
 	translation: null,
-	thumbnail: null,
 	media: [{ id: "m", url: "https://media.maky.store/a.jpg", type: "IMAGE", sortOrder: 0, alt: "" }],
 	category: { id: "C1", name: "Strešné boxy", slug: "stresne-boxy", translation: null },
 	attributes: [
@@ -104,7 +103,8 @@ describe("readFeedPage", () => {
 		executePublicGraphQL.mockResolvedValue(answer([node({ media: [van, rack] })]));
 		const result = await readFeedPage("sk", null);
 		const document = String(executePublicGraphQL.mock.calls[0]![0]);
-		expect(document).toMatch(/fragment GalleryMedia on ProductMedia \{[^}]*metadata \{\s*key\s*value/);
+		expect(document).toMatch(/fragment GalleryMedia on ProductMedia \{[^}]*\.\.\.PhotoFacts/);
+		expect(document).toMatch(/fragment PhotoFacts on ProductMedia \{[^}]*metadata \{\s*key\s*value/);
 		expect(result.ok && result.page.items[0]!.imageLink).toBe(rack.url);
 	});
 

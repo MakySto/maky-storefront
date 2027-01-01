@@ -28,10 +28,6 @@ query MerchantFeedProducts(
 					seoTitle
 					seoDescription
 				}
-				thumbnail(size: 1024, format: WEBP) {
-					url
-					alt
-				}
 				media {
 					...GalleryMedia
 				}

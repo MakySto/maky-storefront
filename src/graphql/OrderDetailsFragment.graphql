@@ -17,9 +17,10 @@ fragment OrderDetails on Order {
 				name
 				description
 				slug
-				thumbnail {
-					url
+				media {
+					url(size: 256)
 					alt
+					...PhotoFacts
 				}
 				category {
 					id

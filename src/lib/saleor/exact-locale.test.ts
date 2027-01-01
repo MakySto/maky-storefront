@@ -35,7 +35,6 @@ const translatedProduct = () => ({
 			values: [{ name: "Fixačné body", translation: { name: "Fixpunkte" } }],
 		},
 	],
-	thumbnail: { url: "https://img/1.webp", alt: "Slovenský alt" },
 	media: [
 		{ url: "https://img/1.webp", alt: "Slovenský alt", type: "IMAGE" },
 		{ url: "https://img/2.webp", alt: "Slovenský alt 2", type: "IMAGE" },
@@ -171,7 +170,7 @@ describe("media ALT and the source locale", () => {
 			{ url: "https://img/3.webp", alt: "Strešný nosič – fotka 3", type: "IMAGE" },
 			{ url: "https://img/4.webp", alt: "ručne písaný alt", type: "IMAGE" },
 		];
-		return { ...product, media, variants: [{ ...product.variants[0], media }] };
+		return { ...product, media, cardMedia: media, variants: [{ ...product.variants[0], media }] };
 	};
 
 	it("builds a foreign ALT from the translated name and CFM's dictionary", () => {
@@ -180,7 +179,25 @@ describe("media ALT and the source locale", () => {
 
 		expect(product?.media?.map((item) => item.alt)).toEqual(expected);
 		expect(product?.variants?.[0]?.media?.map((item) => item.alt)).toEqual(expected);
-		expect(product?.thumbnail?.alt).toBe("Dachträger");
+		expect(product?.cardMedia?.map((item) => item.alt)).toEqual(expected);
+	});
+
+	it("gives the product's name to the first photo that is shown, not to one CFM has hidden", () => {
+		const hidden = {
+			url: "https://img/new.webp",
+			alt: "Strešný nosič",
+			type: "IMAGE",
+			metadata: [{ key: "cfm_hidden_at", value: "2027-01-15T09:30:00Z" }],
+		};
+		const media = [hidden, ...withCfmAlts().media];
+		const product = resolveExactLocaleProduct({ ...withCfmAlts(), media }, "de-DE");
+
+		expect(product?.media?.slice(1).map((item) => item.alt)).toEqual([
+			"Dachträger",
+			"Dachträger – Abmessungen",
+			"Dachträger – Foto 3",
+			"Dachträger – Foto 4",
+		]);
 	});
 
 	it("reads the language of the market's locale: de-AT is German, en-CA is English", () => {

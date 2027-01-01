@@ -67,10 +67,6 @@ fragment OrderFullDetails on Order {
 		productVariantId
 		translatedProductName
 		translatedVariantName
-		thumbnail(size: 128, format: WEBP) {
-			url
-			alt
-		}
 		totalPrice {
 			gross {
 				amount
@@ -88,10 +84,21 @@ fragment OrderFullDetails on Order {
 			translation(languageCode: $languageCode) {
 				name
 			}
+			# The line's picture (`linePhoto`), instead of its ready-made `thumbnail`.
+			media {
+				url(size: 128, format: WEBP)
+				alt
+				...PhotoFacts
+			}
 			product {
 				id
 				name
 				slug
+				media {
+					url(size: 128, format: WEBP)
+					alt
+					...PhotoFacts
+				}
 				translation(languageCode: $languageCode) {
 					name
 					slug

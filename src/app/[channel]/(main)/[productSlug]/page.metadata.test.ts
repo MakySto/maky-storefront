@@ -4,9 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * A product page's share image: the product's own photo, never the grey "no image" GIF — and
  * the generic card, not nothing, when the GIF is all the product has.
  *
- * `og:image` was `getGalleryImages(product)[0] || product.thumbnail.url`. The gallery now
- * leaves the placeholder out, and that `||` would have put it straight back for the 80
- * Slovak products whose media AND thumbnail are both the GIF. Saleor is replaced at the
+ * `og:image` comes from the gallery and from nowhere else: Saleor's ready-made `thumbnail` would put the GIF
+ * straight back for the 80 Slovak products that have nothing else, and a hidden photo too. Saleor is replaced at the
  * transport; the slug lookup, the exact-locale boundary and the metadata are real.
  */
 
@@ -45,7 +44,6 @@ beforeEach(() => {
 		category: null,
 		pricing: { priceRange: { start: { gross: { amount: 147, currency: "EUR" } }, stop: null } },
 		media: [media(PLACEHOLDER)],
-		thumbnail: { url: PLACEHOLDER, alt: null },
 		variants: [],
 	};
 });
@@ -79,9 +77,12 @@ describe("PDP og:image", () => {
 		expect((await imagesOf())[0]?.url).toBe(PHOTO);
 	});
 
-	it("a real thumbnail still backs a product with no media", async () => {
-		product.media = [];
+	it("a product whose only photo is hidden shares the generic card, not the hidden photo", async () => {
+		const generic = await imagesOf();
+		product.media = [
+			{ ...media(PHOTO), metadata: [{ key: "cfm_hidden_at", value: "2027-01-15T09:30:00Z" }] },
+		];
 		product.thumbnail = { url: PHOTO, alt: null };
-		expect((await imagesOf())[0]!.url).toBe(PHOTO);
+		expect(await imagesOf()).toEqual(generic);
 	});
 });

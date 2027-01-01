@@ -1,7 +1,6 @@
-import { GALLERY_SOURCE_KEY } from "@/lib/gallery-photos";
-import { isPlaceholderProductImage } from "@/lib/product-image";
+import { GALLERY_SOURCE_KEY, photoValue, productPhotos, type PhotoFacts } from "@/lib/product-photos";
 
-export type GalleryMedia = {
+export type GalleryMedia = PhotoFacts & {
 	/** Saleor's ProductMedia id — stable across reordering and re-import. */
 	id?: string | null;
 	/** Stored file. Its path includes the content hash used to identify placeholders. */
@@ -9,9 +8,7 @@ export type GalleryMedia = {
 	/** Saleor's 1024 px WebP for the gallery and description. */
 	photo?: string | null;
 	alt?: string | null;
-	type?: string | null;
 	sortOrder?: number | null;
-	metadata?: readonly { key: string; value: string }[] | null;
 };
 
 /** CFM marks a picture that shows the system on a vehicle, not this very product, with this public metadata key. */
@@ -95,27 +92,14 @@ export function publishedImageUrls(gallery: readonly PublishedImage[]): string[]
 
 type GalleryProduct = {
 	media?: readonly GalleryMedia[] | null;
-	thumbnail?: { url: string; alt?: string | null } | null;
 	variants?: readonly unknown[] | null;
 };
 
 type GalleryVariant = { media?: readonly GalleryMedia[] | null } | null | undefined;
 
-const metadataValue = (item: GalleryMedia, key: string): string | undefined =>
-	item.metadata?.find((row) => row.key === key)?.value.trim() || undefined;
-
-// The "no image" placeholder is not a product image — see `lib/product-image.ts`. Dropping it
-// here is what keeps it out of the gallery, the product JSON-LD and og:image at once, since
-// the PDP takes all three from this function.
-const images = (media: readonly GalleryMedia[] | null | undefined): GalleryImage[] =>
+const inGalleryOrder = (media: readonly GalleryMedia[] | null | undefined): GalleryMedia[] =>
 	(media ?? [])
 		.map((item, index) => ({ item, index }))
-		.filter(
-			({ item }) =>
-				item.type === "IMAGE" &&
-				!isPlaceholderProductImage(item.url) &&
-				!isPlaceholderProductImage(item.photo),
-		)
 		.sort((a, b) => {
 			const aHasOrder = typeof a.item.sortOrder === "number";
 			const bHasOrder = typeof b.item.sortOrder === "number";
@@ -127,20 +111,26 @@ const images = (media: readonly GalleryMedia[] | null | undefined): GalleryImage
 			if (bHasOrder) return 1;
 			return a.index - b.index;
 		})
-		.map(({ item }) => {
-			const sourceUrl = metadataValue(item, GALLERY_SOURCE_KEY);
-			const named = metadataValue(item, PHOTO_ROLE_KEY)?.toLowerCase();
-			const role = PHOTO_ROLES.find((known) => known === named);
-			return {
-				id: item.id,
-				url: item.photo || item.url,
-				...(item.photo && item.photo !== item.url ? { originalUrl: item.url } : {}),
-				alt: item.alt,
-				...(metadataValue(item, ILLUSTRATIVE_KEY)?.toLowerCase() === "true" ? { illustrative: true } : {}),
-				...(sourceUrl ? { sourceUrl } : {}),
-				...(role ? { role } : {}),
-			};
-		});
+		.map(({ item }) => item);
+
+// What may be shown, and once each, is decided in `lib/product-photos.ts`. Deciding it here keeps a hidden
+// photograph and the "no image" placeholder out of the gallery, the enlarged photo, the product JSON-LD, the
+// Merchant feed and og:image at once, since all of them take the pictures from this module.
+const images = (media: readonly GalleryMedia[] | null | undefined): GalleryImage[] =>
+	productPhotos(inGalleryOrder(media)).map((item) => {
+		const sourceUrl = photoValue(item, GALLERY_SOURCE_KEY);
+		const named = photoValue(item, PHOTO_ROLE_KEY)?.toLowerCase();
+		const role = PHOTO_ROLES.find((known) => known === named);
+		return {
+			id: item.id,
+			url: item.photo || item.url,
+			...(item.photo && item.photo !== item.url ? { originalUrl: item.url } : {}),
+			alt: item.alt,
+			...(photoValue(item, ILLUSTRATIVE_KEY)?.toLowerCase() === "true" ? { illustrative: true } : {}),
+			...(sourceUrl ? { sourceUrl } : {}),
+			...(role ? { role } : {}),
+		};
+	});
 
 /**
  * The PDP gallery, in the order Saleor holds the media — primary first.
@@ -152,7 +142,8 @@ const images = (media: readonly GalleryMedia[] | null | undefined): GalleryImage
  * does: one sale-to-order variant with the primary image assigned to it.
  *
  * So variant media only wins where it carries meaning: a product with a real
- * choice of variants, where each one shows its own images.
+ * choice of variants, where each one shows its own images. A variant none of whose photos may be shown
+ * falls back to the product's.
  */
 export function getGalleryImages(product: GalleryProduct, selectedVariant: GalleryVariant): GalleryImage[] {
 	const productImages = images(product.media);
@@ -167,16 +158,7 @@ export function getGalleryImages(product: GalleryProduct, selectedVariant: Galle
 		return productImages;
 	}
 
-	if (variantImages.length > 0) {
-		return variantImages;
-	}
-
-	if (product.thumbnail && !isPlaceholderProductImage(product.thumbnail.url)) {
-		// The thumbnail is a rendition, not a media row, so it has no media id.
-		return [{ url: product.thumbnail.url, alt: product.thumbnail.alt }];
-	}
-
-	// Nothing publishable: the gallery shows its localized "no image" state, and the page
-	// falls back to the generic share card.
-	return [];
+	// Empty when nothing may be shown: the gallery has its localized "no image" state, and the page falls back to
+	// the generic share card. Saleor's ready-made `thumbnail` is not asked for, it may be the hidden photograph.
+	return variantImages;
 }

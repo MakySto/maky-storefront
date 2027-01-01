@@ -58,18 +58,6 @@ describe("getGalleryImages", () => {
 		]);
 	});
 
-	it("never duplicates a thumbnail alongside the gallery", () => {
-		const media = [image(1), image(2)];
-
-		const gallery = getGalleryImages(
-			{ media, thumbnail: { url: media[0].url, alt: "thumb" }, variants: [{}] },
-			null,
-		);
-
-		expect(gallery).toHaveLength(2);
-		expect(new Set(gallery.map((row) => row.url)).size).toBe(2);
-	});
-
 	it("stays usable with a single image", () => {
 		const gallery = getGalleryImages({ media: [image(1)], variants: [{}] }, null);
 		expect(gallery).toHaveLength(1);
@@ -90,15 +78,6 @@ describe("getGalleryImages", () => {
 		expect(getGalleryImages({ media, variants: [{}] }, null)).toHaveLength(1);
 	});
 
-	it("falls back to the thumbnail when there is no media at all", () => {
-		const gallery = getGalleryImages(
-			{ media: [], thumbnail: { url: "https://cdn.example/t.jpg", alt: "t" }, variants: [{}] },
-			null,
-		);
-
-		expect(gallery).toEqual([{ url: "https://cdn.example/t.jpg", alt: "t" }]);
-	});
-
 	it("returns nothing when the product has no imagery", () => {
 		expect(getGalleryImages({ media: [], variants: [{}] }, null)).toEqual([]);
 	});
@@ -114,17 +93,6 @@ describe("stable media identity", () => {
 		const gallery = getGalleryImages({ media, variants: [{}] }, null);
 
 		expect(gallery.map((row) => row.id)).toEqual(["TWVkaWE61", "TWVkaWE62", "TWVkaWE63"]);
-	});
-
-	it("leaves the thumbnail fallback without a media id", () => {
-		// The thumbnail is a rendition, not a media row — inventing an id for it
-		// would put a key in the contract that CFM can never match.
-		const gallery = getGalleryImages(
-			{ media: [], thumbnail: { url: "https://cdn.example/t.jpg", alt: "t" }, variants: [{}] },
-			null,
-		);
-
-		expect(gallery[0].id).toBeUndefined();
 	});
 });
 
@@ -146,18 +114,9 @@ describe('getGalleryImages never publishes the grey "no image" GIF', () => {
 		expect(getGalleryImages({ media }, null)).toEqual([]);
 	});
 
-	it("falls through to a real thumbnail when the placeholder was the only media", () => {
-		const thumbnail = { url: "https://cdn.example/thumb.jpg", alt: "thumb" };
-		const gallery = getGalleryImages({ media: [placeholder(1)], thumbnail, variants: [{}] }, null);
-		expect(gallery).toEqual([{ url: thumbnail.url, alt: "thumb" }]);
-	});
-
 	it("returns nothing — the localized empty state — when the placeholder is all there is", () => {
-		// 80 Slovak products are exactly this: the GIF as media AND as thumbnail.
-		const gallery = getGalleryImages(
-			{ media: [placeholder(1)], thumbnail: { url: PLACEHOLDER, alt: null }, variants: [{}] },
-			null,
-		);
+		// 80 Slovak products are exactly this: the GIF and nothing else.
+		const gallery = getGalleryImages({ media: [placeholder(1)], variants: [{}] }, null);
 		expect(gallery).toEqual([]);
 	});
 

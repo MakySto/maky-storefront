@@ -2,9 +2,14 @@ import { cacheLife, cacheTag } from "next/cache";
 import { answered, faulted, valueOrLastGood, type CachedRead } from "@/lib/cache-fault";
 import { HomeImageryDocument } from "@/gql/graphql";
 import { CHANNEL_MAP } from "@/lib/channel-map";
-import { byPhotoAddress } from "@/lib/gallery-photos";
 import { executePublicGraphQL } from "@/lib/graphql";
-import { publishableProductImage } from "@/lib/product-image";
+import {
+	GALLERY_SOURCE_KEY,
+	byPhotoAddress,
+	photoValue,
+	shownPhotos,
+	type PhotoFacts,
+} from "@/lib/product-photos";
 import { getCmsScenery, type CmsScenery, type CmsSceneryPhoto } from "@/lib/cms/scenery";
 import {
 	ADVICE_SCENERY,
@@ -95,20 +100,15 @@ async function readScenery(): Promise<CachedRead<Scenery>> {
 
 type SceneryProduct = {
 	readonly id: string;
-	readonly media?:
-		| readonly {
-				readonly id: string;
-				readonly url: string;
-				readonly metadata?: readonly { key: string; value: string }[] | null;
-		  }[]
-		| null;
+	readonly media?: readonly (PhotoFacts & { readonly id: string; readonly url: string })[] | null;
 };
 
 /**
- * The stored files by the configured `<product>/<media>`. A configured photo whose media row is gone is taken
- * from the row of the same product that carries its `sourceUrl`, as today's address or a previous one: CFM put a
- * better file in, and the photograph is the same. `moved` says which, for the log, so that somebody writes the
- * new id into the configuration.
+ * The stored files by the configured `<product>/<media>`. A configured photo whose media row is gone, or that CFM
+ * has hidden, is taken from the row of the same product that carries its address, as today's or as a previous
+ * one: CFM put a better file in, and the photograph is the same. The address is the configured `sourceUrl`, else
+ * the one the hidden row itself still carries. `moved` says which, for the log, so that somebody writes the new
+ * id into the configuration.
  */
 export function sceneryUrls(products: readonly SceneryProduct[]): {
 	urls: Map<string, string>;
@@ -117,15 +117,14 @@ export function sceneryUrls(products: readonly SceneryProduct[]): {
 	const urls = new Map<string, string>();
 	const moved: string[] = [];
 	for (const product of products) {
-		const rows = (product.media ?? []).flatMap(({ id, url, metadata }) => {
-			const file = publishableProductImage(url);
-			return file ? [{ id, url: file, metadata }] : [];
-		});
+		const rows = shownPhotos(product.media);
 		for (const { id, url } of rows) urls.set(`${product.id}/${id}`, url);
 		const byAddress = byPhotoAddress(rows);
 		for (const { placement, photo } of sceneryPlacements()) {
 			if (photo.productId !== product.id || rows.some(({ id }) => id === photo.mediaId)) continue;
-			const successor = photo.sourceUrl && byAddress.get(photo.sourceUrl);
+			const hidden = product.media?.find(({ id }) => id === photo.mediaId);
+			const address = photo.sourceUrl ?? (hidden && photoValue(hidden, GALLERY_SOURCE_KEY));
+			const successor = address && byAddress.get(address);
 			if (!successor) continue;
 			urls.set(`${product.id}/${photo.mediaId}`, successor.url);
 			moved.push(`${placement} ${atob(product.id)}/${atob(photo.mediaId)} -> ${atob(successor.id)}`);
@@ -135,8 +134,9 @@ export function sceneryUrls(products: readonly SceneryProduct[]): {
 }
 
 /**
- * The placements whose configured photo Saleor no longer has: `<placement> <product>/<media>`. Such a placement
- * falls back in silence, so this line in the log is how anybody learns that the configuration needs a new id.
+ * The placements whose configured photo Saleor no longer has or CFM has hidden, without another to stand in:
+ * `<placement> <product>/<media>`. Such a placement falls back in silence, so this line in the log is how
+ * anybody learns that the configuration needs a new id.
  */
 export function missingPhotos(urls: ReadonlyMap<string, string>): string[] {
 	return sceneryPlacements()

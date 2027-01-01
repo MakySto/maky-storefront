@@ -159,6 +159,8 @@ function world(
 		insert?: (call: number, body: Record<string, unknown>) => { status: number; message?: string };
 		token?: number;
 		shopStatus?: (call: number) => number;
+		/** The shop's whole answer, instead of the pages of `shop`. */
+		shopAnswer?: unknown;
 		registeredWith?: string;
 	} = {},
 ) {
@@ -184,6 +186,7 @@ function world(
 			const status = google.shopStatus?.(shopCalls) ?? 200;
 			if (status !== 200) return new Response("no", { status });
 			if (authorization !== `Bearer ${SECRET}`) return new Response("Not Found", { status: 404 });
+			if (google.shopAnswer) return Response.json(google.shopAnswer);
 			const after = url.searchParams.get("after");
 			const index = after === null ? 0 : Number(after.replace("c", ""));
 			return Response.json(step(shop[index]!, index + 1 < shop.length ? `c${index + 1}` : null));
@@ -427,6 +430,17 @@ describe("the plan", () => {
 		expect(second.missingNext).toEqual({ B: NOW.toISOString() });
 	});
 
+	it("a product on sale that only has no picture now is not gone, however many runs see it so", () => {
+		const { A, B, C } = file;
+		const look = { file, pushed: {}, missing: { B: "earlier" }, current: { A, C }, now: NOW };
+		expect(planFor({ ...look, unpictured: { B } })).toMatchObject({ send: [], missingNext: {} });
+		// Its price still moves with the shop's.
+		const cheaper = offer("18.00 EUR");
+		expect(planFor({ ...look, unpictured: { B: cheaper } }).send).toEqual([
+			{ id: "B", offer: cheaper, told: B, fileOffer: B, gone: false },
+		]);
+	});
+
 	it("a product that is back is forgotten as missing", () => {
 		const plan = planFor({ file, pushed: {}, missing: { B: "earlier" }, current: file, now: NOW });
 		expect(plan).toMatchObject({ send: [], missingNext: {} });
@@ -577,6 +591,25 @@ describe("a run", () => {
 			expect(w.inserts).toEqual([]);
 			expect(state().missing ?? {}).toEqual({});
 		}
+	});
+
+	it("two runs over a product whose photos are all hidden do not take it off sale, a withdrawn one still goes", async () => {
+		writeOffers({ ...fed, V4: offer("899.00 EUR") });
+		// V3 is on sale without a picture to show, V4 is no longer sold.
+		const page = { ...step([item("V1"), item("V2")], null), unpictured: [item("V3", { imageLink: "" })] };
+		const told: unknown[] = [];
+		for (let run = 0; run < 2; run += 1) {
+			const w = world([[]], { shopAnswer: page });
+			expect(await w.run("--fire")).toBe(0);
+			told.push(w.inserts.map((call) => [call.body.offerId, call.body.productAttributes.availability]));
+			expect(Object.keys(state().missing)).not.toContain("V3");
+		}
+		expect(told).toEqual([[], [["V4", "OUT_OF_STOCK"]]]);
+
+		// Without the field, which is what a shop before this change answers, both would have been told so.
+		const old = world([[item("V1"), item("V2")]]);
+		await old.run("--fire");
+		expect(Object.keys(state().missing)).toEqual(["V3"]);
 	});
 
 	it("does not send a quarter of the feed at once without --force", async () => {

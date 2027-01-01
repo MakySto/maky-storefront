@@ -172,7 +172,6 @@ describe("what is left out of the feed", () => {
 	it("a product whose only picture is the 'no image' placeholder", () => {
 		const p = product({
 			media: [{ url: "https://media.maky.store/c32bc543a46f5bf4.gif", type: "IMAGE" }],
-			thumbnail: { url: "https://media.maky.store/thumbnails/c32bc543a46f5bf4.webp" },
 		});
 		expect(feedItemsFor(p, "sk-eur").skipped).toBe("no-image");
 	});
