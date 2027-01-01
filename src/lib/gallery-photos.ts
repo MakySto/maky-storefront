@@ -20,13 +20,11 @@ import { isPlaceholderProductImage } from "@/lib/product-image";
 export const GALLERY_SOURCE_KEY = "cfm_source_url";
 
 /**
- * Other addresses of the same photograph, as a JSON array (`PRODUCT_PHOTO_V1` of CFM): the gallery and the
- * description are published separately, and CFM can serve the photograph from a better file than the one the
- * text names. Optional: without it only `cfm_source_url` counts; `""` and `"[]"` mean the same as no key.
+ * The addresses the same photograph had before, as a JSON array (CFM's `PRODUCT_PHOTO_V1`, §3). When CFM's
+ * gallery holds the photograph in another file, `cfm_source_url` becomes the new file's address and the old one
+ * is added here; a description that has not been published since still names the old one. Optional: without it
+ * only `cfm_source_url` counts, and `""` and `"[]"` mean the same as no key.
  */
-export const GALLERY_ALIASES_KEY = "cfm_source_aliases";
-
-/** What the storefront called the same list before CFM named it. Nothing has written it; still read, so either works. */
 export const GALLERY_PREVIOUS_SOURCES_KEY = "cfm_previous_source_urls";
 
 /** Where Saleor serves its own media: the two hosts `next.config.js` already knows. Anything else is not taken. */
@@ -47,10 +45,10 @@ export type PhotoSourceMedia = {
 /** The longest alt taken from the gallery: a screen reader reads a description, not a paragraph. */
 const MAX_ALT_LENGTH = 300;
 
-type GalleryPhoto = { copy: string; alt: string | null };
+type Marked = { readonly metadata?: readonly MetadataRow[] | null };
 
-function addressList(metadata: readonly MetadataRow[] | null | undefined, key: string): string[] {
-	const value = metadata?.find((row) => row.key === key)?.value;
+function previousSources(metadata: readonly MetadataRow[] | null | undefined): string[] {
+	const value = metadata?.find((row) => row.key === GALLERY_PREVIOUS_SOURCES_KEY)?.value;
 	if (!value) return [];
 	try {
 		const list: unknown = JSON.parse(value);
@@ -62,38 +60,32 @@ function addressList(metadata: readonly MetadataRow[] | null | undefined, key: s
 	}
 }
 
-/** The addresses CFM knows one gallery photograph by: the one it stands under now, and its other ones. */
-export function photoAddresses(metadata: readonly MetadataRow[] | null | undefined): {
-	source: string | undefined;
-	aliases: string[];
-} {
-	return {
-		source: metadata?.find((row) => row.key === GALLERY_SOURCE_KEY)?.value.trim() || undefined,
-		aliases: [
-			...addressList(metadata, GALLERY_ALIASES_KEY),
-			...addressList(metadata, GALLERY_PREVIOUS_SOURCES_KEY),
-		],
+/**
+ * One product's gallery rows by every address CFM knows their photograph under. The first row wins: Saleor hands
+ * the media in gallery order, and two rows that claim one address are the same photograph. An address some
+ * photograph has today is that photograph's, whatever another one used to have.
+ */
+export function byPhotoAddress<T extends Marked>(rows: readonly T[]): Map<string, T> {
+	const found = new Map<string, T>();
+	const claim = (address: string | undefined, row: T) => {
+		if (address && !found.has(address)) found.set(address, row);
 	};
+	for (const row of rows)
+		claim(row.metadata?.find(({ key }) => key === GALLERY_SOURCE_KEY)?.value.trim(), row);
+	for (const row of rows) for (const address of previousSources(row.metadata)) claim(address, row);
+	return found;
 }
 
 /** The gallery's photographs by the address CFM took them from: Saleor's copy and the alt CFM wrote. */
-function galleryPhotos(media: readonly PhotoSourceMedia[] | null | undefined): Map<string, GalleryPhoto> {
-	const photos = new Map<string, GalleryPhoto>();
-	const others: [string, GalleryPhoto][] = [];
-	for (const item of media ?? []) {
-		const copy = item.photo ?? "";
-		if (item.type !== "IMAGE" || isPlaceholderProductImage(item.url) || !SALEOR_MEDIA.test(copy)) continue;
-		const alt = (item.alt ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_ALT_LENGTH).trim();
-		const photo = { copy, alt: alt || null };
-		const { source, aliases } = photoAddresses(item.metadata);
-		// First item wins: Saleor hands the media in gallery order, and two items that claim one
-		// source are the same photograph.
-		if (source && !photos.has(source)) photos.set(source, photo);
-		for (const alias of aliases) others.push([alias, photo]);
-	}
-	// An address some photograph stands under is that photograph's, whatever another one lists.
-	for (const [source, photo] of others) if (!photos.has(source)) photos.set(source, photo);
-	return photos;
+function galleryPhotos(media: readonly PhotoSourceMedia[] | null | undefined) {
+	return byPhotoAddress(
+		(media ?? []).flatMap(({ type, url, photo, alt, metadata }) => {
+			const copy = photo ?? "";
+			if (type !== "IMAGE" || isPlaceholderProductImage(url) || !SALEOR_MEDIA.test(copy)) return [];
+			const name = (alt ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_ALT_LENGTH).trim();
+			return [{ copy, alt: name || null, metadata }];
+		}),
+	);
 }
 
 export function galleryPhotoMap(media: readonly PhotoSourceMedia[] | null | undefined): Map<string, string> {

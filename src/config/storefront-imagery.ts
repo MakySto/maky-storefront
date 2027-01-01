@@ -19,8 +19,9 @@ export type SceneryPhoto = {
 	readonly productId: string;
 	readonly mediaId: string;
 	/**
-	 * The photo's `cfm_source_url`, where CFM has written one. CFM puts a better file in as a new media row
-	 * with a new id and the same address, so the photo is still found by it (`sceneryUrls`).
+	 * The photo's `cfm_source_url`, where CFM has written one. CFM puts a better file in as a new media row with
+	 * a new id, which carries this address as today's or as a previous one, so the photo is still found by it
+	 * (`sceneryUrls`).
 	 */
 	readonly sourceUrl?: string;
 	readonly position?: string;

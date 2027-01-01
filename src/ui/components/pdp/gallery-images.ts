@@ -1,3 +1,4 @@
+import { GALLERY_SOURCE_KEY } from "@/lib/gallery-photos";
 import { isPlaceholderProductImage } from "@/lib/product-image";
 
 export type GalleryMedia = {
@@ -15,9 +16,6 @@ export type GalleryMedia = {
 
 /** CFM marks a picture that shows the system on a vehicle, not this very product, with this public metadata key. */
 export const ILLUSTRATIVE_KEY = "cfm_illustrative";
-
-/** CFM's public metadata key for the address a picture came from. */
-export const SOURCE_URL_KEY = "cfm_source_url";
 
 /** CFM's public metadata key for what the picture is for (`PRODUCT_PHOTO_V1`, §4). */
 export const PHOTO_ROLE_KEY = "cfm_photo_role";
@@ -60,7 +58,8 @@ export type PublishedImage = Pick<
  *     a drawing                last, whoever it shows
  *
  * The truth of the picture comes before its role (owner, 2027-01-01): a photograph of another product or
- * on another car never stands before one of this product, not even as `main` or `card`.
+ * on another car never stands before one of this product, not even as `main` or `card`. A scene or a drawing
+ * is the main picture only where the product has nothing better; without any, it would leave the feed.
  */
 function mainRank({ illustrative, role }: PublishedImage): number {
 	if (role === "drawing") return 8;
@@ -129,7 +128,7 @@ const images = (media: readonly GalleryMedia[] | null | undefined): GalleryImage
 			return a.index - b.index;
 		})
 		.map(({ item }) => {
-			const sourceUrl = metadataValue(item, SOURCE_URL_KEY);
+			const sourceUrl = metadataValue(item, GALLERY_SOURCE_KEY);
 			const named = metadataValue(item, PHOTO_ROLE_KEY)?.toLowerCase();
 			const role = PHOTO_ROLES.find((known) => known === named);
 			return {

@@ -33,9 +33,10 @@
     "alt_provenance": "product_image_fallback",
     "is_primary": true,
     "publication_url": "https://carfitmanager.com/media/maky-product/v1/9b1f4e0c7d2a48f6b3c5d7e9f1a2b4c6.jpg",
-    "illustrative": true,
     "role": "main",
-    "aliases": ["https://carfitmanager.com/media/filer_public/91/0c/nosic-na-bicykle-4800.jpg"],
+    "previous_urls": [
+      "https://carfitmanager.com/media/filer_public/12/4e/nosic-na-bicykle-800.jpg"
+    ],
     "width": 3000,
     "height": 3000
   },
@@ -43,10 +44,35 @@
     "mediaUrl": "https://carfitmanager.com/media/maky-product/v1/9b1f4e0c7d2a48f6b3c5d7e9f1a2b4c6.jpg",
     "alt": "Nosič bicyklov na ťažné zariadenie",
     "metadata": {
-      "cfm_illustrative": "true",
       "cfm_photo_role": "main",
-      "cfm_source_aliases": "[\"https://carfitmanager.com/media/filer_public/91/0c/nosic-na-bicykle-4800.jpg\"]",
+      "cfm_previous_source_urls": "[\"https://carfitmanager.com/media/filer_public/12/4e/nosic-na-bicykle-800.jpg\"]",
       "cfm_source_url": "https://carfitmanager.com/media/filer_public/3a/7f/nosic-na-bicykle-1400.jpg"
+    }
+  },
+  "illustrative": {
+    "usage": {
+      "product_image_id": 481517,
+      "source_url": "https://carfitmanager.com/media/filer_public/5d/20/nosic-na-aute.jpg",
+      "file_hash": "c47a1de09b35f8624e0d9a7c5b18f3e26a4d0c9b7e815f32d6a0b4c8e1f79253",
+      "fingerprint": "9a51f507b5cfd9d810d3ae5089f93bf89cd8ae7273c5e2054ae64f97a7ba5faa",
+      "fingerprint_provenance": "MAKY_PHOTO_VERSION_SHA256",
+      "alt": "Nosič bicyklov na ťažné zariadenie na aute (ilustračná fotka)",
+      "alt_provenance": "product_image_fallback",
+      "is_primary": false,
+      "publication_url": "https://carfitmanager.com/media/maky-product/v1/c47a1de09b35f8624e0d9a7c5b18f3e2.jpg",
+      "illustrative": true,
+      "role": "scene",
+      "width": 3000,
+      "height": 2000
+    },
+    "productMedia": {
+      "mediaUrl": "https://carfitmanager.com/media/maky-product/v1/c47a1de09b35f8624e0d9a7c5b18f3e2.jpg",
+      "alt": "Nosič bicyklov na ťažné zariadenie na aute (ilustračná fotka)",
+      "metadata": {
+        "cfm_illustrative": "true",
+        "cfm_photo_role": "scene",
+        "cfm_source_url": "https://carfitmanager.com/media/filer_public/5d/20/nosic-na-aute.jpg"
+      }
     }
   }
 }

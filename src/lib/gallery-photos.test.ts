@@ -71,31 +71,18 @@ describe("the description's photographs and the gallery", () => {
 
 	describe("a photograph whose file CFM has replaced", () => {
 		const NEW = "https://carfitmanager.com/media/filer_public/ab/cd/kit-3000.jpg";
-		const replaced = (others: string, source = NEW, key = "cfm_source_aliases") => ({
+		const replaced = (previous: string, source = NEW) => ({
 			...item(COPY, source, "IMAGE", "Súprava nosiča"),
 			metadata: [
 				{ key: "cfm_source_url", value: source },
-				{ key, value: others },
+				{ key: "cfm_previous_source_urls", value: previous },
 			],
 		});
 
-		// `cfm_source_aliases` is CFM's name for the list, `cfm_previous_source_urls` the storefront's first one.
-		it.each(["cfm_source_aliases", "cfm_previous_source_urls"])(
-			"is still found by the address the description has (%s), with its alt; the caption stays",
-			(key) => {
-				const media = [replaced(JSON.stringify([CFM]), NEW, key)];
-				const { data } = (
-					JSON.parse(withGalleryPhotos(document(CFM), media) as string) as { blocks: Block[] }
-				).blocks[1];
-				expect(data).toEqual({ file: { url: COPY }, caption: "Súprava", alt: "Súprava nosiča" });
-			},
-		);
-
-		it("is found by every address when an item carries both lists", () => {
-			const older = "https://carfitmanager.com/media/filer_public/ab/cd/kit-old.jpg";
-			const both = replaced(JSON.stringify([CFM]));
-			both.metadata.push({ key: "cfm_previous_source_urls", value: JSON.stringify([older, CFM]) });
-			expect([...galleryPhotoMap([both]).keys()]).toEqual([NEW, CFM, older]);
+		it("is still found by the address the description has, with its alt; the caption stays", () => {
+			const result = withGalleryPhotos(document(CFM), [replaced(JSON.stringify([CFM]))]) as string;
+			const { data } = (JSON.parse(result) as { blocks: Block[] }).blocks[1];
+			expect(data).toEqual({ file: { url: COPY }, caption: "Súprava", alt: "Súprava nosiča" });
 		});
 
 		it("gives way to a photograph that has the address now", () => {

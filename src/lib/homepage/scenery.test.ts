@@ -149,11 +149,11 @@ describe("scenery", () => {
 			expect(missingPhotos(urls)).not.toContainEqual(expect.stringContaining("ProductMedia:148666"));
 		});
 
-		it("is found by an address the new row only lists", () => {
+		it("is found when the file moved too, and its address is one of the previous ones", () => {
 			const { urls } = from(
 				row(NEW_ID, "https://cdn.example/better.jpg", {
 					cfm_source_url: "https://cfm/new.jpg",
-					cfm_source_aliases: JSON.stringify([photo.sourceUrl]),
+					cfm_previous_source_urls: JSON.stringify(["https://cfm/older.jpg", photo.sourceUrl]),
 				}),
 			);
 			expect(urls.get(key(photo))).toBe("https://cdn.example/better.jpg");
@@ -167,5 +167,26 @@ describe("scenery", () => {
 			const elsewhere = sceneryUrls([{ id: HERO_SCENERY.roofBox.photo.productId, media: [better] }]);
 			expect(elsewhere.urls.has(key(photo))).toBe(false);
 		});
+	});
+
+	// CFM neither deletes nor replaces these (`chranene_media_webu.json` in CarFitManager-4, its contract
+	// `PRODUCT_PHOTO_V1` §7). When this list changes, send CFM the new one before the new photo goes live.
+	it("uses exactly the photos CFM protects", () => {
+		const used = sceneryPlacements().map(({ photo }) =>
+			`${atob(photo.productId)}/${atob(photo.mediaId)}`.replaceAll(/Product(Media)?:/g, ""),
+		);
+		expect([...new Set(used)].sort()).toEqual([
+			"24796/120836",
+			"299/773",
+			"299/774",
+			"302/798",
+			"30317/148666",
+			"30317/148667",
+			"30317/148672",
+			"310/860",
+			"42/1776",
+			"436/1548",
+			"465/1623",
+		]);
 	});
 });

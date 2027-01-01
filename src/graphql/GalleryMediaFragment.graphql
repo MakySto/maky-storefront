@@ -10,8 +10,8 @@ fragment GalleryMedia on ProductMedia {
 	# Only the active lightbox image loads it.
 	url(size: 0)
 	# CFM's public facts about the picture (`PRODUCT_PHOTO_V1`): whether it only illustrates the system
-	# (`cfm_illustrative`), what it is for (`cfm_photo_role`), and the address it stands under
-	# (`cfm_source_url`) with its other ones (`cfm_source_aliases`), by which the description finds it too.
+	# (`cfm_illustrative`), what it is for (`cfm_photo_role`), and today's address of the file
+	# (`cfm_source_url`) and its previous ones (`cfm_previous_source_urls`), by which the description finds it.
 	metadata {
 		key
 		value
