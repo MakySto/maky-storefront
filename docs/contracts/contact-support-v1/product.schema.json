@@ -1,0 +1,28 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "product.schema.json",
+	"title": "Contact support v1 optional product context",
+	"x-endpoint": "POST /api/forms/contact",
+	"x-field": "product",
+	"x-topicIfPresent": "productAdvice",
+	"type": ["object", "null"],
+	"additionalProperties": false,
+	"required": ["slug"],
+	"properties": {
+		"slug": {
+			"type": "string",
+			"x-normalization": "trim-required",
+			"x-normalizedLengthUnit": "utf16-code-units",
+			"x-normalizedMaxLength": 200,
+			"x-normalizedPattern": "^[a-z0-9][a-z0-9_-]*$"
+		},
+		"variant": {
+			"type": ["string", "null"],
+			"x-normalization": "trim-empty-to-null",
+			"x-normalizedLengthUnit": "utf16-code-units",
+			"x-normalizedMaxLength": 128,
+			"x-normalizedPattern": "^[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]*$"
+		}
+	},
+	"examples": [{ "slug": "stresny-box-123", "variant": "ABC-123" }, { "slug": "thule-box" }, null]
+}

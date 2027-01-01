@@ -48,9 +48,9 @@ const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
 const CF_WEB_ANALYTICS_TOKEN = process.env.NEXT_PUBLIC_CF_WEB_ANALYTICS_TOKEN;
 
 /**
- * The `<html>` document every root layout renders.
+ * The `<html>` document for the two public roots. Private reply links have their own analytics-free root.
  *
- * There are two root layouts, and that is what lets `lang` be true. `<html>` can only be
+ * There are two public root layouts, and that is what lets `lang` be true. `<html>` can only be
  * emitted by a root layout, and a root layout at `app/` has no `params` — `[channel]` sits
  * below it — so a single root could only ever hardcode one language. It hardcoded `sk`, and
  * all twelve markets were served `lang="sk"`; a client effect corrected it after hydration,

@@ -13,7 +13,10 @@ const submitContactToPayload = vi.fn();
 vi.mock("@/lib/forms/payload-forms-client", () => ({
 	submitContactToPayload: (...args: unknown[]) => submitContactToPayload(...args),
 }));
-vi.mock("@/lib/auth/has-auth-session", () => ({ hasAuthSession: async () => false }));
+const hasAuthSession = vi.fn();
+const executeAuthenticatedGraphQL = vi.fn();
+vi.mock("@/lib/auth/has-auth-session", () => ({ hasAuthSession }));
+vi.mock("@/lib/graphql", () => ({ executeAuthenticatedGraphQL }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-real-ip": "203.0.113.7" }) }));
 
 const accepted = (overrides: Record<string, unknown> = {}) => ({
@@ -62,11 +65,17 @@ async function submit(data: FormData) {
 
 beforeEach(() => {
 	vi.resetModules();
+	vi.stubEnv("MAKY_CONTACT_FORM_MARKETS", "sk,at");
+	hasAuthSession.mockReset().mockResolvedValue(false);
+	executeAuthenticatedGraphQL.mockReset();
 	submitContactToPayload.mockReset();
 	submitContactToPayload.mockResolvedValue(accepted());
 	vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+	vi.restoreAllMocks();
+	vi.unstubAllEnvs();
+});
 
 describe("the market is derived, never accepted from the form", () => {
 	it("uses the channel's own market and locale", async () => {
@@ -161,5 +170,109 @@ describe("invalid input never reaches the provider", () => {
 		const state = await submit(form({ email: "nope", message: "" }));
 		expect(state.status).toBe("invalid");
 		expect(submitContactToPayload).not.toHaveBeenCalled();
+	});
+});
+
+describe("support context", () => {
+	it("blocks direct posts to disabled markets even with a valid channel", async () => {
+		expect(await submit(form({ channel: "de-eur" }))).toEqual({ status: "failed", kind: "notConfigured" });
+		expect(submitContactToPayload).not.toHaveBeenCalled();
+		expect(executeAuthenticatedGraphQL).not.toHaveBeenCalled();
+	});
+
+	it("sends a structured order hint for guests and ignores supplied IDs", async () => {
+		await submit(
+			form({
+				topic: "orderStatus",
+				order: " ORD-23 ",
+				saleorCustomerId: "forged",
+				saleorOrderId: "forged",
+				source: "account",
+			}),
+		);
+		const sent = submitContactToPayload.mock.calls[0][0];
+		expect(sent.source).toBe("guest");
+		expect(sent.order).toEqual({ orderNumber: "ORD-23" });
+		expect(executeAuthenticatedGraphQL).not.toHaveBeenCalled();
+	});
+
+	const currentAccount = {
+		ok: true,
+		data: {
+			me: {
+				id: "customer-1",
+				email: "Customer@example.com",
+				orders: { edges: [{ node: { number: "23", id: "order-23" } }] },
+			},
+		},
+	};
+	it.each(["ORD-23", "23"])(
+		"takes identifiers for %s solely from the current user's own orders",
+		async (order) => {
+			hasAuthSession.mockResolvedValue(true);
+			executeAuthenticatedGraphQL.mockResolvedValue(currentAccount);
+			await submit(form({ topic: "returns", order, saleorOrderId: "forged" }));
+			expect(executeAuthenticatedGraphQL.mock.calls[0][1].cache).toBe("no-cache");
+			expect(submitContactToPayload.mock.calls[0][0]).toMatchObject({
+				source: "account",
+				order: { orderNumber: order, saleorCustomerId: "customer-1", saleorOrderId: "order-23" },
+			});
+		},
+	);
+
+	it.each([
+		["ORD-23", "other@example.com", "guest"],
+		["ORD-230", "customer@example.com", "account"],
+	])("does not link %s to a mismatched account or order", async (order, email, source) => {
+		hasAuthSession.mockResolvedValue(true);
+		executeAuthenticatedGraphQL.mockResolvedValue(currentAccount);
+		await submit(form({ topic: "complaint", order, email }));
+		const sent = submitContactToPayload.mock.calls[0][0];
+		expect(sent.source).toBe(source);
+		expect(sent.order).toEqual({ orderNumber: order });
+	});
+
+	it("does not treat a stale session cookie as account proof", async () => {
+		hasAuthSession.mockResolvedValue(true);
+		executeAuthenticatedGraphQL.mockResolvedValue({ ok: false });
+		await submit(form());
+		expect(submitContactToPayload.mock.calls[0][0].source).toBe("guest");
+	});
+
+	it("forwards the public product and variant only for product advice", async () => {
+		await submit(
+			form({
+				product: "https://maky.store/sk/thule-box?campaign=summer#details",
+				variant: "X42",
+				order: "ORD-23",
+			}),
+		);
+		const sent = submitContactToPayload.mock.calls[0][0];
+		expect(sent.product).toEqual({ slug: "thule-box", variant: "X42" });
+		expect(sent.order).toBeNull();
+		await submit(form({ topic: "account", product: "thule-box", variant: "X42" }));
+		expect(submitContactToPayload.mock.calls[1][0]).not.toHaveProperty("product");
+	});
+
+	it("never passes internal variant identifiers to support", async () => {
+		await submit(form({ product: "thule-box", variant: "X42|CFMP-INTERNAL" }));
+		expect(submitContactToPayload.mock.calls[0][0].product).toEqual({ slug: "thule-box", variant: null });
+	});
+
+	it.each([
+		"https://maky.store.example.org/sk/box",
+		"https://maky.store/cz/box",
+		"https://maky.store/sk/account/orders/3",
+		"//evil",
+		"x\ny",
+	])("refuses an unsafe or mismatched product link %s", async (product) => {
+		expect(await submit(form({ product }))).toMatchObject({ status: "invalid", focus: "product" });
+		expect(submitContactToPayload).not.toHaveBeenCalled();
+	});
+
+	it("keeps the existing retry limits for repeated messages", async () => {
+		for (let i = 0; i < 6; i++) await submit(form());
+		expect(await submit(form())).toMatchObject({ status: "blocked" });
+		expect(submitContactToPayload).toHaveBeenCalledTimes(6);
 	});
 });

@@ -1,5 +1,5 @@
 /**
- * The Contact wire contract, revision 1.3.0.
+ * The Contact 1.3.0 wire contract with optional support product context.
  *
  * Values mirror `__fixtures__/forms-backend-v1/manifest.json` — the provider's own
  * machine-readable contract, vendored verbatim — and `contact-contract.test.ts` reads
@@ -59,7 +59,7 @@ export function isAllowedMarketLocale(market: string, locale: string): boolean {
 	return CONTACT_MARKET_LOCALES[market] === locale;
 }
 
-/** The request body, exactly as the provider's `contact.schema.json` describes it. */
+/** Product context is an optional storefront hint, never a proof of purchase. */
 export interface ContactSubmission {
 	readonly submissionId: string;
 	readonly source: ContactSource;
@@ -71,7 +71,15 @@ export interface ContactSubmission {
 		readonly phone: string | null;
 	};
 	readonly topic: ContactTopic;
-	readonly order: string | null;
+	readonly order: {
+		readonly orderNumber: string;
+		readonly saleorOrderId?: string;
+		readonly saleorCustomerId?: string;
+	} | null;
+	readonly product?: {
+		readonly slug: string;
+		readonly variant: string | null;
+	};
 	readonly message: string;
 	readonly privacyNoticeVersion: string;
 }
