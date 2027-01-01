@@ -12,12 +12,17 @@ fragment OrderDetails on Order {
 		variant {
 			id
 			name
+			# Which of the product's photographs are the variant's own (`linePhoto`).
+			media {
+				id
+			}
 			product {
 				id
 				name
 				description
 				slug
 				media {
+					id
 					url(size: 256)
 					alt
 					...PhotoFacts

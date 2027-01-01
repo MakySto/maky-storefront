@@ -10,6 +10,9 @@ import { describe, expect, it } from "vitest";
  * CFM has hidden, and the types would only say that the field is missing where somebody thought of it; and
  * `thumbnail` of a product or an order line is the file of the first row, which during an exchange is the hidden
  * one, without a word about it (`src/lib/product-photos.ts`).
+ *
+ * A selection of nothing but `id` is no photograph: a variant's `media` is read that way, to say which of the
+ * product's photographs are its own.
  */
 const files = ["src/graphql", "src/checkout/graphql"].flatMap((dir) =>
 	readdirSync(dir)
@@ -19,10 +22,13 @@ const files = ["src/graphql", "src/checkout/graphql"].flatMap((dir) =>
 
 const WITH_THE_FACTS = new Set(["PhotoFacts", "GalleryMedia"]);
 
-const isComplete = (field: FieldNode): boolean =>
-	(field.selectionSet?.selections ?? []).some(
-		(part) => part.kind === Kind.FRAGMENT_SPREAD && WITH_THE_FACTS.has(part.name.value),
+const isComplete = ({ selectionSet }: FieldNode): boolean => {
+	const parts = selectionSet?.selections ?? [];
+	const onlyIds = parts.every((part) => part.kind === Kind.FIELD && part.name.value === "id" && !part.alias);
+	return (
+		onlyIds || parts.some((part) => part.kind === Kind.FRAGMENT_SPREAD && WITH_THE_FACTS.has(part.name.value))
 	);
+};
 
 describe("photographs in GraphQL documents", () => {
 	it.each(files)("%s asks for no photograph without the facts about it", (file) => {

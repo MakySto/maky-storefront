@@ -122,7 +122,10 @@ describe('getGalleryImages never publishes the grey "no image" GIF', () => {
 
 	it("drops it from a variant's own gallery too", () => {
 		const variant = { media: [placeholder(7), image(8)] };
-		const gallery = getGalleryImages({ media: [image(1)], variants: [variant, {}] }, variant);
+		const gallery = getGalleryImages(
+			{ media: [image(1), placeholder(7), image(8)], variants: [variant, {}] },
+			variant,
+		);
 		expect(gallery.map((row) => row.url)).toEqual([image(8).url]);
 	});
 

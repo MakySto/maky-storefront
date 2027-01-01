@@ -38,6 +38,10 @@ query CheckoutFind($id: ID!, $languageCode: LanguageCodeEnum!) {
 				quantityAvailable
 				quantityLimitPerCustomer
 				trackInventory
+				# Which of the product's photographs are the variant's own (`linePhoto`).
+				media {
+					id
+				}
 				product {
 					id
 					name
@@ -47,6 +51,7 @@ query CheckoutFind($id: ID!, $languageCode: LanguageCodeEnum!) {
 						slug
 					}
 					media {
+						id
 						url(size: 256)
 						...PhotoFacts
 					}

@@ -21,7 +21,7 @@ import {
 	SheetTitle,
 } from "@/ui/components/ui/sheet";
 import type { CartLineFitment } from "@/ui/components/fitment/cart-line-fitment";
-import { productPhotos } from "@/lib/product-photos";
+import { linePhoto } from "@/lib/product-photos";
 import { useCart } from "./cart-context";
 import { CartNotice } from "./cart-notice";
 import { CartProduct, CartProductPhoto } from "./cart-product";
@@ -131,11 +131,7 @@ export function CartDrawer({
 										fitment={fitments[line.variant.id]}
 										onNavigate={closeCart}
 									>
-										<CartProductPhoto
-											src={productPhotos(line.variant.product.media)[0]?.url}
-											alt={display.name}
-											sizes="88px"
-										/>
+										<CartProductPhoto src={linePhoto(line.variant)?.url} alt={display.name} sizes="88px" />
 									</CartProduct>
 								);
 							})}
