@@ -7,7 +7,7 @@ import {
 } from "@/gql/graphql";
 import { checkoutGraphqlLocaleVariables, resolveCheckoutLocale } from "@/lib/checkout-locale";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
-import { productPhotos } from "@/lib/product-photos";
+import { linePhoto } from "@/lib/product-photos";
 import { checkoutIdCookieName } from "@/session-bridge";
 
 export async function getIdFromCookies(channel: string) {
@@ -181,7 +181,7 @@ export type FoundCheckout = NonNullable<CheckoutFindQuery["checkout"]>;
 
 /**
  * The cart drawer stands on every page and is handed the lines as they are, so whatever a line carries travels in
- * every page's data. It shows one photograph of the product: the rest of the gallery stays here, and so does the
+ * every page's data. It shows one photograph a line: the rest of the gallery stays here, and so does the
  * address of a photograph CFM has hidden.
  */
 function withLinePhotos(checkout: FoundCheckout): FoundCheckout {
@@ -190,7 +190,8 @@ function withLinePhotos(checkout: FoundCheckout): FoundCheckout {
 		lines: checkout.lines?.map((line) => {
 			const product = line.variant?.product;
 			if (!product?.media) return line;
-			const media = productPhotos(product.media).slice(0, 1);
+			const photo = linePhoto(line.variant);
+			const media = photo ? [photo] : [];
 			return { ...line, variant: { ...line.variant, product: { ...product, media } } };
 		}),
 	};

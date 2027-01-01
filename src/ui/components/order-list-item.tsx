@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { LinkWithChannel } from "../atoms/link-with-channel";
 import { formatDate, formatMoney, getHrefForVariant } from "@/lib/utils";
 import { type OrderDetailsFragment } from "@/gql/graphql";
-import { productPhotos } from "@/lib/product-photos";
+import { linePhoto } from "@/lib/product-photos";
 import { PaymentStatus } from "@/ui/components/payment-status";
 
 type Props = {
@@ -69,7 +69,7 @@ export const OrderListItem = async ({ order, locale }: Props) => {
 									}
 
 									const product = item.variant.product;
-									const photo = productPhotos(product.media)[0];
+									const photo = linePhoto(item.variant);
 
 									return (
 										<tr key={product.id}>

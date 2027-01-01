@@ -191,15 +191,15 @@ fragment CheckoutLineFragment on CheckoutLine {
 				}
 			}
 			media {
+				id
 				alt
 				url(size: 72)
 				...PhotoFacts
 			}
 		}
+		# Which of the product's photographs are the variant's own (`linePhoto`).
 		media {
-			alt
-			url(size: 72)
-			...PhotoFacts
+			id
 		}
 	}
 }

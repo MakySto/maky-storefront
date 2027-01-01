@@ -18,14 +18,14 @@ fragment OrderLineFragment on OrderLine {
 	variant {
 		id
 		name
-		# The line's picture (`linePhoto`), instead of its ready-made `thumbnail`.
+		# The line's picture is `linePhoto`, not its ready-made `thumbnail`: here only which of the product's
+		# photographs are the variant's own.
 		media {
-			alt
-			url(size: 128, format: WEBP)
-			...PhotoFacts
+			id
 		}
 		product {
 			media {
+				id
 				alt
 				url(size: 128, format: WEBP)
 				...PhotoFacts

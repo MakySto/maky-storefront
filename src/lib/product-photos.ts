@@ -5,13 +5,14 @@ import { isPlaceholderProductImage } from "@/lib/product-image";
  *
  * CFM never deletes a photograph it replaces: the old file's addresses have to keep answering. The old media
  * row stays in Saleor and is marked hidden, and the new one is uploaded hidden and shown once it is ready. So
- * a gallery as Saleor returns it also holds rows nobody may see, and NOT always at its end: during an
- * exchange CFM first puts the new photograph in its place and only then uncovers it (`gallery_lane.py`,
- * `_order` before `_switch`), and a run that stops between the two leaves a hidden photograph first. That is
- * why nothing in this shop asks Saleor for `thumbnail`: it is the file of the first row whatever its state,
- * and it carries nothing by which its state could be told. Every surface reads `media` with `...PhotoFacts`
- * and goes through `productPhotos` before it takes the first, the second or the main photograph, and before
- * an address is matched. `src/graphql/photo-facts.test.ts` refuses a query that does not.
+ * a gallery as Saleor returns it also holds rows nobody may see, and not always at its end: the very first
+ * photograph of a product is uploaded hidden, and the order can be changed by hand in Saleor, which does not mark
+ * a hidden row. (CFM's own exchange uncovers a photograph before it moves it to the front; until revision
+ * 72d22fc7 it was the other way round.) That is why nothing in this shop asks Saleor for `thumbnail`: it is the
+ * file of the first row whatever its state, and it carries nothing by which its state could be told. Every
+ * surface reads `media` with `...PhotoFacts` and goes through `productPhotos` before it takes the first, the
+ * second or the main photograph, and before an address is matched. `src/graphql/photo-facts.test.ts` refuses a
+ * query that does not.
  */
 
 /** Today's address of the photograph in CFM. */
@@ -70,7 +71,11 @@ function previousSources(photo: Pick<PhotoFacts, "metadata">): string[] {
 	}
 }
 
-type Photograph = PhotoFacts & { readonly url: string; readonly photo?: string | null };
+type Photograph = PhotoFacts & {
+	readonly id?: string | null;
+	readonly url: string;
+	readonly photo?: string | null;
+};
 
 /** A picture at all: no video, and not the grey "no image" file (`lib/product-image.ts`). */
 const isPhotograph = (item: Photograph): boolean =>
@@ -81,6 +86,27 @@ export function shownPhotos<T extends Photograph>(media: readonly T[] | null | u
 	return (media ?? []).filter((item) => isPhotograph(item) && isShownPhoto(item));
 }
 
+/** One photograph of the product: every row that is a version of it, and the one that is shown, if any may be. */
+type Place<T> = { rows: T[]; shown?: T };
+
+function places<T extends Photograph>(media: readonly T[] | null | undefined): Place<T>[] {
+	const found: Place<T>[] = [];
+	const byAddress = new Map<string, Place<T>>();
+	for (const item of media ?? []) {
+		if (!isPhotograph(item)) continue;
+		const source = photoValue(item, GALLERY_SOURCE_KEY);
+		const addresses = [...(source ? [source] : []), ...previousSources(item)];
+		let place = addresses.map((address) => byAddress.get(address)).find(Boolean);
+		if (!place) found.push((place = { rows: [] }));
+		place.rows.push(item);
+		for (const address of addresses) if (!byAddress.has(address)) byAddress.set(address, place);
+		if (!place.shown && isShownPhoto(item)) place.shown = item;
+	}
+	return found;
+}
+
+const shownOf = <T>(found: readonly Place<T>[]): T[] => found.flatMap(({ shown }) => (shown ? [shown] : []));
+
 /**
  * The photographs of a product as a customer sees them: the rows that may be shown, in gallery order, each
  * photograph once.
@@ -88,22 +114,31 @@ export function shownPhotos<T extends Photograph>(media: readonly T[] | null | u
  * Two rows are one photograph when one has the address the other has or had before. Both versions are visible
  * for a moment of every exchange (CFM uncovers the new one before it hides the old one, so that the product is
  * never without a picture), and for longer if it stops there; the one that stands first in the gallery is
- * shown. A photograph also keeps the first place any of its versions holds: while the new version waits hidden
- * at the front, the old one, already moved to the end, is still the product's main picture and not its last.
+ * shown. A photograph also keeps the first place any of its versions holds: if the new version waits hidden at
+ * the front, the old one, already moved to the end, is still the product's main picture and not its last.
  */
-export function productPhotos<T extends Photograph>(media: readonly T[] | null | undefined): T[] {
-	const places: { shown?: T }[] = [];
-	const byAddress = new Map<string, { shown?: T }>();
-	for (const item of media ?? []) {
-		if (!isPhotograph(item)) continue;
-		const source = photoValue(item, GALLERY_SOURCE_KEY);
-		const addresses = [...(source ? [source] : []), ...previousSources(item)];
-		let place = addresses.map((address) => byAddress.get(address)).find(Boolean);
-		if (!place) places.push((place = {}));
-		for (const address of addresses) if (!byAddress.has(address)) byAddress.set(address, place);
-		if (!place.shown && isShownPhoto(item)) place.shown = item;
-	}
-	return places.flatMap(({ shown }) => (shown ? [shown] : []));
+export const productPhotos = <T extends Photograph>(media: readonly T[] | null | undefined): T[] =>
+	shownOf(places(media));
+
+/** What a variant's own `media` is read for: which of the product's photographs they are. */
+export type VariantMedia = readonly { readonly id?: string | null }[] | null | undefined;
+
+/**
+ * The photographs of the product that belong to one variant, in the order of the product's gallery.
+ *
+ * Saleor answers `variant.media` in the order in which the photographs were assigned, not in the order of the
+ * gallery, and a main picture that CFM changes is always assigned last. So its first row says nothing: for the
+ * 3 227 variants that held two photographs on 2027-01-01 (every one a Nordrive roof rack) it was the other one,
+ * a bare bar instead of the set. Here it only names the photographs, and a photograph whose version the variant
+ * still holds was replaced is the variant's own in its new version too: CFM moves the new one to the front before
+ * it assigns it, and an exchange that stops there leaves the variant with the old one alone.
+ */
+export function variantPhotos<T extends Photograph>(
+	media: readonly T[] | null | undefined,
+	own: VariantMedia,
+): T[] {
+	const ids = new Set((own ?? []).flatMap(({ id }) => (id ? [id] : [])));
+	return shownOf(places(media).filter(({ rows }) => rows.some(({ id }) => id && ids.has(id))));
 }
 
 /**
@@ -114,13 +149,14 @@ export function productPhotos<T extends Photograph>(media: readonly T[] | null |
 export function linePhoto<T extends Photograph>(
 	variant:
 		| {
-				readonly media?: readonly T[] | null;
+				readonly media?: VariantMedia;
 				readonly product?: { readonly media?: readonly T[] | null } | null;
 		  }
 		| null
 		| undefined,
 ): T | null {
-	return productPhotos(variant?.media)[0] ?? productPhotos(variant?.product?.media)[0] ?? null;
+	const media = variant?.product?.media;
+	return variantPhotos(media, variant?.media)[0] ?? productPhotos(media)[0] ?? null;
 }
 
 /**

@@ -12,12 +12,20 @@ import { transformToProductCard } from "@/ui/components/plp/utils";
 /**
  * An exchange of a photograph as CFM performs it, looked at after every single write.
  *
- * `exchange` repeats the order of CFM's writes (CarFitManager-4, `apps/saleor_sync/gallery_lane.py` at 72d22fc7:
- * `_upload`, `apply`, `_order`, `_switch`). It is a transcription, not CFM's program: what it has to keep is WHEN a
- * row is without an address, hidden, moved and shown, because a page may be rendered between any two writes and a
- * run may stop there for good. The judge of what a customer may see is `seen` below, which knows the truth of each
- * row from the simulation itself and not from the code under test.
+ * `exchange` repeats the order of CFM's writes (CarFitManager-4, `apps/saleor_sync/gallery_lane.py` at 29f84ea1:
+ * `_upload`, `apply`, `_order`, `_retire`). It is a transcription, not CFM's program: what it has to keep is WHEN a
+ * row is without an address, hidden, moved, shown and assigned to the variant, because a page may be rendered
+ * between any two writes and a run may stop there for good. The judge of what a customer may see is `check` below,
+ * which knows the truth of each row from the simulation itself and not from the code under test.
+ *
+ * Every case also runs in the order CFM had until 72d22fc7, which moved a photograph to the front and gave it to
+ * the variant while it was still hidden. CFM no longer does that; a gallery can still look like it, because Saleor's
+ * own dashboard lets anybody move a hidden row.
  */
+
+/** CFM's order of writes, by the revision that has it. */
+type Order = "29f84ea1" | "72d22fc7";
+const ORDERS: readonly Order[] = ["29f84ea1", "72d22fc7"];
 
 type Photo = {
 	/** The version, and the name of its files: `A2`. */
@@ -36,6 +44,7 @@ type Row = {
 	visible: boolean;
 };
 
+/** `assigned` are the variant's photographs as Saleor answers them: in the order they were assigned. */
 type Shop = { rows: Row[]; assigned: string[] };
 
 const address = (name: string) => `https://carfitmanager.com/media/filer_public/${name}.jpg`;
@@ -59,11 +68,11 @@ const shopWith = (...photos: Photo[]): Shop => ({
 		metadata: publicFacts(photo),
 		visible: true,
 	})),
-	assigned: [photos[0]!.id],
+	assigned: photos.slice(0, 1).map(({ id }) => id),
 });
 
 /** CFM's writes that bring the gallery to `target`, one per step. Started again, it continues where it stopped. */
-function* exchange(shop: Shop, target: Photo[]): Generator<string> {
+function* exchange(shop: Shop, target: Photo[], writes: Order = "29f84ea1"): Generator<string> {
 	const rowOf = (id: string) => shop.rows.find((row) => row.id === id);
 	const wanted = target.map(({ id }) => id);
 	const arriving: string[] = [];
@@ -95,28 +104,40 @@ function* exchange(shop: Shop, target: Photo[]): Generator<string> {
 		yield `update ${photo.id}`;
 	}
 
-	const order = [...wanted, ...shop.rows.map(({ id }) => id).filter((id) => !wanted.includes(id))];
-	if (order.join() !== shop.rows.map(({ id }) => id).join()) {
-		shop.rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-		yield "reorder";
+	function* show() {
+		for (const id of arriving) {
+			const row = rowOf(id)!;
+			row.metadata.cfm_hidden_at = "";
+			row.visible = true;
+			yield `show ${id}`;
+		}
 	}
 	const hero = wanted[0]!;
-	if (!shop.assigned.includes(hero)) {
-		shop.assigned.push(hero);
-		yield `assign ${hero}`;
+	function* putFirst() {
+		const order = [...wanted, ...shop.rows.map(({ id }) => id).filter((id) => !wanted.includes(id))];
+		if (order.join() !== shop.rows.map(({ id }) => id).join()) {
+			shop.rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+			yield "reorder";
+		}
+		if (!shop.assigned.includes(hero)) {
+			shop.assigned.push(hero);
+			yield `assign ${hero}`;
+		}
 	}
-	for (const id of arriving) {
-		const row = rowOf(id)!;
-		row.metadata.cfm_hidden_at = "";
-		row.visible = true;
-		yield `show ${id}`;
+	if (writes === "29f84ea1") {
+		yield* show();
+		yield* putFirst();
+	} else {
+		yield* putFirst();
+		yield* show();
 	}
 	for (const row of shop.rows.filter(({ id, visible }) => visible && !wanted.includes(id))) {
 		row.metadata.cfm_hidden_at = "2027-01-15T09:31:00Z";
 		row.visible = false;
 		yield `hide ${row.id}`;
 	}
-	for (const id of shop.assigned.filter((assigned) => assigned !== hero)) {
+	// Only what left the gallery. A photograph that stays in it keeps the variant, also when it is no longer the first.
+	for (const id of shop.assigned.filter((assigned) => !wanted.includes(assigned))) {
 		shop.assigned = shop.assigned.filter((assigned) => assigned !== id);
 		yield `unassign ${id}`;
 	}
@@ -140,7 +161,7 @@ const DESCRIBED = address("A");
 /** One render of every surface that shows a picture of the product, as the ids of the versions it shows. */
 function surfaces(shop: Shop) {
 	const media = mediaOf(shop.rows);
-	const own = mediaOf(shop.rows.filter(({ id }) => shop.assigned.includes(id)));
+	const own = shop.assigned.map((id) => media.find((row) => row.id === id)!);
 	const variant = {
 		id: "UHJvZHVjdFZhcmlhbnQ6MQ==",
 		name: "TKS40016",
@@ -217,15 +238,15 @@ function surfaces(shop: Shop) {
 				]),
 			),
 			card: names([card.image === "/placeholder.svg" ? null : card.image, card.hoverImage]),
-			"cart and order line": names([linePhoto(variant)?.url]),
+			"cart and order line": names([linePhoto({ media: shop.assigned.map((id) => ({ id })), product })?.url]),
 			"line whose variant has no photo": names([linePhoto({ media: [], product })?.url]),
 			"offers, search and the home page": names(productPhotos(media).map(({ url }) => url)),
 		},
 	};
 }
 
-/** The rules every render has to keep, whatever moment it caught. */
-function check(shop: Shop, moment: string) {
+/** The rules every render has to keep, whatever moment it caught. `twice`: a pair CFM has not linked may be seen. */
+function check(shop: Shop, moment: string, { twice = false } = {}) {
 	const allowed = new Set(shop.rows.filter(({ visible }) => visible).map(({ id }) => id));
 	const page = surfaces(shop);
 	for (const [surface, shown] of Object.entries(page.lists)) {
@@ -234,26 +255,32 @@ function check(shop: Shop, moment: string) {
 			shown.filter((id) => !allowed.has(id)),
 			`hidden photo: ${at}`,
 		).toEqual([]);
-		expect(new Set(shown.map(photograph)).size, `a photo twice: ${at}`).toBe(shown.length);
+		if (!twice) expect(new Set(shown.map(photograph)).size, `a photo twice: ${at}`).toBe(shown.length);
 		if (allowed.size > 0) expect(shown.length, `no photo: ${at}`).toBeGreaterThan(0);
+	}
+	// The line of a cart or an order: of the photographs the variant has, the one the customer meets first.
+	const own = new Set(shop.assigned.map(photograph));
+	const { gallery } = page.lists;
+	if (!twice) {
+		expect(page.lists["cart and order line"], `the variant's photo, ${moment}`).toEqual(
+			[gallery.find((id) => own.has(photograph(id))) ?? gallery[0]].filter(Boolean),
+		);
 	}
 	// Seen from Saleor's copy, or, when the gallery no longer holds the photograph, left as the text has it.
 	expect([...allowed, DESCRIBED], `description, ${moment}`).toContain(page.description);
-	if (allowed.size > 0) {
-		expect(page.feed.skipped, `feed, ${moment}`).toBeNull();
-		expect(page.feed.items.map(({ price, availability }) => [price.amount, availability])).toEqual([
-			[899, "backorder"],
-		]);
-	}
+	// On sale at its price at every moment, and out of the feed only while there is no picture for it.
+	expect(page.feed.skipped, `feed, ${moment}`).toBe(allowed.size > 0 ? null : "no-image");
+	const offers = allowed.size > 0 ? page.feed.items : (page.feed.skipped && page.feed.unpictured) || [];
+	expect(offers.map(({ price, availability }) => [price.amount, availability])).toEqual([[899, "backorder"]]);
 	return page;
 }
 
 const seen = (shop: Shop, moment: string) => check(shop, moment).lists.gallery.join(" ");
 
 /** Runs an exchange to its end and returns each different gallery a visitor could have seen, in order. */
-function galleriesDuring(shop: Shop, target: Photo[]): string[] {
+function galleriesDuring(shop: Shop, target: Photo[], writes?: Order): string[] {
 	const galleries = [seen(shop, "before")];
-	for (const write of exchange(shop, target)) {
+	for (const write of exchange(shop, target, writes)) {
 		const gallery = seen(shop, `after: ${write}`);
 		if (gallery !== galleries.at(-1)) galleries.push(gallery);
 	}
@@ -270,44 +297,68 @@ const A3: Photo = { id: "A3", source: address("A3"), previous: [address("A")] };
 const B2: Photo = { id: "B2", source: address("B2"), previous: [address("B")] };
 const CARD: Photo = { id: "card", source: address("card"), role: "card" };
 
-const EXCHANGES: [string, Photo[], Photo[], string[]][] = [
+const MAIN: Photo = { ...A, role: "main" };
+
+/** What a visitor may see in turn, in CFM's order of today and, where it differs, in the earlier one. */
+const EXCHANGES: [string, Photo[], Photo[], string[], string[]?][] = [
 	["a better file at the same address", [A, B, C], [A2, B, C], ["A B C", "A2 B C"]],
 	["another file of the same photo", [A, B, C], [A3, B, C], ["A B C", "A3 B C"]],
-	["two photos at once", [A, B, C], [A3, B2, C], ["A B C", "A3 B C", "A3 B2 C"]],
+	["two photos at once", [A, B, C], [A3, B2, C], ["A B C", "A3 B2 C"], ["A B C", "A3 B C", "A3 B2 C"]],
 	["a photo in the middle", [A, B, C], [A, B2, C], ["A B C", "A B2 C"]],
 	["the only photo of a product", [A], [A3], ["A", "A3"]],
+	["the first photos of a product", [], [A, B], ["", "A", "A B"]],
 	["a photo that leaves", [A, B, C], [A, C], ["A B C", "A C B", "A C"]],
-	[
-		"a square card put in front",
-		[{ ...A, role: "main" }, B],
-		[CARD, { ...A, role: "main" }, B],
-		["A B", "card A B"],
-	],
-	["a new photo and another order", [A, B, C], [B, A3, C], ["A B C", "B A C", "B A3 C"]],
+	["a square put in front", [MAIN, B], [CARD, MAIN, B], ["A B", "A B card", "card A B"], ["A B", "card A B"]],
+	["a new photo and another order", [A, B, C], [B, A3, C], ["A B C", "B A3 C"], ["A B C", "B A C", "B A3 C"]],
 ];
+const CASES = EXCHANGES.flatMap(([name, before, target, galleries, earlier = galleries]) =>
+	ORDERS.map(
+		(writes) => [name, writes, before, target, writes === "29f84ea1" ? galleries : earlier] as const,
+	),
+);
 
 describe("an exchange of photographs, rendered after every write", () => {
-	it.each(EXCHANGES)("%s", (_, before, target, galleries) => {
-		expect(galleriesDuring(shopWith(...before), target)).toEqual(galleries);
+	it.each(CASES)("%s (%s)", (_, writes, before, target, galleries) => {
+		expect(galleriesDuring(shopWith(...before), target, writes)).toEqual(galleries);
 	});
 
-	it.each(EXCHANGES)("%s, stopped after any write and then started again", (_, before, target, galleries) => {
-		const writes = [...exchange(shopWith(...before), target)].length;
-		expect(writes).toBeGreaterThan(1);
-		for (let stop = 0; stop <= writes; stop += 1) {
-			const shop = shopWith(...before);
-			const run = exchange(shop, target);
-			for (let write = 0; write < stop; write += 1) run.next();
-			const stopped = seen(shop, `stopped after ${stop}`);
-			expect(galleries).toContain(stopped);
-			expect(galleriesDuring(shop, target)).toEqual(galleries.slice(galleries.indexOf(stopped)));
-		}
-	});
+	it.each(CASES)(
+		"%s (%s), stopped after any write and then started again",
+		(_, order, before, target, galleries) => {
+			const writes = [...exchange(shopWith(...before), target, order)].length;
+			expect(writes).toBeGreaterThan(1);
+			for (let stop = 0; stop <= writes; stop += 1) {
+				const shop = shopWith(...before);
+				const run = exchange(shop, target, order);
+				for (let write = 0; write < stop; write += 1) run.next();
+				const stopped = seen(shop, `stopped after ${stop}`);
+				expect(galleries).toContain(stopped);
+				expect(galleriesDuring(shop, target, order)).toEqual(galleries.slice(galleries.indexOf(stopped)));
+				// Once it is done, doing it again writes nothing.
+				expect([...exchange(shop, target, order)]).toEqual([]);
+			}
+		},
+	);
 
-	it("the main picture stays the old one until the new one may be seen, and then is the new one", () => {
+	/** What CFM does when somebody presses "return" at any moment: the earlier gallery is the target again. */
+	it.each(CASES.filter(([, , before]) => before.length > 0))(
+		"%s (%s), stopped after any write and then taken back",
+		(_, order, before, target) => {
+			const writes = [...exchange(shopWith(...before), target, order)].length;
+			for (let stop = 0; stop <= writes; stop += 1) {
+				const shop = shopWith(...before);
+				const run = exchange(shop, target, order);
+				for (let write = 0; write < stop; write += 1) run.next();
+				expect(galleriesDuring(shop, before, order).at(-1)).toBe(before.map(({ id }) => id).join(" "));
+				expect(shop.assigned).toContain(before[0]!.id);
+			}
+		},
+	);
+
+	it.each(ORDERS)("the main picture is the old one, then the new one, and never another (%s)", (writes) => {
 		const shop = shopWith(A, B, C);
 		const mains: string[] = [];
-		for (const write of exchange(shop, [A3, B, C])) {
+		for (const write of exchange(shop, [A3, B, C], writes)) {
 			const { lists } = check(shop, write);
 			for (const surface of [
 				"card",
@@ -320,6 +371,42 @@ describe("an exchange of photographs, rendered after every write", () => {
 			}
 		}
 		expect(mains.join(" ")).toMatch(/^(A )+(A3 ?)+$/);
+	});
+
+	/**
+	 * Saleor answers a variant's photographs in the order they were assigned. On 2027-01-01 that was the other one
+	 * first for each of the 3 227 variants with two (Nordrive roof racks: the bare bar, then the set), and CFM assigns
+	 * a new main photograph last. `check` holds the line to the gallery at every write; this names the files.
+	 */
+	it.each(ORDERS)("the line of a variant with more photographs follows the main one (%s)", (writes) => {
+		const shop = { ...shopWith(A, B, C), assigned: ["C", "A"] };
+		const lines = [check(shop, "before").lists["cart and order line"]].concat(
+			Array.from(
+				exchange(shop, [A3, B, C], writes),
+				(write) => check(shop, write).lists["cart and order line"],
+			),
+		);
+		expect(shop.assigned).toEqual(["C", "A3"]);
+		expect(lines.flat().join(" ")).toMatch(/^(A )+(A3 ?)+$/);
+
+		// Moved to the front and not assigned yet: the variant still holds only the old version.
+		const stopped = { ...shopWith(A, B, C), assigned: ["C", "A"] };
+		for (const write of exchange(stopped, [A3, B, C], writes)) {
+			if (write === "reorder") break;
+		}
+		expect(stopped.assigned).toEqual(["C", "A"]);
+		const moved = check(stopped, "moved, not assigned").lists["cart and order line"];
+		expect(moved).toEqual([writes === "29f84ea1" ? "A3" : "A"]);
+	});
+
+	it("a square in front becomes the picture of the line, and the wide photo stays with the variant", () => {
+		const shop = shopWith(MAIN, B);
+		const lines = Array.from(
+			exchange(shop, [CARD, MAIN, B]),
+			(write) => check(shop, write).lists["cart and order line"][0],
+		);
+		expect([...new Set(lines)]).toEqual(["A", "card"]);
+		expect(shop.assigned).toEqual(["A", "card"]);
 	});
 
 	it.each([
@@ -354,18 +441,29 @@ describe("an exchange of photographs, rendered after every write", () => {
 	});
 
 	/**
-	 * CFM gives a square its own address and no earlier one, so nothing tells the web that a newer square is the
-	 * old one in another version. Both are then seen for the moment between the two writes. With the old address
-	 * in the new one's list it is an exchange like any other, which is what the web asks CFM for.
+	 * CFM gives a square its own address and no earlier one (`sk_catalog/sources.py`, `_with_card`), so nothing tells
+	 * the web that a newer square is the old one in another version. Both are then seen from the moment the new one
+	 * is uncovered until the old one is hidden, and for as long as a run that stopped in between. With the old address
+	 * in the new one's list it is an exchange like any other, which is what the web asks CFM for. Either way the wide
+	 * photograph the square was made from is a photograph of its own.
 	 */
 	it("a newer square is the same photo only when CFM says so", () => {
 		const newer: Photo = { ...CARD, id: "card2", source: address("card2") };
 		const told = { ...newer, previous: [CARD.source] };
-		expect(galleriesDuring(shopWith(CARD, A), [told, A])).toEqual(["card A", "card2 A"]);
+		for (const writes of ORDERS) {
+			expect(galleriesDuring(shopWith(CARD, MAIN), [told, MAIN], writes)).toEqual(["card A", "card2 A"]);
+		}
 
-		const shop = shopWith(CARD, A);
-		const files = Array.from(exchange(shop, [newer, A]), () => surfaces(shop).lists.gallery.join(" "));
-		expect([...new Set(files)]).toEqual(["card A", "A card", "card2 A card", "card2 A"]);
+		const during = (writes: Order) => {
+			const shop = shopWith(CARD, MAIN);
+			return new Set(
+				Array.from(exchange(shop, [newer, MAIN], writes), (write) =>
+					check(shop, write, { twice: true }).lists.gallery.join(" "),
+				),
+			);
+		};
+		expect([...during("29f84ea1")]).toEqual(["card A", "card A card2", "card2 A card", "card2 A"]);
+		expect([...during("72d22fc7")]).toEqual(["card A", "A card", "card2 A card", "card2 A"]);
 	});
 });
 

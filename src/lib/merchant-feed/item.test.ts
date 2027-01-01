@@ -385,13 +385,16 @@ describe("a product with a real choice of variants", () => {
 			...v,
 			media: [
 				{
+					id: `photo-${i}`,
 					url: `https://media.maky.store/${i}.jpg`,
 					photo: `https://media.maky.store/${i}.webp`,
 					type: "IMAGE",
 				},
 			],
 		}));
-		const { items } = feedItemsFor({ ...twoVariants, variants }, "sk-eur");
+		// A variant's photographs are always some of the product's.
+		const media = variants.flatMap((v) => v.media);
+		const { items } = feedItemsFor({ ...twoVariants, media, variants }, "sk-eur");
 		expect(items.map((i) => i.imageLink)).toEqual([
 			"https://media.maky.store/0.jpg",
 			"https://media.maky.store/1.jpg",

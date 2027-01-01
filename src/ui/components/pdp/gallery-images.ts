@@ -1,4 +1,11 @@
-import { GALLERY_SOURCE_KEY, photoValue, productPhotos, type PhotoFacts } from "@/lib/product-photos";
+import {
+	GALLERY_SOURCE_KEY,
+	photoValue,
+	productPhotos,
+	type PhotoFacts,
+	variantPhotos,
+	type VariantMedia,
+} from "@/lib/product-photos";
 
 export type GalleryMedia = PhotoFacts & {
 	/** Saleor's ProductMedia id — stable across reordering and re-import. */
@@ -95,7 +102,7 @@ type GalleryProduct = {
 	variants?: readonly unknown[] | null;
 };
 
-type GalleryVariant = { media?: readonly GalleryMedia[] | null } | null | undefined;
+type GalleryVariant = { media?: VariantMedia } | null | undefined;
 
 const inGalleryOrder = (media: readonly GalleryMedia[] | null | undefined): GalleryMedia[] =>
 	(media ?? [])
@@ -116,8 +123,8 @@ const inGalleryOrder = (media: readonly GalleryMedia[] | null | undefined): Gall
 // What may be shown, and once each, is decided in `lib/product-photos.ts`. Deciding it here keeps a hidden
 // photograph and the "no image" placeholder out of the gallery, the enlarged photo, the product JSON-LD, the
 // Merchant feed and og:image at once, since all of them take the pictures from this module.
-const images = (media: readonly GalleryMedia[] | null | undefined): GalleryImage[] =>
-	productPhotos(inGalleryOrder(media)).map((item) => {
+const images = (photos: readonly GalleryMedia[]): GalleryImage[] =>
+	photos.map((item) => {
 		const sourceUrl = photoValue(item, GALLERY_SOURCE_KEY);
 		const named = photoValue(item, PHOTO_ROLE_KEY)?.toLowerCase();
 		const role = PHOTO_ROLES.find((known) => known === named);
@@ -146,19 +153,11 @@ const images = (media: readonly GalleryMedia[] | null | undefined): GalleryImage
  * falls back to the product's.
  */
 export function getGalleryImages(product: GalleryProduct, selectedVariant: GalleryVariant): GalleryImage[] {
-	const productImages = images(product.media);
-	const variantImages = images(selectedVariant?.media);
-
+	const media = inGalleryOrder(product.media);
 	const hasVariantChoice = (product.variants?.length ?? 0) > 1;
-	if (hasVariantChoice && variantImages.length > 0) {
-		return variantImages;
-	}
-
-	if (productImages.length > 0) {
-		return productImages;
-	}
+	const own = hasVariantChoice ? variantPhotos(media, selectedVariant?.media) : [];
 
 	// Empty when nothing may be shown: the gallery has its localized "no image" state, and the page falls back to
 	// the generic share card. Saleor's ready-made `thumbnail` is not asked for, it may be the hidden photograph.
-	return variantImages;
+	return images(own.length > 0 ? own : productPhotos(media));
 }

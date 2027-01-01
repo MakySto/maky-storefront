@@ -124,13 +124,14 @@ describe("the order in the account", () => {
 
 	it("shows the variant's photo, else the product's, and never one CFM has hidden", async () => {
 		const photo = (id: string, hidden = "") => ({
+			id,
 			url: `https://cdn.maky.store/thumbnails/products/${id}_256.webp`,
 			alt: "",
 			type: "IMAGE",
 			metadata: [{ key: "cfm_hidden_at", value: hidden }],
 		});
 		const HIDDEN_PHOTO = photo("new", "2027-01-15T09:30:00Z");
-		const images = async (variant: object[], product: object[]) => {
+		const images = async (variant: { id: string }[], product: object[]) => {
 			const { html } = await page({
 				...ORDER,
 				lines: [
@@ -138,7 +139,7 @@ describe("the order in the account", () => {
 						...line,
 						variant: {
 							...line.variant,
-							media: variant,
+							media: variant.map(({ id }) => ({ id })),
 							product: { ...line.variant.product, media: product },
 						},
 					},
@@ -146,8 +147,11 @@ describe("the order in the account", () => {
 			});
 			return [...html.matchAll(/<img src="[^"]*\/(\w+)_256\.webp"/g)].map(([, id]) => id);
 		};
-		expect(await images([photo("own")], [photo("first")])).toEqual(["own"]);
-		expect(await images([HIDDEN_PHOTO, photo("own")], [photo("first")])).toEqual(["own"]);
+		const [first, own] = [photo("first"), photo("own")];
+		expect(await images([own], [first, own])).toEqual(["own"]);
+		expect(await images([HIDDEN_PHOTO, own], [HIDDEN_PHOTO, first, own])).toEqual(["own"]);
+		// The photograph assigned last is the one that stands first in the gallery.
+		expect(await images([own, first], [first, own])).toEqual(["first"]);
 		expect(await images([HIDDEN_PHOTO], [HIDDEN_PHOTO, photo("first")])).toEqual(["first"]);
 		expect(await images([HIDDEN_PHOTO], [HIDDEN_PHOTO])).toEqual([]);
 	});
