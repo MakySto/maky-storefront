@@ -8,13 +8,14 @@
 // of the suite. With the real types the same suite has none.
 //
 // The schema of the Saleor Core that production runs is published with Saleor's source. This fetches
-// that one file, pinned to a commit and to a SHA-256, keeps it under node_modules/.cache and points both
+// that one file, of one release and with one SHA-256, keeps it under node_modules/.cache and points both
 // codegens (storefront and checkout) at it, so the documents are validated against the schema they will
 // meet. `vitest.global-setup.ts` calls it when the types are missing.
 //
 // Not for builds. `pnpm build` keeps `prebuild` -> `generate:all` against the live API, so what ships is
 // generated from what production answers. Move SALEOR_SCHEMA with the Saleor upgrade (`{ shop { version } }`):
-// version, commit and hash together.
+// version and hash together. A document that uses something the pinned version lacks fails here and in the CI,
+// which is how a pin left behind shows.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -24,13 +25,13 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
- * The Saleor Core production runs. A commit cannot be moved the way a tag can, and the hash makes a
- * truncated or altered download fail instead of generating types from it.
+ * The Saleor Core production runs: the release whose schema is fetched, and the hash of that schema. The hash
+ * is the pin: a release tag that was moved, and a truncated or altered download, fail instead of generating
+ * types from it.
  */
 export const SALEOR_SCHEMA = {
-	version: "3.23.31",
-	commit: "a1ab3a23a3f5711bb74abb3a2972cf28454cb59e",
-	sha256: "36a111ba8f822b25a62fa82df0d7e4477e1aebc611d70adb83f5006a5cf76624",
+	version: "3.23.56",
+	sha256: "eccbe3cb0bfe73ffa9885f3291f8ebe533366d39fc8050d0c9e6a45d6a981772",
 };
 
 /** What the two codegens write. Both are gitignored. */
@@ -55,7 +56,7 @@ export async function ensureSchema({ cacheDir, schema = SALEOR_SCHEMA, fetchImpl
 	const file = path.join(cacheDir, `schema-${schema.version}.graphql`);
 	if (existsSync(file) && sha256(readFileSync(file)) === schema.sha256) return file;
 
-	const url = `https://raw.githubusercontent.com/saleor/saleor/${schema.commit}/saleor/graphql/schema.graphql`;
+	const url = `https://raw.githubusercontent.com/saleor/saleor/${schema.version}/saleor/graphql/schema.graphql`;
 	const response = await fetchImpl(url, { signal: AbortSignal.timeout(60_000) });
 	if (!response.ok) throw new Error(`${url} answered ${response.status}`);
 

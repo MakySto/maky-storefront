@@ -6,9 +6,9 @@
 // `src/checkout/lib/b2b/maky-b2b-v1.graphql` is what `graphql.test.ts` validates the storefront's B2B documents
 // against, and runs the readiness probe on. It is not written by hand: this derives it from the schema the backend
 // commits (`saleor/graphql/schema.graphql` of MakySto/maky-saleor) as everything that schema adds to the pinned
-// Saleor 3.23.31 (`SALEOR_SCHEMA` in generate-offline.mjs), and nothing else.
+// Saleor (`SALEOR_SCHEMA` in generate-offline.mjs), and nothing else.
 //
-// It refuses a backend schema that removes or changes anything 3.23.31 already has (the storefront's generated types
+// It refuses a backend schema that removes or changes anything that version already has (the storefront's generated types
 // would no longer describe that backend), and it proves its own result: the pinned schema extended by the file has
 // exactly the backend's types, fields, arguments and enum values. The provenance (repository, commit, file hash) goes
 // into the file's header; the commit is read from the backend checkout's git, or given as `--commit <sha>`.
@@ -216,7 +216,7 @@ export function extensionHeader(source) {
 		"# GENERATED, do not edit: node scripts/b2b-schema-extension.mjs <maky-saleor>/saleor/graphql/schema.graphql",
 		`# Source: ${source.repository} ${source.commit}, saleor/graphql/schema.graphql`,
 		`#         sha256 ${source.backendSha256}`,
-		`# Base:   Saleor ${SALEOR_SCHEMA.version} (${SALEOR_SCHEMA.commit}), sha256 ${SALEOR_SCHEMA.sha256}`,
+		`# Base:   Saleor ${SALEOR_SCHEMA.version}, sha256 ${SALEOR_SCHEMA.sha256}`,
 		"#",
 		"# The pinned schema extended by this file has exactly the backend's types, fields, arguments and enum values",
 		"# (the script checks it). Kept outside `src/checkout/graphql/**` on purpose: that glob is what",
