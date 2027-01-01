@@ -5,6 +5,8 @@ import {
 	fittedSize,
 	holdsWholePhoto,
 	keepInStage,
+	stepIn,
+	stepOut,
 	zoomAround,
 	zoomLimit,
 	zoomStep,
@@ -48,6 +50,30 @@ describe("keeping the photograph on the stage", () => {
 	});
 });
 
+describe("the + and − buttons", () => {
+	const pressesIn = (limit: number) => {
+		const scales = [1];
+		while (scales.at(-1)! < limit) scales.push(stepIn(scales.at(-1)!, limit));
+		return scales.slice(1).map((scale) => Number(scale.toFixed(2)));
+	};
+
+	it("reach the limit in a few presses, and the last one is worth pressing", () => {
+		expect(pressesIn(4)).toEqual([1.6, 2.56, 4]);
+		expect(pressesIn(1.95)).toEqual([1.6, 1.95]);
+		expect(pressesIn(1.7)).toEqual([1.7]);
+	});
+
+	it("go back to the whole photograph, and never past it", () => {
+		expect(stepOut(4)).toBe(2.5);
+		expect(stepOut(1.7)).toBe(1);
+		expect(stepOut(1)).toBe(1);
+	});
+
+	it("do not shrink a photograph two fingers had opened further than the limit", () => {
+		expect(stepIn(3, 2)).toBe(3);
+	});
+});
+
 describe("zooming around a point", () => {
 	const pointOf = (view: typeof FITTED_VIEW, at: { x: number; y: number }) => ({
 		x: (at.x - view.x) / view.scale,
@@ -77,6 +103,7 @@ describe("when the stored file is worth loading", () => {
 
 	it("is, when the photograph was made smaller, or nothing is known about it", () => {
 		expect(holdsWholePhoto(url, 1920)).toBe(false);
+		expect(holdsWholePhoto(url.replace("w=1920", "w=1200"), 1200)).toBe(false);
 		expect(holdsWholePhoto(url, 0)).toBe(false);
 		expect(holdsWholePhoto("https://cdn.maky.store/a.jpg", 1400)).toBe(false);
 	});

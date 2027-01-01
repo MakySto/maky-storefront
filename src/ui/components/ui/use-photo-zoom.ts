@@ -7,6 +7,8 @@ import {
 	fittedSize,
 	holdsWholePhoto,
 	keepInStage,
+	stepIn,
+	stepOut,
 	zoomAround,
 	zoomLimit,
 	zoomStep,
@@ -42,7 +44,7 @@ const readPageZoom = () => (window.visualViewport?.scale ?? 1) > 1.01;
 
 /**
  * Zooming the photograph in the lightbox: click or wheel with a mouse, double tap or two fingers on a phone,
- * the button and the arrow keys with a keyboard. At the fitted size a drag of one finger is a swipe and goes to
+ * the buttons and the arrow keys with a keyboard. At the fitted size a drag of one finger is a swipe and goes to
  * `onSwipe`; enlarged, it moves the photograph.
  *
  * `originalWanted` turns true at the first zoom of a photograph whose stored file has more to show than the
@@ -55,6 +57,8 @@ export function usePhotoZoom(
 	const [view, setView] = React.useState<PhotoView>(FITTED_VIEW);
 	const [dragging, setDragging] = React.useState(false);
 	const [originalWanted, setOriginalWanted] = React.useState(false);
+	/** How far the photograph on the stage goes; 0 until there is one. Grows when the stored file arrives. */
+	const [limit, setLimit] = React.useState(0);
 	const viewRef = React.useRef<PhotoView>(FITTED_VIEW);
 	const photo = React.useRef({ width: 0, whole: false });
 	const pointers = React.useRef(new Map<number, Point>());
@@ -77,6 +81,7 @@ export function usePhotoZoom(
 		const fitted = fittedSize(stage, { width: image.naturalWidth, height: image.naturalHeight });
 		return { stage, fitted, limit: zoomLimit(fitted, photo.current.width) };
 	}, [stageRef]);
+	const noteLimit = React.useCallback(() => setLimit(measure()?.limit ?? 0), [measure]);
 
 	const zoomTo = React.useCallback(
 		(from: PhotoView, wanted: number, at: Point, to?: Point) => {
@@ -93,6 +98,10 @@ export function usePhotoZoom(
 		zoomTo(FITTED_VIEW, zoomStep(measure()?.limit ?? 1), at);
 	};
 
+	/** One press of + or −: the middle of what is on the stage stays in the middle. */
+	const closer = () => zoomTo(viewRef.current, stepIn(viewRef.current.scale, measure()?.limit ?? 1), CENTRE);
+	const further = () => zoomTo(viewRef.current, stepOut(viewRef.current.scale), CENTRE);
+
 	const moveBy = (x: number, y: number) => {
 		const now = measure();
 		const from = viewRef.current;
@@ -108,11 +117,13 @@ export function usePhotoZoom(
 		setView(FITTED_VIEW);
 		setDragging(false);
 		setOriginalWanted(false);
+		setLimit(0);
 	}, []);
 
 	/** The stage's own picture: `naturalWidth` of an image with a `srcset` is not its pixels, a bare copy's is. */
 	const noteStagePicture = (image: HTMLImageElement) => {
 		const url = image.currentSrc;
+		noteLimit();
 		const copy = new Image();
 		copy.onload = () => {
 			if (stageRef.current?.querySelector("img")?.currentSrc !== url) return;
@@ -120,11 +131,13 @@ export function usePhotoZoom(
 				width: Math.max(photo.current.width, copy.naturalWidth),
 				whole: holdsWholePhoto(url, copy.naturalWidth),
 			};
+			noteLimit();
 		};
 		copy.src = url;
 	};
 	const noteOriginal = (image: HTMLImageElement) => {
 		photo.current.width = Math.max(photo.current.width, image.naturalWidth);
+		noteLimit();
 	};
 
 	const fromCentre = (event: { clientX: number; clientY: number }): Point => {
@@ -152,13 +165,14 @@ export function usePhotoZoom(
 		// A turned phone or a resized window: the old position means nothing in the new stage.
 		const resize = new ResizeObserver(() => {
 			if (viewRef.current.scale > 1) show(FITTED_VIEW);
+			noteLimit();
 		});
 		resize.observe(stage);
 		return () => {
 			stage.removeEventListener("wheel", onWheel);
 			resize.disconnect();
 		};
-	}, [show, stageRef, zoomTo]);
+	}, [noteLimit, show, stageRef, zoomTo]);
 
 	const begin = (flags: Pick<Gesture, "moved" | "pinched">) => {
 		const points = [...pointers.current.values()];
@@ -245,10 +259,14 @@ export function usePhotoZoom(
 		photoStyle: {
 			transform: view.scale > 1 ? `translate(${view.x}px, ${view.y}px) scale(${view.scale})` : undefined,
 		} satisfies React.CSSProperties,
+		scale: view.scale,
 		zoomed: view.scale > 1,
+		canGoCloser: view.scale < limit - 0.01,
 		dragging,
 		originalWanted,
-		toggle,
+		closer,
+		further,
+		fit: () => show(FITTED_VIEW),
 		moveBy,
 		reset,
 		noteStagePicture,
