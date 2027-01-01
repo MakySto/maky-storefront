@@ -26,7 +26,11 @@ afterEach(() => {
 });
 
 // The hero's scenery is read from Saleor; it carries no structured data, so it is left out.
-vi.mock("@/lib/homepage/scenery", () => ({ getSceneryOrNone: async () => null, heroImage: () => null }));
+vi.mock("@/lib/homepage/scenery", () => ({
+	getSceneryOrNone: async () => null,
+	heroImage: () => null,
+	heroWithPhoto: (_: unknown, key: string) => key,
+}));
 
 /** Every element in a tree, including ones passed through props such as `vehicleAction`. */
 function elementsIn(node: unknown): ReactElement[] {
