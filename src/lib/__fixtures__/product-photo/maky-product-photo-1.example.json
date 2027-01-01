@@ -1,0 +1,52 @@
+{
+  "contract": "maky.product-photo/1",
+  "source": {
+    "sha256": "5f0c2b6a1d7e4c3f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f",
+    "original_filename": "nosic-na-bicykle.jpg",
+    "origin": "manufacturer",
+    "state": "verified_original",
+    "format": "jpeg",
+    "width": 4800,
+    "height": 4800,
+    "bytes": 6412331
+  },
+  "version": {
+    "profile": "maky_product_v1",
+    "role": "main",
+    "composition": {"crop": null, "fit": "pad", "fill": 90},
+    "url": "https://carfitmanager.com/media/maky-product/v1/9b1f4e0c7d2a48f6b3c5d7e9f1a2b4c6.jpg",
+    "sha256": "9b1f4e0c7d2a48f6b3c5d7e9f1a2b4c6d8e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8",
+    "mime": "image/jpeg",
+    "width": 3000,
+    "height": 3000,
+    "bytes": 1204331,
+    "state": "ready",
+    "previous": null
+  },
+  "usage": {
+    "product_image_id": 481516,
+    "source_url": "https://carfitmanager.com/media/filer_public/3a/7f/nosic-na-bicykle-1400.jpg",
+    "file_hash": "9b1f4e0c7d2a48f6b3c5d7e9f1a2b4c6d8e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8",
+    "fingerprint": "7ee02a11949e9982bfc7339601930b922d08e2725d6f9505f341f17cde778478",
+    "fingerprint_provenance": "MAKY_PHOTO_VERSION_SHA256",
+    "alt": "Nosič bicyklov na ťažné zariadenie",
+    "alt_provenance": "product_image_fallback",
+    "is_primary": true,
+    "publication_url": "https://carfitmanager.com/media/maky-product/v1/9b1f4e0c7d2a48f6b3c5d7e9f1a2b4c6.jpg",
+    "illustrative": true,
+    "role": "main",
+    "aliases": ["https://carfitmanager.com/media/filer_public/91/0c/nosic-na-bicykle-4800.jpg"],
+    "width": 3000,
+    "height": 3000
+  },
+  "productMedia": {
+    "mediaUrl": "https://carfitmanager.com/media/maky-product/v1/9b1f4e0c7d2a48f6b3c5d7e9f1a2b4c6.jpg",
+    "alt": "Nosič bicyklov na ťažné zariadenie",
+    "metadata": {
+      "cfm_illustrative": "true",
+      "cfm_photo_role": "main",
+      "cfm_source_aliases": "[\"https://carfitmanager.com/media/filer_public/91/0c/nosic-na-bicykle-4800.jpg\"]",
+      "cfm_source_url": "https://carfitmanager.com/media/filer_public/3a/7f/nosic-na-bicykle-1400.jpg"
+    }
+  }
+}

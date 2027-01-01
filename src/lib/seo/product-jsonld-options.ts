@@ -3,7 +3,7 @@ import { quoteInsteadOfPrice } from "@/config/quote-only";
 import { publicSku } from "@/lib/product-code";
 import { publicEan } from "@/lib/product-ean";
 import { productHref } from "@/lib/product-url";
-import { type GalleryImage, publishedImageUrls } from "@/ui/components/pdp/gallery-images";
+import { type PublishedImage, publishedImageUrls } from "@/ui/components/pdp/gallery-images";
 import { type buildProductJsonLd } from "./json-ld";
 
 /**
@@ -64,7 +64,7 @@ export type ProductJsonLdOptions = Parameters<typeof buildProductJsonLd>[0];
 export function productJsonLdOptions(
 	product: OfferProduct,
 	channel: string,
-	images: readonly Pick<GalleryImage, "url" | "originalUrl" | "illustrative" | "sourceUrl">[],
+	images: readonly PublishedImage[],
 ): ProductJsonLdOptions {
 	// The page shows a quote button instead of a price here, so the markup states no price either.
 	const quoteOnly = quoteInsteadOfPrice({

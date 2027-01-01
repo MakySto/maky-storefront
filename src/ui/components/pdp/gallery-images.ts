@@ -19,6 +19,16 @@ export const ILLUSTRATIVE_KEY = "cfm_illustrative";
 /** CFM's public metadata key for the address a picture came from. */
 export const SOURCE_URL_KEY = "cfm_source_url";
 
+/** CFM's public metadata key for what the picture is for (`PRODUCT_PHOTO_V1`, §4). */
+export const PHOTO_ROLE_KEY = "cfm_photo_role";
+
+/**
+ * `card` a long product composed into a square, `main` the studio picture, `gallery` another studio view,
+ * `scene` on a car or a detail, `drawing` measurements. A word that is none of these counts as no role.
+ */
+const PHOTO_ROLES = ["card", "main", "gallery", "scene", "drawing"] as const;
+export type PhotoRole = (typeof PHOTO_ROLES)[number];
+
 export type GalleryImage = {
 	id?: string | null;
 	url: string;
@@ -28,6 +38,8 @@ export type GalleryImage = {
 	illustrative?: boolean;
 	/** Where CFM took the picture from. Two rows with the same source are the same photograph. */
 	sourceUrl?: string;
+	/** What CFM made the picture for. Absent: CFM has not said, and only the gallery order counts. */
+	role?: PhotoRole;
 };
 
 /** Exports refer to the stored file even when the gallery uses a generated rendition. */
@@ -35,20 +47,41 @@ export function publishedImageUrl(image: Pick<GalleryImage, "url" | "originalUrl
 	return image.originalUrl ?? image.url;
 }
 
-type PublishedImage = Pick<GalleryImage, "url" | "originalUrl" | "illustrative" | "sourceUrl">;
+export type PublishedImage = Pick<
+	GalleryImage,
+	"url" | "originalUrl" | "illustrative" | "sourceUrl" | "role"
+>;
+
+/**
+ * How well a picture stands for the product where only one is shown, lower first:
+ *
+ *     the product itself       card, main, gallery or no role, scene
+ *     only an illustration     card, main, gallery or no role, scene
+ *     a drawing                last, whoever it shows
+ *
+ * The truth of the picture comes before its role (owner, 2027-01-01): a photograph of another product or
+ * on another car never stands before one of this product, not even as `main` or `card`.
+ */
+function mainRank({ illustrative, role }: PublishedImage): number {
+	if (role === "drawing") return 8;
+	return (illustrative ? 4 : 0) + (role === "card" ? 0 : role === "main" ? 1 : role === "scene" ? 3 : 2);
+}
 
 /**
  * The gallery as Google and a shared link get it: the structured data, the share image and the Merchant
  * feed all read this one list, so the three name the same main picture.
  *
- * It differs from the gallery on the page in two things. The page labels an illustrative picture; an
- * address in a feed carries no label, so a picture of the product itself goes first when there is one.
- * And a photograph stored twice is named once. Nothing is left out for being illustrative: a product
- * that has no other picture keeps it, and stays in the feed.
+ * It differs from the gallery on the page in two things. The page shows every picture and labels an
+ * illustrative one; an address in a feed carries no label and only the first one is the product's face,
+ * so the best one goes first (`mainRank`, the gallery order among equals) and the rest keep their order.
+ * And a photograph stored twice is named once. Nothing is left out for its role or for being
+ * illustrative: a product that has no other picture keeps it, and stays in the feed.
  */
 export function publishedImageUrls(gallery: readonly PublishedImage[]): string[] {
-	const own = gallery.findIndex((image) => !image.illustrative);
-	const ordered = own > 0 ? [gallery[own]!, ...gallery.slice(0, own), ...gallery.slice(own + 1)] : gallery;
+	const best = Math.min(...gallery.map(mainRank));
+	const main = gallery.findIndex((image) => mainRank(image) === best);
+	const ordered =
+		main > 0 ? [gallery[main]!, ...gallery.slice(0, main), ...gallery.slice(main + 1)] : gallery;
 	const seen = new Set<string>();
 	const urls: string[] = [];
 	for (const image of ordered) {
@@ -97,6 +130,8 @@ const images = (media: readonly GalleryMedia[] | null | undefined): GalleryImage
 		})
 		.map(({ item }) => {
 			const sourceUrl = metadataValue(item, SOURCE_URL_KEY);
+			const named = metadataValue(item, PHOTO_ROLE_KEY)?.toLowerCase();
+			const role = PHOTO_ROLES.find((known) => known === named);
 			return {
 				id: item.id,
 				url: item.photo || item.url,
@@ -104,6 +139,7 @@ const images = (media: readonly GalleryMedia[] | null | undefined): GalleryImage
 				alt: item.alt,
 				...(metadataValue(item, ILLUSTRATIVE_KEY)?.toLowerCase() === "true" ? { illustrative: true } : {}),
 				...(sourceUrl ? { sourceUrl } : {}),
+				...(role ? { role } : {}),
 			};
 		});
 

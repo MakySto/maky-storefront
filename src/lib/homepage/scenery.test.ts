@@ -4,7 +4,9 @@ vi.mock("@/lib/graphql", () => ({ executePublicGraphQL: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/cms/client", () => ({ fetchCmsPage: vi.fn() }));
 
-const { resolveScenery, heroImage, heroWithPhoto, mergeScenery, missingPhotos } = await import("./scenery");
+const { resolveScenery, heroImage, heroWithPhoto, mergeScenery, missingPhotos, sceneryUrls } = await import(
+	"./scenery"
+);
 const {
 	HERO_SCENERY,
 	TILE_SCENERY,
@@ -118,5 +120,52 @@ describe("scenery", () => {
 			"home-hero-roofBox Product:302/ProductMedia:798",
 			"banner-stresne-boxy Product:302/ProductMedia:798",
 		]);
+	});
+
+	describe("a configured photo CFM has put in again as a better file", () => {
+		const { photo } = HERO_SCENERY.winter;
+		const NEW_ID = "UHJvZHVjdE1lZGlhOjk5OTk5OQ=="; // ProductMedia:999999
+		const row = (id: string, url: string, rows: Record<string, string> = {}) => ({
+			id,
+			url,
+			metadata: Object.entries(rows).map(([key, value]) => ({ key, value })),
+		});
+		const from = (...media: ReturnType<typeof row>[]) => sceneryUrls([{ id: photo.productId, media }]);
+
+		it("is found under its new id by its address, and the log says which id to write down", () => {
+			const { urls, moved } = from(
+				row("UHJvZHVjdE1lZGlhOjE=", "https://cdn.example/other.jpg", {
+					cfm_source_url: "https://cfm/other.jpg",
+				}),
+				row(NEW_ID, "https://cdn.example/better.jpg", { cfm_source_url: photo.sourceUrl! }),
+			);
+			expect(resolveScenery(urls).heroes.winter).toEqual({
+				url: "https://cdn.example/better.jpg",
+				position: photo.position,
+				mobilePosition: photo.mobilePosition,
+				source: "saleor",
+			});
+			expect(moved).toEqual(["home-hero-winter Product:30317/ProductMedia:148666 -> ProductMedia:999999"]);
+			expect(missingPhotos(urls)).not.toContainEqual(expect.stringContaining("ProductMedia:148666"));
+		});
+
+		it("is found by an address the new row only lists", () => {
+			const { urls } = from(
+				row(NEW_ID, "https://cdn.example/better.jpg", {
+					cfm_source_url: "https://cfm/new.jpg",
+					cfm_source_aliases: JSON.stringify([photo.sourceUrl]),
+				}),
+			);
+			expect(urls.get(key(photo))).toBe("https://cdn.example/better.jpg");
+		});
+
+		it("keeps the configured row while Saleor still has it, and never takes another product's", () => {
+			const better = row(NEW_ID, "https://cdn.example/better.jpg", { cfm_source_url: photo.sourceUrl! });
+			const both = from(row(photo.mediaId, "https://cdn.example/today.webp"), better);
+			expect(both.urls.get(key(photo))).toBe("https://cdn.example/today.webp");
+			expect(both.moved).toEqual([]);
+			const elsewhere = sceneryUrls([{ id: HERO_SCENERY.roofBox.photo.productId, media: [better] }]);
+			expect(elsewhere.urls.has(key(photo))).toBe(false);
+		});
 	});
 });

@@ -10,6 +10,12 @@ query HomeImagery($ids: [ID!]!, $channel: String!) {
 				media {
 					id
 					url
+					# CFM replaces a photo with a better file as a NEW media row that keeps its address in the
+					# description (`cfm_source_url`); the configured photo is found by it when its id is gone.
+					metadata {
+						key
+						value
+					}
 				}
 			}
 		}

@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { answered, faulted, valueOrLastGood, type CachedRead } from "@/lib/cache-fault";
 import { HomeImageryDocument } from "@/gql/graphql";
 import { CHANNEL_MAP } from "@/lib/channel-map";
+import { photoAddresses } from "@/lib/gallery-photos";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { publishableProductImage } from "@/lib/product-image";
 import { getCmsScenery, type CmsScenery, type CmsSceneryPhoto } from "@/lib/cms/scenery";
@@ -85,16 +86,56 @@ async function readScenery(): Promise<CachedRead<Scenery>> {
 	});
 	if (!result.ok) return faulted(`[Scenery] photos unavailable: ${result.error.message}`);
 
-	const urls = new Map<string, string>();
-	for (const { node } of result.data.products?.edges ?? []) {
-		for (const media of node.media ?? []) {
-			const url = publishableProductImage(media.url);
-			if (url) urls.set(`${node.id}/${media.id}`, url);
-		}
-	}
+	const { urls, moved } = sceneryUrls((result.data.products?.edges ?? []).map(({ node }) => node));
+	if (moved.length) console.warn(`[Scenery] configured photos under a new id: ${moved.join(", ")}`);
 	const gone = missingPhotos(urls);
 	if (gone.length) console.warn(`[Scenery] configured photos gone from Saleor: ${gone.join(", ")}`);
 	return answered(resolveScenery(urls));
+}
+
+type SceneryProduct = {
+	readonly id: string;
+	readonly media?:
+		| readonly {
+				readonly id: string;
+				readonly url: string;
+				readonly metadata?: readonly { key: string; value: string }[] | null;
+		  }[]
+		| null;
+};
+
+/**
+ * The stored files by the configured `<product>/<media>`. A configured photo whose media row is gone is taken
+ * from the row of the same product that carries its `sourceUrl`: CFM put a better file in, and the photograph
+ * is the same. `moved` says which, for the log, so that somebody writes the new id into the configuration.
+ */
+export function sceneryUrls(products: readonly SceneryProduct[]): {
+	urls: Map<string, string>;
+	moved: string[];
+} {
+	const urls = new Map<string, string>();
+	const bySource = new Map<string, { id: string; url: string }>();
+	for (const product of products) {
+		for (const media of product.media ?? []) {
+			const url = publishableProductImage(media.url);
+			if (!url) continue;
+			urls.set(`${product.id}/${media.id}`, url);
+			const { source, aliases } = photoAddresses(media.metadata);
+			for (const address of source ? [source, ...aliases] : aliases) {
+				const key = `${product.id}/${address}`;
+				if (address === source || !bySource.has(key)) bySource.set(key, { id: media.id, url });
+			}
+		}
+	}
+	const moved: string[] = [];
+	for (const { placement, photo } of sceneryPlacements()) {
+		const key = `${photo.productId}/${photo.mediaId}`;
+		const successor = photo.sourceUrl ? bySource.get(`${photo.productId}/${photo.sourceUrl}`) : undefined;
+		if (!successor || urls.has(key)) continue;
+		urls.set(key, successor.url);
+		moved.push(`${placement} ${atob(photo.productId)}/${atob(photo.mediaId)} -> ${atob(successor.id)}`);
+	}
+	return { urls, moved };
 }
 
 /**
