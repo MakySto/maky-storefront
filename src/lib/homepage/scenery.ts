@@ -11,6 +11,7 @@ import {
 	HERO_SCENERY,
 	TILE_SCENERY,
 	WINTER_BAND_SCENERY,
+	sceneryPlacements,
 	sceneryProductIds,
 	type HeroSceneKey,
 	type SceneryPhoto,
@@ -91,7 +92,19 @@ async function readScenery(): Promise<CachedRead<Scenery>> {
 			if (url) urls.set(`${node.id}/${media.id}`, url);
 		}
 	}
+	const gone = missingPhotos(urls);
+	if (gone.length) console.warn(`[Scenery] configured photos gone from Saleor: ${gone.join(", ")}`);
 	return answered(resolveScenery(urls));
+}
+
+/**
+ * The placements whose configured photo Saleor no longer has: `<placement> <product>/<media>`. Such a placement
+ * falls back in silence, so this line in the log is how anybody learns that the configuration needs a new id.
+ */
+export function missingPhotos(urls: ReadonlyMap<string, string>): string[] {
+	return sceneryPlacements()
+		.filter(({ photo }) => !urls.has(`${photo.productId}/${photo.mediaId}`))
+		.map(({ placement, photo }) => `${placement} ${atob(photo.productId)}/${atob(photo.mediaId)}`);
 }
 
 /** Pure half of `getScenery`, exported for the test: configuration + stored files → scenery. */
@@ -132,6 +145,17 @@ export function resolveScenery(urls: ReadonlyMap<string, string>): Scenery {
 }
 
 /**
+ * The market's chosen hero, or the other configured one while the chosen photo is gone from Saleor (a gallery
+ * cleaned up, a file replaced by a new media row): the hero is always a photograph (owner, 2026-12-07). The
+ * whole scene changes with the key (photo, grade, the product the card names), so the card never says "in the
+ * photo" about a product that is not.
+ */
+export function heroWithPhoto(scenery: Scenery | null, key: HeroSceneKey): HeroSceneKey {
+	if (!scenery || scenery.heroes[key]) return key;
+	return (Object.keys(scenery.heroes) as HeroSceneKey[])[0] ?? key;
+}
+
+/**
  * The photo behind this market's hero: the owner's from Payload where one is published, else the
  * configured photo of the market's choice (`heroSceneFor`). `null` — the hero's own ground, no photo.
  */
@@ -162,15 +186,15 @@ export async function getSceneryOrNone(channel: string): Promise<Scenery | null>
 /**
  * Pure, exported for the test: a CMS photo replaces the Saleor one for its placement.
  *
- * A CMS photo is cropped around the editor's focal point (pages contract v3 §2) on every
- * screen: Payload has one focal point per picture, not one per breakpoint.
+ * A CMS photo is cropped around the editor's focal point: the one set for the placement, where there is
+ * one, else the picture's own (`CmsSceneryPhoto`).
  */
 export function mergeScenery(saleor: Scenery | null, cms: CmsScenery | null): Scenery | null {
 	if (!saleor && !cms) return null;
 	const fromCms = (photo: CmsSceneryPhoto): SceneryImage => ({
 		url: photo.url,
 		position: photo.position,
-		mobilePosition: photo.position,
+		mobilePosition: photo.mobilePosition,
 		source: "cms",
 	});
 	const bySlug = (

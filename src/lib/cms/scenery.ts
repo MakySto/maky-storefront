@@ -29,11 +29,15 @@ import { marketForChannel, payloadLocaleForMarket } from "./markets";
  */
 export const CMS_SCENERY_SLUG = "storefront-obrazky";
 
-/** One placed photo: its URL and where to crop it — the editor's focal point. */
+/** One placed photo: its URL and where to crop it. */
 export type CmsSceneryPhoto = {
 	readonly url: string;
-	/** `object-position`, `<focalX>% <focalY>%` (pages contract v3 §2); `50% 50%` when unset. */
+	/**
+	 * `object-position` on a wide screen and on a phone: the block's own focal point where the editor set one for
+	 * this placement, else the picture's (pages contract v3 §2); `50% 50%` when neither is set.
+	 */
 	readonly position: string;
+	readonly mobilePosition: string;
 };
 
 export type CmsScenery = {
@@ -60,7 +64,12 @@ export function sceneryFromBlocks(blocks: readonly CmsBlock[]): CmsScenery {
 		if (!anchor) continue;
 		const media = block.blockType === "image" ? block.media : block.blockType === "hero" ? block.media : null;
 		if (!media) continue;
-		const photo: CmsSceneryPhoto = { url: media.url, position: cmsMediaObjectPosition(media) };
+		const focal = "focal" in block ? block.focal : undefined;
+		const photo: CmsSceneryPhoto = {
+			url: media.url,
+			position: cmsMediaObjectPosition(focal?.desktop ?? media),
+			mobilePosition: cmsMediaObjectPosition(focal?.mobile ?? media),
+		};
 		// The first block for a placement wins, as it would read top to bottom in the editor.
 		if (anchor === "home-hero") scenery.hero ??= photo;
 		else if (anchor === "advice") scenery.advice ??= photo;

@@ -82,11 +82,38 @@ function readFocal(value: unknown): number {
 	return Math.round(value * 100) / 100;
 }
 
+export interface CmsFocalPoint {
+	readonly focalX: number;
+	readonly focalY: number;
+}
+
+/**
+ * Where to crop a picture in this one placement, on a wide screen and on a phone, when the editor set it there
+ * (`focalPoint: { desktop: { x, y }, mobile: { x, y } }` on an `image` or `hero` block). The picture's own focal
+ * point serves every placement at once, and a wide banner and a narrow phone keep different parts of it.
+ */
+export interface CmsPlacementFocal {
+	readonly desktop: CmsFocalPoint | null;
+	readonly mobile: CmsFocalPoint | null;
+}
+
+/** Optional like the focal point of a picture: missing, half filled in or wrong means "use the picture's own". */
+function readPlacementFocal(value: unknown): CmsPlacementFocal | undefined {
+	if (!isRecord(value)) return undefined;
+	const valid = (n: unknown): n is number => typeof n === "number" && n >= 0 && n <= 100;
+	const point = (raw: unknown): CmsFocalPoint | null =>
+		isRecord(raw) && valid(raw.x) && valid(raw.y)
+			? { focalX: readFocal(raw.x), focalY: readFocal(raw.y) }
+			: null;
+	const focal = { desktop: point(value.desktop), mobile: point(value.mobile) };
+	return focal.desktop || focal.mobile ? focal : undefined;
+}
+
 /**
  * `object-position` for a CMS picture cropped with `object-fit: cover`, so the crop keeps
  * what the editor marked as the subject: `<focalX>% <focalY>%`.
  */
-export function cmsMediaObjectPosition(media: Pick<CmsMedia, "focalX" | "focalY">): string {
+export function cmsMediaObjectPosition(media: CmsFocalPoint): string {
 	return `${media.focalX}% ${media.focalY}%`;
 }
 
@@ -130,6 +157,7 @@ export interface CmsHeroBlock extends CmsBlockCommon {
 	readonly heading: string;
 	readonly subheading: string | null;
 	readonly media: CmsMedia | null;
+	readonly focal?: CmsPlacementFocal;
 	readonly links: readonly CmsBlockLink[];
 }
 
@@ -141,6 +169,7 @@ export interface CmsRichTextBlock extends CmsBlockCommon {
 export interface CmsImageBlock extends CmsBlockCommon {
 	readonly blockType: "image";
 	readonly media: CmsMedia;
+	readonly focal?: CmsPlacementFocal;
 	readonly caption: string | null;
 }
 
@@ -600,6 +629,7 @@ export function parseBlock(value: unknown, index: number): BlockResult {
 					heading,
 					subheading: optionalString(value.subheading),
 					media: heroMedia.kind === "ok" ? heroMedia.media : null,
+					focal: readPlacementFocal(value.focalPoint),
 					links: heroLinks.links,
 				},
 				...(heroMedia.kind === "unusable"
@@ -642,6 +672,7 @@ export function parseBlock(value: unknown, index: number): BlockResult {
 					...base,
 					blockType: "image",
 					media: media.media,
+					focal: readPlacementFocal(value.focalPoint),
 					caption: optionalString(value.caption),
 				},
 			};

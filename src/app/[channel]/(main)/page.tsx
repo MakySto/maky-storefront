@@ -26,7 +26,7 @@ import { HomeHeading } from "@/ui/components/homepage/home-heading";
 import { HeroBenefits } from "@/ui/components/homepage/hero-benefits";
 import { ArrowRightIcon } from "lucide-react";
 import { marketHref } from "@/lib/channel-map";
-import { getSceneryOrNone, heroImage } from "@/lib/homepage/scenery";
+import { getSceneryOrNone, heroImage, heroWithPhoto } from "@/lib/homepage/scenery";
 import { getHeroShowcaseOrNone } from "@/lib/homepage/showcase";
 import { heroSceneFor } from "@/lib/homepage/hero-choice";
 import { chainSeasonNow } from "@/lib/homepage/season";
@@ -87,7 +87,10 @@ export default async function Page(props: { params: Promise<{ channel: string }>
 
 	// The hero shows something this market sells (`heroSceneFor`); the owner's photo from Payload,
 	// where he published one for the market, wins over it.
-	const heroKey = heroSceneFor((slug) => offersCategory(assortment, slug), chainSeason);
+	const heroKey = heroWithPhoto(
+		scenery,
+		heroSceneFor((slug) => offersCategory(assortment, slug), chainSeason),
+	);
 	const hero = heroKey ? HERO_SCENERY[heroKey] : null;
 	const heroPhoto = heroImage(scenery, heroKey);
 	const ownersHero = heroPhoto?.source === "cms";
