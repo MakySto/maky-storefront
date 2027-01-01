@@ -43,28 +43,30 @@ market, the shop the presentation. The feed stores nothing and is no second cata
 
 ## What an item carries
 
-| Field                                 | Source                                                                                                                                                               |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                  | Saleor's variant id. Unique, the same in every market, never shown. Not the visible code: several products may share one (`lib/product-code.ts`).                    |
-| `title`, `link`                       | The product's name and URL in the market's language (the translated slug abroad).                                                                                    |
-| `description`                         | The description as plain text, at most 5 000 characters; else the short description; else the name.                                                                  |
-| `image_link`, `additional_image_link` | The gallery, in its order, without the "no image" placeholder. Up to ten further pictures.                                                                           |
-| `price`, `sale_price`                 | The channel's gross price. With a discount, the price before it and the current one.                                                                                 |
-| `availability`                        | `in_stock`, `out_of_stock` or `backorder`, by the page's own `availabilityOf`.                                                                                       |
-| `availability_date`                   | For `backorder` only: the day of the run plus the longest wait the badge names, in working days (10 in the EU markets, 14 in the US and Canada, `DELIVERY_REGIONS`). |
-| `brand`                               | The manufacturer attribute (`cfm:attribute:manufacturer`). Never the category.                                                                                       |
-| `gtin`                                | The variant's `cfm_ean`, through `publicGtin`. For a set: the EAN of its bars.                                                                                       |
-| `is_bundle`                           | `yes` for a set, which is a product with `cfm_component_eans`.                                                                                                       |
-| `condition`                           | `new`.                                                                                                                                                               |
-| `shipping_weight`                     | The variant's weight in Saleor.                                                                                                                                      |
-| `product_type`                        | The category's name in the market's language.                                                                                                                        |
-| `item_group_id`                       | The product, for a product with a real choice of variants (none in the catalogue today).                                                                             |
+| Field                                 | Source                                                                                                                                                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                  | Saleor's variant id. Unique, the same in every market, never shown. Not the visible code: several products may share one (`lib/product-code.ts`).                                                                                     |
+| `title`, `link`                       | The product's name and URL in the market's language (the translated slug abroad).                                                                                                                                                     |
+| `description`                         | The description as plain text, at most 5 000 characters; else the short description; else the name.                                                                                                                                   |
+| `image_link`, `additional_image_link` | What the page's structured data and share image state (`publishedImageUrls`): the product before an illustrative picture, then by CFM's role (`card`, `main`, others, `scene`), a drawing last; each photograph once. Up to ten more. |
+| `price`, `sale_price`                 | The channel's gross price. With a discount, the price before it and the current one.                                                                                                                                                  |
+| `availability`                        | `in_stock`, `out_of_stock` or `backorder`, by the page's own `availabilityOf`.                                                                                                                                                        |
+| `availability_date`                   | For `backorder` only: the day of the run plus the longest wait the badge names, in working days (10 in the EU markets, 14 in the US and Canada, `DELIVERY_REGIONS`).                                                                  |
+| `brand`                               | The manufacturer attribute (`cfm:attribute:manufacturer`). Never the category.                                                                                                                                                        |
+| `gtin`                                | The variant's `cfm_ean`, through `publicGtin`. For a set: the EAN of its bars.                                                                                                                                                        |
+| `is_bundle`                           | `yes` for a set, which is a product with `cfm_component_eans`.                                                                                                                                                                        |
+| `condition`                           | `new`.                                                                                                                                                                                                                                |
+| `shipping_weight`                     | The variant's weight in Saleor.                                                                                                                                                                                                       |
+| `product_type`                        | The category's name in the market's language.                                                                                                                                                                                         |
+| `item_group_id`                       | The product, for a product with a real choice of variants (none in the catalogue today).                                                                                                                                              |
 
 Left out of the feed, and counted by reason in every run:
 
 - `untranslated`: abroad, a product without its whole translation. It has no page either.
 - `not-purchasable`: the market shows the product and does not sell it (a quote button, or none).
-- `no-price`, `no-image`: nothing to state; Google refuses an item without a picture.
+- `no-price`, `no-image`: nothing to state; Google refuses an item without a picture. A photograph CFM has hidden
+  is none. The route still hands out the offers of a product that is on sale without a picture, beside the feed's
+  items (`unpictured`), for rule 4 of the Merchant API below.
 - `no-brand`: Google requires the brand. On 15 November no set, no Kargo basket and no SnowDrive chain
   had a manufacturer in Saleor, so the first feed will be small. CFM is writing the manufacturer, the
   EANs and the weights; a product enters the feed the night after it has a manufacturer.
@@ -132,7 +134,9 @@ from the guides; nothing of it was tried on the account):
    a value the feed has caught up with is sent once more.
 3. Only a difference is sent, and only for a product the feed names: the supplemental source cannot add
    a product. A product new since the feed waits for the next feed.
-4. A product the walk no longer finds is told `out_of_stock` when two runs in a row missed it.
+4. A product the walk no longer finds is told `out_of_stock` when two runs in a row missed it. A product that only
+   has no picture to show now is not such a product: it is on sale, so its price and availability are told like any
+   other's, and the next feed leaves it out.
 5. A walk that did not reach the end sends nothing. More than a quarter of the feed differing at once
    sends nothing without `--force`.
 6. Before sending, it reads the account and refuses unless the feed's source exists and exactly one

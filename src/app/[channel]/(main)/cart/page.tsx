@@ -15,6 +15,7 @@ import { CartPromoCode } from "@/ui/components/cart/cart-promo-code";
 import { CartTotals } from "@/ui/components/cart/cart-totals";
 import { appliedPromoCodes } from "@/checkout/lib/promo-code";
 import { cartSummary } from "@/lib/cart-summary";
+import { productPhotos } from "@/lib/product-photos";
 import { cartLineFitments } from "@/ui/components/fitment/cart-line-fitment";
 
 export async function generateMetadata(props: { params: Promise<{ channel: string }> }): Promise<Metadata> {
@@ -122,7 +123,7 @@ async function CartContent({ channel }: { channel: string }) {
 									fitment={fitments[line.variant.id]}
 								>
 									<CartProductPhoto
-										src={line.variant.product.thumbnail?.url}
+										src={productPhotos(line.variant.product.media)[0]?.url}
 										alt={display.name}
 										sizes="(min-width: 640px) 144px, 88px"
 									/>

@@ -99,7 +99,6 @@ function product(id: string, name: string, brand: string, overrides: Record<stri
 		],
 		category: null,
 		pricing: null,
-		thumbnail: null,
 		...overrides,
 	};
 }

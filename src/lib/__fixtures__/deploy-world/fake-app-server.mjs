@@ -25,6 +25,10 @@
 // done the process writes `image index built on <port> in <app|build>: N entries` to <world>/events.log. A local image (`url=/...`, what the deploy asks for to wait for the index) is then answered 200; the
 // home page's photo goes by <world>/ctl/hero as before, and one that is answered 200 leaves its entry in the cache
 // (cache/images/hero-<width>), as an optimised image does.
+// The widths are split the way a real release splits them. What the optimizer allows is a line `widths: 64 128 ...` of
+// the next.config.js the process was started beside (without the line: every width the shop has ever had); anything
+// else is a 400. What the pages ask for and which retired widths the proxy redirects is compiled into the build:
+// `asks=64,128,...` and `retired=32>64,48>64,...` in FAKE_BEHAVIOR.
 // `--title <t>` is the process title (a next-server of another version: maky-smtp-app, Next 15).
 // And one property of how the process was started, `--hostname <h>` (what `-H <h>` gives next start): an explicit
 // loopback address reproduces what Next 16.3.6 did on the box when the bridge was started with -H 127.0.0.1
@@ -45,6 +49,18 @@ process.title = args.title ?? "next-server (v16.0.0-fixture)";
 // Next turns 127.x.x.x and ::1 into `localhost` for the proxy but builds the origin it compares with from -H as given.
 const rewriteLeavesOrigin = /^(127(\.\d{1,3}){3}|\[?::1\]?)$/.test(args.hostname ?? "");
 const startedAt = Date.now();
+// `next start` reads next.config.js from the directory it is started in, not from the build, and once: every answer
+// says which one this process runs with.
+const config = (() => {
+	try {
+		return fs.readFileSync(path.join(cwd, "next.config.js"), "utf8").trim();
+	} catch {
+		return "none";
+	}
+})();
+const allowedWidths = (
+	/^widths: ([\d ]+)$/m.exec(config)?.[1] ?? "32 48 64 96 128 256 384 640 750 828 1080 1200 1920 2048 3840"
+).split(" ");
 let recovered = false;
 // The box: this file is <world>/fake/fake-app-server.mjs.
 const world = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -127,11 +143,13 @@ function html() {
 		)
 		.join("\n");
 	const hero = fs.existsSync(path.join(world, "ctl", "hero"))
-		? '<link rel="preload" as="image" fetchPriority="high" imageSrcSet="/_next/image?url=https%3A%2F%2Fcdn.maky.store%2Fhero.png&amp;w=828&amp;q=75 828w, /_next/image?url=https%3A%2F%2Fcdn.maky.store%2Fhero.png&amp;w=1200&amp;q=75 1200w">'
+		? '<link rel="preload" as="image" fetchPriority="high" imageSrcSet="/_next/image?url=https%3A%2F%2Fcdn.maky.store%2Fhero.png&amp;w=1200&amp;q=75 1200w, /_next/image?url=https%3A%2F%2Fcdn.maky.store%2Fhero.png&amp;w=1920&amp;q=75 1920w">'
 		: "";
-	return `<!doctype html><html><head>${links}${hero}</head><body>${"<p>storefront</p>".repeat(
-		120,
-	)}</body></html>`;
+	const asks = behaviour().asks?.split(",") ?? [];
+	const srcSet = asks.map((w) => `/_next/image?url=%2Flogo.png&amp;w=${w}&amp;q=75 ${w}w`).join(", ");
+	return `<!doctype html><html><head>${links}${hero}</head><body>${
+		srcSet && `<img alt="" srcSet="${srcSet}">`
+	}${"<p>storefront</p>".repeat(120)}</body></html>`;
 }
 
 const PAGES = new Set(["/sk", "/sk/products", "/sk/stresne-nosice", "/checkout"]);
@@ -195,7 +213,7 @@ const server = http.createServer((req, res) => {
 	const b = behaviour();
 	touch();
 	const send = (code, type, body) => {
-		res.writeHead(code, { "content-type": type });
+		res.writeHead(code, { "content-type": type, "x-fixture-config": config });
 		res.end(body);
 	};
 
@@ -210,6 +228,18 @@ const server = http.createServer((req, res) => {
 		const width = url.searchParams.get("w");
 		const local = (url.searchParams.get("url") ?? "").startsWith("/");
 		if (!local) fs.appendFileSync(path.join(world, "hero.log"), `${port} ${width}\n`);
+		const replacement = b.retired
+			?.split(",")
+			.find((pair) => pair.startsWith(`${width}>`))
+			?.split(">")[1];
+		if (replacement) {
+			// To the public address, as the shop's proxy answers it.
+			url.searchParams.set("w", replacement);
+			res.writeHead(308, { location: `https://maky.store${p}${url.search}` });
+			return void res.end();
+		}
+		if (!allowedWidths.includes(width))
+			return send(400, "text/plain", '"w" parameter (width) is not allowed');
 		return void indexImages().then(() => {
 			if (local) return send(200, "image/png", "fixture");
 			// `ctl/hero` says how the image optimizer behaves: "silent" never answers, "endless" starts an
@@ -227,7 +257,7 @@ const server = http.createServer((req, res) => {
 				res.on("close", () => clearInterval(drip));
 				return;
 			}
-			if (width === "828") return send(503, "text/plain", "offline");
+			if (width === "1200") return send(503, "text/plain", "offline");
 			try {
 				const entry = path.join(cwd, ".next", "cache", "images", `hero-${width}`);
 				fs.mkdirSync(entry, { recursive: true });

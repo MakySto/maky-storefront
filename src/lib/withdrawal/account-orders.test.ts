@@ -12,6 +12,13 @@ const { loadOwnedOrder, loadOwnedOrderChoices, verifyOrderSelection } = await im
 
 const CHANNEL = "sk-eur";
 
+interface TestPhoto {
+	url: string;
+	alt: string;
+	type: string;
+	metadata: { key: string; value: string }[];
+}
+
 interface TestLine {
 	id: string;
 	quantity: number;
@@ -21,7 +28,7 @@ interface TestLine {
 	productVariantId: string | null;
 	translatedProductName: string;
 	translatedVariantName: string;
-	thumbnail: { url: string; alt: string | null } | null;
+	variant: { id: string; media: TestPhoto[]; product: { id: string; media: TestPhoto[] } } | null;
 	metadata: { key: string; value: string }[];
 }
 
@@ -35,7 +42,7 @@ function line(id: string, overrides: Partial<TestLine> = {}): TestLine {
 		productVariantId: "variant-1",
 		translatedProductName: "",
 		translatedVariantName: "",
-		thumbnail: null,
+		variant: { id: "variant-1", media: [], product: { id: "product-1", media: [] } },
 		metadata: [],
 		...overrides,
 	};
@@ -106,7 +113,7 @@ describe("loadOwnedOrder", () => {
 
 	it("keeps a line whose variant was deleted and whose photo is gone", async () => {
 		// The customer may well be withdrawing from exactly that line.
-		lines = [line("line-gone", { productVariantId: null, thumbnail: null, metadata: tyre("205/55 R16") })];
+		lines = [line("line-gone", { productVariantId: null, variant: null, metadata: tyre("205/55 R16") })];
 		const result = await loadOwnedOrder(CHANNEL, "order-4821");
 		expect(result.status === "ok" && result.order.lines).toEqual([
 			{
@@ -118,6 +125,29 @@ describe("loadOwnedOrder", () => {
 				quantity: 1,
 				image: null,
 			},
+		]);
+	});
+
+	it("shows the variant's photo, else the product's, and never one CFM has hidden", async () => {
+		const photo = (id: string, hidden = ""): TestPhoto => ({
+			url: `https://cdn.maky.store/thumbnails/products/${id}_128.webp`,
+			alt: id,
+			type: "IMAGE",
+			metadata: [{ key: "cfm_hidden_at", value: hidden }],
+		});
+		const hiddenPhoto = photo("new", "2027-01-15T09:30:00Z");
+		const withPhotos = (id: string, variant: TestPhoto[], product: TestPhoto[]) =>
+			line(id, { variant: { id, media: variant, product: { id: "product-1", media: product } } });
+		lines = [
+			withPhotos("own", [hiddenPhoto, photo("variant")], [photo("product")]),
+			withPhotos("fallback", [hiddenPhoto], [hiddenPhoto, photo("product")]),
+			withPhotos("none", [hiddenPhoto], [hiddenPhoto]),
+		];
+		const result = await loadOwnedOrder(CHANNEL, "order-4821");
+		expect(result.status === "ok" && result.order.lines.map((item) => item.image)).toEqual([
+			{ url: "https://cdn.maky.store/thumbnails/products/variant_128.webp", alt: "variant" },
+			{ url: "https://cdn.maky.store/thumbnails/products/product_128.webp", alt: "product" },
+			null,
 		]);
 	});
 

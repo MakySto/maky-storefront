@@ -6,8 +6,8 @@ import sys
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlsplit
 
-# 390px at 2x, then 390px at 3x or 76vw on a 1440px desktop.
-WIDTHS = (828, 1200)
+# A phone and 76vw on a 1440px desktop, then a wider or a denser desktop.
+WIDTHS = (1200, 1920)
 
 
 class HeroHint(HTMLParser):

@@ -1,4 +1,4 @@
-import { isPlaceholderProductImage } from "@/lib/product-image";
+import { byPhotoAddress, shownPhotos, type PhotoFacts } from "@/lib/product-photos";
 
 /**
  * A photograph in a product description is the same file as one in the product's gallery: CFM
@@ -13,47 +13,38 @@ import { isPlaceholderProductImage } from "@/lib/product-image";
  * description's photograph takes it from there (`data.alt`, drawn as the `alt` of the picture). The
  * visible caption under the picture stays the description's own text.
  *
+ * A gallery item CFM has hidden or not finished is not matched (`shownPhotos`): it has the same address as the
+ * photograph that replaces it.
+ *
  * A photograph with no match (an item CFM has not marked yet, or one the gallery does not hold)
  * stays as the text has it, and its alt is the caption, as it always was. The rewrite changes where a
  * picture comes from and what it is called for a screen reader, never whether it shows.
  */
-export const GALLERY_SOURCE_KEY = "cfm_source_url";
 
 /** Where Saleor serves its own media: the two hosts `next.config.js` already knows. Anything else is not taken. */
 const SALEOR_MEDIA = /^https:\/\/(?:cdn|api)\.maky\.store\/[^\s"'<>?#]+$/;
 
-type MetadataRow = { key: string; value: string };
-
-export type PhotoSourceMedia = {
+export type PhotoSourceMedia = PhotoFacts & {
 	url: string;
 	/** The gallery item's alternative text, as CFM wrote it: what the description's photograph is called. */
 	alt?: string | null;
 	/** `url(size: 1024, format: WEBP)`: the copy a description shows, already at its size. */
 	photo?: string | null;
-	type?: string | null;
-	metadata?: readonly MetadataRow[] | null;
 };
 
 /** The longest alt taken from the gallery: a screen reader reads a description, not a paragraph. */
 const MAX_ALT_LENGTH = 300;
 
-type GalleryPhoto = { copy: string; alt: string | null };
-
 /** The gallery's photographs by the address CFM took them from: Saleor's copy and the alt CFM wrote. */
-function galleryPhotos(media: readonly PhotoSourceMedia[] | null | undefined): Map<string, GalleryPhoto> {
-	const photos = new Map<string, GalleryPhoto>();
-	for (const item of media ?? []) {
-		const copy = item.photo ?? "";
-		if (item.type !== "IMAGE" || isPlaceholderProductImage(item.url) || !SALEOR_MEDIA.test(copy)) continue;
-		const source = item.metadata?.find((row) => row.key === GALLERY_SOURCE_KEY)?.value.trim();
-		// First item wins: Saleor hands the media in gallery order, and two items that claim one
-		// source are the same photograph.
-		if (source && !photos.has(source)) {
-			const alt = (item.alt ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_ALT_LENGTH).trim();
-			photos.set(source, { copy, alt: alt || null });
-		}
-	}
-	return photos;
+function galleryPhotos(media: readonly PhotoSourceMedia[] | null | undefined) {
+	return byPhotoAddress(
+		shownPhotos(media).flatMap(({ photo, alt, metadata }) => {
+			const copy = photo ?? "";
+			if (!SALEOR_MEDIA.test(copy)) return [];
+			const name = (alt ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_ALT_LENGTH).trim();
+			return [{ copy, alt: name || null, metadata }];
+		}),
+	);
 }
 
 export function galleryPhotoMap(media: readonly PhotoSourceMedia[] | null | undefined): Map<string, string> {

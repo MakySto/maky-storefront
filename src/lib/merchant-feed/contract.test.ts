@@ -25,7 +25,6 @@ const set = {
 	seoTitle: null,
 	seoDescription: null,
 	translation: null,
-	thumbnail: null,
 	media: [
 		{ id: "m1", url: "https://media.maky.store/a.jpg?v=1&w=2", type: "IMAGE", sortOrder: 0, alt: "" },
 		{ id: "m2", url: "https://media.maky.store/b.jpg", type: "IMAGE", sortOrder: 1, alt: "" },

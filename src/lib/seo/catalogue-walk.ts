@@ -143,6 +143,7 @@ export async function fetchStockedCategorySlugs(
 			variables: { channel, first: PAGE_SIZE, after, lang, localized },
 			revalidate: REVALIDATE_SECONDS,
 			tags: [sitemapTag(channel)],
+			patient: true,
 			...(options.deadlineMs ? { retry: false, signal: AbortSignal.timeout(options.deadlineMs) } : {}),
 		});
 		if (!result.ok) {

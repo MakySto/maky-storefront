@@ -7,6 +7,7 @@ import {
 } from "@/gql/graphql";
 import { checkoutGraphqlLocaleVariables, resolveCheckoutLocale } from "@/lib/checkout-locale";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
+import { productPhotos } from "@/lib/product-photos";
 import { checkoutIdCookieName } from "@/session-bridge";
 
 export async function getIdFromCookies(channel: string) {
@@ -170,11 +171,30 @@ export async function lookup(
 		return { status: "upstream-error", reason: result.error.message };
 	}
 
-	return result.data.checkout ? { status: "found", checkout: result.data.checkout } : { status: "not-found" };
+	return result.data.checkout
+		? { status: "found", checkout: withLinePhotos(result.data.checkout) }
+		: { status: "not-found" };
 }
 
-/** The checkout exactly as `CheckoutFind` returns it. */
+/** The checkout as `CheckoutFind` returns it, each line's product with the one photograph the cart shows. */
 export type FoundCheckout = NonNullable<CheckoutFindQuery["checkout"]>;
+
+/**
+ * The cart drawer stands on every page and is handed the lines as they are, so whatever a line carries travels in
+ * every page's data. It shows one photograph of the product: the rest of the gallery stays here, and so does the
+ * address of a photograph CFM has hidden.
+ */
+function withLinePhotos(checkout: FoundCheckout): FoundCheckout {
+	return {
+		...checkout,
+		lines: checkout.lines?.map((line) => {
+			const product = line.variant?.product;
+			if (!product?.media) return line;
+			const media = productPhotos(product.media).slice(0, 1);
+			return { ...line, variant: { ...line.variant, product: { ...product, media } } };
+		}),
+	};
+}
 
 /**
  * The checkout as `CheckoutCreate` returns it — a genuinely different shape:

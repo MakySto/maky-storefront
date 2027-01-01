@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CHANNEL_MAP } from "@/lib/channel-map";
 import { formatPrice } from "@/config/locale";
+import { forgetLastGood } from "@/lib/cache-fault";
 
 /**
  * The homepage's Saleor photos: the hero's lifestyle shot with its market label, and the
@@ -51,7 +52,7 @@ function heroProduct(overrides: Record<string, unknown> = {}) {
 		attributes: [],
 		category: null,
 		pricing: { priceRange: { start: { gross: { amount: 899, currency: "EUR" } } } },
-		thumbnail: { url: "https://cdn.example/cut-out.webp", alt: null },
+		cardMedia: [{ url: "https://cdn.example/cut-out.webp", alt: "", type: "IMAGE", metadata: [] }],
 		...overrides,
 	};
 }
@@ -77,6 +78,21 @@ describe("hero showcase", () => {
 		// One attempt, and the product's own event expires the entry.
 		expect(sent[0]).toMatchObject({ operation: "HomeHeroProduct", retry: false });
 		expect(tags).toContain(`product:${SK}:sk-SK:stresny-box-thule-motion-3-xl-titan-glossy-639801`);
+	});
+
+	it("shows the first photo that may be seen, and none when CFM has hidden them all", async () => {
+		const row = (id: string, hidden: boolean) => ({
+			url: `https://cdn.example/${id}.webp`,
+			alt: "",
+			type: "IMAGE",
+			metadata: hidden ? [{ key: "cfm_hidden_at", value: "2027-01-15T09:30:00Z" }] : [],
+		});
+		const imageOf = async (...cardMedia: ReturnType<typeof row>[]) => {
+			answers.HomeHeroProduct = { ok: true, data: { product: heroProduct({ cardMedia }) } };
+			return (await getHeroShowcase(SK, HERO_SCENERY.roofBox.photo.productId))?.product?.image;
+		};
+		expect(await imageOf(row("new", true), row("old", false))).toBe("https://cdn.example/old.webp");
+		expect(await imageOf(row("new", true))).toBeNull();
 	});
 
 	it("names nothing in a market where the product is not translated", async () => {
@@ -225,8 +241,45 @@ describe("category tile photos", () => {
 		}
 	});
 
+	it("shows such a category by a photo CFM has not hidden", async () => {
+		const category = (slug: string, ...media: [string, string][]) => ({
+			node: {
+				id: slug,
+				slug,
+				backgroundImage: null,
+				products: {
+					edges: [
+						{
+							node: {
+								media: media.map(([url, hidden]) => ({
+									url: `https://cdn.example/${url}.webp`,
+									type: "IMAGE",
+									metadata: [{ key: "cfm_hidden_at", value: hidden }],
+								})),
+							},
+						},
+					],
+				},
+			},
+		});
+		answers.HomeCategoryImages = {
+			ok: true,
+			data: {
+				categories: {
+					edges: [
+						category("snehove-retaze", ["new", "2027-01-15T09:30:00Z"], ["old", ""]),
+						category("autochladnicky", ["only", "2027-01-15T09:30:00Z"]),
+					],
+				},
+			},
+		};
+		expect(await getHomeCategoryImages(SK)).toEqual({ "snehove-retaze": "https://cdn.example/old.webp" });
+	});
+
 	it("shows a category without a picture of its own by its first product's photo, and never a placeholder", async () => {
-		const edge = (url: string | null) => ({ node: { thumbnail: url ? { url } : null } });
+		const edge = (url: string | null) => ({
+			node: { media: url ? [{ url, type: "IMAGE", metadata: [] }] : [] },
+		});
 		answers.HomeCategoryImages = {
 			ok: true,
 			data: {
@@ -278,7 +331,36 @@ describe("category tile photos", () => {
 	});
 
 	it("throws on a fault rather than caching an empty set of photos", async () => {
+		forgetLastGood();
 		answers.HomeCategoryImages = { ok: false, error: { type: "network", message: "timeout" } };
 		await expect(getHomeCategoryImages(SK)).rejects.toThrow(/category images unavailable/);
+	});
+
+	it("keeps the pictures of the tiles that were good when a later read is refused", async () => {
+		forgetLastGood();
+		answers.HomeCategoryImages = {
+			ok: true,
+			data: {
+				categories: {
+					edges: [
+						{
+							node: {
+								id: "2",
+								slug: "stresne-nosice",
+								backgroundImage: { url: "https://cdn.example/racks.webp" },
+								products: { edges: [] },
+							},
+						},
+					],
+				},
+			},
+		};
+		const good = await getHomeCategoryImages(SK);
+		expect(JSON.stringify(good)).toContain("racks.webp");
+		answers.HomeCategoryImages = {
+			ok: false,
+			error: { type: "network", message: "refused" },
+		};
+		expect(await getHomeCategoryImages(SK)).toEqual(good);
 	});
 });

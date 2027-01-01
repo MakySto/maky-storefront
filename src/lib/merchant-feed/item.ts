@@ -5,7 +5,7 @@ import { productHref } from "@/lib/product-url";
 import { getBaseUrl } from "@/lib/seo/config";
 import { availabilityOf, transitDaysFor } from "@/lib/seo/json-ld";
 import { type OfferProduct, type OfferVariant, productJsonLdOptions } from "@/lib/seo/product-jsonld-options";
-import { type GalleryMedia, getGalleryImages, publishedImageUrl } from "@/ui/components/pdp/gallery-images";
+import { type GalleryMedia, getGalleryImages, publishedImageUrls } from "@/ui/components/pdp/gallery-images";
 
 /**
  * One product of the catalogue as an item of the Google Merchant feed.
@@ -22,7 +22,10 @@ import { type GalleryMedia, getGalleryImages, publishedImageUrl } from "@/ui/com
  *   not-purchasable  the market shows the product and does not sell it (a quote button, or no button).
  *                    A feed item is an offer; there is none.
  *   no-price         nothing to state.
- *   no-image         Google refuses an item without a picture, and the "no image" placeholder is not one.
+ *   no-image         Google refuses an item without a picture, and the "no image" placeholder is not one, nor
+ *                    is a photograph CFM has hidden. The product is on sale all the same, so its offers are
+ *                    still handed out beside the feed (`unpictured`): the program that tells Google about
+ *                    changes between two feeds must not take a missing picture for the end of the sale.
  *   no-brand         Google requires the brand for these goods. A product gets into the feed the day CFM
  *                    writes its manufacturer; until then the count of these is the size of that gap.
  *
@@ -83,13 +86,17 @@ export interface FeedProduct extends OfferProduct {
 	description?: string | null;
 	category?: { id?: string | null; slug?: string | null; name?: string | null } | null;
 	media?: readonly GalleryMedia[] | null;
-	thumbnail?: { url: string; alt?: string | null } | null;
 	variants?: readonly FeedVariant[] | null;
 }
 
 export type FeedOutcome =
 	| { items: FeedItem[]; skipped: null }
-	| { items: readonly []; skipped: FeedSkipReason };
+	| {
+			items: readonly [];
+			skipped: FeedSkipReason;
+			/** With `no-image` only: the offers the shop makes all the same. Their `imageLink` is empty. */
+			unpictured?: FeedItem[];
+	  };
 
 /** Google's limits for the two texts. */
 export const TITLE_MAX = 150;
@@ -161,9 +168,9 @@ export function feedItemsFor(product: FeedProduct, channel: string): FeedOutcome
 	if (!options.isPurchasable) return { items: [], skipped: "not-purchasable" };
 	const priced = (options.variants ?? []).some((variant) => variant.price);
 	if (!priced) return { items: [], skipped: "no-price" };
-	if (!options.images?.length) return { items: [], skipped: "no-image" };
+	const pictures = options.images ?? [];
 	const brand = options.brand?.trim();
-	if (!brand) return { items: [], skipped: "no-brand" };
+	if (!brand) return { items: [], skipped: pictures.length > 0 ? "no-brand" : "no-image" };
 
 	const base = getBaseUrl();
 	const description =
@@ -188,8 +195,8 @@ export function feedItemsFor(product: FeedProduct, channel: string): FeedOutcome
 				)
 			];
 
-		const images = hasChoice ? gallery(variant).map(publishedImageUrl) : options.images!;
-		const [imageLink, ...more] = images.length > 0 ? images : options.images!;
+		const images = hasChoice ? publishedImageUrls(gallery(variant)) : pictures;
+		const [imageLink = "", ...more] = images.length > 0 ? images : pictures;
 
 		const before = variant.pricing?.priceUndiscounted?.gross;
 		const discounted =
@@ -208,7 +215,7 @@ export function feedItemsFor(product: FeedProduct, channel: string): FeedOutcome
 			title: clip(hasChoice && variantName ? `${name}, ${variantName}` : name, TITLE_MAX),
 			description,
 			link: `${base}${hasChoice ? productHref(channel, product.slug, variant.id) : options.url}`,
-			imageLink: imageLink!,
+			imageLink,
 			additionalImageLinks: more.slice(0, ADDITIONAL_IMAGES_MAX),
 			price: discounted ? { ...before } : { ...stated.price },
 			...(discounted ? { salePrice: { ...stated.price } } : {}),
@@ -222,5 +229,7 @@ export function feedItemsFor(product: FeedProduct, channel: string): FeedOutcome
 		});
 	});
 
-	return items.length > 0 ? { items, skipped: null } : { items: [], skipped: "no-price" };
+	if (items.length === 0) return { items: [], skipped: "no-price" };
+	if (pictures.length === 0) return { items: [], skipped: "no-image", unpictured: items };
+	return { items, skipped: null };
 }

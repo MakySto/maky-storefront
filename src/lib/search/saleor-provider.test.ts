@@ -28,7 +28,7 @@ function hit(id: string, language: string, isAvailableForPurchase: boolean | nul
 				slug: "nordrive-stresne-nosice",
 				translation: { name: "Nordrive roof racks", slug: null },
 			},
-			thumbnail: null,
+			cardMedia: [],
 			variants: [],
 		},
 		cursor: id,
@@ -123,16 +123,29 @@ describe('Saleor search never offers the grey "no image" GIF as a thumbnail', ()
 	const REAL = "https://cdn.maky.store/thumbnails/products/roof-rack_thumbnail_1024.webp";
 
 	it("drops the placeholder — the result card then shows its localized no-image state — and keeps a photo", async () => {
-		const withThumbnail = (id: string, url: string) => {
+		const photo = (url: string, hidden = "") => ({
+			url,
+			alt: "x",
+			type: "IMAGE",
+			metadata: [{ key: "cfm_hidden_at", value: hidden }],
+		});
+		const withPhoto = (id: string, ...cardMedia: ReturnType<typeof photo>[]) => {
 			const row = hit(id, "EN_CA", true);
-			return { ...row, node: { ...row.node, thumbnail: { url, alt: "x" } } };
+			return { ...row, node: { ...row.node, cardMedia } };
 		};
+		// What CFM has hidden is no result's picture either, wherever it stands in the gallery.
+		const hidden = photo("https://cdn.maky.store/thumbnails/products/new_1024.webp", "2027-01-15T09:30:00Z");
 		executePublicGraphQL.mockResolvedValue({
 			ok: true,
 			data: {
 				products: {
-					totalCount: 2,
-					edges: [withThumbnail("a", PLACEHOLDER), withThumbnail("b", REAL)],
+					totalCount: 4,
+					edges: [
+						withPhoto("a", photo(PLACEHOLDER)),
+						withPhoto("b", photo(REAL)),
+						withPhoto("c", hidden, photo(REAL)),
+						withPhoto("d", hidden),
+					],
 					pageInfo: { hasNextPage: false, hasPreviousPage: false, endCursor: null, startCursor: null },
 				},
 			},
@@ -140,7 +153,9 @@ describe('Saleor search never offers the grey "no image" GIF as a thumbnail', ()
 
 		const result = await searchProducts({ query: "roof", channel: "ca-cad" });
 
-		expect(result.products.map((p) => p.thumbnailUrl)).toEqual([undefined, REAL]);
+		expect(result.products.map((p) => p.thumbnailUrl)).toEqual([undefined, REAL, REAL, undefined]);
+		expect(result.products[2]!.card!.image).toBe(REAL);
+		expect(result.products[3]!.card!.image).toBe("/placeholder.svg");
 	});
 });
 

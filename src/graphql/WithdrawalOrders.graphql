@@ -12,13 +12,27 @@ fragment WithdrawalOrderLine on OrderLine {
 	productVariantId
 	translatedProductName
 	translatedVariantName
-	thumbnail(size: 128, format: WEBP) {
-		url
-		alt
-	}
 	metadata {
 		key
 		value
+	}
+	# The line's picture (`linePhoto`), the same as in the order detail. Nothing else here is read from the live
+	# variant, which may be gone: a line without a picture can be withdrawn from like any other.
+	variant {
+		id
+		media {
+			url(size: 128, format: WEBP)
+			alt
+			...PhotoFacts
+		}
+		product {
+			id
+			media {
+				url(size: 128, format: WEBP)
+				alt
+				...PhotoFacts
+			}
+		}
 	}
 }
 

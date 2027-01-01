@@ -164,7 +164,7 @@ describe("safe Editor.js rendering", () => {
 			document([{ type: "image", data: { file: { url }, caption: "Upevnenie na strechu" } }]),
 		)?.join("");
 		const encoded = encodeURIComponent(url);
-		expect(result).toContain(`src="/_next/image?url=${encoded}&amp;w=1080&amp;q=75"`);
+		expect(result).toContain(`src="/_next/image?url=${encoded}&amp;w=1200&amp;q=75"`);
 		expect(result).toContain('loading="lazy"');
 		expect(result).toContain("<figcaption>Upevnenie na strechu</figcaption>");
 		expect(result).not.toContain(`src="${url}"`);

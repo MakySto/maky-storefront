@@ -18,6 +18,12 @@
 export type SceneryPhoto = {
 	readonly productId: string;
 	readonly mediaId: string;
+	/**
+	 * The photo's `cfm_source_url`, where CFM has written one. CFM puts a better file in as a new media row with
+	 * a new id, which carries this address as today's or as a previous one, so the photo is still found by it
+	 * (`sceneryUrls`).
+	 */
+	readonly sourceUrl?: string;
 	readonly position?: string;
 	readonly mobilePosition?: string;
 };
@@ -79,6 +85,8 @@ export const HERO_SCENERY: Readonly<Record<HeroSceneKey, HeroScenery>> = {
 		photo: {
 			productId: "UHJvZHVjdDozMDMxNw==",
 			mediaId: "UHJvZHVjdE1lZGlhOjE0ODY2Ng==",
+			sourceUrl:
+				"https://carfitmanager.com/media/filer_public/filer_public/3e/76/3e765ec6-c7dd-4c51-bf2e-093cc28df8aa/16280-a-01.webp",
 			position: "50% 76%",
 			mobilePosition: "50% 70%",
 		},
@@ -95,6 +103,8 @@ export const HERO_SCENERY: Readonly<Record<HeroSceneKey, HeroScenery>> = {
 export const WINTER_BAND_SCENERY: SceneryPhoto = {
 	productId: "UHJvZHVjdDozMDMxNw==",
 	mediaId: "UHJvZHVjdE1lZGlhOjE0ODY3Mg==",
+	sourceUrl:
+		"https://carfitmanager.com/media/filer_public/filer_public/0e/b6/0eb6222f-297b-4bf8-bd7d-9825a8272913/16280-s-08.webp",
 	position: "50% 50%",
 };
 
@@ -113,7 +123,13 @@ export const TILE_SCENERY: Readonly<Partial<Record<string, SceneryPhoto>>> = {
 	},
 	// Nordrive Pro-SLIDE EVO on a car roof under snowy peaks (product 42, media 1776) — the ski
 	// shelf's one real mountain scene; Thule SnowPack's roof shot stands on a white sky.
-	"nosice-lyzi": { productId: "UHJvZHVjdDo0Mg==", mediaId: "UHJvZHVjdE1lZGlhOjE3NzY=", position: "55% 55%" },
+	"nosice-lyzi": {
+		productId: "UHJvZHVjdDo0Mg==",
+		mediaId: "UHJvZHVjdE1lZGlhOjE3NzY=",
+		sourceUrl:
+			"https://carfitmanager.com/media/filer_public/filer_public/c5/8b/c58bfb73-a46b-4b08-80f9-36fb15b6e17a/36bfcc7d48747edf6e66fd6dcef474ad6a84b398e3ca38698875f05fbfaef2c0.jpg",
+		position: "55% 55%",
+	},
 	// Carcamp Alba 2 on a Land Rover in the dust (product 465).
 	"stresne-stany": {
 		productId: "UHJvZHVjdDo0NjU=",
@@ -152,6 +168,8 @@ export const BANNER_SCENERY: Readonly<Partial<Record<string, SceneryPhoto>>> = {
 	"snehove-retaze": {
 		productId: "UHJvZHVjdDozMDMxNw==",
 		mediaId: "UHJvZHVjdE1lZGlhOjE0ODY2Nw==",
+		sourceUrl:
+			"https://carfitmanager.com/media/filer_public/filer_public/60/4b/604b87f9-8d6a-4043-a93a-87bdb3370190/16280-a-02.webp",
 		position: "50% 50%",
 	},
 	// Epos at the trailhead. Leave room above the cyclist on a short phone banner.
@@ -176,16 +194,25 @@ export const BANNER_SCENERY: Readonly<Partial<Record<string, SceneryPhoto>>> = {
 	"nosice-lyzi": TILE_SCENERY["nosice-lyzi"],
 };
 
+/** Every placement with its configured photo. One photo can stand in several. */
+export function sceneryPlacements(): { placement: string; photo: SceneryPhoto }[] {
+	const bySlug = (prefix: string, config: Readonly<Partial<Record<string, SceneryPhoto>>>) =>
+		Object.entries(config).flatMap(([slug, photo]) =>
+			photo ? [{ placement: `${prefix}-${slug}`, photo }] : [],
+		);
+	return [
+		...Object.entries(HERO_SCENERY).map(([key, hero]) => ({
+			placement: `home-hero-${key}`,
+			photo: hero.photo,
+		})),
+		{ placement: "winter-band", photo: WINTER_BAND_SCENERY },
+		{ placement: "advice", photo: ADVICE_SCENERY },
+		...bySlug("tile", TILE_SCENERY),
+		...bySlug("banner", BANNER_SCENERY),
+	];
+}
+
 /** Every product whose gallery the scenery reads, for one query. */
 export function sceneryProductIds(): string[] {
-	const photos = [
-		...Object.values(HERO_SCENERY).map((hero) => hero.photo),
-		WINTER_BAND_SCENERY,
-		ADVICE_SCENERY,
-		...Object.values(TILE_SCENERY),
-		...Object.values(BANNER_SCENERY),
-	];
-	return [
-		...new Set(photos.filter((photo): photo is SceneryPhoto => Boolean(photo)).map((p) => p.productId)),
-	];
+	return [...new Set(sceneryPlacements().map(({ photo }) => photo.productId))];
 }

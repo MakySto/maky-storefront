@@ -12,7 +12,11 @@ const { categories, connection, selection } = vi.hoisted(() => ({
 	selection: vi.fn(async () => null),
 }));
 vi.mock("next/server", () => ({ connection }));
-vi.mock("@/lib/homepage/scenery", () => ({ getSceneryOrNone: async () => null, heroImage: () => null }));
+vi.mock("@/lib/homepage/scenery", () => ({
+	getSceneryOrNone: async () => null,
+	heroImage: () => null,
+	heroWithPhoto: (_: unknown, key: string) => key,
+}));
 vi.mock("@/lib/homepage/season", () => ({ chainSeasonNow: async () => true }));
 vi.mock("@/lib/homepage/featured", async (load) => ({
 	...(await load<typeof import("@/lib/homepage/featured")>()),

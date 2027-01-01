@@ -33,7 +33,7 @@ import "server-only";
 
 import { executePublicGraphQL } from "@/lib/graphql";
 import { resolveExactLocaleProduct } from "@/lib/saleor/exact-locale";
-import { publishableProductImage } from "@/lib/product-image";
+import { productPhotos } from "@/lib/product-photos";
 import { FitmentProductsByIdsDocument } from "@/gql/graphql";
 import { resolveAvailability, AVAILABILITY_METADATA_KEY } from "@/ui/components/product/availability-badge";
 import { getLocaleConfigByLocale } from "@/config/locale";
@@ -277,21 +277,6 @@ export function manufacturerOf(
 }
 
 /**
- * The gallery's second real photograph. The first is the thumbnail the card already shows, so a
- * product with one image — or whose other files are videos or the grey "no image" GIF — has none,
- * and its card does not swap.
- */
-function secondPhotograph(
-	media: ReadonlyArray<{ url: string; type?: string | null }> | null | undefined,
-): string | null {
-	const images = (media ?? [])
-		.filter((item) => item.type !== "VIDEO")
-		.map((item) => publishableProductImage(item.url))
-		.filter((url): url is string => Boolean(url));
-	return images[1] ?? null;
-}
-
-/**
  * Resolve verified, right-kind product references into published, localized catalogue offers.
  *
  * Never throws: a catalogue outage degrades to "we could not load the offer", which is a
@@ -402,6 +387,8 @@ export async function resolveFitmentOffers(
 				}
 
 				const gross = variant.pricing?.price?.gross ?? null;
+				// Never a hidden photograph, never the "no image" GIF. With one photograph the card does not swap.
+				const [photo, nextPhoto] = productPhotos(localized.cardMedia);
 				found.set(node.id, {
 					saleorProductId: node.id,
 					saleorVariantId: variant.id,
@@ -409,10 +396,9 @@ export async function resolveFitmentOffers(
 					productKind: ref.productKind,
 					name: localized.name,
 					slug: localized.slug,
-					// Never the "no image" GIF — see `lib/product-image.ts`.
-					thumbnailUrl: publishableProductImage(localized.thumbnail?.url),
-					thumbnailAlt: localized.thumbnail?.alt ?? null,
-					hoverImageUrl: secondPhotograph(node.cardMedia),
+					thumbnailUrl: photo?.photo ?? null,
+					thumbnailAlt: photo?.alt ?? null,
+					hoverImageUrl: nextPhoto?.url ?? null,
 					brand: manufacturerOf(node.attributes),
 					categoryName: localized.category?.name ?? null,
 					// The base slug, not the translated one: that is how the shelves are keyed.

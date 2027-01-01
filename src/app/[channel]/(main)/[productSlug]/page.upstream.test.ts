@@ -81,7 +81,6 @@ const product = (translation: Record<string, string> | null) => ({
 	category: null,
 	pricing: null,
 	media: [],
-	thumbnail: null,
 	variants: [],
 });
 const CZECH = {

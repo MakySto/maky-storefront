@@ -7,6 +7,7 @@ import {
 } from "@/gql/graphql";
 import { executeAuthenticatedGraphQL } from "@/lib/graphql";
 import { formatOrderNumber } from "@/lib/order-number";
+import { linePhoto } from "@/lib/product-photos";
 import { WITHDRAWAL_LIMITS } from "./contract";
 import { historicalOrderLineName } from "./order-line-name";
 import { parseQuantity, type QuantityProblem } from "./quantity";
@@ -68,6 +69,7 @@ export function toOwnedOrder(node: Pick<OrderNode, "id" | "number" | "created" |
 			.filter((line) => line.quantity > 0)
 			.map((line) => {
 				const name = historicalOrderLineName(line);
+				const photo = linePhoto(line.variant);
 				return {
 					id: line.id,
 					productName: name.fullName,
@@ -75,7 +77,7 @@ export function toOwnedOrder(node: Pick<OrderNode, "id" | "number" | "created" |
 					detail: name.detail,
 					sku: line.productSku?.trim() || null,
 					quantity: line.quantity,
-					image: line.thumbnail ? { url: line.thumbnail.url, alt: line.thumbnail.alt ?? "" } : null,
+					image: photo ? { url: photo.url, alt: photo.alt ?? "" } : null,
 				};
 			}),
 	};

@@ -26,6 +26,7 @@ import { OrderStatusBadge } from "@/ui/components/account/order-status-badge";
 import { OrderStatus, type AddressDetailsFragment } from "@/gql/graphql";
 import { accountRoutes } from "@/ui/components/account/routes";
 import { cityLine } from "@/lib/address-city-line";
+import { linePhoto } from "@/lib/product-photos";
 import { localizeCountryName } from "@/checkout/lib/utils/locale";
 import {
 	accountOrderPayment,
@@ -144,13 +145,14 @@ export default async function OrderDetailPage({ params }: Props) {
 							const { productName, variant, code } = orderLineLabels(line);
 							const slug = line.variant ? accountOrderLineDisplay(line, line.variant).productSlug : null;
 							const lineTotal = line.totalPrice?.gross;
+							const photo = linePhoto(line.variant);
 							return (
 								<div key={line.id} className="flex items-center gap-4 px-5 py-4" data-line={line.id}>
-									{line.thumbnail && (
+									{photo && (
 										<div className="bg-secondary/30 border-border-default h-16 w-16 shrink-0 overflow-hidden rounded-lg border">
 											<ResilientProductImage
-												src={line.thumbnail.url}
-												alt={line.thumbnail.alt ?? ""}
+												src={photo.url}
+												alt={photo.alt ?? ""}
 												width={128}
 												height={128}
 												className="h-full w-full object-contain"

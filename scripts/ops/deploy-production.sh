@@ -141,6 +141,12 @@ LIVE_FULL_SITEMAP="${LIVE_FULL_SITEMAP:-after-handback}"
 #   CARRY_IMAGE_CACHE    1 by default. 0: the new process starts without them for one run, as every deploy did before,
 #                        and they go with the snapshot. That is also how a deploy still clears an image that was
 #                        replaced under the same address, which the cache otherwise keeps until its entry runs out.
+#   IMAGE_CARRY_MAX      the most images a new process takes over; with more they stay with the snapshot, as with 0
+#                        above. On 2027-01-01 the live cache held 408 301 (5.6 GB) and the new build had a smaller cap
+#                        (512 MiB for 3 GiB): the process read them for four and a half minutes, then deleted most of
+#                        them all at once on the threads its pages need, and the gate failed on a listing that did not
+#                        answer. The box reads about 1 500 a second, so 100 000 is a good minute, and a cache at its cap
+#                        of 512 MiB holds some 40 000 to 60 000 (an estimate from the sizes measured that day).
 #   IMAGE_INDEX_WAIT_S   how long the deploy waits for the new process to answer one image. Next reads every file of
 #                        the image cache it finds at the first /_next/image request of a process and answers no image
 #                        before it has (image-optimizer.js, initCacheEntries). Measured with Next 16.5.3 on a made-up
@@ -148,8 +154,16 @@ LIVE_FULL_SITEMAP="${LIVE_FULL_SITEMAP:-after-handback}"
 #                        from disk), 3 GB in 85 000 files 16 to 27 s. In bridge mode the wait is behind the bridge.
 #   IMAGE_INDEX_PROBE    the image asked for: a small file of public/, so that nothing depends on another host.
 CARRY_IMAGE_CACHE="${CARRY_IMAGE_CACHE:-1}"
+IMAGE_CARRY_MAX="${IMAGE_CARRY_MAX:-100000}"
 IMAGE_INDEX_WAIT_S="${IMAGE_INDEX_WAIT_S:-120}"
 IMAGE_INDEX_PROBE="${IMAGE_INDEX_PROBE:-/_next/image?url=%2Ffavicon-32x32.png&w=64&q=75}"
+
+# Every width the shop has ever offered its pictures in. A page left open over a deploy and Google Images go on asking
+# for the old ones, so a new build answers each, itself or by one redirect (src/lib/retired-image-widths.ts): gate_images.
+# A width that is added later joins the list; none is ever taken off it.
+IMAGE_WIDTHS_EVER=(32 48 64 96 128 256 384 640 750 828 1080 1200 1920 2048 3840)
+# And one it never had. Answered, it would mean that anybody can have any size of any picture made here.
+IMAGE_WIDTH_NEVER=100
 
 DRY_RUN=0
 REHEARSE=0
@@ -170,11 +184,15 @@ AVAIL_MEM_MB="?"
 PREV_BUILD_ID="none"
 PREV_SHA="unknown"
 DEPLOY_SHA=""           # the commit this run builds, read once: another checkout on this box must not change it midway
+DEPLOY_REF=""           # the branch it was on, or the commit itself when the checkout was on none
 MARKET_LOG_FILE=""      # PM2 stdout log for $PM2_APP, resolved just before start
 MARKET_LOG_OFFSET=0     # its size in bytes at that moment — this boot's log boundary
 BUILD_LOG="${BUILD_LOG:-/tmp/maky-deploy-$(date -u +%Y%m%d-%H%M%S).log}"
 CSS_PATH=""
 declare -A CHECKED_BUILD_ASSETS=()
+declare -A PAGE_IMAGE_WIDTHS=()   # the widths in which the pages under the gate ask for their pictures
+IMAGE_CODE=""           # the last answer of image_in_width, and the same in words
+IMAGE_DETAIL=""
 
 # What the gate looks at. The canonical process and the bridge run the same gate, so it takes its
 # target from here: classic and restart gate $LOCAL_URL / $APP_DIR, the bridge gates $BRIDGE_URL / $BUILD_DIR.
@@ -200,6 +218,7 @@ BRIDGE_WINDOW_S=""      # how long they were on it, once they are back
 NEW_NEXT=""             # the finished build waiting to be installed into $APP_DIR/.next
 IMAGES_CARRIED=0        # 1 while the displaced build's optimised images are in the new build and its snapshot is without them
 IMAGES_NOTE=""          # what became of them, for the deployment log
+IMAGES_WAITING=0        # 1 when $PM2_APP had not answered an image by the end of IMAGE_INDEX_WAIT_S
 PROBE_PID=""
 PROBE_FILE=""
 PROBE_SUMMARY=""
@@ -294,6 +313,56 @@ cleanup_tmp() {
 	TMP_FILES=()
 }
 
+# `next start` reads next.config.js (and what it imports, and public/) from the checkout, not from .next. So the old
+# build put back under the checkout of the new commit is a mix of the two: on 2027-01-01 it asked for images in
+# widths the new configuration no longer allowed, and the live site answered them 400 for six minutes. Before the old
+# build is started again the checkout therefore goes to the commit that build was made from, as in the manual
+# rollback (CLAUDE.md §13.3). `git checkout` refuses to overwrite somebody's uncommitted change, and nothing here
+# forces it: then the old build starts anyway and the message says what to do.
+checkout_live_commit() {
+	local live head
+	live=$(awk -F= '/^git_sha=/ {print $2}' "$APP_DIR/.next/MAKY_DEPLOY_META" 2>/dev/null) || live=""
+	head=$(git -C "$APP_DIR" rev-parse HEAD 2>/dev/null) || head=""
+	[[ -z "$live" || "$live" != "$head" ]] || return 0
+	if [[ -n "$live" ]] && git -C "$APP_DIR" checkout -q --detach "$live" >/dev/null 2>&1; then
+		info "the checkout is at ${live:0:7}, the commit of the build that is being started (it was at ${head:0:7}; go back with: git checkout ${DEPLOY_REF:-$head})"
+		return 0
+	fi
+	err "the checkout stays at ${head:0:7} while the build being started is from ${live:0:7}${live:+ }(git would not check that commit out)"
+	err "  it runs with the NEW next.config.js: check the images of $PUBLIC_URL$SMOKE_PATH now, and if they fail"
+	err "  git -C $APP_DIR checkout <the commit of the live build>, then pm2 restart $PM2_APP (never --update-env)"
+}
+
+# A page that answers 200 says nothing about its pictures: that is how the six minutes above went unseen. So the restored
+# process is asked for a picture in every width its own home page names, before customers go back to it. Only a refusal
+# counts. No answer means that it still reads the image cache it was given back (index_image_cache), which passes by
+# itself, and a wait for that is spent here, where the bridge holds customers.
+check_restored_images() {
+	local html width max="$IMAGE_INDEX_WAIT_S" asked=0
+	new_tmp; html=$TMP_PATH
+	if ! curl -fsS --max-time 25 "$LOCAL_URL$SMOKE_PATH" -o "$html"; then
+		warn "could not read $SMOKE_PATH of the restored build — its images were not checked"
+		return 0
+	fi
+	for width in $(image_widths_in "$html"); do
+		asked=$(( asked + 1 ))
+		if image_in_width "$LOCAL_URL" "$width" "$max"; then
+			max=25
+			continue
+		fi
+		if [[ "$IMAGE_CODE" == 000 ]]; then
+			warn "the restored $PM2_APP did not answer an image within ${max}s — look at the images of $PUBLIC_URL$SMOKE_PATH"
+			return 0
+		fi
+		err "THE RESTORED BUILD RUNS WITHOUT ITS IMAGES: its home page asks for them in width $width and it refuses that ($IMAGE_DETAIL)"
+		err "  next start reads next.config.js from $APP_DIR; it has to be the one of the commit in .next/MAKY_DEPLOY_META:"
+		err "  git -C $APP_DIR status, then git checkout <that commit>, then pm2 restart $PM2_APP (never --update-env)"
+		return 1
+	done
+	(( asked == 0 )) || info "the restored build answers its images in all $asked widths its home page asks for"
+	return 0
+}
+
 # Put the displaced build back. Used only before the commit point.
 # `mv` (not `cp -a`): this snapshot is the artifact we just displaced, nothing else
 # refers to it, and mv is instant and preserves ownership. Historical snapshots are
@@ -303,9 +372,11 @@ restore_canonical() {
 		if (( CANONICAL_STOPPED == 1 )); then
 			# Stopped, but nothing had been moved out yet: the old build is still in place.
 			info "$PM2_APP was stopped before the snapshot — starting the untouched build again"
+			checkout_live_commit
 			start_canonical_again
 			if wait_ready "$RESTORE_TIMEOUT_S"; then
 				CANONICAL_STOPPED=0
+				check_restored_images || return 1
 				info "previous build is back up"
 				return 0
 			fi
@@ -343,9 +414,11 @@ restore_canonical() {
 	# A pin marker must never ride back into the live tree and pin the next snapshot.
 	rm -f "$APP_DIR/.next/.keep"
 
+	checkout_live_commit
 	start_canonical_again
 	if wait_ready "$RESTORE_TIMEOUT_S"; then
 		CANONICAL_STOPPED=0
+		check_restored_images || return 1
 		info "previous build is back up"
 		return 0
 	fi
@@ -515,6 +588,31 @@ require_local_build_asset() {
 		|| die "$asset size mismatch: served ${served_size} B, build has ${disk_size} B"
 
 	info "ok  $GATE_URL$asset  (${served_size} B, matches build)"
+}
+
+# The widths in which an HTML document asks the optimizer for pictures, one a line. None is not an error.
+image_widths_in() {
+	{ grep -oE '/_next/image\?[^"'"'"'<>[:space:]]+' "$1" || true; } \
+		| { grep -oE '[?&;]w=[0-9]+' || true; } | tr -dc '0-9\n' | sort -un
+}
+
+# Asks the process at $1 for one small picture of its own (IMAGE_INDEX_PROBE) in width $2, for at most $3 seconds.
+# Returns 0 for a picture, at once or after one redirect. The redirect of a retired width may name the public
+# address; its path is asked for here, on the process in question. Sets IMAGE_CODE and IMAGE_DETAIL.
+image_in_width() {
+	local base="$1" width="$2" max="${3:-25}" path out type next hop
+	path=$(sed -E "s/([?&])w=[0-9]+/\\1w=$width/" <<<"$IMAGE_INDEX_PROBE")
+	IMAGE_DETAIL=""
+	for hop in 1 2; do
+		out=$(curl -sS -o /dev/null -w '%{http_code}|%{content_type}|%{redirect_url}' --max-time "$max" \
+			-H 'Accept: image/avif,image/webp,*/*' "$base$path" 2>/dev/null) || out="000||"
+		IFS='|' read -r IMAGE_CODE type next <<<"$out"
+		IMAGE_DETAIL+="${IMAGE_DETAIL:+, then }HTTP $IMAGE_CODE${type:+ $type}"
+		[[ "$IMAGE_CODE" != 200 || "$type" != image/* ]] || return 0
+		[[ "$hop" == 1 && "$IMAGE_CODE" == 30[78] && "$next" =~ ^https?://[^/]+(/_next/image\?.+)$ ]] || return 1
+		path="${BASH_REMATCH[1]}"
+	done
+	return 1
 }
 
 # Post-commit checks retry: one network blip must not be reported as a broken deploy.
@@ -730,8 +828,15 @@ Restore a snapshot first (CLAUDE.md §13.3), or set ALLOW_NO_BASELINE=1 for a on
 	fi
 
 	DEPLOY_SHA=$(git rev-parse HEAD)
+	DEPLOY_REF=$(git symbolic-ref -q --short HEAD) || DEPLOY_REF="$DEPLOY_SHA"
 	info "deploying ${DEPLOY_SHA:0:7} ($(git rev-parse --abbrev-ref HEAD)) — $(git log -1 --format=%s "$DEPLOY_SHA")"
 	info "currently serving BUILD_ID $PREV_BUILD_ID from $PREV_SHA"
+	# The checkout is ahead of the live build from the moment it is moved to the new commit until the swap, and
+	# `next start` reads its configuration from the checkout (see checkout_live_commit).
+	if git rev-parse -q --verify "$PREV_SHA^{commit}" >/dev/null 2>&1 \
+		&& ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- next.config.js src/config cache-handler.mjs use-cache-handler.mjs; then
+		warn "the configuration differs from the live build's: until this commit is deployed, a restart of $PM2_APP would start the old build with the new one (git checkout $PREV_SHA first)"
+	fi
 	# Printed here so a --dry-run shows it too. Confirmed against the running
 	# process after the gate, by check_market_state.
 	info "indexable markets requested by .env: $(market_state_from_env)"
@@ -1149,7 +1254,7 @@ PY
 # advertises, and prove each chunk belongs to this build and is served locally.
 gate_page_assets() {
 	local path="$1" label="$2"
-	local html html_size asset disk_asset
+	local html html_size asset disk_asset width
 	local css_count=0
 	local js_count=0
 	local -a assets=()
@@ -1199,6 +1304,8 @@ gate_page_assets() {
 		fi
 	done
 
+	for width in $(image_widths_in "$html"); do PAGE_IMAGE_WIDTHS["$width"]=1; done
+
 	(( css_count > 0 )) || die "$label at $path references no CSS chunk"
 	(( js_count > 0 )) || die "$label at $path references no JavaScript chunk"
 	info "$label assets: ${css_count} CSS + ${js_count} JS references verified ($path)"
@@ -1210,6 +1317,30 @@ gate_page_assets() {
 		timeout 6s python3 "$(dirname "${BASH_SOURCE[0]}")/warm-home-hero.py" "$GATE_URL" "$html" \
 			|| warn "optional hero image warm-up skipped"
 	fi
+}
+
+# The process under the gate answers a picture in every width its pages ask for, and in every one the shop has ever asked
+# for. The picture is a file of its own, so a slow or broken image host fails nobody's gate. A live process that is still
+# reading the image cache it took over answers none yet (index_image_cache has said so): that is no reason to roll back.
+gate_images() {
+	local width count=0
+	if [[ "$GATE_URL" == "$LOCAL_URL" ]] && (( IMAGES_WAITING == 1 )); then
+		warn "image widths not checked on $PM2_APP: it does not answer images yet"
+		return 0
+	fi
+	for width in $(printf '%s\n' "${IMAGE_WIDTHS_EVER[@]}" "${!PAGE_IMAGE_WIDTHS[@]}" | sort -un); do
+		if ! image_in_width "$GATE_URL" "$width"; then
+			if [[ -n "${PAGE_IMAGE_WIDTHS[$width]+x}" ]]; then
+				die "the pages ask for images in width $width and $GATE_URL does not serve it ($IMAGE_DETAIL)"
+			fi
+			die "width $width is asked for by pages open from an earlier build and by Google Images, and $GATE_URL does not serve it ($IMAGE_DETAIL) — src/lib/retired-image-widths.ts"
+		fi
+		count=$(( count + 1 ))
+	done
+	if image_in_width "$GATE_URL" "$IMAGE_WIDTH_NEVER" || [[ "$IMAGE_CODE" != 400 ]]; then
+		die "an image in width $IMAGE_WIDTH_NEVER, which the shop never offers, should be refused with 400 ($IMAGE_DETAIL)"
+	fi
+	info "images: $count widths answered (${#PAGE_IMAGE_WIDTHS[@]} of them asked for by these pages), an unknown one refused"
 }
 
 # The rollback gate. Only things the artifact itself controls belong here: if nginx or
@@ -1234,6 +1365,7 @@ gate_artifact() {
 	page_labels=("homepage" "product listing" "category" "product detail")
 
 	CHECKED_BUILD_ASSETS=()
+	PAGE_IMAGE_WIDTHS=()
 	CSS_PATH=""
 	for i in "${!page_paths[@]}"; do
 		gate_page_assets "${page_paths[$i]}" "${page_labels[$i]}"
@@ -1243,6 +1375,7 @@ gate_artifact() {
 	fi
 	info "build assets: ${#CHECKED_BUILD_ASSETS[@]} unique CSS/JS chunks verified on disk and over local HTTP"
 
+	gate_images
 	gate_routing
 }
 
@@ -1953,11 +2086,16 @@ check_image_settings() {
 		0|1) ;;
 		*) die "CARRY_IMAGE_CACHE must be 1 (the new process takes over the optimised images) or 0 (it starts without them); got '$CARRY_IMAGE_CACHE'" ;;
 	esac
+	[[ "$IMAGE_CARRY_MAX" =~ ^[1-9][0-9]*$ ]] \
+		|| die "IMAGE_CARRY_MAX must be a whole number of images, 1 or more; got '$IMAGE_CARRY_MAX'"
 	[[ "$IMAGE_INDEX_WAIT_S" =~ ^[1-9][0-9]*$ ]] \
 		|| die "IMAGE_INDEX_WAIT_S must be a whole number of seconds, 1 or more; got '$IMAGE_INDEX_WAIT_S'"
-	[[ "$IMAGE_INDEX_PROBE" == /_next/image\?* ]] \
-		|| die "IMAGE_INDEX_PROBE must be a /_next/image request of this server; got '$IMAGE_INDEX_PROBE'"
+	[[ "$IMAGE_INDEX_PROBE" == /_next/image\?* && "$IMAGE_INDEX_PROBE" =~ [?\&]w=[0-9]+ ]] \
+		|| die "IMAGE_INDEX_PROBE must be a /_next/image request of this server with a width; got '$IMAGE_INDEX_PROBE'"
 }
+
+# How many optimised images a cache directory holds: one directory an image, counted by name and not read.
+images_in() { find "$1" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l; }
 
 # The optimised images are the one thing the displaced server made that the new one can use as it is. Without them
 # every image of every market is fetched and encoded again after each deploy (AVIF, the slow one, first), for hours.
@@ -1965,9 +2103,9 @@ check_image_settings() {
 # the new one, when nobody writes there. Only cache/images: the rest of the build's cache stays as the build made it
 # (a warm fetch cache once baked an outdated CMS document into a build, CLAUDE.md §13.2). Only between builds of the
 # same Next: what another version would make of these files is not known, and a file it cannot read would never be
-# evicted. Nothing here can fail a deploy: whatever goes wrong, the new process starts without images, as before.
+# evicted. And no more of them than a process can index in reasonable time (IMAGE_CARRY_MAX). Nothing here can fail a deploy: whatever goes wrong, the new process starts without images, as before.
 carry_image_cache() {
-	local from="$SNAPSHOT/cache/images" to="$APP_DIR/.next/cache/images" old new
+	local from="$SNAPSHOT/cache/images" to="$APP_DIR/.next/cache/images" old new images
 	IMAGES_CARRIED=0
 	IMAGES_NOTE="none: the displaced build had no image cache"
 	[[ -n "$SNAPSHOT" && -d "$from" ]] || return 0
@@ -1981,6 +2119,12 @@ carry_image_cache() {
 	if [[ -z "$old" || -z "$new" || "$old" != "$new" ]]; then
 		IMAGES_NOTE="not carried over (made by Next ${old:-unknown}, this build is Next ${new:-unknown})"
 		info "the optimised images stay with the snapshot: Next ${old:-unknown} made them and this build is Next ${new:-unknown}"
+		return 0
+	fi
+	images=$(images_in "$from") || images=0
+	if (( images > IMAGE_CARRY_MAX )); then
+		IMAGES_NOTE="not carried over ($images images, more than IMAGE_CARRY_MAX=$IMAGE_CARRY_MAX)"
+		info "the optimised images stay with the snapshot: $images of them, more than a new process should read at its start (IMAGE_CARRY_MAX=$IMAGE_CARRY_MAX)"
 		return 0
 	fi
 	if [[ -e "$to" ]]; then
@@ -2024,7 +2168,7 @@ index_image_cache() {
 	(( IMAGES_CARRIED == 1 )) || return 0
 	step "image cache"
 	local dir="$APP_DIR/.next/cache/images" entries mb code from took
-	entries=$(find "$dir" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l) || entries="?"
+	entries=$(images_in "$dir") || entries="?"
 	mb=$(du -sm -- "$dir" 2>/dev/null | cut -f1) || mb=""
 	info "taken over from the displaced build: ${entries} images, ${mb:-?} MB"
 	from=$(date +%s)
@@ -2036,6 +2180,7 @@ index_image_cache() {
 		info "$PM2_APP answered an image after ${took}s: its index of them is built"
 	else
 		IMAGES_NOTE="carried over: ${entries} images, ${mb:-?} MB; $PM2_APP did not answer an image within ${took}s (HTTP $code)"
+		IMAGES_WAITING=1
 		warn "$PM2_APP did not answer $IMAGE_INDEX_PROBE within ${took}s (HTTP $code) — images may wait until its index of the image cache is built; going on"
 	fi
 	return 0
@@ -2692,7 +2837,8 @@ print_plan() {
 			  write $APP_DIR/.next/MAKY_DEPLOY_META
 			  $(image_plan)
 			  register $PM2_APP afresh from a clean environment (pm2 delete, then pm2 start npm ...), say which variable names it has
-			  gate (rollback if it fails):  homepage/PLP/category/PDP + every referenced CSS/JS, on disk and over local HTTP
+			  gate (rollback if it fails):  homepage/PLP/category/PDP + every referenced CSS/JS, on disk and over local HTTP,
+			                                an image in every width the shop has ever asked for
 			  verify (warn only):           nginx via --resolve, then $PUBLIC_URL
 			  slim the snapshot (pages the build never made, the image cache; scripts/ops/slim-next-dir.mjs)
 			  append to $DEPLOY_LOG
@@ -2713,7 +2859,8 @@ print_plan() {
 			  mv the finished build into $APP_DIR/.next
 			  $(image_plan)
 			  register $PM2_APP afresh from a clean environment   <- the gap ends when it answers
-			  gate (rollback if it fails):  homepage/PLP/category/PDP + every referenced CSS/JS, on disk and over local HTTP
+			  gate (rollback if it fails):  homepage/PLP/category/PDP + every referenced CSS/JS, on disk and over local HTTP,
+			                                an image in every width the shop has ever asked for
 			  hand the GraphQL types the build generated to $APP_DIR/src (what the live build was made from)
 			  verify (warn only), slim the snapshot (scripts/ops/slim-next-dir.mjs), append to $DEPLOY_LOG, prune snapshots
 			A probe request every ${PROBE_INTERVAL_S}s from just before the stop counts what customers saw.
@@ -2781,7 +2928,11 @@ print_plan() {
 
 # What becomes of the displaced build's optimised images, for the plan.
 image_plan() {
-	if [[ "$CARRY_IMAGE_CACHE" == 1 ]]; then
+	local images
+	images=$(images_in "$APP_DIR/.next/cache/images") || images=0
+	if [[ "$CARRY_IMAGE_CACHE" == 1 ]] && (( images > IMAGE_CARRY_MAX )); then
+		printf 'leave the optimised images with the snapshot (%s of them now, more than IMAGE_CARRY_MAX=%s): %s starts without them' "$images" "$IMAGE_CARRY_MAX" "$PM2_APP"
+	elif [[ "$CARRY_IMAGE_CACHE" == 1 ]]; then
 		printf 'move the optimised images of the displaced build into the new one (cache/images, when the same Next made both); once %s is up, wait for it to answer one image (up to %ss, warn only)' "$PM2_APP" "$IMAGE_INDEX_WAIT_S"
 	else
 		printf 'leave the optimised images with the snapshot (CARRY_IMAGE_CACHE=%s): %s starts without them' "$CARRY_IMAGE_CACHE" "$PM2_APP"

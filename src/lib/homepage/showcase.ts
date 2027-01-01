@@ -1,6 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { runDetached } from "@/lib/async/detached";
-import { answered, faulted, settle, valueOrThrow, type CachedRead } from "@/lib/cache-fault";
+import { answered, faulted, settle, valueOrLastGood, valueOrThrow, type CachedRead } from "@/lib/cache-fault";
 import { HomeCategoryImagesDocument, HomeHeroProductDocument } from "@/gql/graphql";
 import { formatPrice, getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { categoriesFor } from "@/config/categories";
@@ -8,7 +8,7 @@ import { CACHE_PROFILES, buildTag } from "@/lib/cache-manifest";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { productHref } from "@/lib/product-url";
 import { resolveExactLocaleProduct } from "@/lib/saleor/exact-locale";
-import { publishableProductImage } from "@/lib/product-image";
+import { productPhotos } from "@/lib/product-photos";
 import { CHANNEL_MAP } from "@/lib/channel-map";
 
 /**
@@ -50,7 +50,10 @@ export async function getHomeCategoryImages(
 		.map(({ slug }) => slug)
 		.filter((slug) => !missing || missing.includes(slug));
 	if (!slugs.length) return {};
-	return valueOrThrow(await readHomeCategoryImages(channel, slugs));
+	return valueOrLastGood(
+		`home-category-images:${channel}:${slugs.join(",")}`,
+		await readHomeCategoryImages(channel, slugs),
+	);
 }
 
 async function readHomeCategoryImages(channel: string, slugs: string[]): Promise<CachedRead<CategoryImages>> {
@@ -92,7 +95,7 @@ async function loadCategoryImages(slugs: string[]): Promise<CategoryImages> {
 		// The category's own picture first; else one of its products' stored photos, never a
 		// grey "no image" placeholder.
 		const own = node.backgroundImage?.url;
-		const product = publishableProductImage(node.products?.edges[0]?.node.thumbnail?.url);
+		const product = productPhotos(node.products?.edges[0]?.node.media)[0]?.url;
 		const url = own || product;
 		if (url) images[node.slug] = url;
 	}
@@ -169,7 +172,7 @@ async function readHeroShowcase(
 					name: localized.name,
 					href: productHref(channel, localized.slug),
 					price: gross ? formatPrice(gross.amount, gross.currency, locale) : null,
-					image: publishableProductImage(localized.thumbnail?.url) ?? null,
+					image: productPhotos(localized.cardMedia)[0]?.url ?? null,
 					category: localized.category?.name ?? null,
 				}
 			: null,

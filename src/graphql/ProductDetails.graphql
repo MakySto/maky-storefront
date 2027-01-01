@@ -27,17 +27,8 @@ query ProductDetails(
 			seoTitle
 			seoDescription
 		}
-		thumbnail(size: 1024, format: WEBP) {
-			url
-			alt
-		}
 		media {
 			...GalleryMedia
-			# CFM leaves the address a gallery photo came from here (`cfm_source_url`); the description's photographs are found by it.
-			metadata {
-				key
-				value
-			}
 		}
 		category {
 			id

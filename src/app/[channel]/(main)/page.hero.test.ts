@@ -3,7 +3,11 @@ import { expect, it, vi } from "vitest";
 import { HERO_SCENERY } from "@/config/storefront-imagery";
 
 const { photo, showcase } = vi.hoisted(() => ({ photo: vi.fn(), showcase: vi.fn() }));
-vi.mock("@/lib/homepage/scenery", () => ({ getSceneryOrNone: async () => null, heroImage: photo }));
+vi.mock("@/lib/homepage/scenery", () => ({
+	getSceneryOrNone: async () => null,
+	heroImage: photo,
+	heroWithPhoto: (_: unknown, key: string) => key,
+}));
 vi.mock("@/lib/homepage/showcase", () => ({ getHeroShowcaseOrNone: showcase }));
 vi.mock("@/lib/homepage/season", () => ({ chainSeasonNow: async () => true }));
 vi.mock("@/lib/market-assortment", async (load) => ({

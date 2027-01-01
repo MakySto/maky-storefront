@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { X, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Minus, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
+import { usePhotoZoom } from "@/ui/components/ui/use-photo-zoom";
 
 export interface LightboxImage {
 	/**
@@ -83,8 +85,25 @@ export function imageSwipeStep(deltaX: number, deltaY: number) {
 	return deltaX < 0 ? 1 : -1;
 }
 
+/** How far one arrow key moves an enlarged photograph. */
+const ARROW_STEPS: Record<string, [number, number]> = {
+	ArrowLeft: [80, 0],
+	ArrowRight: [-80, 0],
+	ArrowUp: [0, 80],
+	ArrowDown: [0, -80],
+};
+
 const controlClass =
 	"bg-surface-card text-text-primary border-border-default hover:text-brand hover:border-brand focus-visible:ring-ring pointer-events-auto inline-flex size-11 shrink-0 items-center justify-center rounded-full border shadow-xs transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-hidden";
+
+/** `aria-disabled`, not `disabled`: a button that has done its last step must not drop the keyboard's focus. */
+const zoomControlClass = cn(
+	controlClass,
+	"aria-disabled:hover:text-text-primary aria-disabled:hover:border-border-default aria-disabled:cursor-default aria-disabled:opacity-50",
+);
+
+const noteClass =
+	"bg-surface-card/95 text-text-secondary pointer-events-none absolute left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium shadow-xs";
 
 export function ImageLightbox({
 	images,
@@ -98,8 +117,14 @@ export function ImageLightbox({
 	const t = useTranslations("product");
 	const [currentIndex, setCurrentIndex] = React.useState(initialIndex);
 	const dialogRef = React.useRef<HTMLDialogElement>(null);
-	const touchStart = React.useRef<{ x: number; y: number } | null>(null);
+	const [original, setOriginal] = React.useState<"waiting" | "shown" | "failed">("waiting");
+	const originalShown = original === "shown";
 	const hasMultiple = images.length > 1;
+	const stageRef = React.useRef<HTMLDivElement>(null);
+	const zoom = usePhotoZoom(stageRef, (deltaX, deltaY) => {
+		const step = hasMultiple ? imageSwipeStep(deltaX, deltaY) : 0;
+		if (step) move(step);
+	});
 
 	React.useLayoutEffect(() => {
 		const dialog = dialogRef.current;
@@ -125,9 +150,16 @@ export function ImageLightbox({
 		dialogRef.current?.close();
 		onClose(currentIndex);
 	};
-	const move = (step: number) => {
-		setCurrentIndex((i) => (i + step + images.length) % images.length);
-	};
+	// Every photograph opens at its fitted size, whatever was done with the one before it.
+	function show(index: number) {
+		if (index === currentIndex) return;
+		zoom.reset();
+		setOriginal("waiting");
+		setCurrentIndex(index);
+	}
+	function move(step: number) {
+		show((currentIndex + step + images.length) % images.length);
+	}
 
 	function handleKeyDown(event: React.KeyboardEvent<HTMLDialogElement>) {
 		if (event.altKey || event.metaKey || event.ctrlKey) return;
@@ -141,34 +173,25 @@ export function ImageLightbox({
 				(event.shiftKey ? last : first).focus();
 			}
 		}
+		if (zoom.zoomed && event.key in ARROW_STEPS) {
+			event.preventDefault();
+			zoom.moveBy(...ARROW_STEPS[event.key]);
+			return;
+		}
 		if (!hasMultiple || (event.key !== "ArrowRight" && event.key !== "ArrowLeft")) return;
 		event.preventDefault();
 		move(event.key === "ArrowRight" ? 1 : -1);
 	}
 
-	// Do not intercept pinch zoom or swipes that pan an already magnified image.
-	function startSwipe(event: React.TouchEvent) {
-		const finger = event.touches[0];
-		touchStart.current =
-			hasMultiple && event.touches.length === 1 && (window.visualViewport?.scale ?? 1) <= 1
-				? { x: finger.clientX, y: finger.clientY }
-				: null;
-	}
-	function endSwipe(event: React.TouchEvent) {
-		const start = touchStart.current;
-		touchStart.current = null;
-		if (!start || event.touches.length || (window.visualViewport?.scale ?? 1) > 1) return;
-		const finger = event.changedTouches[0];
-		const step = imageSwipeStep(finger.clientX - start.x, finger.clientY - start.y);
-		if (step) move(step);
-	}
-
 	const image = images[currentIndex];
-	const stageProps = {
+	const storedFile = image.originalUrl ?? image.url;
+	const pictureProps = {
 		alt: imageAlt(image, productName, currentIndex),
 		fill: true,
 		className: "object-contain",
 		sizes: "(min-width: 1600px) 1600px, 100vw",
+		draggable: false,
+		onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => zoom.noteStagePicture(event.currentTarget),
 	};
 
 	return (
@@ -209,41 +232,119 @@ export function ImageLightbox({
 
 				<div className="relative flex min-h-0 flex-1 flex-col gap-3">
 					<div
-						className="bg-surface-card border-border-subtle relative min-h-0 flex-1 overflow-hidden rounded-sm border"
-						onTouchStart={startSwipe}
-						onTouchEnd={endSwipe}
-						onTouchCancel={() => {
-							touchStart.current = null;
-						}}
+						ref={stageRef}
+						{...zoom.stageProps}
+						data-zoomed={zoom.zoomed || undefined}
+						className={cn(
+							"bg-surface-card border-border-subtle relative min-h-0 flex-1 overflow-hidden rounded-sm border select-none",
+							zoom.dragging ? "cursor-grabbing" : zoom.zoomed ? "cursor-grab" : "cursor-zoom-in",
+						)}
 					>
-						<ResilientProductImage
-							{...stageProps}
-							src={image.originalUrl ?? image.url}
-							fallback={image.originalUrl && <ResilientProductImage {...stageProps} src={image.url} />}
-							priority
-						/>
-						{image.illustrative && (
-							<span className="bg-surface-card/95 text-text-secondary absolute bottom-3 left-3 rounded-full px-3 py-1 text-xs font-medium shadow-xs">
-								{t("illustrativeImage")}
+						<div
+							style={zoom.photoStyle}
+							className={cn(
+								"absolute inset-0",
+								!zoom.dragging && "transition-transform duration-200 ease-out motion-reduce:transition-none",
+							)}
+						>
+							<div className={cn("absolute inset-0", originalShown && "opacity-0")}>
+								<ResilientProductImage
+									{...pictureProps}
+									src={storedFile}
+									fallback={image.originalUrl && <ResilientProductImage {...pictureProps} src={image.url} />}
+									priority
+								/>
+							</div>
+							{/* The stored file itself, straight from the image storage: only for a customer who zooms in,
+							    and only when it has more to show. Until it arrives, and if it never does, the picture
+							    under it is the same photograph. */}
+							{zoom.originalWanted && (
+								<Image
+									key={storedFile}
+									src={storedFile}
+									alt=""
+									fill
+									unoptimized
+									loading="eager"
+									draggable={false}
+									onLoad={(event) => {
+										zoom.noteOriginal(event.currentTarget);
+										setOriginal("shown");
+									}}
+									onError={() => setOriginal("failed")}
+									className={cn("object-contain", !originalShown && "opacity-0")}
+								/>
+							)}
+						</div>
+						{zoom.zoomed && zoom.originalWanted && original === "waiting" && (
+							// Only for a customer who would otherwise wonder whether the blur is all there is.
+							<span className={cn(noteClass, "animate-in fade-in fill-mode-backwards top-3 delay-500")}>
+								<Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+								{t("zoomLoading")}
 							</span>
+						)}
+						{image.illustrative && (
+							<span className={cn(noteClass, "bottom-3")}>{t("illustrativeImage")}</span>
 						)}
 					</div>
 
-					{hasMultiple && (
-						<div className="pointer-events-none flex items-center justify-center gap-5 md:absolute md:inset-x-5 md:top-1/2 md:-translate-y-1/2 md:justify-between">
+					{/* One row under the photograph on a phone; on a wider screen the arrows stand at its sides and the
+					    zoom in its corner. */}
+					<div className="flex flex-wrap items-center justify-between gap-2 md:contents">
+						{hasMultiple && (
+							<div className="pointer-events-none flex gap-2 md:absolute md:inset-x-5 md:top-1/2 md:-translate-y-1/2 md:justify-between">
+								<button
+									type="button"
+									className={controlClass}
+									onClick={() => move(-1)}
+									aria-label={previousLabel}
+								>
+									<ChevronLeft className="size-5" aria-hidden="true" />
+								</button>
+								<button type="button" className={controlClass} onClick={() => move(1)} aria-label={nextLabel}>
+									<ChevronRight className="size-5" aria-hidden="true" />
+								</button>
+							</div>
+						)}
+						<div
+							className={cn(
+								"flex gap-2 md:absolute md:right-5 md:bottom-5",
+								!hasMultiple && "mx-auto md:mx-0",
+							)}
+						>
 							<button
 								type="button"
-								className={controlClass}
-								onClick={() => move(-1)}
-								aria-label={previousLabel}
+								className={zoomControlClass}
+								onClick={zoom.further}
+								aria-disabled={!zoom.zoomed}
+								aria-label={t("zoomOut")}
+								title={t("zoomOut")}
 							>
-								<ChevronLeft className="size-5" aria-hidden="true" />
+								<Minus className="size-5" aria-hidden="true" />
 							</button>
-							<button type="button" className={controlClass} onClick={() => move(1)} aria-label={nextLabel}>
-								<ChevronRight className="size-5" aria-hidden="true" />
+							<button
+								type="button"
+								className={zoomControlClass}
+								onClick={zoom.closer}
+								aria-disabled={!zoom.canGoCloser}
+								aria-label={t("zoomIn")}
+								title={t("zoomIn")}
+							>
+								<Plus className="size-5" aria-hidden="true" />
+							</button>
+							<button
+								type="button"
+								className={cn(zoomControlClass, "w-auto px-4 text-sm font-semibold")}
+								onClick={zoom.fit}
+								aria-disabled={!zoom.zoomed}
+							>
+								{t("zoomWhole")}
 							</button>
 						</div>
-					)}
+						<span className="sr-only" aria-live="polite">
+							{zoom.zoomed && !zoom.dragging && t("zoomLevel", { percent: Math.round(zoom.scale * 100) })}
+						</span>
+					</div>
 				</div>
 
 				{hasMultiple && (
@@ -255,7 +356,7 @@ export function ImageLightbox({
 							<button
 								key={imageKey(img, index)}
 								type="button"
-								onClick={() => setCurrentIndex(index)}
+								onClick={() => show(index)}
 								tabIndex={currentIndex === index ? 0 : -1}
 								aria-label={imageNavigationLabel(img, productName, index)}
 								aria-current={currentIndex === index ? "true" : undefined}

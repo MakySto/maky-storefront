@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GraphQLResult } from "@/lib/graphql";
 
 import { deriveExtension } from "../../../../scripts/b2b-schema-extension.mjs";
+import { SALEOR_SCHEMA } from "../../../../scripts/generate-offline.mjs";
 import { B2B_PAYMENT_LOCK_RELEASE_STATUSES } from "./contract";
 import {
 	B2B_DOCUMENTS,
@@ -32,7 +33,7 @@ import { checkB2bReadiness, resetB2bReadinessCache } from "./server/b2b-readines
 import { setB2bAppExecutorForTests } from "./server/b2b-saleor-client";
 
 /**
- * The B2B documents against the schema they will meet: Saleor 3.23.31 (the pinned schema `generate:offline` uses)
+ * The B2B documents against the schema they will meet: Saleor as pinned for `generate:offline` (`SALEOR_SCHEMA`)
  * PLUS `maky-b2b-v1.graphql`, which `scripts/b2b-schema-extension.mjs` derives from the backend's own
  * `saleor/graphql/schema.graphql` (MakySto/maky-saleor, the commit named in the file's header). The readiness probe is
  * not only validated but EXECUTED here, through `checkB2bReadiness`, the way Saleor runs it: the whole document is
@@ -43,7 +44,7 @@ import { setB2bAppExecutorForTests } from "./server/b2b-saleor-client";
  */
 
 const root = process.cwd();
-const pinned = path.join(root, "node_modules/.cache/saleor-schema/schema-3.23.31.graphql");
+const pinned = path.join(root, `node_modules/.cache/saleor-schema/schema-${SALEOR_SCHEMA.version}.graphql`);
 const extensionSdl = readFileSync(path.join(root, "src/checkout/lib/b2b/maky-b2b-v1.graphql"), "utf8");
 const havePinned = existsSync(pinned);
 
@@ -160,7 +161,7 @@ function saleorFor(schema: GraphQLSchema) {
 }
 
 describe.skipIf(!havePinned)(
-	"B2B documents vs Saleor 3.23.31 + the backend's MAKY-B2B-V1 (pinned schema)",
+	"B2B documents vs the pinned Saleor + the backend's MAKY-B2B-V1 (pinned schema)",
 	() => {
 		const base = havePinned ? buildSchema(readFileSync(pinned, "utf8")) : null;
 		const backend = base ? extendSchema(base, parse(extensionSdl)) : null;
@@ -193,7 +194,7 @@ describe.skipIf(!havePinned)(
 			expect(validate(backend!, parse(String(document))).map((error) => error.message)).toEqual([]);
 		});
 
-		it("none of them is valid against plain 3.23.31: each needs the contract", () => {
+		it("none of them is valid against the plain pinned schema: each needs the contract", () => {
 			for (const document of Object.values(B2B_DOCUMENTS)) {
 				expect(validate(base!, parse(String(document))).length).toBeGreaterThan(0);
 			}
@@ -282,7 +283,7 @@ describe.skipIf(!havePinned)(
 			}
 		});
 
-		it("the same probe on plain 3.23.31: not ready, and Saleor's validation says what is missing", async () => {
+		it("the same probe on the plain pinned schema: not ready, and Saleor's validation says what is missing", async () => {
 			setB2bAppExecutorForTests(saleorFor(base!).executor as never);
 			const readiness = await checkB2bReadiness({ fresh: true });
 			expect(readiness.ok).toBe(false);

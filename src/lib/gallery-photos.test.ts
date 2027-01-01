@@ -69,6 +69,36 @@ describe("the description's photographs and the gallery", () => {
 		expect(galleryPhotoMap([item(COPY, CFM), item(second, CFM)]).get(CFM)).toBe(COPY);
 	});
 
+	describe("a photograph whose file CFM has replaced", () => {
+		const NEW = "https://carfitmanager.com/media/filer_public/ab/cd/kit-3000.jpg";
+		const replaced = (previous: string, source = NEW) => ({
+			...item(COPY, source, "IMAGE", "Súprava nosiča"),
+			metadata: [
+				{ key: "cfm_source_url", value: source },
+				{ key: "cfm_previous_source_urls", value: previous },
+			],
+		});
+
+		it("is still found by the address the description has, with its alt; the caption stays", () => {
+			const result = withGalleryPhotos(document(CFM), [replaced(JSON.stringify([CFM]))]) as string;
+			const { data } = (JSON.parse(result) as { blocks: Block[] }).blocks[1];
+			expect(data).toEqual({ file: { url: COPY }, caption: "Súprava", alt: "Súprava nosiča" });
+		});
+
+		it("gives way to a photograph that has the address now", () => {
+			const current = "https://cdn.maky.store/thumbnails/products/kit_current_thumbnail_1024.webp";
+			const media = [replaced(JSON.stringify([CFM])), item(current, CFM)];
+			expect(galleryPhotoMap(media).get(CFM)).toBe(current);
+			expect(galleryPhotoMap(media).get(NEW)).toBe(COPY);
+		});
+
+		it("is found by its current address when the list cannot be read", () => {
+			for (const broken of ["", "[]", "nie je JSON", "{}", "[1, null]", JSON.stringify(CFM)]) {
+				expect([...galleryPhotoMap([replaced(broken)]).keys()]).toEqual([NEW]);
+			}
+		});
+	});
+
 	describe("the photograph's alt", () => {
 		const blocksOf = (result: string) => (JSON.parse(result) as { blocks: Block[] }).blocks;
 

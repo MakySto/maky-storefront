@@ -384,11 +384,12 @@ function openFeedFile(path) {
 }
 
 /**
- * Walk one market to its end, handing every item to `onItem`.
+ * Walk one market to its end, handing every item to `onItem`, and every offer of a product that is on sale
+ * without a picture to `onUnpictured`: the feed cannot hold it, and it is not gone either.
  *
  * Throws `StepError` when a step cannot be read: a walk that ends early must never look like a whole one.
  */
-export async function walkMarket({ market, getStep, maxPages, pauseMs, sleep, onItem }) {
+export async function walkMarket({ market, getStep, maxPages, pauseMs, sleep, onItem, onUnpictured }) {
 	const totals = { read: 0, items: 0, duplicates: 0, pages: 0, skipped: {}, complete: false };
 	const ids = new Set();
 	const cursors = new Set();
@@ -420,6 +421,7 @@ export async function walkMarket({ market, getStep, maxPages, pauseMs, sleep, on
 			totals.items += 1;
 			await onItem(item);
 		}
+		if (onUnpictured) for (const item of step.unpictured ?? []) await onUnpictured(item);
 
 		if (!step.pageInfo.hasNextPage) {
 			totals.complete = true;

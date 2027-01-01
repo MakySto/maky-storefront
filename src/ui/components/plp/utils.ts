@@ -9,7 +9,7 @@ import { productHref } from "@/lib/product-url";
 import { baseSlugOfCategory } from "@/config/category-routes";
 import { KARGO_CATEGORY_SLUGS } from "@/config/kargo-slugs";
 import { formatAttributeValue } from "@/lib/product-attributes";
-import { publishableProductImage } from "@/lib/product-image";
+import { productPhotos } from "@/lib/product-photos";
 import { BARS_SPEC_KEY, DIMENSIONS_SPEC_KEY, type ListingSpec } from "@/ui/components/listing/listing-specs";
 import { ecommerceItem, type EcommerceItem } from "@/lib/analytics/ecommerce";
 import type { BaseNames } from "@/lib/analytics/base-names";
@@ -153,18 +153,6 @@ export function buildCardSpecs(
 	return specs.slice(0, MAX_CARD_SPECS);
 }
 
-/**
- * The product's real photographs, in the gallery's order. A video shares the list and is not a
- * photograph; the grey "no image" GIF is not one either. A fixture without a `type` counts as an
- * image — the field only ever says VIDEO for the one thing that is not.
- */
-function galleryImages(media: ProductListItemFragment["cardMedia"]): string[] {
-	return (media ?? [])
-		.filter((item) => (item as { type?: string }).type !== "VIDEO")
-		.map((item) => publishableProductImage(item.url))
-		.filter((url): url is string => Boolean(url));
-}
-
 const attributeValue = (attributes: ListAttributes, ref: string) =>
 	attributes?.find((a) => a.attribute.externalReference === ref)?.values[0]?.name ?? null;
 
@@ -255,7 +243,7 @@ export function transformToProductCard(
 	const colors = extractColorsFromVariants(product.variants);
 	const sizes = extractSizesFromVariants(product.variants);
 
-	const gallery = galleryImages(product.cardMedia);
+	const [photo, nextPhoto] = productPhotos(product.cardMedia);
 
 	const variants = product.variants ?? [];
 	// Card-level add-to-cart only makes sense when there is nothing to choose.
@@ -283,14 +271,11 @@ export function transformToProductCard(
 		price: startPrice?.amount ?? 0,
 		compareAtPrice: isSale ? undiscountedStartPrice?.amount : null,
 		currency: startPrice?.currency ?? localeConfig.fallbackCurrency,
-		// The "no image" GIF some imports carry is no image either — `lib/product-image.ts`.
-		// When it is the thumbnail, the gallery's first real photo stands in, as on the PDP.
-		image: publishableProductImage(product.thumbnail?.url) ?? gallery[0] ?? "/placeholder.svg",
-		imageAlt: product.thumbnail?.alt ?? product.name,
-		// The second photograph of the gallery. The first is the thumbnail (or the one standing in for
-		// it), so whichever way the main image was found, this is the next one — and absent when the
-		// product has only one, in which case the card simply does not swap.
-		hoverImage: gallery[1] ?? null,
+		// The gallery's first photograph, as on the PDP: never a hidden one, never the "no image" GIF.
+		image: photo?.url ?? "/placeholder.svg",
+		imageAlt: photo?.alt || product.name,
+		// The second one, absent when the product has only one: the card then simply does not swap.
+		hoverImage: nextPhoto?.url ?? null,
 		// The shelf is told by the BASE slug: abroad the category carries its translated one.
 		specs: cardSpecsFor(product.attributes, locale, baseSlugOfCategory(channel, product.category)),
 		href: productHref(channel, product.slug),

@@ -27,7 +27,6 @@ const node = (over: Record<string, unknown> = {}) => ({
 	seoTitle: null,
 	seoDescription: null,
 	translation: null,
-	thumbnail: null,
 	media: [{ id: "m", url: "https://media.maky.store/a.jpg", type: "IMAGE", sortOrder: 0, alt: "" }],
 	category: { id: "C1", name: "Strešné boxy", slug: "stresne-boxy", translation: null },
 	attributes: [
@@ -89,6 +88,24 @@ describe("readFeedPage", () => {
 		expect(result.page.read).toBe(1);
 		expect(result.page.items.map((item) => item.link)).toEqual(["https://maky.store/sk/stresny-box-1"]);
 		expect(result.page.pageInfo).toEqual({ hasNextPage: true, endCursor: "c1" });
+	});
+
+	it("asks for what CFM says about a picture, of the product and of a variant", async () => {
+		const van = {
+			id: "van",
+			url: "https://media.maky.store/van.jpg",
+			type: "IMAGE",
+			sortOrder: 0,
+			alt: "",
+			metadata: [{ key: "cfm_illustrative", value: "true" }],
+		};
+		const rack = { ...van, id: "rack", url: "https://media.maky.store/rack.jpg", sortOrder: 1, metadata: [] };
+		executePublicGraphQL.mockResolvedValue(answer([node({ media: [van, rack] })]));
+		const result = await readFeedPage("sk", null);
+		const document = String(executePublicGraphQL.mock.calls[0]![0]);
+		expect(document).toMatch(/fragment GalleryMedia on ProductMedia \{[^}]*\.\.\.PhotoFacts/);
+		expect(document).toMatch(/fragment PhotoFacts on ProductMedia \{[^}]*metadata \{\s*key\s*value/);
+		expect(result.ok && result.page.items[0]!.imageLink).toBe(rack.url);
 	});
 
 	it("passes the cursor on and holds the step size inside the limit", async () => {

@@ -172,7 +172,6 @@ describe("what is left out of the feed", () => {
 	it("a product whose only picture is the 'no image' placeholder", () => {
 		const p = product({
 			media: [{ url: "https://media.maky.store/c32bc543a46f5bf4.gif", type: "IMAGE" }],
-			thumbnail: { url: "https://media.maky.store/thumbnails/c32bc543a46f5bf4.webp" },
 		});
 		expect(feedItemsFor(p, "sk-eur").skipped).toBe("no-image");
 	});
@@ -290,6 +289,45 @@ describe("texts, pictures and weight", () => {
 		const item = only(product());
 		expect(item.imageLink).toBe("https://media.maky.store/a.jpg");
 		expect(item.additionalImageLinks).toEqual(["https://media.maky.store/b.jpg"]);
+	});
+
+	const picture = (name: string, rows: Record<string, string> = {}) => ({
+		id: name,
+		url: `https://media.maky.store/${name}.jpg`,
+		type: "IMAGE",
+		metadata: Object.entries(rows).map(([key, value]) => ({ key, value })),
+	});
+	const address = (name: string) => `https://media.maky.store/${name}.jpg`;
+
+	it("an illustrative picture never stands before one of the product, in the feed or in the page's data", () => {
+		const p = product({
+			media: [picture("van", { cfm_illustrative: "true" }), picture("rack"), picture("detail")],
+		});
+		const item = only(p);
+		expect(item.imageLink).toBe(address("rack"));
+		expect(item.additionalImageLinks).toEqual([address("van"), address("detail")]);
+		const page = productJsonLdOptions(p, "sk-eur", getGalleryImages(p, p.variants![0]!)).images;
+		expect([item.imageLink, ...item.additionalImageLinks]).toEqual(page);
+	});
+
+	it("counts ten different further pictures: a repeated one takes no place", () => {
+		const names = Array.from({ length: 12 }, (_, i) => `p${i}`);
+		const p = product({ media: [picture("p0"), picture("p0"), ...names.slice(1).map((n) => picture(n))] });
+		const item = only(p);
+		expect(item.imageLink).toBe(address("p0"));
+		expect(item.additionalImageLinks).toEqual(names.slice(1, 11).map(address));
+	});
+
+	it("the pictures never decide whether the offer is there or what it says", () => {
+		const offer = (media: FeedProduct["media"]) => {
+			const { imageLink, additionalImageLinks, ...rest } = only(product({ media }));
+			expect(imageLink).toBeTruthy();
+			expect(additionalImageLinks).not.toContain(imageLink);
+			return rest;
+		};
+		const plain = offer([picture("a"), picture("b")]);
+		expect(offer([picture("a", { cfm_illustrative: "true" })])).toEqual(plain);
+		expect(offer([picture("a", { cfm_illustrative: "true" }), picture("b"), picture("b")])).toEqual(plain);
 	});
 
 	it("keeps the original main and additional images across rendition changes", () => {

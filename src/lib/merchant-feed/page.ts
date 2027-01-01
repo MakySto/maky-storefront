@@ -27,6 +27,11 @@ export interface FeedPage {
 	/** How many products Saleor returned for this step, before anything was left out. */
 	read: number;
 	items: FeedItem[];
+	/**
+	 * Offers of products that are on sale and have no picture to show now. Not part of the feed: Google refuses
+	 * them. `merchant-api.mjs` reads them, so that it does not report such a product as sold out.
+	 */
+	unpictured: FeedItem[];
 	skipped: FeedSkipCounts;
 	pageInfo: { hasNextPage: boolean; endCursor: string | null };
 }
@@ -53,6 +58,7 @@ export async function readFeedPage(
 			lang: getLocaleConfigByLocale(locale).graphqlLanguageCode,
 		},
 		cache: "no-store",
+		patient: true,
 	});
 	if (!result.ok) {
 		logUpstreamError("merchant-feed", upstreamError(result), { channel, after: after ?? "start" });
@@ -62,6 +68,7 @@ export async function readFeedPage(
 	if (!connection) return { ok: false, status: 502, error: "the catalogue answered without products" };
 
 	const items: FeedItem[] = [];
+	const unpictured: FeedItem[] = [];
 	const skipped: FeedSkipCounts = {};
 	const count = (reason: keyof FeedSkipCounts) => {
 		skipped[reason] = (skipped[reason] ?? 0) + 1;
@@ -74,8 +81,10 @@ export async function readFeedPage(
 			continue;
 		}
 		const outcome = feedItemsFor(product, channel);
-		if (outcome.skipped) count(outcome.skipped);
-		else items.push(...outcome.items);
+		if (outcome.skipped) {
+			count(outcome.skipped);
+			unpictured.push(...(outcome.unpictured ?? []));
+		} else items.push(...outcome.items);
 	}
 
 	return {
@@ -84,6 +93,7 @@ export async function readFeedPage(
 			market,
 			read: connection.edges.length,
 			items,
+			unpictured,
 			skipped,
 			pageInfo: {
 				hasNextPage: connection.pageInfo.hasNextPage,

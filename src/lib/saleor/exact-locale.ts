@@ -1,5 +1,6 @@
 import { DEFAULT_LOCALE } from "@/config/locale";
 import { localizedPhotoAlt } from "@/lib/photo-alt";
+import { productPhotos, type PhotoFacts } from "@/lib/product-photos";
 
 export const SOURCE_LOCALE = DEFAULT_LOCALE;
 
@@ -23,17 +24,20 @@ type ProductAttribute = {
 	values: readonly (TranslatableNamed & { value?: string | null })[];
 };
 
+type LocalizableMedia = PhotoFacts & { readonly url: string; readonly alt?: string | null };
+
 type ProductLike = TranslatableNamed & {
 	description?: string | null;
 	seoTitle?: string | null;
 	seoDescription?: string | null;
 	category?: TranslatableNamed | null;
 	attributes?: readonly ProductAttribute[] | null;
-	thumbnail?: { url: string; alt?: string | null } | null;
-	media?: readonly { url: string; alt?: string | null; type?: string | null }[] | null;
+	media?: readonly LocalizableMedia[] | null;
+	/** The listings' alias of `media`. */
+	cardMedia?: readonly LocalizableMedia[] | null;
 	variants?:
 		| readonly {
-				media?: readonly { url: string; alt?: string | null; type?: string | null }[] | null;
+				media?: readonly LocalizableMedia[] | null;
 				selectionAttributes?: readonly ProductAttribute[] | null;
 				nonSelectionAttributes?: readonly ProductAttribute[] | null;
 		  }[]
@@ -135,17 +139,24 @@ function localizeAttribute(attribute: ProductAttribute, locale: string): Product
  * photo's description from CFM's dictionary (`src/lib/photo-alt`). The Slovak alt is read for its tail only and is
  * never shown; what the dictionary does not know becomes `name – <photo word> N`, and a language without a
  * dictionary entry keeps the empty alt.
+ *
+ * The place of a photo is its place among the ones that are shown, as in CFM's own gallery: a photo CFM has
+ * hidden does not take the product's name from the one that is the main photo.
  */
-function localizedMedia<T extends { url: string; alt?: string | null }>(
+function localizedMedia<T extends LocalizableMedia>(
 	media: readonly T[] | null | undefined,
 	productName: string,
 	locale: string,
 ): readonly T[] | null | undefined {
 	if (!media) return media;
-	return media.map((item, index) => ({
-		...item,
-		alt: localizedPhotoAlt(item.alt, productName, index, locale) ?? "",
-	}));
+	const shown = productPhotos(media);
+	return media.map((item, index) => {
+		const place = shown.indexOf(item);
+		return {
+			...item,
+			alt: localizedPhotoAlt(item.alt, productName, place < 0 ? index : place, locale) ?? "",
+		};
+	});
 }
 
 /**
@@ -215,8 +226,8 @@ export function resolveExactLocaleProduct<T extends ProductLike>(
 		seoDescription: translation.seoDescription,
 		category,
 		attributes: attributes as ProductAttribute[],
-		thumbnail: product.thumbnail ? { ...product.thumbnail, alt: localizedName } : product.thumbnail,
-		media: localizedMedia(product.media, localizedName, locale),
+		...(product.media ? { media: localizedMedia(product.media, localizedName, locale) } : {}),
+		...(product.cardMedia ? { cardMedia: localizedMedia(product.cardMedia, localizedName, locale) } : {}),
 		variants: variants as NonNullable<T["variants"]>,
 	} as T;
 }

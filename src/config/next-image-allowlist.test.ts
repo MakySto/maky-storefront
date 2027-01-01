@@ -3,6 +3,8 @@ import { type IncomingMessage } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from "next/constants.js";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
+import { NextRequest } from "next/server";
 import { defaultConfig } from "next/dist/server/config-shared.js";
 import { ImageOptimizerCache } from "next/dist/server/image-optimizer.js";
 
@@ -11,6 +13,7 @@ import { CMS_MEDIA_BASE_URL } from "@/config/cms-media";
 import { readMedia } from "@/lib/cms/blocks";
 import { parseEditorJSToHtml } from "@/lib/editorjs";
 import { videoPosterSrc, youtubeStillUrl } from "@/lib/video-embed";
+import { config as proxyConfig, proxy } from "@/proxy";
 
 const PRODUCTION_IMAGE_URLS = [
 	"https://cdn.maky.store/thumbnails/products/example.webp",
@@ -88,7 +91,8 @@ describe("next/image production optimizer", () => {
 	});
 
 	// The widths `/_next/image` URLs used in production in the two days before the wildcard went
-	// (nginx, 2026-09-25/26). Sizes were not part of that change: every one must still validate.
+	// (nginx, 2026-09-25/26). Seven widths are left since 2027-01-01; an address with one of the others is still
+	// out there, in an image search or a page left open, and has to lead to a picture, not to a 400.
 	const LOGGED_WIDTHS = [
 		"3840",
 		"96",
@@ -104,18 +108,24 @@ describe("next/image production optimizer", () => {
 		"1200",
 	];
 
-	it.each(LOGGED_WIDTHS)("still accepts a product thumbnail at the logged width w=%s", (w) => {
-		const result = ImageOptimizerCache.validateParams(
-			request,
-			{
-				url: "https://cdn.maky.store/thumbnails/products/n15094-a-01_eca34cd3_thumbnail_4096.jpg",
-				w,
-				q: "75",
-			},
-			productionConfig,
-			false,
-		);
-		expect(result).not.toHaveProperty("errorMessage");
+	it.each(LOGGED_WIDTHS)("leads a product thumbnail at the logged width w=%s to a picture", async (w) => {
+		const photo = "https://cdn.maky.store/thumbnails/products/n15094-a-01_eca34cd3_thumbnail_4096.jpg";
+		const address = (width: string) =>
+			`https://maky.store/_next/image?url=${encodeURIComponent(photo)}&w=${width}&q=75`;
+		const validate = (width: string) =>
+			ImageOptimizerCache.validateParams(request, { url: photo, w: width, q: "75" }, productionConfig, false);
+
+		if (!("errorMessage" in validate(w))) {
+			// A width the optimizer serves never meets the proxy.
+			expect(unstable_doesMiddlewareMatch({ config: proxyConfig, url: address(w) })).toBe(false);
+			return;
+		}
+		expect(unstable_doesMiddlewareMatch({ config: proxyConfig, url: address(w) })).toBe(true);
+		const response = await proxy(new NextRequest(address(w)));
+		expect(response.status).toBe(308);
+		const served = new URL(response.headers.get("location") ?? "").searchParams;
+		expect(Object.fromEntries(served)).toEqual({ url: photo, w: expect.any(String), q: "75" });
+		expect(validate(served.get("w") ?? "")).not.toHaveProperty("errorMessage");
 	});
 
 	// Owner GO 2026-09-26: the optimizer is no longer an image proxy for the whole internet.
@@ -240,7 +250,7 @@ describe("next/image production optimizer", () => {
 	// (`imageAttributes` in `src/lib/editorjs.ts`). The door is `/media/` on that host and nothing else.
 	describe("a photograph CFM serves", () => {
 		const PHOTO = "https://carfitmanager.com/media/kargo/ford-tourneo-courier-b460.jpg";
-		const validate = (url: string, w = "1080") =>
+		const validate = (url: string, w = "1200") =>
 			ImageOptimizerCache.validateParams(request, { url, w, q: "75" }, productionConfig, false);
 
 		it("is accepted at the address the page writes, through the exact 400 validation path", () => {
@@ -256,7 +266,7 @@ describe("next/image production optimizer", () => {
 				false,
 			);
 			expect(result).not.toHaveProperty("errorMessage");
-			expect(result).toMatchObject({ href: PHOTO, width: 1080, quality: 75 });
+			expect(result).toMatchObject({ href: PHOTO, width: 1200, quality: 75 });
 		});
 
 		it.each([

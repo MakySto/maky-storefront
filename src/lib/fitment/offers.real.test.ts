@@ -81,7 +81,7 @@ function node(over: NodeOverrides = {}): ProductNode {
 		metafield: over.productMeta ?? null,
 		translation: over.translation ?? null,
 		attributes: over.attributes ?? [],
-		thumbnail: null,
+		cardMedia: [],
 		category: null,
 		variants: [
 			{
@@ -455,18 +455,42 @@ describe('an offer never carries the grey "no image" GIF as its thumbnail', () =
 		"https://cdn.maky.store/thumbnails/products/c32bc543a46f5bf4eff3becb79dffc196d598106ae2608c85b48516_14c60dff_thumbnail_4.gif";
 
 	it("maps the placeholder to no thumbnail, and keeps a real one", async () => {
-		const withThumbnail = (url: string): ProductNode => ({
+		const withPhoto = (url: string): ProductNode => ({
 			...node({ variantMeta: "sale_to_order" }),
-			thumbnail: { url, alt: "Set" },
+			cardMedia: [{ photo: url, url, alt: "Set", type: "IMAGE" as never, metadata: [] }],
 		});
 
-		executePublicGraphQL.mockResolvedValue(answer([withThumbnail(PLACEHOLDER)]));
+		executePublicGraphQL.mockResolvedValue(answer([withPhoto(PLACEHOLDER)]));
 		const placeholder = await resolveFitmentOffers([REF], "sk-eur", "sk-SK", { dataset: null });
 		expect(placeholder.offers[0]!.thumbnailUrl).toBeNull();
 
 		const real = "https://cdn.maky.store/thumbnails/products/set-a_thumbnail_512.webp";
-		executePublicGraphQL.mockResolvedValue(answer([withThumbnail(real)]));
+		executePublicGraphQL.mockResolvedValue(answer([withPhoto(real)]));
 		const photo = await resolveFitmentOffers([REF], "sk-eur", "sk-SK", { dataset: null });
 		expect(photo.offers[0]!.thumbnailUrl).toBe(real);
+	});
+
+	it("never carries a photograph CFM has hidden, although the gallery begins with it", async () => {
+		const row = (id: string, hidden = "") => ({
+			photo: `https://cdn.maky.store/thumbnails/products/${id}_512.webp`,
+			url: `https://cdn.maky.store/products/${id}.jpg`,
+			alt: id,
+			type: "IMAGE" as never,
+			metadata: [{ key: "cfm_hidden_at", value: hidden }],
+		});
+		const hidden = row("new", "2027-01-15T09:30:00Z");
+		const offerWith = async (...cardMedia: ReturnType<typeof row>[]) => {
+			executePublicGraphQL.mockResolvedValue(
+				answer([{ ...node({ variantMeta: "sale_to_order" }), cardMedia }]),
+			);
+			const { offers } = await resolveFitmentOffers([REF], "sk-eur", "sk-SK", { dataset: null });
+			return offers[0]!;
+		};
+
+		const exchanging = await offerWith(hidden, row("old"), row("second"));
+		expect(exchanging.thumbnailUrl).toBe("https://cdn.maky.store/thumbnails/products/old_512.webp");
+		expect(exchanging.hoverImageUrl).toBe("https://cdn.maky.store/products/second.jpg");
+
+		expect(await offerWith(hidden)).toMatchObject({ thumbnailUrl: null, hoverImageUrl: null });
 	});
 });
