@@ -24,12 +24,15 @@ import { GARAGE_MAX_VEHICLES } from "@/lib/garage/limits";
 import { joinVehicleDetail, type VariantDetail } from "@/lib/garage/label";
 import { ROOF_LABEL_KEY, variantLabelKey } from "@/ui/components/fitment/verdict-presentation";
 import { type RoofType } from "@/lib/fitment/contract";
+import type { VehiclePicture } from "@/lib/vehicle-media/released";
+import { VehicleThumb } from "./vehicle-thumb";
 
 export function InUseVehicle({
 	label,
 	year,
 	roofType,
 	variants = [],
+	picture = null,
 	atLimit,
 }: {
 	label: string | null;
@@ -37,6 +40,7 @@ export function InUseVehicle({
 	roofType: RoofType | null;
 	/** The glass-roof / roof-height questions this car's generation asks, with the answers given. */
 	variants?: VariantDetail[];
+	picture?: VehiclePicture | null;
 	atLimit: boolean;
 }) {
 	const t = useTranslations("garage");
@@ -71,7 +75,11 @@ export function InUseVehicle({
 	return (
 		<div className="border-action-primary bg-surface-muted rounded-lg border p-4">
 			<div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-				<Car className="text-text-tertiary h-5 w-5 shrink-0" aria-hidden="true" />
+				{picture ? (
+					<VehicleThumb picture={picture} sizes="(min-width: 640px) 128px, 80px" className="w-20 sm:w-32" />
+				) : (
+					<Car className="text-text-tertiary h-5 w-5 shrink-0" aria-hidden="true" />
+				)}
 				{/*
 				 * `min-w-0` let this column shrink to nothing, so at 360 px the wide save
 				 * button kept its place on the row and "Volkswagen Golf VIII (CD)" broke

@@ -27,7 +27,10 @@ export const VEHICLE_MEDIA_MAX_BYTES = 8 * 1_048_576;
 export type VehicleKind = "make" | "model" | "generation";
 export type VehicleMediaKind = "make_logo" | "model_illustration" | "generation_photo";
 
-/** What each kind may show. A generation photo on a model would claim a car the shopper did not pick. */
+/**
+ * What each kind may show. A generation photo on a model would claim a car the shopper did not pick. A list of models
+ * may borrow the newest generation's (`newestPicture`), because it names the whole model and asks for the car.
+ */
 const VEHICLE_KIND_OF: Readonly<Record<VehicleMediaKind, VehicleKind>> = {
 	make_logo: "make",
 	model_illustration: "model",

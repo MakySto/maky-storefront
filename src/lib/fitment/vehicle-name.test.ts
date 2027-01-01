@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fullVehicleName, generationSuffix } from "./vehicle-name";
+import { fullVehicleName, generationSuffix, vehicleNameParts } from "./vehicle-name";
 
 // Makes, models and generations as the live pages printed them on 2026-12-23.
 describe("a car's full name", () => {
@@ -31,6 +31,12 @@ describe("a car's full name", () => {
 		expect(fullVehicleName(null, "500", "500")).toBe("500");
 		expect(fullVehicleName("Abarth", null, "500")).toBe("Abarth 500");
 		expect(fullVehicleName(null, null, null)).toBe("");
+	});
+
+	it("gives a caller that puts the year between them the parts, each said once", () => {
+		expect(vehicleNameParts("Abarth", "500", "500")).toEqual(["Abarth", "500", ""]);
+		expect(vehicleNameParts("RENAULT", "Renault Laguna", null)).toEqual(["", "Renault Laguna", ""]);
+		expect(vehicleNameParts("Audi", "A6 Avant", "C8")).toEqual(["Audi", "A6 Avant", "C8"]);
 	});
 
 	it("gives a caller that styles the generation apart only what it adds", () => {

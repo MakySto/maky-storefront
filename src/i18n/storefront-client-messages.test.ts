@@ -57,6 +57,8 @@ describe("storefrontClientMessages", () => {
 		]) {
 			expect(client).not.toHaveProperty(key);
 		}
+		// The selector's link to the photos' authors, without the words of the page it opens.
+		expect(Object.keys(client.photoCredits!)).toEqual(["title"]);
 		expect(source).toEqual(original);
 	});
 });

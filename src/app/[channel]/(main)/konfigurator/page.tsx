@@ -13,9 +13,12 @@ import { describeOfferFit, offerFitsByProduct, productionYearsOf } from "@/lib/f
 import { datasetMakeNames, splitSetTitle } from "@/lib/fitment/set-title";
 import { setVehicleOf, type SetVehicle } from "@/lib/fitment/set-vehicle";
 import { ListingViewSwitch } from "@/ui/components/listing/listing-view-switch";
+import { marketHref, REVERSE_MAP } from "@/lib/channel-map";
 import { readGarage } from "@/lib/garage/state";
+import { smallGenerationPicture } from "@/lib/vehicle-media/released";
 import { catalogLanguageForChannel } from "@/lib/catalog-content/language";
 import { ConfiguratorResults, type ResultCard } from "@/ui/components/vehicle/configurator-results";
+import { PhotoAuthorsLink } from "@/ui/components/vehicle/photo-authors-link";
 import { VehicleSelectorLauncher } from "@/ui/components/vehicle/vehicle-selector-launcher";
 import { draftFromVehicle } from "@/ui/components/vehicle/draft-from-vehicle";
 import { VehicleSummary } from "@/ui/components/vehicle/vehicle-summary";
@@ -82,7 +85,8 @@ async function ConfiguratorContent({ channel }: { channel: string }) {
 		);
 	}
 
-	const garage = await readGarage(dataset, catalogLanguageForChannel(channel));
+	const language = catalogLanguageForChannel(channel);
+	const garage = await readGarage(dataset, language);
 	const active = garage.active && !garage.active.unresolved ? garage.active : null;
 	const isDemo = isDemoDataset(dataset);
 
@@ -105,6 +109,12 @@ async function ConfiguratorContent({ channel }: { channel: string }) {
 		// can see why sets made for one version are not listed (see `resolve.ts`, "qualifier-not-answered").
 		...active.variants.map((variant) => tf(variantLabelKey(variant))),
 	].filter((v): v is string => Boolean(v));
+
+	const picture = smallGenerationPicture(active.stored.g, {
+		market: REVERSE_MAP[channel] ?? channel,
+		language,
+	});
+	const tc = picture?.credited ? await getTranslations({ locale, namespace: "photoCredits" }) : null;
 
 	const outcome = resolveVehicleOutcome(dataset, active.selection);
 
@@ -168,6 +178,7 @@ async function ConfiguratorContent({ channel }: { channel: string }) {
 				generationName={active.generationName}
 				year={active.stored.y}
 				qualifiers={qualifierLabels}
+				picture={picture}
 				isDemo={isDemo}
 			/>
 
@@ -207,6 +218,12 @@ async function ConfiguratorContent({ channel }: { channel: string }) {
 				compatibleCount={offers.compatibleCount}
 				lookupFailed={offers.lookupFailed}
 			/>
+
+			{tc && (
+				<p>
+					<PhotoAuthorsLink href={marketHref(channel, "/autori-fotiek")} label={tc("title")} />
+				</p>
+			)}
 		</div>
 	);
 }
@@ -261,9 +278,10 @@ function Notice({ title, detail, className }: { title: string; detail?: string; 
 	);
 }
 
+/** The sets take more than a screen: with the footer kept below it nothing in view jumps when they arrive. */
 function ConfiguratorSkeleton() {
 	return (
-		<div className="mt-6 space-y-4" aria-hidden="true">
+		<div className="mt-6 min-h-screen space-y-4" aria-hidden="true">
 			<div className="bg-surface-muted h-24 animate-pulse rounded-lg" />
 			<div className="bg-surface-muted h-40 animate-pulse rounded-lg" />
 		</div>

@@ -6,6 +6,7 @@ import { catalogLanguageForChannel, loadCatalogView } from "@/lib/catalog-conten
 import type { CatalogNode, CatalogTree } from "@/lib/catalog-content/tree";
 import { vehiclePageHref, vehiclePageHrefFromTree } from "@/lib/catalog-content/vehicle-href";
 import { loadFitmentDataset } from "@/lib/fitment/provider";
+import { fullVehicleName, generationSuffix } from "@/lib/fitment/vehicle-name";
 import type { VehicleIntent, VehicleNames } from "./vehicle-intent";
 
 /**
@@ -123,12 +124,12 @@ function yearsOf(node: CatalogNode): string | undefined {
 	return `${node.productionYearFrom}${node.productionYearTo ? `–${node.productionYearTo}` : "+"}`;
 }
 
+function makeOf(model: CatalogNode, tree: CatalogTree): string | undefined {
+	return model.parentId ? tree.byVehicleId.get(model.parentId)?.name : undefined;
+}
+
 function modelTitle(model: CatalogNode, tree: CatalogTree): string {
-	const make = model.parentId ? tree.byVehicleId.get(model.parentId) : undefined;
-	// A model's name that already begins with its make is not said twice.
-	return make && !model.name.toLowerCase().startsWith(make.name.toLowerCase())
-		? `${make.name} ${model.name}`
-		: model.name;
+	return fullVehicleName(makeOf(model, tree), model.name);
 }
 
 /** A shortcut is a choice of vehicle, never a claim that one particular set fits.
@@ -145,9 +146,12 @@ export function vehicleSuggestions(channel: string, intent: VehicleIntent, tree:
 		const href = specific || vehiclePageHrefFromTree(channel, model.vehicleId, tree);
 		if (!href) continue;
 		const name = modelTitle(model, tree);
+		// "Abarth 500 · 2008–2016": a generation named after its model is not said again.
 		const label =
 			generation && specific
-				? [name, generation.name, yearsOf(generation)].filter(Boolean).join(" · ")
+				? [name, generationSuffix(makeOf(model, tree), model.name, generation.name), yearsOf(generation)]
+						.filter(Boolean)
+						.join(" · ")
 				: name;
 		out.push({ label, href });
 	}

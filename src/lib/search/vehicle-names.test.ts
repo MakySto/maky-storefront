@@ -11,10 +11,15 @@ vi.mock("@/lib/catalog-content/resolve", () => ({
 	loadCatalogView: mocks.loadCatalogView,
 }));
 vi.mock("@/lib/fitment/provider", () => ({ loadFitmentDataset: mocks.loadFitmentDataset }));
-vi.mock("@/lib/catalog-content/vehicle-href", () => ({ vehiclePageHref: vi.fn() }));
+vi.mock("@/lib/catalog-content/vehicle-href", () => ({
+	vehiclePageHref: vi.fn(),
+	vehiclePageHrefFromTree: (channel: string, id: string) => `/${channel.slice(0, 2)}/${id}`,
+}));
 vi.mock("@/lib/catalog-content/publication", () => ({ isPubliclyVisible: () => true }));
 
-import { readVehicleCatalog } from "./vehicle-names";
+import type { CatalogTree } from "@/lib/catalog-content/tree";
+import type { VehicleIntent } from "./vehicle-intent";
+import { readVehicleCatalog, vehicleSuggestions } from "./vehicle-names";
 
 const dataset = {
 	makes: [{ id: "mk:skoda", name: "Skoda" }],
@@ -98,5 +103,31 @@ describe("the cars a search can name", () => {
 		expect(await readVehicleCatalog("xx-xxx")).toBeNull();
 		mocks.loadCatalogView.mockResolvedValue({ ready: false, reason: "no content snapshot", status: {} });
 		expect(await readVehicleCatalog("sk-eur")).toBeNull();
+	});
+});
+
+describe("the shortcut to a car", () => {
+	const nodes = [
+		{ vehicleId: "mk", name: "Abarth", parentId: null },
+		{ vehicleId: "500", name: "500", parentId: "mk" },
+		{ vehicleId: "500-500", name: "500", parentId: "500", productionYearFrom: 2008, productionYearTo: 2016 },
+		{ vehicleId: "a6", name: "A6", parentId: "audi" },
+		{ vehicleId: "audi", name: "Audi", parentId: null },
+		{ vehicleId: "c8", name: "C8", parentId: "a6", productionYearFrom: 2018, productionYearTo: null },
+	];
+	const tree = {
+		byVehicleId: new Map(nodes.map((node) => [node.vehicleId, node])),
+	} as unknown as CatalogTree;
+	const labelOf = (modelId: string, ...generationIds: string[]) =>
+		vehicleSuggestions(
+			"sk-eur",
+			{ models: [{ modelId, generationIds }], makeIds: [] } as unknown as VehicleIntent,
+			tree,
+		)[0]!.label;
+
+	it("does not say a generation that is named after its model twice", () => {
+		expect(labelOf("500", "500-500")).toBe("Abarth 500 · 2008–2016");
+		expect(labelOf("a6", "c8")).toBe("Audi A6 · C8 · 2018+");
+		expect(labelOf("500")).toBe("Abarth 500");
 	});
 });
