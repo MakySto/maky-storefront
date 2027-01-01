@@ -13,6 +13,7 @@ const { loadOwnedOrder, loadOwnedOrderChoices, verifyOrderSelection } = await im
 const CHANNEL = "sk-eur";
 
 interface TestPhoto {
+	id: string;
 	url: string;
 	alt: string;
 	type: string;
@@ -28,7 +29,7 @@ interface TestLine {
 	productVariantId: string | null;
 	translatedProductName: string;
 	translatedVariantName: string;
-	variant: { id: string; media: TestPhoto[]; product: { id: string; media: TestPhoto[] } } | null;
+	variant: { id: string; media: { id: string }[]; product: { id: string; media: TestPhoto[] } } | null;
 	metadata: { key: string; value: string }[];
 }
 
@@ -130,16 +131,24 @@ describe("loadOwnedOrder", () => {
 
 	it("shows the variant's photo, else the product's, and never one CFM has hidden", async () => {
 		const photo = (id: string, hidden = ""): TestPhoto => ({
+			id,
 			url: `https://cdn.maky.store/thumbnails/products/${id}_128.webp`,
 			alt: id,
 			type: "IMAGE",
 			metadata: [{ key: "cfm_hidden_at", value: hidden }],
 		});
 		const hiddenPhoto = photo("new", "2027-01-15T09:30:00Z");
+		// The variant only names its photographs; the files are read from the product's gallery.
 		const withPhotos = (id: string, variant: TestPhoto[], product: TestPhoto[]) =>
-			line(id, { variant: { id, media: variant, product: { id: "product-1", media: product } } });
+			line(id, {
+				variant: {
+					id,
+					media: variant.map((own) => ({ id: own.id })),
+					product: { id: "product-1", media: product },
+				},
+			});
 		lines = [
-			withPhotos("own", [hiddenPhoto, photo("variant")], [photo("product")]),
+			withPhotos("own", [photo("variant")], [photo("product"), photo("variant")]),
 			withPhotos("fallback", [hiddenPhoto], [hiddenPhoto, photo("product")]),
 			withPhotos("none", [hiddenPhoto], [hiddenPhoto]),
 		];

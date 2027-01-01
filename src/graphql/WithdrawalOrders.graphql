@@ -16,18 +16,18 @@ fragment WithdrawalOrderLine on OrderLine {
 		key
 		value
 	}
-	# The line's picture (`linePhoto`), the same as in the order detail. Nothing else here is read from the live
-	# variant, which may be gone: a line without a picture can be withdrawn from like any other.
+	# The line's picture (`linePhoto`), the same as in the order detail: the variant only names which of the
+	# product's photographs are its own. Nothing else here is read from the live variant, which may be gone: a
+	# line without a picture can be withdrawn from like any other.
 	variant {
 		id
 		media {
-			url(size: 128, format: WEBP)
-			alt
-			...PhotoFacts
+			id
 		}
 		product {
 			id
 			media {
+				id
 				url(size: 128, format: WEBP)
 				alt
 				...PhotoFacts
