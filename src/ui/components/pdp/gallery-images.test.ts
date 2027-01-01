@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getGalleryImages, type GalleryMedia } from "./gallery-images";
+import { getGalleryImages, type GalleryMedia, publishedImageUrls } from "./gallery-images";
 
 const image = (id: number, sortOrder: number | null = id): GalleryMedia => ({
 	id: `TWVkaWE6${id}`,
@@ -172,5 +172,46 @@ describe('getGalleryImages never publishes the grey "no image" GIF', () => {
 		const other: GalleryMedia = { ...image(2), metadata: [{ key: "cfm_illustrative", value: "false" }] };
 		const gallery = getGalleryImages({ media: [marked, other, image(3)], variants: [{}] }, null);
 		expect(gallery.map((row) => row.illustrative)).toEqual([true, undefined, undefined]);
+	});
+
+	describe("as Google and a shared link get it", () => {
+		const marked = (id: number, rows: Record<string, string>): GalleryMedia => ({
+			...image(id),
+			metadata: Object.entries(rows).map(([key, value]) => ({ key, value })),
+		});
+		const published = (media: GalleryMedia[]) =>
+			publishedImageUrls(getGalleryImages({ media, variants: [{}] }, null));
+
+		it("puts a picture of the product before an illustrative one, and keeps the rest in order", () => {
+			const media = [
+				marked(1, { cfm_illustrative: "true" }),
+				marked(2, { cfm_illustrative: "true" }),
+				image(3),
+				image(4),
+			];
+			expect(published(media)).toEqual([3, 1, 2, 4].map((id) => image(id).url));
+			// The gallery on the page is not reordered: there the picture is labelled.
+			expect(getGalleryImages({ media, variants: [{}] }, null).map((row) => row.url)).toEqual(
+				[1, 2, 3, 4].map((id) => image(id).url),
+			);
+		});
+
+		it("keeps the illustrative pictures of a product that has no other", () => {
+			const media = [marked(1, { cfm_illustrative: "true" }), marked(2, { cfm_illustrative: "true" })];
+			expect(published(media)).toEqual([image(1).url, image(2).url]);
+		});
+
+		it("names a photograph once, by its address or by where CFM took it from", () => {
+			const source = "https://example.invalid/foto.jpg";
+			const media = [
+				marked(1, { cfm_source_url: source }),
+				image(1),
+				marked(2, { cfm_source_url: source }),
+				marked(3, { cfm_source_url: "https://example.invalid/ina.jpg" }),
+				marked(4, { cfm_source_url: " " }),
+				marked(5, { cfm_source_url: "" }),
+			];
+			expect(published(media)).toEqual([1, 3, 4, 5].map((id) => image(id).url));
+		});
 	});
 });

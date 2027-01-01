@@ -567,6 +567,18 @@ describe("a run", () => {
 		expect(state().missing).toEqual({});
 	});
 
+	it("two runs over products whose pictures changed have nothing to tell", async () => {
+		writeOffers(fed);
+		const other = { imageLink: "https://media.maky.store/other.jpg", additionalImageLinks: [] };
+		const changed = [[item("V1", other), item("V2", other), item("V3", other)]];
+		for (let run = 0; run < 2; run += 1) {
+			const w = world(changed);
+			expect(await w.run("--fire")).toBe(0);
+			expect(w.inserts).toEqual([]);
+			expect(state().missing ?? {}).toEqual({});
+		}
+	});
+
 	it("does not send a quarter of the feed at once without --force", async () => {
 		const many = Object.fromEntries(Array.from({ length: 100 }, (_, n) => [`P${n}`, offer("10.00 EUR")]));
 		writeOffers(many);
