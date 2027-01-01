@@ -117,10 +117,10 @@ const positiveDimension = (value: unknown, fallback: number): number =>
  * copy, and not of CFM by every browser and every robot at full size. `next.config.js` lets the optimizer fetch
  * exactly `/media/` on that host (`next-image-allowlist.test.ts`); the width is a `deviceSizes` entry and the
  * quality the one `qualities` allows. One width, no `srcset`: the sanitizer passes only `src`, and a phone
- * takes the same 1080 px as a desktop column, which AVIF keeps small. Anything else keeps the address it came with.
+ * takes the same 1200 px as a desktop column, which AVIF keeps small. Anything else keeps the address it came with.
  */
 const CFM_MEDIA = /^https:\/\/carfitmanager\.com\/media\/[^\s"'<>?#]+$/;
-const CFM_MEDIA_WIDTH = 1080;
+const CFM_MEDIA_WIDTH = 1200;
 
 function imageSource(src: string): string {
 	return CFM_MEDIA.test(src)

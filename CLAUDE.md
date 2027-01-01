@@ -562,10 +562,10 @@ an empty image cache (`.next/cache/images`: the bridge always, the live process 
 of the displaced build over, next paragraph) makes its first visitor of the home page wait for the photo to be
 encoded: 576 ms against 388 on a phone and 760 against 300 on a desktop, measured locally for PR 194. When the gate
 has passed the home page, `scripts/ops/warm-home-hero.py` reads from that same HTML the photo the page itself
-preloads and asks the process under the gate for its 828 and 1200 pixel AVIF, on loopback only and for nothing but a
+preloads and asks the process under the gate for its 1200 and 1920 pixel AVIF, on loopback only and for nothing but a
 `/_next/image` of `cdn.maky.store` or `cms-media.maky.store`. It runs on the bridge and again on the live process.
-It is a courtesy and not a check: an image that fails is reported (`[hero] 828w skipped`),
-one that does not answer costs three seconds and the second is not asked for (`[hero] 828w unavailable`), and
+It is a courtesy and not a check: an image that fails is reported (`[hero] 1200w skipped`),
+one that does not answer costs three seconds and the second is not asked for (`[hero] 1200w unavailable`), and
 anything longer is cut off after six seconds with the warning `optional hero image warm-up skipped`. None of them
 stops the gate. `MAKY_HERO_PREWARM=0` leaves the step out for one run. It warms two sizes of one photo of the
 Slovak home page, which is all the bridge has; every other image is the next paragraph's.

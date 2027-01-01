@@ -330,9 +330,9 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 
 			expect(run.code, run.out).toBe(0);
 			expect(run.out).toContain("switching with: bridge");
-			// A 503 on the phone image must not abort the second width or either gate.
+			// A 503 on the narrower image must not abort the second width or either gate.
 			expect(readFileSync(join(w.root, "hero.log"), "utf8").trim().split("\n")).toEqual(
-				[w.ports.bridge, w.ports.canonical].flatMap((port) => [`${port} 828`, `${port} 1200`]),
+				[w.ports.bridge, w.ports.canonical].flatMap((port) => [`${port} 1200`, `${port} 1920`]),
 			);
 			expect(run.out).not.toContain("Terminated");
 			expect(run.out).toMatch(/customers: 0 of \d+ probe requests failed/);
@@ -361,7 +361,7 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 			// The optimised images the old server had made went into the new build, and the home photo the live process
 			// warmed in its gate went in beside them. Nothing of them was ever in the tree the bridge served.
 			expectImagesCarried(w, run);
-			expect(read(join(w.app, ".next/cache/images/hero-1200/60.1.etag.up.avif"))).toBe(
+			expect(read(join(w.app, ".next/cache/images/hero-1920/60.1.etag.up.avif"))).toBe(
 				`made on ${w.ports.canonical}\n`,
 			);
 			expect(count(run.lines, IMAGE_INDEX(w.ports.bridge, "build", 1))).toBe(0);
@@ -958,11 +958,11 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 
 			expect(run.code, run.out).toBe(0);
 			expect(run.out).toContain("rehearsal passed");
-			expect(run.out).toContain("[hero] 828w unavailable");
+			expect(run.out).toContain("[hero] 1200w unavailable");
 			// The helper gave up by itself, so the deploy has nothing to warn about, and the wider image was left alone.
 			expect(run.out).not.toContain("optional hero image warm-up skipped");
 			expect(readFileSync(join(w.root, "hero.log"), "utf8").trim().split("\n")).toEqual([
-				`${w.ports.bridge} 828`,
+				`${w.ports.bridge} 1200`,
 			]);
 		},
 		SLOW,
@@ -979,7 +979,7 @@ describe("deploy-production.sh, bridge: nginx prepared", () => {
 			expect(run.out).toContain("rehearsal passed");
 			expect(run.out).toContain("optional hero image warm-up skipped");
 			expect(readFileSync(join(w.root, "hero.log"), "utf8").trim().split("\n")).toEqual([
-				`${w.ports.bridge} 828`,
+				`${w.ports.bridge} 1200`,
 			]);
 		},
 		SLOW,
@@ -1177,7 +1177,7 @@ describe("deploy-production.sh, bridge: no catalogue walk on it, and customers b
 			// Both are in the old build again: an image is the same file whichever of the two builds asks for it.
 			expect(out).toContain("the optimised images went back into the snapshot");
 			expect(read(join(w.app, ".next", OLD_IMAGE))).toBe(OLD_IMAGE_BYTES);
-			expect(read(join(w.app, ".next/cache/images/hero-1200/60.1.etag.up.avif"))).toBe(
+			expect(read(join(w.app, ".next/cache/images/hero-1920/60.1.etag.up.avif"))).toBe(
 				`made on ${w.ports.canonical}\n`,
 			);
 			expect(out).toContain("/sitemap.xml or one of its shards is broken");
@@ -2175,7 +2175,7 @@ describe("deploy-production.sh, the optimised images: carried from the displaced
 			);
 			// So the gate's own two requests for the home photo found the index built: both were asked and none gave up.
 			expect(readFileSync(join(w.root, "hero.log"), "utf8").trim().split("\n")).toEqual(
-				[w.ports.bridge, w.ports.canonical].flatMap((port) => [`${port} 828`, `${port} 1200`]),
+				[w.ports.bridge, w.ports.canonical].flatMap((port) => [`${port} 1200`, `${port} 1920`]),
 			);
 			expect(plain(run.out)).not.toContain("unavailable");
 			expect(plain(run.out)).not.toContain("optional hero image warm-up skipped");
