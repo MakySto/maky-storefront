@@ -19,7 +19,7 @@ import type { SearchProduct, SearchResult, SearchPagination } from "./types";
 import { baseSlugOfCategory } from "@/config/category-routes";
 import { getLocaleConfigByLocale, getLocaleFromChannel } from "@/config/locale";
 import { resolveExactLocaleProducts } from "@/lib/saleor/exact-locale";
-import { publishableProductImage } from "@/lib/product-image";
+import { productPhotos } from "@/lib/product-photos";
 import { transformToProductCard } from "@/ui/components/plp/utils";
 import { baseNamesById } from "@/lib/analytics/base-names";
 
@@ -104,21 +104,24 @@ export function toSearchProducts(
 	const localized = resolveExactLocaleProducts(nodes, locale);
 	// The base names, for the list events of the measurement (`lib/analytics/base-names.ts`).
 	const baseNames = baseNamesById(nodes);
-	const products: SearchProduct[] = localized.products.map((node) => ({
-		id: node.id,
-		name: node.name,
-		slug: node.slug,
-		// Never the "no image" GIF — the result card has a localized state for that.
-		thumbnailUrl: publishableProductImage(node.thumbnail?.url) ?? undefined,
-		thumbnailAlt: node.thumbnail?.alt,
-		price: node.pricing?.priceRange?.start?.gross.amount ?? 0,
-		currency: node.pricing?.priceRange?.start?.gross.currency ?? localeConfig.fallbackCurrency,
-		categoryName: node.category?.name,
-		// The BASE slug: abroad the category carries its translated one, and the rules keyed by slug read the base.
-		categorySlug: baseSlugOfCategory(channel, node.category) ?? undefined,
-		isPurchasable: node.isAvailableForPurchase === true,
-		card: transformToProductCard(node, channel, locale, baseNames.get(node.id)),
-	}));
+	const products: SearchProduct[] = localized.products.map((node) => {
+		const photo = productPhotos(node.cardMedia)[0];
+		return {
+			id: node.id,
+			name: node.name,
+			slug: node.slug,
+			// Absent when there is nothing to show: the result card has a localized state for that.
+			thumbnailUrl: photo?.url,
+			thumbnailAlt: photo?.alt,
+			price: node.pricing?.priceRange?.start?.gross.amount ?? 0,
+			currency: node.pricing?.priceRange?.start?.gross.currency ?? localeConfig.fallbackCurrency,
+			categoryName: node.category?.name,
+			// The BASE slug: abroad the category carries its translated one, and the rules keyed by slug read the base.
+			categorySlug: baseSlugOfCategory(channel, node.category) ?? undefined,
+			isPurchasable: node.isAvailableForPurchase === true,
+			card: transformToProductCard(node, channel, locale, baseNames.get(node.id)),
+		};
+	});
 	return { products, dropped: localized.dropped };
 }
 

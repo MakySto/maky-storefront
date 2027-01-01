@@ -13,7 +13,7 @@ import type { B2bPaymentLockReleaseStatus, B2bVatVerificationStatus } from "./co
  * deployed, and again after a backend rollback. These strings are sent only on the B2B path (UI flag on, a company
  * input on the checkout), so the ordinary checkout never sends them.
  *
- * `graphql.test.ts` validates every document here against the pinned 3.23.31 schema PLUS `maky-b2b-v1.graphql`,
+ * `graphql.test.ts` validates every document here against the pinned Saleor schema PLUS `maky-b2b-v1.graphql`,
  * which `scripts/b2b-schema-extension.mjs` generates from the backend's own `schema.graphql` (MakySto/maky-saleor),
  * and runs the readiness probe on that schema. A typo, or a backend that renames something, fails a test, not a
  * customer.

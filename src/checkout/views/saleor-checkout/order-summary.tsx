@@ -14,6 +14,7 @@ import { ResilientProductImage } from "@/ui/components/ui/resilient-product-imag
 import { localizedAttributeValues, localizedName, orderLineName } from "@/checkout/lib/summary-line-names";
 import { summaryAmounts } from "@/checkout/lib/summary-amounts";
 import { codFeeInDelivery, isCodDelivery } from "@/checkout/lib/cod";
+import { linePhoto } from "@/lib/product-photos";
 import type { MetadataItem } from "@/lib/tyre-size/line-metadata";
 import { TyreChoiceLine } from "@/ui/components/cart/tyre-choice-line";
 
@@ -85,9 +86,6 @@ function listTotalOf(unitPrice: number | null | undefined, quantity: number): nu
 
 function extractCheckoutData(checkout: CheckoutFragment, productNameFallback: string): OrderSummaryData {
 	const lines: LineItem[] = checkout.lines.map((line) => {
-		const variantImage = line.variant?.media?.find((m) => m.type === "IMAGE");
-		const productImage = line.variant?.product?.media?.find((m) => m.type === "IMAGE");
-		const image = variantImage || productImage;
 		// The market's own language: translation first, the Slovak base row only as the fallback.
 		const attributes = localizedAttributeValues(line.variant?.attributes);
 
@@ -96,7 +94,7 @@ function extractCheckoutData(checkout: CheckoutFragment, productNameFallback: st
 			quantity: line.quantity,
 			name: localizedName(line.variant?.product, productNameFallback),
 			attributes,
-			imageUrl: image?.url,
+			imageUrl: linePhoto(line.variant)?.url,
 			totalAmount: line.totalPrice?.gross?.amount || 0,
 			listTotal: listTotalOf(line.variant?.pricing?.price?.gross?.amount, line.quantity),
 			metadata: line.metadata,
@@ -131,7 +129,7 @@ function extractOrderData(order: OrderFragment, productNameFallback: string): Or
 			quantity: line.quantity,
 			name: orderLineName(line, productNameFallback),
 			attributes,
-			imageUrl: line.thumbnail?.url,
+			imageUrl: linePhoto(line.variant)?.url,
 			totalAmount: line.totalPrice?.gross?.amount || 0,
 			listTotal: listTotalOf(line.undiscountedUnitPrice?.gross?.amount, line.quantity),
 			metadata: line.metadata,

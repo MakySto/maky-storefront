@@ -18,7 +18,18 @@ fragment OrderLineFragment on OrderLine {
 	variant {
 		id
 		name
+		# The line's picture (`linePhoto`), instead of its ready-made `thumbnail`.
+		media {
+			alt
+			url(size: 128, format: WEBP)
+			...PhotoFacts
+		}
 		product {
+			media {
+				alt
+				url(size: 128, format: WEBP)
+				...PhotoFacts
+			}
 			category {
 				name
 			}
@@ -66,10 +77,6 @@ fragment OrderLineFragment on OrderLine {
 	# checkoutComplete from the checkout's languageCode). productName is the Slovak base row.
 	translatedProductName
 	translatedVariantName
-	thumbnail(size: 128, format: WEBP) {
-		alt
-		url
-	}
 }
 
 fragment ShippingFragment on ShippingMethod {

@@ -192,15 +192,26 @@ fragment CheckoutLineFragment on CheckoutLine {
 			}
 			media {
 				alt
-				type
 				url(size: 72)
+				...PhotoFacts
 			}
 		}
 		media {
 			alt
-			type
 			url(size: 72)
+			...PhotoFacts
 		}
+	}
+}
+
+# The checkout's own copy of `src/graphql/PhotoFactsFragment.graphql` (its documents are generated apart): what
+# tells whether a photograph may be shown, read by `linePhoto` in `src/lib/product-photos.ts`.
+fragment PhotoFacts on ProductMedia {
+	type
+	externalReference
+	metadata {
+		key
+		value
 	}
 }
 

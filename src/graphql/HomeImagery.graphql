@@ -11,11 +11,8 @@ query HomeImagery($ids: [ID!]!, $channel: String!) {
 					id
 					url
 					# CFM puts a better file in as a NEW media row that carries the photo's address, today's
-					# or a previous one; the configured photo is found by it when its id is gone.
-					metadata {
-						key
-						value
-					}
+					# or a previous one; the configured photo is found by it when its own row is hidden or gone.
+					...PhotoFacts
 				}
 			}
 		}

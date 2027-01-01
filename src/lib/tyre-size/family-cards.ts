@@ -5,7 +5,7 @@ import { TYRE_SHELF_SLUG } from "@/config/tyre-shelves";
 import { CategoryProductOffersDocument, type CategoryProductOffersQuery } from "@/gql/graphql";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { publicProductCode } from "@/lib/product-code";
-import { publishableProductImage } from "@/lib/product-image";
+import { productPhotos } from "@/lib/product-photos";
 import { tyreFamilyPageOf, type TyreFamilyPage } from "./size-pages";
 
 /**
@@ -50,7 +50,7 @@ export function familyCardsFromNodes(nodes: readonly Node[]): TyreFamilyCard[] {
 		const page = tyreFamilyPageOf(publicProductCode(variants[0]));
 		const gross = node.pricing?.priceRange?.start?.gross;
 		if (!page || !gross) continue;
-		const image = publishableProductImage(node.thumbnail?.url) ?? null;
+		const image = productPhotos(node.cardMedia)[0]?.url ?? null;
 		const known = cards.get(page.key);
 		if (!known) {
 			cards.set(page.key, { page, count: 1, price: gross.amount, currency: gross.currency, image });

@@ -17,10 +17,6 @@ mutation CheckoutCreate($channel: String!, $languageCode: LanguageCodeEnum!) {
 						id
 						name
 						slug
-						thumbnail {
-							url
-							alt
-						}
 						category {
 							name
 						}

@@ -11,7 +11,7 @@ import { familyCardsFromNodes } from "./family-cards";
 
 const node = (code: string, amount: number | null, image: string | null = null, variants = 1) => ({
 	id: `id-${code}`,
-	thumbnail: image ? { url: image } : null,
+	cardMedia: image ? [{ url: image, type: "IMAGE" as never, metadata: [] }] : [],
 	pricing: amount === null ? null : { priceRange: { start: { gross: { amount, currency: "EUR" } } } },
 	variants: Array.from({ length: variants }, (_, index) => ({ id: `v-${code}-${index}`, name: code })),
 });
@@ -39,6 +39,21 @@ describe("the shelf by model family", () => {
 			node("N16061", 41.9),
 		]);
 		expect(card?.price).toBe(41.9);
+		expect(card?.image).toBe("https://img.example/r9-b.jpg");
+	});
+
+	it("takes another product's photograph when CFM has hidden the cheapest one's", () => {
+		const cheapest = node("N16061", 41.9, "https://img.example/hidden.jpg");
+		const [card] = familyCardsFromNodes([
+			node("N16075", 47.9, "https://img.example/r9-b.jpg"),
+			{
+				...cheapest,
+				cardMedia: cheapest.cardMedia.map((photo) => ({
+					...photo,
+					metadata: [{ key: "cfm_hidden_at", value: "2027-01-15T09:30:00Z" }] as never[],
+				})),
+			},
+		]);
 		expect(card?.image).toBe("https://img.example/r9-b.jpg");
 	});
 

@@ -35,9 +35,10 @@
 //      named with `--account`, and does nothing when that is already so.
 //   2. A walk that did not reach the end of the catalogue sends nothing: "not seen" must never be taken
 //      for "gone".
-//   3. A product the walk no longer finds (withdrawn from sale, or it lost its price, picture or brand) is
-//      told `out_of_stock`, and only when two runs in a row missed it. A product that is new since the
-//      last feed is left to the next feed.
+//   3. A product the walk no longer finds (withdrawn from sale, or it lost its price or brand) is told
+//      `out_of_stock`, and only when two runs in a row missed it. A product that only has no picture to
+//      show now is not gone: it is on sale, and its price and availability are told like any other's (the
+//      next feed leaves it out). A product that is new since the last feed is left to the next feed.
 //   4. When more than a quarter of the feed's products differ at once, nothing is sent without `--force`:
 //      that is a failed read, a currency or tax switch, or a rewrite, and the next feed carries it anyway.
 //      A run sends at most `--max` changes; the rest wait for the next run.
@@ -243,8 +244,9 @@ export function productInputOf({ id, offer, fileOffer, feedLabel, contentLanguag
  * @param pushed   `{ [id]: { o: offer, at } }`: what the supplemental source holds.
  * @param missing  `{ [id]: iso }`: products an earlier run did not find, with the time it first missed them.
  * @param current  `{ [id]: offer }` of a walk that reached the end.
+ * @param unpictured  `{ [id]: offer }` of the same walk: products on sale that have no picture to show now.
  */
-export function planFor({ file, pushed, missing, current, now }) {
+export function planFor({ file, pushed, missing, current, unpictured = {}, now }) {
 	const send = [];
 	const missingNext = {};
 	let unchanged = 0;
@@ -254,7 +256,7 @@ export function planFor({ file, pushed, missing, current, now }) {
 
 	for (const [id, fileOffer] of Object.entries(file)) {
 		const told = pushed[id]?.o ?? fileOffer;
-		const offer = current[id];
+		const offer = current[id] ?? unpictured[id];
 		if (offer) {
 			if (offerKey(offer) === offerKey(told)) unchanged += 1;
 			else send.push({ id, offer, told, fileOffer, gone: false });
@@ -812,6 +814,7 @@ export async function main(argv, deps = {}) {
 	}
 
 	const current = {};
+	const unpictured = {};
 	let totals;
 	try {
 		totals = await walkMarket({
@@ -830,6 +833,9 @@ export async function main(argv, deps = {}) {
 			onItem: async (item) => {
 				current[item.id] = offerOf(item);
 			},
+			onUnpictured: async (item) => {
+				unpictured[item.id] = offerOf(item);
+			},
 		});
 	} catch (error) {
 		if (!(error instanceof StepError)) throw error;
@@ -847,6 +853,7 @@ export async function main(argv, deps = {}) {
 		pushed: state.pushed,
 		missing: state.missing,
 		current,
+		unpictured,
 		now: started,
 	});
 	const gone = plan.send.filter((change) => change.gone).length;

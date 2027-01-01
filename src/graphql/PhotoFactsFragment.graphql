@@ -1,0 +1,15 @@
+# What tells whether a photograph may be shown, and which photograph it is: CFM hides a replaced picture
+# instead of deleting it (`cfm_hidden_at`), and a row of its own (`externalReference`) without an address is an
+# unfinished upload. Read by `productPhotos` in `src/lib/product-photos.ts`.
+#
+# Every `media` selection in the shop carries it, and no query asks for `thumbnail`: that is the file of the
+# first row whatever its state, and a hidden one can be first. `photo-facts.test.ts` checks both.
+fragment PhotoFacts on ProductMedia {
+	# Videos live in the same list; the photographs are the images only.
+	type
+	externalReference
+	metadata {
+		key
+		value
+	}
+}

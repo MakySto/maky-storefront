@@ -46,9 +46,9 @@ query CheckoutFind($id: ID!, $languageCode: LanguageCodeEnum!) {
 						name
 						slug
 					}
-					thumbnail {
-						url
-						alt
+					media {
+						url(size: 256)
+						...PhotoFacts
 					}
 					category {
 						name

@@ -169,6 +169,70 @@ describe("scenery", () => {
 		});
 	});
 
+	describe("a configured photo CFM has hidden", () => {
+		const HIDDEN = { cfm_hidden_at: "2027-01-15T09:30:00Z" };
+		const row = (id: string, name: string, rows: Record<string, string> = {}) => ({
+			id,
+			url: `https://cdn.example/${name}.jpg`,
+			metadata: Object.entries(rows).map(([key, value]) => ({ key, value })),
+		});
+		const NEW_ID = btoa("ProductMedia:999999");
+		const placements = sceneryPlacements().map(({ placement, photo }) => [placement, photo] as const);
+
+		it.each(placements)(
+			"%s takes the photo that replaced it, by the address the hidden one carries",
+			(_, photo) => {
+				const source = photo.sourceUrl ?? "https://cfm/old.jpg";
+				const successors: Record<string, string>[] = [
+					{ cfm_source_url: source },
+					{ cfm_source_url: "https://cfm/new.jpg", cfm_previous_source_urls: JSON.stringify([source]) },
+				];
+				for (const successor of successors) {
+					const { urls } = sceneryUrls([
+						{
+							id: photo.productId,
+							media: [
+								row(NEW_ID, "new", successor),
+								row(photo.mediaId, "old", { cfm_source_url: source, ...HIDDEN }),
+							],
+						},
+					]);
+					expect(urls.get(key(photo))).toBe("https://cdn.example/new.jpg");
+				}
+			},
+		);
+
+		it.each(placements)("%s keeps its photo until the replacement may be seen", (_, photo) => {
+			const source = photo.sourceUrl ?? "https://cfm/old.jpg";
+			const { urls, moved } = sceneryUrls([
+				{
+					id: photo.productId,
+					media: [
+						row(NEW_ID, "new", { cfm_source_url: source, ...HIDDEN }),
+						row(photo.mediaId, "old", { cfm_source_url: source }),
+					],
+				},
+			]);
+			expect(urls.get(key(photo))).toBe("https://cdn.example/old.jpg");
+			expect(moved).toEqual([]);
+		});
+
+		it("is never shown, and the log names the placement, when nothing says what replaced it", () => {
+			const { photo } = HERO_SCENERY.roofBox;
+			const { urls } = sceneryUrls([
+				{
+					id: photo.productId,
+					media: [
+						row(photo.mediaId, "old", HIDDEN),
+						row(NEW_ID, "other", { cfm_source_url: "https://cfm/x.jpg" }),
+					],
+				},
+			]);
+			expect(urls.has(key(photo))).toBe(false);
+			expect(missingPhotos(urls)).toContain("home-hero-roofBox Product:302/ProductMedia:798");
+		});
+	});
+
 	// CFM neither deletes nor replaces these (`chranene_media_webu.json` in CarFitManager-4, its contract
 	// `PRODUCT_PHOTO_V1` §7). When this list changes, send CFM the new one before the new photo goes live.
 	it("uses exactly the photos CFM protects", () => {

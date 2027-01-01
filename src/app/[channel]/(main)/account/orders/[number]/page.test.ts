@@ -21,7 +21,9 @@ vi.mock("@/ui/atoms/link-with-channel", () => ({
 	LinkWithChannel: ({ href, children }: { href: string; children: ReactNode }) =>
 		createElement("a", { href }, children),
 }));
-vi.mock("@/ui/components/ui/resilient-product-image", () => ({ ResilientProductImage: () => null }));
+vi.mock("@/ui/components/ui/resilient-product-image", () => ({
+	ResilientProductImage: ({ src }: { src: string }) => createElement("img", { src }),
+}));
 vi.mock("@/ui/components/cart/tyre-choice-line", () => ({ TyreChoiceLine: () => null }));
 
 const EUR = (amount: number) => ({ amount, currency: "EUR" });
@@ -45,7 +47,6 @@ const line = {
 	productVariantId: "variant-1",
 	translatedProductName: "",
 	translatedVariantName: "",
-	thumbnail: null,
 	metadata: [],
 	totalPrice: { gross: EUR(87.9) },
 	variant: {
@@ -119,6 +120,36 @@ describe("the order in the account", () => {
 		const { html, text } = await page({ ...ORDER, lines: [{ ...line, variant: null }] });
 		expect(text).toContain("Snehové reťaze – N16105");
 		expect(html).not.toContain("retaze-n16105");
+	});
+
+	it("shows the variant's photo, else the product's, and never one CFM has hidden", async () => {
+		const photo = (id: string, hidden = "") => ({
+			url: `https://cdn.maky.store/thumbnails/products/${id}_256.webp`,
+			alt: "",
+			type: "IMAGE",
+			metadata: [{ key: "cfm_hidden_at", value: hidden }],
+		});
+		const HIDDEN_PHOTO = photo("new", "2027-01-15T09:30:00Z");
+		const images = async (variant: object[], product: object[]) => {
+			const { html } = await page({
+				...ORDER,
+				lines: [
+					{
+						...line,
+						variant: {
+							...line.variant,
+							media: variant,
+							product: { ...line.variant.product, media: product },
+						},
+					},
+				],
+			});
+			return [...html.matchAll(/<img src="[^"]*\/(\w+)_256\.webp"/g)].map(([, id]) => id);
+		};
+		expect(await images([photo("own")], [photo("first")])).toEqual(["own"]);
+		expect(await images([HIDDEN_PHOTO, photo("own")], [photo("first")])).toEqual(["own"]);
+		expect(await images([HIDDEN_PHOTO], [HIDDEN_PHOTO, photo("first")])).toEqual(["first"]);
+		expect(await images([HIDDEN_PHOTO], [HIDDEN_PHOTO])).toEqual([]);
 	});
 
 	it("shows both addresses when they differ", async () => {

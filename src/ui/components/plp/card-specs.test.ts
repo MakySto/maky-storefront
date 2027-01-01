@@ -159,7 +159,6 @@ describe("buildCardSpecs", () => {
 				attributes: german,
 				category: { id, name: "Kargo", slug },
 				pricing: { priceRange: { start: { gross: { amount: 1, currency: "EUR" } } } },
-				thumbnail: null,
 				cardMedia: [],
 				variants: [],
 			}) as unknown as ProductListItemFragment;

@@ -24,6 +24,14 @@ describe("the photo of a cart or checkout line speaks the market's language", ()
 	it.each(PLACES)("%s takes the localized name, never Saleor's alt", (file, expected) => {
 		const source = read(file);
 		expect(source).toContain(expected);
-		expect(source).not.toMatch(/thumbnail\??\.alt|image\??\.alt|imageAlt/);
+		expect(source).not.toMatch(/thumbnail\??\.alt|image\??\.alt|imageAlt|photo\??\.alt/);
+	});
+
+	it.each(PLACES)("%s takes the photo from the rule that leaves hidden ones out", (file) => {
+		const source = read(file);
+		expect(source).toMatch(
+			/(?:linePhoto\(line\.variant\)|productPhotos\(line\.variant\.product\.media\)\[0\])\?\.url/,
+		);
+		expect(source).not.toMatch(/thumbnail/);
 	});
 });

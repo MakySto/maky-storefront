@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { LinkWithChannel } from "../atoms/link-with-channel";
 import { formatDate, formatMoney, getHrefForVariant } from "@/lib/utils";
 import { type OrderDetailsFragment } from "@/gql/graphql";
+import { productPhotos } from "@/lib/product-photos";
 import { PaymentStatus } from "@/ui/components/payment-status";
 
 type Props = {
@@ -68,16 +69,17 @@ export const OrderListItem = async ({ order, locale }: Props) => {
 									}
 
 									const product = item.variant.product;
+									const photo = productPhotos(product.media)[0];
 
 									return (
 										<tr key={product.id}>
 											<td className="py-6 pr-6 md:w-[60%] lg:w-[70%]">
 												<div className="flex flex-row items-center">
-													{product.thumbnail && (
+													{photo && (
 														<div className="mr-3 aspect-square h-16 w-16 shrink-0 overflow-hidden rounded-md border bg-neutral-50 md:mr-6 md:h-24 md:w-24">
 															<Image
-																src={product.thumbnail.url}
-																alt={product.thumbnail.alt ?? ""}
+																src={photo.url}
+																alt={photo.alt ?? ""}
 																width={200}
 																height={200}
 																className="h-full w-full object-contain object-center"

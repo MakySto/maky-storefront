@@ -18,15 +18,14 @@ import { getLocaleConfigByLocale } from "@/config/locale";
 import { type ContentProduct } from "@/lib/editorjs";
 import { executePublicGraphQL } from "@/lib/graphql";
 import { productHref } from "@/lib/product-url";
-import { publishableProductImage } from "@/lib/product-image";
+import { productPhotos } from "@/lib/product-photos";
 import { resolveExactLocaleProduct } from "@/lib/saleor/exact-locale";
 
 const THUMBNAIL_WIDTH = 256;
 
-/** The optimizer's address for a Saleor thumbnail (the width the part's picture is drawn at, twice). */
+/** The optimizer's address for a Saleor rendition (the width the part's picture is drawn at, twice). */
 function optimizedImage(url: string | null | undefined): string | null {
-	const publishable = publishableProductImage(url);
-	return publishable ? `/_next/image?url=${encodeURIComponent(publishable)}&w=${THUMBNAIL_WIDTH}&q=75` : null;
+	return url ? `/_next/image?url=${encodeURIComponent(url)}&w=${THUMBNAIL_WIDTH}&q=75` : null;
 }
 
 /**
@@ -59,7 +58,7 @@ export async function resolveContentProducts(
 			if (!localized) continue;
 			found.set(edge.node.id, {
 				href: productHref(channel, localized.slug),
-				image: optimizedImage(localized.thumbnail?.url),
+				image: optimizedImage(productPhotos(localized.cardMedia)[0]?.photo),
 			});
 		}
 	} catch (error) {

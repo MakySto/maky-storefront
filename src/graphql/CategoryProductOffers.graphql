@@ -13,8 +13,9 @@ query CategoryProductOffers($slug: String!, $channel: String!, $first: Int!, $af
 				node {
 					id
 					# The same rendition the listing card asks for (`ProductListItem`), so both show one file.
-					thumbnail(size: 4096, format: ORIGINAL) {
-						url
+					cardMedia: media {
+						url(size: 4096, format: ORIGINAL)
+						...PhotoFacts
 					}
 					pricing {
 						priceRange {

@@ -137,7 +137,7 @@ export function truncateText(text: string, maxLength: number): string {
  *     channel,
  *     title: product.name,
  *     description: product.description,
- *     image: product.thumbnail?.url,
+ *     image: publishedImageUrls(getGalleryImages(product, null))[0],
  *     url: `/products/${slug}`,
  *   });
  * }

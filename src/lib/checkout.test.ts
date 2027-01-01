@@ -64,6 +64,27 @@ describe("lookup", () => {
 		await expect(lookup("Q2hlY2tvdXQ6MQ==")).resolves.toEqual({ status: "found", checkout: CHECKOUT });
 	});
 
+	it("hands each line on with the one photograph it shows, never with a hidden one's address", async () => {
+		const row = (id: string, hidden = "") => ({
+			url: `https://cdn.maky.store/products/${id}.jpg`,
+			type: "IMAGE",
+			metadata: [{ key: "cfm_hidden_at", value: hidden }],
+		});
+		const line = (...media: object[]) => ({
+			id: "line",
+			quantity: 1,
+			variant: { id: "v", name: "", product: { id: "p", name: "Box", media } },
+		});
+		const hidden = row("new", "2027-01-15T09:30:00Z");
+		const lines = [line(hidden, row("old"), row("second")), line(hidden), { id: "gone", quantity: 1 }];
+		executeAuthenticatedGraphQL.mockResolvedValue({ ok: true, data: { checkout: { ...CHECKOUT, lines } } });
+
+		await expect(lookup("Q2hlY2tvdXQ6MQ==")).resolves.toEqual({
+			status: "found",
+			checkout: { ...CHECKOUT, lines: [line(row("old")), line(), lines[2]] },
+		});
+	});
+
 	it("reports not-found only when Saleor actually answered", async () => {
 		executeAuthenticatedGraphQL.mockResolvedValue({ ok: true, data: { checkout: null } });
 

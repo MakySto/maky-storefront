@@ -40,7 +40,7 @@ vi.mock("@/ui/atoms/link-with-channel", () => ({
 }));
 
 vi.mock("@/ui/components/ui/resilient-product-image", () => ({
-	ResilientProductImage: ({ alt }: { alt: string }) => createElement("img", { alt }),
+	ResilientProductImage: ({ src, alt }: { src: string; alt: string }) => createElement("img", { src, alt }),
 }));
 
 const ORDER = {
@@ -83,6 +83,28 @@ async function html(element: Promise<ReactNode> | ReactNode): Promise<string> {
 const ENGLISH =
 	/\b(Processing|Delivered|Order Timeline|Order confirmed|Payment confirmed|Default shipping|Default billing|items?\b|Tracking number)/;
 const RAW_KEY = /\b(status|timeline|orders|address|order)\.[a-zA-Z]+/;
+
+describe("the pictures of an order row", () => {
+	it("are the first photo of each product that CFM has not hidden", async () => {
+		const photo = (id: string, hidden = "") => ({
+			url: `https://cdn.maky.store/thumbnails/products/${id}_256.webp`,
+			alt: "",
+			type: "IMAGE",
+			metadata: [{ key: "cfm_hidden_at", value: hidden }],
+		});
+		const HIDDEN_PHOTO = photo("new", "2027-01-15T09:30:00Z");
+		const line = (...media: object[]) => ({ quantity: 1, variant: { product: { media } } });
+		const row = await OrderRow({
+			order: {
+				...ORDER,
+				lines: [line(HIDDEN_PHOTO, photo("first")), line(HIDDEN_PHOTO), line(photo("second"))],
+			} as never,
+			locale: "sk-SK",
+		});
+		const images = renderToStaticMarkup(row).matchAll(/<img src="[^"]*\/(\w+)_256\.webp"/g);
+		expect([...images].map(([, id]) => id)).toEqual(["first", "second"]);
+	});
+});
 
 describe.each(["sk-SK", "de-DE", "hu-HU", "en-US"])("signed-in account components in %s", (locale) => {
 	const messages = load(locale) as {
