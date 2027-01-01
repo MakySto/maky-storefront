@@ -151,6 +151,16 @@ function upstreamState(w: World): string {
 const snapshots = (w: World) => readdirSync(w.rollbacks).filter((name) => name.startsWith(".next.rollback-"));
 const head = (w: World) =>
 	spawnSync("git", ["rev-parse", "HEAD"], { cwd: w.app, encoding: "utf8" }).stdout.trim();
+/** The next.config.js the live process read when it started. */
+const liveConfig = async (w: World) => (await fetch(`${w.canonicalUrl}/sk`)).headers.get("x-fixture-config");
+/** The live build comes from a commit of this checkout, and the commit being deployed changes next.config.js. */
+function withNewConfiguration(w: World): string {
+	w.commitFiles({ "next.config.js": "the old configuration\n" });
+	const live = head(w);
+	writeFileSync(join(w.app, ".next/MAKY_DEPLOY_META"), `git_sha=${live}\nbuild_id=old-build\n`);
+	w.commitFiles({ "next.config.js": "the new configuration\n" });
+	return live;
+}
 const pm2 = (w: World, ...args: string[]) => spawnSync("pm2", args, { env: w.env, encoding: "utf8" });
 const count = (lines: string[], pattern: RegExp) => lines.filter((line) => pattern.test(line)).length;
 
@@ -1910,6 +1920,57 @@ describe("deploy-production.sh, restart: nginx not prepared", () => {
 	);
 
 	it(
+		"starts the restored build with its own next.config.js, which next start reads from the checkout",
+		async () => {
+			const w = await bridgeWorld();
+			const live = withNewConfiguration(w);
+			const deployed = head(w);
+			w.setCtl("next-behavior", "css404in=app\n");
+			const run = await deployUnderLoad(w, ["-m", "x"]);
+
+			expect(run.code, run.out).toBe(1);
+			expect(run.out).toContain("the configuration differs from the live build's");
+			inOrder(
+				plain(run.out).split("\n"),
+				/restoring \.next\.rollback-/,
+				/the checkout is at \w{7}, the commit of the build that is being started .*go back with: git checkout main\)/,
+				/previous build is back up/,
+			);
+			expect(liveBuildId(w)).toBe("old-build");
+			expect(await liveConfig(w)).toBe("the old configuration");
+			expect(head(w)).toBe(live);
+			expect(deployed).not.toBe(live);
+			expect(run.customers.failures, JSON.stringify(run.customers.failures)).toEqual([]);
+			expect(upstreamState(w)).toBe("canonical-only");
+		},
+		SLOW,
+	);
+
+	it(
+		"does not overwrite a change somebody made in the checkout meanwhile: the old build starts and the message says so",
+		async () => {
+			const w = await plainWorld();
+			withNewConfiguration(w);
+			const deployed = head(w);
+			w.setCtl("next-behavior", "css404in=app\n");
+			const running = deployUnderLoad(w, ["-m", "x"]);
+			while (w.indexOf(PM2_STOP_LIVE) < 0) await new Promise((resolve) => setTimeout(resolve, 20));
+			writeFileSync(join(w.app, "next.config.js"), "somebody is working here\n");
+			const run = await running;
+
+			expect(run.code, run.out).toBe(1);
+			expect(plain(run.out)).toMatch(
+				/the checkout stays at \w{7} while the build being started is from \w{7}/,
+			);
+			expect(run.out).toContain("previous build is back up");
+			expect(liveBuildId(w)).toBe("old-build");
+			expect(read(join(w.app, "next.config.js"))).toBe("somebody is working here\n");
+			expect(head(w)).toBe(deployed);
+		},
+		SLOW,
+	);
+
+	it(
 		"restores the old build when the new one fails its gate",
 		async () => {
 			const w = await plainWorld();
@@ -2269,10 +2330,42 @@ describe("deploy-production.sh, the optimised images: carried from the displaced
 	);
 
 	it(
+		"starts without them when there are more than a new process should read at its start",
+		async () => {
+			const w = await bridgeWorld();
+			const buildOnly = liveBuildOnly(w);
+			for (const key of ["key2", "key3"])
+				mkdirSync(join(w.app, ".next/cache/images", key), { recursive: true });
+			const plan = await w.run(["--dry-run"], { IMAGE_CARRY_MAX: "2" });
+			expect(plan.code, plan.out).toBe(0);
+			expect(plan.out).toContain("(3 of them now, more than IMAGE_CARRY_MAX=2)");
+
+			const run = await deployUnderLoad(w, ["-m", "x"], { IMAGE_CARRY_MAX: "2" });
+
+			expect(run.code, run.out).toBe(0);
+			expect(plain(run.out)).toContain("the optimised images stay with the snapshot: 3 of them");
+			expect(run.customers.failures, JSON.stringify(run.customers.failures)).toEqual([]);
+			// The gate has the live process make the home photo, so the directory is there, without the old images.
+			expect(existsSync(join(w.app, ".next", OLD_IMAGE))).toBe(false);
+			expect(plain(run.out)).not.toContain("=== image cache ===");
+			expectSlimSnapshot(w, snapshots(w)[0], buildOnly);
+			expect(readFileSync(w.env.DEPLOY_LOG!, "utf8")).toContain(
+				"images:   not carried over (3 images, more than IMAGE_CARRY_MAX=2)",
+			);
+		},
+		SLOW,
+	);
+
+	it(
 		"refuses a setting that would not do what it says, before anything starts",
 		async () => {
 			const w = await bridgeWorld();
 			const before = liveTree(w);
+			const many = await deployUnderLoad(w, ["-m", "x"], { IMAGE_CARRY_MAX: "many" });
+			expect(many.code, many.out).toBe(1);
+			expect(many.out).toContain("IMAGE_CARRY_MAX must be a whole number of images, 1 or more");
+			expectLiveSiteUntouched(w, before, many);
+
 			const carry = await deployUnderLoad(w, ["-m", "x"], { CARRY_IMAGE_CACHE: "yes" });
 			expect(carry.code, carry.out).toBe(1);
 			expect(carry.out).toContain("CARRY_IMAGE_CACHE must be 1");
