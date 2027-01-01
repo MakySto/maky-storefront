@@ -4,7 +4,7 @@ import { type OrderDetailsFragment } from "@/gql/graphql";
 import { LinkWithChannel } from "@/ui/atoms/link-with-channel";
 import { formatDate } from "@/config/locale";
 import { formatMoney } from "@/lib/utils";
-import { productPhotos } from "@/lib/product-photos";
+import { linePhoto } from "@/lib/product-photos";
 import { orderStatusStyle, defaultStatusStyle, orderStatusLabelKey } from "./order-status-config";
 import { accountRoutes } from "./routes";
 import { ResilientProductImage } from "@/ui/components/ui/resilient-product-image";
@@ -17,9 +17,7 @@ type Props = {
 
 export async function OrderRow({ order, locale }: Props) {
 	const t = await getTranslations({ locale, namespace: "account" });
-	const thumbnails = order.lines
-		.flatMap((line) => productPhotos(line.variant?.product.media).slice(0, 1))
-		.slice(0, 3);
+	const thumbnails = order.lines.flatMap((line) => linePhoto(line.variant) ?? []).slice(0, 3);
 
 	const itemCount = order.lines.reduce((sum, l) => sum + l.quantity, 0);
 

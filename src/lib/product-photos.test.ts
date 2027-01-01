@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isShownPhoto, linePhoto, productPhotos } from "./product-photos";
+import { isShownPhoto, linePhoto, productPhotos, variantPhotos } from "./product-photos";
 
 const U = (name: string) => `https://carfitmanager.com/media/filer_public/${name}.jpg`;
 
@@ -80,14 +80,37 @@ describe("the photographs of a product", () => {
 });
 
 describe("the picture of a cart or an order line", () => {
-	const product = { media: [row("product")] };
+	const own = (...names: string[]) => names.map((id) => ({ id }));
+	const product = { media: [row("main"), row("b"), row("c")] };
+
 	it("is the variant's own, else the product's first, else none", () => {
-		expect(linePhoto({ media: [row("variant")], product })?.id).toBe("variant");
-		expect(linePhoto({ media: [row("variant", HIDDEN)], product })?.id).toBe("product");
-		expect(linePhoto({ media: [], product })?.id).toBe("product");
-		expect(linePhoto({ media: [row("variant", HIDDEN)], product: { media: [row("product", HIDDEN)] } })).toBe(
-			null,
-		);
+		expect(linePhoto({ media: own("c"), product })?.id).toBe("c");
+		expect(linePhoto({ media: [], product })?.id).toBe("main");
+		expect(linePhoto({ product })?.id).toBe("main");
+		const hiddenOwn = { media: [row("main"), row("c", HIDDEN)] };
+		expect(linePhoto({ media: own("c"), product: hiddenOwn })?.id).toBe("main");
+		const allHidden = { media: [row("main", HIDDEN), row("c", HIDDEN)] };
+		expect(linePhoto({ media: own("c"), product: allHidden })).toBe(null);
+		expect(linePhoto({ media: own("c"), product: null })).toBe(null);
 		expect(linePhoto(null)).toBe(null);
+	});
+
+	it("is the first of several in the product's gallery, not the one that was assigned first", () => {
+		// Saleor's own answer for 3 227 Nordrive roof racks on 2027-01-01: the bare bar, then the set.
+		expect(linePhoto({ media: own("c", "main"), product })?.id).toBe("main");
+		expect(linePhoto({ media: own("c", "b"), product })?.id).toBe("b");
+		expect(variantPhotos(product.media, own("c", "b")).map(({ id }) => id)).toEqual(["b", "c"]);
+	});
+
+	it("is the new version of the variant's photograph before CFM has assigned it, and after the old one is hidden", () => {
+		const old = row("old", { cfm_source_url: U("a") });
+		const better = row("new", { cfm_source_url: U("a") }, UPLOADED);
+		const moved = { media: [better, row("b"), row("c"), old] };
+		expect(linePhoto({ media: own("old"), product: moved })?.id).toBe("new");
+		expect(linePhoto({ media: own("c", "old"), product: moved })?.id).toBe("new");
+		const hidden = {
+			media: [better, row("b"), row("c"), { ...old, ...row("old", { cfm_source_url: U("a"), ...HIDDEN }) }],
+		};
+		expect(linePhoto({ media: own("old"), product: hidden })?.id).toBe("new");
 	});
 });
