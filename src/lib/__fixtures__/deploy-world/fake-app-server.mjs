@@ -45,6 +45,15 @@ process.title = args.title ?? "next-server (v16.0.0-fixture)";
 // Next turns 127.x.x.x and ::1 into `localhost` for the proxy but builds the origin it compares with from -H as given.
 const rewriteLeavesOrigin = /^(127(\.\d{1,3}){3}|\[?::1\]?)$/.test(args.hostname ?? "");
 const startedAt = Date.now();
+// `next start` reads next.config.js from the directory it is started in, not from the build, and once: every answer
+// says which one this process runs with.
+const config = (() => {
+	try {
+		return fs.readFileSync(path.join(cwd, "next.config.js"), "utf8").trim();
+	} catch {
+		return "none";
+	}
+})();
 let recovered = false;
 // The box: this file is <world>/fake/fake-app-server.mjs.
 const world = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -195,7 +204,7 @@ const server = http.createServer((req, res) => {
 	const b = behaviour();
 	touch();
 	const send = (code, type, body) => {
-		res.writeHead(code, { "content-type": type });
+		res.writeHead(code, { "content-type": type, "x-fixture-config": config });
 		res.end(body);
 	};
 

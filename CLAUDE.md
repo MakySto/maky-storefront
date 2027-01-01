@@ -577,12 +577,17 @@ format (and the cache format of the Next that wrote it), not after the build: on
 build's server had made were answered by another build as cache hits with the same ETag, 0.002 s where the first
 server had needed 0.08 to 0.69 s (two local builds, 2026-12-19). So in the swap, with the old process stopped and
 the new one not yet started, the deploy moves `cache/images` out of the snapshot it has just made into the new
-`.next` (`carry_image_cache`; a rename, never a copy). Three limits, each of them the old behaviour:
+`.next` (`carry_image_cache`; a rename, never a copy). Four limits, each of them the old behaviour:
 
 - Only `cache/images`. The rest of the build's cache stays as the build made it (the last paragraph of this section).
 - Only between two builds of the same Next (`.next/diagnostics/framework.json` of both). After a Next upgrade the
   images stay with the snapshot and the process starts without them: what another version makes of these files is
   not known, and a file it cannot read would never be evicted.
+- No more than `IMAGE_CARRY_MAX` (100 000) of them. With more, the images stay with the snapshot and the process starts
+  without them. On 2027-01-01 the cache had grown to 408 301 images (5.6 GB) under the cap of 3 GiB and the new build
+  was the first with a cap of 512 MiB: the process read them for four and a half minutes and then deleted most of them
+  at once, on the four threads its pages need too. No image within 360 s, then no answer from `/sk/products`, and the
+  deploy rolled back. Whoever lowers the cap again empties the cache first.
 - `CARRY_IMAGE_CACHE=0` starts without them for one run. That is also how a deploy still clears an image that was
   replaced under the same address: an entry is fresh for as long as its source allows and four hours at least
   (`max-age=14400` on the images of `cdn.maky.store`, 30 days on local files, read on the live site 2026-12-19), is
@@ -828,7 +833,7 @@ What differs from a plain restart, and is accepted:
 ### 13.2.2 Changing the deploy scripts
 
 `deploy-production.sh` and `nginx-upstream.sh` have a regression suite that runs them for real:
-`pnpm test:deploy-box`, about ten minutes (111 cases). It is not part of `pnpm vitest run`, which the deploy
+`pnpm test:deploy-box`, about ten minutes (114 cases). It is not part of `pnpm vitest run`, which the deploy
 preflight runs on the live box before every deploy.
 
 The suite builds a whole box in a temporary directory (`src/lib/__fixtures__/deploy-world`): a git
@@ -868,8 +873,13 @@ control file says, and logs when it is done, where and over how many. So the cas
 build in the bridge, restart and classic flows with its bytes untouched, the live process index it before customers
 come back (and before the gate asks for the home photo, with an index slower than that warm-up would wait), the
 bridge start with none, a process that answers no image cost the wait it was given and a warning, the images stay
-with the snapshot across a different Next and with `CARRY_IMAGE_CACHE=0`, a setting that would not do what it says
+with the snapshot across a different Next, with `CARRY_IMAGE_CACHE=0` and when there are more than
+`IMAGE_CARRY_MAX`, a setting that would not do what it says
 refused, and every rollback after a swap put the image back, with the home photo the new process had added to it.
+
+The restored build has two more: the fixture's app reads `next.config.js` from the directory it is started in, as
+`next start` does, and says in every answer which one it has, so the cases see the old build come back with its own
+configuration and the checkout at its commit, and a change somebody made in the checkout meanwhile left alone.
 
 The bridge without a catalogue walk and the hand-back have their own cases: the bridge is given no sitemap warm-up
 over an `.env` that holds production's values and runs the queue `.env` gives (read back from its boot line), the
@@ -899,6 +909,17 @@ by accident.
   snapshot is the artifact this run displaced seconds ago, nothing else refers to it, and
   `mv` is instant. The script does this itself, with the live process stopped first and
   started again after, and in bridge mode customers are moved back only once it answers.
+  Before that start it also puts the checkout at the commit the restored build was made from
+  (`checkout_live_commit`), because `next start` reads `next.config.js`, what that imports and
+  `public/` from the checkout, not from `.next`. Until 2027-01-01 it did not: the build of
+  `484b1591` came back under the configuration of `1d36ac37`, which allows seven image widths
+  where that build asks for fifteen, and for six minutes most images of the live site were a 400
+  or no answer (1 056 failed requests). The checkout is then on no branch; the message names the
+  one to go back to for the next attempt. It never overwrites an uncommitted change: the old
+  build then starts anyway and the message says what to check.
+  For the same reason **do not restart `maky-storefront` while the checkout is ahead of the live
+  build** (moved to the new commit, not deployed yet): the preflight warns when the
+  configuration of the two differs. First `git checkout <git_sha of .next/MAKY_DEPLOY_META>`.
 - **Back, manual** (restoring an older, pinned build): `sudo cp -a <snapshot> .next`, so
   the snapshot survives and can be used again.
 - Always `-T` on `mv`. Without it, if the target directory already exists, `mv` puts
@@ -1005,7 +1026,7 @@ the box) and never removed it. The sitemap names some 238 000 URLs; 19 501 pages
   more than today once both stores are full (up to some 550 MB: the page store counts characters, and V8 keeps a
   string with a letter outside Latin-1, such as the č or ł of the Czech and Polish pages, at two bytes a character).
   The reason for that size is below.
-- **`images.maximumDiskCacheSize`** is 512 MiB (3 GiB until 2026-12-25: the 273 885 files of a cache that size took 181 s to index at a process's first image, and the cap would have settled the wait near 220 s; 92.5 % of the image and width pairs asked for in 8 days were asked for once, so the larger cache mostly held images nobody asked for again; the first start after the change still reads the old cache once and evicts down to the cap, so the first deploy with it needs `IMAGE_INDEX_WAIT_S=360` or `CARRY_IMAGE_CACHE=0`). The optimised-image cache (`.next/cache/images`) is the other thing a
+- **`images.maximumDiskCacheSize`** is 512 MiB (3 GiB until 2026-12-25: the 273 885 files of a cache that size took 181 s to index at a process's first image, and the cap would have settled the wait near 220 s; 92.5 % of the image and width pairs asked for in 8 days were asked for once, so the larger cache mostly held images nobody asked for again; the first start after the change still reads the old cache once and evicts down to the cap, which the first deploy with it did not survive, §13.2: a cache of that size is no longer carried over). The optimised-image cache (`.next/cache/images`) is the other thing a
   server writes; Next's default bound is half of the free disk at the first image request. Checked end to end with
   the cap lowered to 200 KB: 60 image variants that fill 619 KB without a cap left 186 KB in 20 files, and the
   oldest one had to be encoded again.
