@@ -4,6 +4,8 @@ interface WebhookResource {
 	kind: WebhookResourceKind;
 	/** Current slug, when the subscription selected one. */
 	slug?: string;
+	/** The Saleor id of the product, when the subscription selected one: it outlives a rename. */
+	productId?: string;
 	/**
 	 * The slug this resource had before the change.
 	 *
@@ -12,6 +14,8 @@ interface WebhookResource {
 	 * already sends it and a Saleor subscription can be asked to.
 	 */
 	previousSlug?: string;
+	/** Only a translation of the product changed: neither its category nor its price did. */
+	translationOnly?: boolean;
 	/** Saleor channel slug, when the event is channel-specific. */
 	channel?: string;
 	categorySlug?: string;
@@ -94,9 +98,11 @@ export function parseWebhookPayload(payload: unknown): WebhookResource {
 	if (productNode) {
 		const category = asRecord(productNode.category);
 		const collectionSlugs = slugsOf(productNode.collections);
+		const productId = asString(productNode.id);
 		return withType({
 			kind: "product",
 			slug: slugOf(productNode),
+			...(productId ? { productId } : {}),
 			previousSlug: previousSlugOf(productNode, data, translation),
 			channel: channelOf(productNode) ?? channelOf(data),
 			categorySlug: slugOf(category),
@@ -120,7 +126,13 @@ export function parseWebhookPayload(payload: unknown): WebhookResource {
 	if (content && translatedKind) {
 		const base = asString(content.slug);
 		if (translatedKind === "ProductTranslation") {
-			return withType(base ? { kind: "product", slug: base } : { kind: "product", unnamedProduct: true });
+			const productId = asString(content.productId);
+			return withType({
+				kind: "product",
+				translationOnly: true,
+				...(base ? { slug: base } : { unnamedProduct: true }),
+				...(productId ? { productId } : {}),
+			});
 		}
 		if (translatedKind === "CategoryTranslation" && base) return withType({ kind: "category", slug: base });
 		if (translatedKind === "CollectionTranslation" && base)

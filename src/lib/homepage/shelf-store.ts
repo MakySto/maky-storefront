@@ -34,6 +34,12 @@ import { inBatch } from "@/lib/revalidate-load";
 export const MAX_AGE_MS = 60 * 60_000;
 /** The keeper reads a shelf again at this age. The quarter of an hour left covers several failed tries. */
 export const REFRESH_AFTER_MS = 45 * 60_000;
+/**
+ * What a process read in its first minutes is read once more after this long. A deploy runs two processes side by
+ * side and moves the customers from one to the other; a change announced meanwhile reaches only the one they are
+ * on, and the other, which read its shelves at boot, would show the old price until their usual refresh.
+ */
+export const SETTLED_AFTER_MS = 15 * 60_000;
 /** A shelf that failed with a visitor waiting is left out, without asking, for this long. */
 const FAULT_MS = 2 * 60_000;
 /** After a failed read the keeper leaves Saleor alone for this long. */
@@ -64,6 +70,8 @@ export interface ShelfAnswer {
 	readonly products: readonly FeaturedProduct[];
 	/** The base slugs of all products they were chosen from, and the base slugs of those products' categories. */
 	readonly candidates: ReadonlySet<string>;
+	/** The Saleor ids of the same products, which a product keeps when its slug changes. */
+	readonly ids: ReadonlySet<string>;
 	readonly categories: ReadonlySet<string>;
 }
 
@@ -72,9 +80,15 @@ export type CategoryIds = Readonly<Record<string, string>>;
 
 export type ShelfReader = (channel: string, slug: string) => Promise<CachedRead<ShelfAnswer>>;
 
+/**
+ * How a read ended. `null`: a change was announced while it was on its way, and what it brought, an answer or a
+ * fault, may be older than the change. Nobody is given it.
+ */
+type ReadEnd = CachedRead<ShelfAnswer> | null;
+
 interface Loading {
-	readonly answer: Promise<CachedRead<ShelfAnswer>>;
-	/** Products announced as changed while this read was on its way. */
+	readonly end: Promise<ReadEnd>;
+	/** Products announced as changed while this read was on its way, by slug and by id. */
 	readonly announced: Set<string>;
 }
 
@@ -133,31 +147,35 @@ function shelfOf(channel: string, slug: string): Shelf {
 const holds = (shelf: Shelf, now: number) => shelf.kept !== null && now - shelf.kept.readAt < MAX_AGE_MS;
 
 /** Joins the read on its way, or starts one. Outside the render that asks for it, so any visitor may join. */
-function load(shelf: Shelf, read: ShelfReader): Promise<CachedRead<ShelfAnswer>> {
-	if (shelf.loading) return shelf.loading.answer;
+function load(shelf: Shelf, read: ShelfReader): Promise<ReadEnd> {
+	if (shelf.loading) return shelf.loading.end;
 	const readAt = (shelf.triedAt = Date.now());
 	const announced = new Set<string>();
-	const answer = runDetached(() => read(shelf.channel, shelf.slug))
+	const end = runDetached(() => read(shelf.channel, shelf.slug))
 		.catch(
 			(error: unknown): CachedRead<ShelfAnswer> => ({
 				ok: false,
 				message: error instanceof Error ? error.message : String(error),
 			}),
 		)
-		.then((result) => {
-			// Expired meanwhile: a newer read may be under way, and this answer may be older than the change.
-			if (shelf.loading !== loading) return result;
+		.then((result): ReadEnd => {
+			// Expired meanwhile, and a newer read may be under way.
+			if (shelf.loading !== loading) return null;
 			shelf.loading = null;
 			if (!result.ok) return result;
-			shelf.fault = null;
 			// A product that changed during the read turns out to be on this shelf.
-			if ([...announced].some((slug) => result.value.candidates.has(slug))) expire(shelf);
-			else shelf.kept = { answer: result.value, readAt };
+			const { candidates, ids } = result.value;
+			if ([...announced].some((name) => candidates.has(name) || ids.has(name))) {
+				expire(shelf);
+				return null;
+			}
+			shelf.fault = null;
+			shelf.kept = { answer: result.value, readAt };
 			return result;
 		});
-	const loading: Loading = { answer, announced };
+	const loading: Loading = { end, announced };
 	shelf.loading = loading;
-	return answer;
+	return end;
 }
 
 function expire(shelf: Shelf): void {
@@ -172,20 +190,34 @@ export function isShelfKept(channel: string, slug: string): boolean {
 	return holds(shelfOf(channel, slug), Date.now());
 }
 
-/** One shelf for a visitor: what is kept, or a read he waits for. A fault is remembered for two minutes. */
+/**
+ * One shelf for a visitor: what is kept, or a read he waits for. A read that a change has overtaken is made once
+ * more for everybody who waits for it, those who came before the change included; overtaken twice, the shelf is
+ * left out. Only a fault of the newest read is remembered, for two minutes.
+ */
 export async function readShelf(
 	channel: string,
 	slug: string,
 	read: ShelfReader,
 ): Promise<CachedRead<readonly FeaturedProduct[]>> {
 	const shelf = shelfOf(channel, slug);
-	const now = Date.now();
-	if (holds(shelf, now)) return answered(shelf.kept!.answer.products);
-	if (shelf.fault && now - shelf.fault.at < FAULT_MS) return { ok: false, message: shelf.fault.message };
-	const result = await load(shelf, read);
-	if (result.ok) return answered(result.value.products);
-	shelf.fault = { message: result.message, at: Date.now() };
-	return result;
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const now = Date.now();
+		if (holds(shelf, now)) return answered(shelf.kept!.answer.products);
+		if (shelf.fault && now - shelf.fault.at < FAULT_MS) return { ok: false, message: shelf.fault.message };
+		const end = await load(shelf, read);
+		if (end?.ok) return answered(end.value.products);
+		if (end) {
+			shelf.fault = { message: end.message, at: Date.now() };
+			return end;
+		}
+	}
+	return { ok: false, message: "changed while it was read" };
+}
+
+/** When the read of what is kept of this shelf was started: of two shelves, the later one knows better. */
+export function shelfReadAt(channel: string, slug: string): number {
+	return shelfOf(channel, slug).kept?.readAt ?? 0;
 }
 
 /** Somebody opened this market's homepage, which shows these shelves. */
@@ -223,6 +255,10 @@ export function forgetCategoryIds(): void {
 export interface AnnouncedProduct {
 	/** Its base slug, and the one it had before, where the event says. */
 	readonly slugs: readonly string[];
+	/** Its Saleor id, which finds the shelf it has left where the slug has changed as well. */
+	readonly id?: string;
+	/** Only its translation changed. Such an event names no category, and it is half of what a catalogue write sends. */
+	readonly translationOnly?: boolean;
 	readonly categorySlug?: string;
 	readonly parentCategorySlug?: string;
 }
@@ -230,12 +266,19 @@ export interface AnnouncedProduct {
 /**
  * The shelves of one market a changed product can be on: those of its category, and those that hold it now (it may
  * have just left their category). Where the event does not say enough to place the product, all of them.
+ *
+ * A translation decides whether and how a product is shown, but not which sixty a shelf chooses from, and those are
+ * known with the untranslated ones among them: it touches the shelf that holds the product, if any.
  */
 export function shelvesTouchedBy(channel: string, product: AnnouncedProduct): string[] {
 	const shelves = [...state().shelves.values()].filter((shelf) => shelf.channel === channel);
-	for (const shelf of shelves) for (const slug of product.slugs) shelf.loading?.announced.add(slug);
-
-	const { categorySlug, parentCategorySlug } = product;
+	const { id, slugs, categorySlug, parentCategorySlug } = product;
+	for (const { loading } of shelves) {
+		for (const slug of slugs) loading?.announced.add(slug);
+		if (id) loading?.announced.add(id);
+	}
+	const onShelf = ({ kept }: Shelf) =>
+		slugs.some((slug) => kept?.answer.candidates.has(slug)) || (!!id && !!kept?.answer.ids.has(id));
 	const inCategory = (shelf: Shelf) =>
 		shelf.slug === categorySlug ||
 		shelf.slug === parentCategorySlug ||
@@ -243,15 +286,10 @@ export function shelvesTouchedBy(channel: string, product: AnnouncedProduct): st
 	const elsewhere = [categorySlug, parentCategorySlug].some(
 		(slug) => slug !== undefined && FEATURED_SKIPPED_CATEGORIES.has(slug),
 	);
-	const placed = product.slugs.length > 0 && (elsewhere || shelves.some(inCategory));
-	return shelves
-		.filter(
-			(shelf) =>
-				!placed ||
-				inCategory(shelf) ||
-				product.slugs.some((slug) => shelf.kept?.answer.candidates.has(slug) === true),
-		)
-		.map((shelf) => shelf.slug);
+	const named = slugs.length > 0 || !!id;
+	if (product.translationOnly && named) return shelves.filter(onShelf).map((shelf) => shelf.slug);
+	const placed = slugs.length > 0 && (elsewhere || shelves.some(inCategory));
+	return shelves.filter((shelf) => !placed || inCategory(shelf) || onShelf(shelf)).map((shelf) => shelf.slug);
 }
 
 /** Every shelf the process knows of in this market. */
@@ -281,27 +319,31 @@ export async function fillShelves(
 		const shelf = shelfOf(channel, slug);
 		shelf.wantedAt = Date.now();
 		if (holds(shelf, shelf.wantedAt)) continue;
-		const result = await load(shelf, read);
-		if (!result.ok) return result;
-		filled += 1;
+		const end = await load(shelf, read);
+		if (end && !end.ok) return end;
+		// Overtaken by a change: left to the first visitor, or to the keeper once there is one.
+		if (end) filled += 1;
 	}
 	return answered(filled);
 }
 
 /**
  * The shelf the keeper should read next, or null: of those that are due the one tried longest ago, so that
- * one shelf that keeps failing does not hold back the others. Due is a shelf of `REFRESH_AFTER_MS`, and one that
- * is missing (expired by an event, or not reached in time) where a homepage showed it lately. One that keeps
- * expiring is due every `REREAD_EVERY_MS`, and none that is missing is while a catalogue write is running
- * (`@/lib/revalidate-load`): every one of its thousands of events would ask for them again.
+ * one shelf that keeps failing does not hold back the others. Due is a shelf of `REFRESH_AFTER_MS`, one that was
+ * read before `settledAt` once that has passed, and one that is missing (expired by an event, or not reached in
+ * time) where a homepage showed it lately. One that keeps expiring is due every `REREAD_EVERY_MS`, and none that
+ * is missing is while a catalogue write is running (`@/lib/revalidate-load`): every one of its thousands of events
+ * would ask for them again.
  */
-function nextDue(now: number): Shelf | null {
+function nextDue(now: number, settledAt: number): Shelf | null {
 	const batch = inBatch(now);
 	let next: Shelf | null = null;
+	const old = (readAt: number) =>
+		now - readAt >= REFRESH_AFTER_MS || (readAt < settledAt && now >= settledAt);
 	for (const shelf of state().shelves.values()) {
 		if (shelf.loading) continue;
 		const due = shelf.kept
-			? now - shelf.kept.readAt >= REFRESH_AFTER_MS && now - shelf.wantedAt < UNUSED_MS
+			? old(shelf.kept.readAt) && now - shelf.wantedAt < UNUSED_MS
 			: !batch &&
 				now - shelf.shownAt < ACTIVE_MS &&
 				(shelf.triedAt > 0 || shelf.rereadUntil <= now + REREAD_EVERY_MS);
@@ -317,20 +359,21 @@ function nextDue(now: number): Shelf | null {
 export function startShelfKeeper(read: ShelfReader): () => void {
 	let running = false;
 	let quietUntil = 0;
+	const settledAt = Date.now() + SETTLED_AFTER_MS;
 	const pass = async () => {
 		if (running) return;
 		running = true;
 		try {
 			for (;;) {
 				const now = Date.now();
-				const shelf = now < quietUntil ? null : nextDue(now);
+				const shelf = now < quietUntil ? null : nextDue(now, settledAt);
 				if (!shelf) return;
 				if (shelf.triedAt === 0) shelf.rereadUntil = Math.max(shelf.rereadUntil, now) + REREAD_EVERY_MS;
-				const result = await load(shelf, read);
-				if (!result.ok) {
+				const end = await load(shelf, read);
+				if (end && !end.ok) {
 					quietUntil = Date.now() + KEEPER_PAUSE_MS;
 					console.warn(
-						`[homepage-shelves] ${shelf.channel}/${shelf.slug} not refreshed: ${result.message}` +
+						`[homepage-shelves] ${shelf.channel}/${shelf.slug} not refreshed: ${end.message}` +
 							(shelf.kept ? "; the earlier answer stays for now" : ""),
 					);
 				}

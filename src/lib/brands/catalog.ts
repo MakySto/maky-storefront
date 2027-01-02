@@ -267,23 +267,29 @@ async function saleorBrands(
 	return valueOrThrow(await (brief ? readBrandsBriefly(channel) : readSaleorBrands(channel)));
 }
 
+/**
+ * What the process holds, for either entry below, or null. Stale-while-revalidate: the visitor gets the answer the
+ * process holds NOW and does not wait for Saleor to count again; the new one is fetched behind it (once per market,
+ * and not at all within the pause after a failure). The entry is remembered for seconds only, so that the next
+ * render after the refresh picks the fresh answer up instead of the old one for the entry's whole hour.
+ */
+function keptBrands(channel: string): CachedRead<Maker[]> | null {
+	const earlier = kept.get(channel);
+	if (!earlier) return null;
+	if (Date.now() - earlier.at >= FRESH_MS) {
+		runDetached(() => void loadMakers(channel));
+		rememberBriefly();
+	}
+	return answered([...earlier.makers]);
+}
+
 async function readSaleorBrands(channel: string): Promise<CachedRead<Maker[]>> {
 	"use cache";
 	cacheLife("hours");
 	cacheTag("brands", `brands:${channel}`);
 
-	const earlier = kept.get(channel);
-	if (earlier && Date.now() - earlier.at < FRESH_MS) return answered([...earlier.makers]);
-
-	if (earlier) {
-		// Stale-while-revalidate: the visitor gets the answer the process holds NOW and does not wait for
-		// Saleor to count again; the new one is fetched behind it (once per market, and not at all within
-		// the pause after a failure). The entry is remembered for seconds only, so that the next render
-		// after the refresh picks the fresh answer up instead of the old one for the entry's whole hour.
-		runDetached(() => void loadMakers(channel));
-		rememberBriefly();
-		return answered([...earlier.makers]);
-	}
+	const held = keptBrands(channel);
+	if (held) return held;
 
 	const loaded = await loadMakers(channel);
 	if (loaded.ok) return answered(loaded.makers);
@@ -291,15 +297,17 @@ async function readSaleorBrands(channel: string): Promise<CachedRead<Maker[]>> {
 }
 
 /**
- * What the process holds, or a first count within `BRIEF_WAIT_MS`. Where an answer exists this is
- * `readSaleorBrands` and its shared entry, so Saleor is not asked to count more often for it.
+ * What the process holds, or a first count within `BRIEF_WAIT_MS`. An entry of its own, and never one around
+ * `readSaleorBrands`: the `cacheLife("hours")` here would win over the seconds a stale answer is given there, and
+ * the homepage would link a maker for another hour after the market has sold out of it.
  */
 async function readBrandsBriefly(channel: string): Promise<CachedRead<Maker[]>> {
 	"use cache";
 	cacheLife("hours");
 	cacheTag("brands", `brands:${channel}`);
 
-	if (kept.has(channel)) return readSaleorBrands(channel);
+	const held = keptBrands(channel);
+	if (held) return held;
 
 	// Outside this render: the count has to outlive a page that did not wait for it.
 	const counting = runDetached(() => loadMakers(channel));

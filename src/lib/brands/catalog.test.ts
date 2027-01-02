@@ -264,6 +264,27 @@ describe("the makers a market sells, read from Saleor", () => {
 		}
 	});
 
+	it("remembers a stale list for seconds on the homepage too, not for the hour of an entry around it", async () => {
+		vi.mocked(executePublicGraphQL).mockResolvedValueOnce(makers("thule") as never);
+		vi.mocked(executePublicGraphQL).mockResolvedValueOnce(counts(3) as never);
+		await stockedBrandSlugs(SK);
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.now() + 20 * 60_000);
+		try {
+			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(makers("thule", "yakima") as never);
+			vi.mocked(executePublicGraphQL).mockResolvedValueOnce(counts(0, 5) as never);
+			vi.mocked(cacheLife).mockClear();
+			expect([...(await stockedBrandSlugs(SK, { waitBriefly: true }))]).toEqual(["thule"]);
+			// One entry. In a second one around it, `cacheLife("hours")` would win over the inner one's seconds.
+			expect(vi.mocked(cacheLife).mock.calls).toEqual([["hours"], [FAULT_CACHE_LIFE]]);
+			await vi.waitFor(async () =>
+				expect([...(await stockedBrandSlugs(SK, { waitBriefly: true }))]).toEqual(["yakima"]),
+			);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("waits for the counts in a build, whose pages are served for hours", async () => {
 		vi.useFakeTimers();
 		vi.stubEnv("NEXT_PHASE", "phase-production-build");
