@@ -96,7 +96,7 @@ describe("the picture of a cart or an order line", () => {
 	});
 
 	it("is the first of several in the product's gallery, not the one that was assigned first", () => {
-		// Saleor's own answer for 3 227 Nordrive roof racks on 2027-01-01: the bare bar, then the set.
+		// Saleor's own answer for 3 227 roof racks (Thule WingBar Edge, Nordrive) on 2027-01-02: a part, then the set.
 		expect(linePhoto({ media: own("c", "main"), product })?.id).toBe("main");
 		expect(linePhoto({ media: own("c", "b"), product })?.id).toBe("b");
 		expect(variantPhotos(product.media, own("c", "b")).map(({ id }) => id)).toEqual(["b", "c"]);
