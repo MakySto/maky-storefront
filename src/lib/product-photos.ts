@@ -128,8 +128,8 @@ export type VariantMedia = readonly { readonly id?: string | null }[] | null | u
  *
  * Saleor answers `variant.media` in the order in which the photographs were assigned, not in the order of the
  * gallery, and a main picture that CFM changes is always assigned last. So its first row says nothing: for the
- * 3 227 variants that held two photographs on 2027-01-01 (every one a Nordrive roof rack) it was the other one,
- * a bare bar instead of the set. Here it only names the photographs, and a photograph whose version the variant
+ * 3 227 variants that held two photographs on 2027-01-02 (2 412 Thule WingBar Edge and 815 Nordrive roof racks) it
+ * was the other one, a part instead of the set. Here it only names the photographs, and a photograph whose version the variant
  * still holds was replaced is the variant's own in its new version too: CFM moves the new one to the front before
  * it assigns it, and an exchange that stops there leaves the variant with the old one alone.
  */
